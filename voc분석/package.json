@@ -1,0 +1,11 @@
+{
+  "name": "team03-voc-review",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "prepare:voc": "node scripts/prepare.mjs",
+    "review": "node scripts/server.mjs",
+    "result": "node scripts/result.mjs",
+    "test": "node scripts/test.mjs"
+  }
+}
