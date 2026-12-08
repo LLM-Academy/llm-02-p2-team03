@@ -1,0 +1,11 @@
+{
+  "source_url": "https://www.data.go.kr/data/15083033/fileData.do",
+  "table_id": "data.go.kr 15083033 (소상공인시장진흥공단_상가(상권)정보, 파일데이터)",
+  "license": "이용허락범위 제한 없음 (data.go.kr 표기, 공공누리 유형 확인 필요)",
+  "is_preliminary": false,
+  "reference_month": "202609",
+  "derived_from": "data/clean/B_stores_20261208.csv",
+  "note": "지역 안 업종 소분류별 점포 수. textile_group 이 빈 칸이면 섬유로 세지 않은 업종.",
+  "collected_at": "2026-12-08T03:00:29.692Z",
+  "row_count": 563
+}

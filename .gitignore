@@ -4,3 +4,6 @@
 research/data/raw/*
 !research/data/raw/.gitkeep
 node_modules/
+# 동대문vs 비교 작업의 API 원본
+동대문vs/data/raw/*
+!동대문vs/data/raw/.gitkeep

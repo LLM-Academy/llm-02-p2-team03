@@ -1,0 +1,11 @@
+{
+  "name": "team03-dongdaemun-vs",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node scripts/test.mjs",
+    "collect:stores": "node scripts/collect_stores.mjs",
+    "compare:textile": "node scripts/compare_textile.mjs",
+    "import:stores": "node scripts/import_stores_csv.mjs"
+  }
+}

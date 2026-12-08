@@ -1,0 +1,11 @@
+{
+  "source_url": "https://www.data.go.kr/data/15083033/fileData.do",
+  "table_id": "data.go.kr 15083033 (소상공인시장진흥공단_상가(상권)정보, 파일데이터)",
+  "license": "이용허락범위 제한 없음 (data.go.kr 표기, 공공누리 유형 확인 필요)",
+  "is_preliminary": false,
+  "reference_month": "202609",
+  "derived_from": "data/clean/B_stores_20261208.csv",
+  "note": "textile_share_pct 는 계산값 = textile_stores / total_stores × 100. 섬유 합계에 의류(참고)는 넣지 않음.",
+  "collected_at": "2026-12-08T03:00:29.691Z",
+  "row_count": 3
+}
