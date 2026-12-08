@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>서문시장 섬유 상인 상담 에이전트 · 4MAT · 팀 AXA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gothic+A1:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  color-scheme: light;
+  --paper: #EEF0F2; --card: #FFFFFF; --ink: #1A1C24; --muted: #5A5F6E; --line: #C9CDD6;
+  --indigo: #22306B; --madder: #B23A48; --tape: #E4CD7A; --tape-ink: #2A2410; --ok: #2F7D4F;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --paper: #121626; --card: #1B2036; --ink: #E8EAF0; --muted: #A3A9BA; --line: #2E3550;
+    --indigo: #9FB0F0; --madder: #E07A86; --tape: #C9A43A; --tape-ink: #1E1A0C; --ok: #6FC08F;
+  }
+}
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--paper); color: var(--ink);
+  font-family: "Gothic A1", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  font-size: clamp(15px, 1.05vw + 8px, 19px); line-height: 1.6; overflow: hidden;
+}
+.deck { position: relative; height: 100%; display: flex; }
+.tape {
+  flex: 0 0 clamp(20px, 2vw, 28px); background-color: var(--tape);
+  background-image: repeating-linear-gradient(to bottom, var(--tape-ink) 0 1px, transparent 1px 48px);
+  background-size: 40% 100%; background-repeat: no-repeat; background-position: right top;
+  position: relative; opacity: .85;
+}
+.tape-marker { position: absolute; left: 0; right: 0; height: 3px; background: var(--madder); transition: top .4s ease; }
+.slides { position: relative; flex: 1; min-width: 0; }
+.slide {
+  position: absolute; inset: 0;
+  padding: clamp(64px, 11vh, 100px) clamp(24px, 7vw, 112px) clamp(76px, 12vh, 110px);
+  overflow-y: auto; display: none; flex-direction: column; justify-content: center;
+}
+.slide.active { display: flex; animation: fade .35s ease; }
+.slide > * { width: 100%; max-width: 1080px; }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .slide.active { animation: none; } .tape-marker { transition: none; } }
+
+.stage { position: absolute; top: clamp(16px, 3vh, 28px); left: calc(clamp(20px, 2vw, 28px) + clamp(24px, 7vw, 112px)); display: flex; gap: .35em; font-size: .74rem; font-weight: 700; z-index: 2; }
+.stage span { padding: .2em .8em; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+.stage span.on { background: var(--madder); border-color: var(--madder); color: #fff; }
+.stage span.done { color: var(--ink); border-color: var(--ink); }
+
+h1, h2 { font-family: "Gowun Batang", "Nanum Myeongjo", serif; font-weight: 700; line-height: 1.3; margin: 0 0 .7em; letter-spacing: -0.02em; max-width: 26ch; }
+h1 { font-size: clamp(2.1rem, 4.4vw, 4.1rem); }
+h2 { font-size: clamp(1.6rem, 3vw, 2.6rem); }
+h3 { font-size: 1.05rem; margin: 0 0 .35em; font-weight: 700; }
+p { margin: 0 0 .8em; max-width: 64ch; }
+.lead { font-size: 1.15em; color: var(--muted); max-width: 46ch; }
+.muted { color: var(--muted); }
+.source { font-size: .72rem; color: var(--muted); margin-top: 1.4em; max-width: none; }
+.stitch { width: 64px; height: 0; border-top: 2px solid var(--madder); margin: 1.2em 0 1.4em; }
+.key { font-family: "Gowun Batang", serif; font-weight: 700; font-size: clamp(1.1rem, 1.8vw, 1.5rem); color: var(--madder); margin-top: 1.2em; max-width: 40ch; }
+
+.toc { display: grid; grid-template-columns: repeat(4, 1fr); gap: clamp(10px, 1.6vw, 20px); margin-top: 2em; }
+.toc div { border-top: 2px solid var(--line); padding-top: .5em; font-size: .85em; }
+.toc b { display: block; color: var(--madder); }
+
+.problem { font-family: "Gowun Batang", serif; font-weight: 700; font-size: clamp(1.35rem, 2.5vw, 2.2rem); line-height: 1.55; max-width: 34ch; margin: 0 0 .8em; }
+.problem mark { background: none; color: inherit; border-bottom: 3px solid var(--tape); }
+.problem mark.who { border-color: var(--indigo); }
+.problem mark.loss { border-color: var(--madder); }
+.legend { display: flex; flex-wrap: wrap; gap: .4em 1.4em; font-size: .82em; color: var(--muted); }
+.legend i { display: inline-block; width: 1.4em; height: 3px; vertical-align: middle; margin-right: .4em; }
+
+table.cmp { border-collapse: collapse; width: 100%; font-size: .9em; }
+.cmp th, .cmp td { text-align: left; padding: .6em .8em; border-bottom: 1px solid var(--line); vertical-align: top; }
+.cmp th { color: var(--muted); font-weight: 700; }
+.cmp td.us { background: var(--card); font-weight: 700; }
+.cmp td.us b { color: var(--madder); }
+
+.timeline { display: grid; grid-template-columns: repeat(5, 1fr); border-top: 2px solid var(--line); }
+.timeline div { padding: .8em .8em 0 0; font-size: .86em; position: relative; }
+.timeline div::before { content: ""; position: absolute; top: -7px; left: 0; width: 12px; height: 12px; border-radius: 50%; background: var(--paper); border: 2px solid var(--madder); }
+.timeline b { display: block; color: var(--madder); margin-bottom: .2em; }
+.timeline span { color: var(--muted); }
+@media (max-width: 860px) { .timeline { grid-template-columns: 1fr; border-top: none; border-left: 2px solid var(--line); padding-left: 1em; } .timeline div::before { left: -1.45em; top: 1em; } }
+
+.cols-2 { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(18px, 3vw, 48px); align-items: start; }
+.cols-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(14px, 2vw, 28px); }
+@media (max-width: 800px) { .cols-2, .cols-3 { grid-template-columns: 1fr; } }
+.block { padding-top: .7em; border-top: 2px solid var(--line); }
+.block.bad { border-top-color: var(--madder); }
+.block.good { border-top-color: var(--ok); }
+.block ul { margin: 0; padding-left: 1.1em; font-size: .92em; }
+.block li { margin-bottom: .35em; }
+.big { font-family: "Gowun Batang", serif; font-weight: 700; font-size: clamp(1.8rem, 3vw, 2.6rem); color: var(--madder); line-height: 1.1; }
+.big small { font-size: .45em; color: var(--muted); font-family: "Gothic A1", sans-serif; font-weight: 500; }
+
+.oneline { font-family: "Gowun Batang", serif; font-weight: 700; font-size: clamp(1.5rem, 3vw, 2.6rem); line-height: 1.4; max-width: 26ch; margin: 0 0 .7em; }
+.items { display: flex; flex-wrap: wrap; gap: .5em; }
+.items span { background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: .25em .9em; font-size: .9em; }
+
+.flow { display: grid; grid-template-columns: repeat(4, 1fr); gap: .6em; }
+.flow div { background: var(--card); border: 1px solid var(--line); padding: .8em .9em; font-size: .88em; }
+.flow div b { display: block; font-size: .75rem; color: var(--madder); }
+.flow div.human { border-color: var(--indigo); }
+@media (max-width: 800px) { .flow { grid-template-columns: 1fr 1fr; } }
+
+.screens { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(14px, 2vw, 28px); align-items: start; }
+@media (max-width: 760px) { .screens { grid-template-columns: 1fr; } }
+.phone { background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 12px 14px 14px; max-width: 400px; width: 100%; font-size: .74em; line-height: 1.5; }
+.phone-top { display: flex; justify-content: space-between; font-size: .8em; color: var(--muted); padding: 0 2px 8px; border-bottom: 1px solid var(--line); margin-bottom: 10px; }
+.phone-top b { color: var(--ink); }
+.msg { padding: .45em .7em; border-radius: 12px; margin-bottom: .45em; max-width: 92%; }
+.msg.user { background: #22306B; color: #fff; margin-left: auto; border-bottom-right-radius: 4px; }
+.msg.agent { background: var(--paper); border-bottom-left-radius: 4px; }
+.photo { height: 40px; border-radius: 8px; margin-bottom: .3em; background: linear-gradient(180deg, #9DB6D8, #C9D8EA); display: flex; align-items: flex-end; padding: 3px 6px; font-size: .8em; color: #22306B; }
+.chips { display: flex; gap: .4em; flex-wrap: wrap; margin-top: .45em; }
+.chip { border: 1px solid var(--indigo); color: var(--indigo); border-radius: 999px; padding: .15em .7em; font-size: .92em; }
+.chip.solid { background: var(--indigo); color: var(--card); }
+.card dl { display: grid; grid-template-columns: 5em 1fr; gap: .35em .6em; margin: 0 0 .7em; }
+.card dt { color: var(--muted); }
+.card dd { margin: 0; }
+.cap { font-size: .8em; color: var(--muted); margin: .5em 0 0; text-align: center; max-width: 400px; }
+
+
+/* 원단 둘러보기 */
+.swatches { display: grid; grid-template-columns: 1fr 1fr; gap: .5em; }
+.sw { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--card); }
+.sw i { display: block; height: 46px; }
+.sw div { padding: .35em .5em; font-size: .92em; line-height: 1.4; }
+.sw b { display: block; }
+.sw span { color: var(--muted); font-size: .9em; }
+.tagf { display: inline-block; font-size: .8em; border: 1px solid var(--madder); color: var(--madder); border-radius: 999px; padding: 0 .45em; margin-top: .15em; }
+.search { border: 1px solid var(--line); border-radius: 999px; padding: .3em .8em; color: var(--muted); margin-bottom: .6em; font-size: .92em; }
+
+.refs { font-size: .78rem; columns: 2; column-gap: 2.5em; padding-left: 1.2em; margin: 0; }
+.refs li { margin-bottom: .45em; break-inside: avoid; }
+.refs a { color: var(--indigo); }
+@media (max-width: 760px) { .refs { columns: 1; } }
+
+.controls { position: absolute; right: clamp(16px, 3vw, 40px); bottom: clamp(14px, 3vh, 32px); display: flex; align-items: center; gap: .6em; font-size: .85rem; }
+.controls button { font: inherit; border: 1px solid transparent; background: transparent; color: var(--muted); padding: .45em 1em; border-radius: 8px; cursor: pointer; }
+.controls button:hover { color: var(--ink); border-color: var(--line); }
+.controls button:disabled { opacity: .4; cursor: default; }
+button:focus-visible { outline: 3px solid var(--madder); outline-offset: 2px; }
+.count { color: var(--muted); min-width: 4.5em; text-align: center; }
+</style>
+</head>
+<body>
+<div class="deck">
+  <div class="tape" aria-hidden="true"><div class="tape-marker" id="marker"></div></div>
+
+  <main class="slides">
+
+    <!-- 표지 -->
+    <section class="slide" data-stage="" aria-label="표지">
+      <p class="muted" style="font-size:.85em;font-weight:700">팀 AXA · 4MAT</p>
+      <h1>흩어진 서문시장 섬유 상인에게 손님을 다시 잇습니다</h1>
+      <div class="stitch" aria-hidden="true"></div>
+      <p class="lead">맞춤 제작 상담과 원단 구매를 잇는 서문시장 섬유 에이전트</p>
+      <div class="toc">
+        <div><b>Why</b>서문시장만의 문제</div>
+        <div><b>What</b>무엇을 주나</div>
+        <div><b>How</b>어떻게 작동하나</div>
+        <div><b>What if</b>무엇이 달라지나</div>
+      </div>
+    </section>
+
+    <!-- WHY 1 문제 정의 -->
+    <section class="slide" data-stage="Why" aria-label="문제 정의">
+      <p class="muted" style="font-weight:700;margin-bottom:1em">문제 정의</p>
+      <p class="problem"><mark class="who">서문시장 섬유 상인</mark>은 손님이 시장을 찾아와야만 장사가 되는데, <mark>화재 뒤 10년째 흩어진 채로 젊은 손님까지 떠나고 있고</mark>, <mark>동대문처럼 시장 밖 손님을 이어 줄 통로도 없어서</mark> <mark class="loss">가게 앞을 지나가는 손님만 기다립니다.</mark></p>
+      <div class="legend">
+        <span><i style="background:var(--indigo)"></i>누가</span>
+        <span><i style="background:var(--tape)"></i>무엇이 막히나</span>
+        <span><i style="background:var(--madder)"></i>손해</span>
+      </div>
+    </section>
+
+    <!-- WHY 2 대구만의 문제 -->
+    <section class="slide" data-stage="Why" aria-label="타지역과 비교">
+      <h2>다른 지역과 비교하면 서문시장이 도드라집니다</h2>
+      <table class="cmp">
+        <thead><tr><th></th><th>서문시장 · 대구</th><th>다른 곳</th></tr></thead>
+        <tbody>
+          <tr><td>일대 상권 1층 공실률</td><td class="us"><b>17.9%</b> (대구 15개 상권 중 최고)</td><td>대구 평균 10.2%, 전국 약 7%</td></tr>
+          <tr><td>장기 공백</td><td class="us">4지구(섬유) 화재 뒤 <b>10년째</b> 재건축 표류</td><td>비슷한 공백을 겪는 섬유 시장은 찾지 못함</td></tr>
+          <tr><td>손님 연결 통로</td><td class="us">확인된 서비스 <b>없음</b></td><td>동대문: 스와치온(원단 20만 건) 등</td></tr>
+          <tr><td>섬유 시장 위상</td><td class="us">1980년대 초까지 <b>국내 3대 시장</b> → 백화점·브랜드에 밀려 쇠퇴</td><td>대구 원단 구매도 절반 이상 동대문으로(2008)</td></tr>
+          <tr><td>젊은 손님층</td><td class="us">청년 순유출 5년간 <b>3만5,821명</b></td><td>수도권으로 이동</td></tr>
+        </tbody>
+      </table>
+      <p class="key">같은 섬유 시장인데, 동대문에는 있는 통로가 서문시장에는 없습니다.</p>
+    </section>
+
+    <!-- WHY 2.5 섬유 상권의 흥망 -->
+    <section class="slide" data-stage="Why" aria-label="섬유 상권의 흥망">
+      <h2>국내 3대 시장에서, 두 번의 화재까지</h2>
+      <div class="timeline">
+        <div><b>~1980년대 초</b><span>남대문·동대문에 이어 국내 3대 시장. 포목·혼수·주단은 전국 상권 장악</span></div>
+        <div><b>1980년대~</b><span>대형 백화점·브랜드에 손님과 봉제 인력이 빠져나감</span></div>
+        <div><b>2000년대</b><span>침구 매출 매년 감소, 대구 원단 구매도 절반 이상 동대문으로(2008)</span></div>
+        <div><b>2005.12</b><span>섬유 점포가 많던 2지구 화재. 다시 짓는 데 7년</span></div>
+        <div><b>2016.11</b><span>4지구(섬유) 화재. 10년째 재건축 안 됨</span></div>
+      </div>
+      <p class="key">백화점과 브랜드에 밀려 쇠퇴하던 섬유 상권이, 두 번의 화재로 연달아 무너졌습니다.</p>
+      <p class="source">출처: 매일신문 1999·2005·2008·2009 보도, 뉴시스(2025.10). 전성기를 보여 주는 가장 최근 자료는 1980년대 초입니다.</p>
+    </section>
+
+    <!-- WHY 3 장기 공백 -->
+    <section class="slide" data-stage="Why" aria-label="장기 공백">
+      <h2>4지구(섬유)는 10년째 빈 터, 상인은 흩어졌습니다</h2>
+      <div class="timeline">
+        <div><b>2016.11</b><span>새벽 큰불로 4지구(섬유) 전소. 점포 679곳 피해</span></div>
+        <div><b>2017</b><span>1·4지구 함께 짓는 안, 상인 반발로 무산</span></div>
+        <div><b>2023</b><span>시공사 입찰 두 번 모두 무산</span></div>
+        <div><b>2026.9</b><span>대구시장 "연내 착공" 지시</span></div>
+        <div><b>2026.11</b><span>토지 수용 절차 시작. 결정까지 약 4개월</span></div>
+      </div>
+      <div class="cols-3" style="margin-top:1.8em">
+        <div class="block bad"><div class="big">30~40<small>%</small></div><p class="muted" style="font-size:.88em">4지구(섬유) 상인 중 장사를 접거나 떠난 비율</p></div>
+        <div class="block bad"><h3>흩어진 가게</h3><p class="muted" style="font-size:.88em">임시 상가 베네시움, 1지구 등으로 분산. 손님은 가게가 어디 갔는지 모릅니다.</p></div>
+        <div class="block bad"><div class="big">95<small>%</small></div><p class="muted" style="font-size:.88em">임시 상가 베네시움 공실률. 점포 1,200개 중 영업은 약 60곳</p></div>
+      </div>
+      <p class="key">새 건물은 빨라도 몇 년 뒤. 기다릴 수 없습니다.</p>
+    </section>
+
+    <!-- WHY 4 섬유는 밀려나고, 온라인도 못 나간다 -->
+    <section class="slide" data-stage="Why" aria-label="섬유 상인과 온라인">
+      <h2>사람은 오지만, 섬유 상인은 밀려났습니다</h2>
+      <div class="cols-2">
+        <div>
+          <div class="block good"><h3>살아 있는 쪽</h3><ul><li>야시장과 축제</li><li>외국인 재방문 45% (크리에이트립 이용자 기준)</li></ul></div>
+          <div class="block bad" style="margin-top:1em"><h3>밀려난 쪽</h3><ul><li>원래 중심이던 섬유·혼수 상가</li><li>흩어진 4지구(섬유) 상인, 공실률 95%의 임시 상가</li></ul></div>
+        </div>
+        <div>
+          <div class="block bad"><div class="big">89.4<small>%</small></div><p class="muted" style="font-size:.88em">대구 전통시장 점포 14,808곳 중 온라인 판매를 안 하는 비율. 이유는 다음 장에서.</p></div>
+          <div class="block" style="margin-top:1em"><div class="big" style="color:var(--indigo)">65.3<small>% vs 18.1%</small></div><p class="muted" style="font-size:.88em">상인이 원하는 지원: 손님을 데려오는 홍보 vs 쇼핑몰 판매 진입</p></div>
+        </div>
+      </div>
+      <p class="key">상인이 원하는 건 쇼핑몰이 아니라, 가게로 오는 손님입니다.</p>
+    </section>
+
+    <!-- WHY 5 온라인을 안 하는 이유 -->
+    <section class="slide" data-stage="Why" aria-label="온라인을 안 하는 이유">
+      <h2>상인들은 왜 온라인으로 팔지 않을까</h2>
+      <table class="cmp" style="font-size:.85em">
+        <thead><tr><th style="width:11em">이유</th><th>내용</th><th style="width:15em">근거</th></tr></thead>
+        <tbody>
+          <tr><td><b>일손과 배송 부담</b></td><td>가게를 보면서 온라인 주문·포장·배송까지 할 사람이 없음</td><td>대구전통시장진흥재단 실태조사 (상인 935명)</td></tr>
+          <tr><td><b>대기업과의 경쟁</b></td><td>교육을 받아도 큰 기업이 같은 물건을 팔면 감당할 수 없음</td><td>경기 지역 상인 발언</td></tr>
+          <tr><td><b>가격·배송비</b></td><td>배송비가 붙고 할인도 없어, 같은 값이면 손님이 대형 업체에서 삼</td><td>경기 지역 상인회장 발언</td></tr>
+          <tr><td><b>원하는 게 다름</b></td><td>직접 팔기보다 손님이 가게로 오길 원함. 홍보 지원 65.3% vs 판매 진입 18.1%</td><td>대구전통시장진흥재단 실태조사</td></tr>
+          <tr><td><b>맞춤 섬유의 특성</b></td><td>정가가 없고, 손님이 원단을 만져 보고 치수를 재야 해서 쇼핑몰에 올리기 어려움</td><td>상품 특성 (팀 판단)</td></tr>
+        </tbody>
+      </table>
+      <p class="key">그래서 쇼핑몰이 아니라, 상담은 AI가 대신하고 손님은 가게로 보내야 합니다.</p>
+      <p class="source">출처: 매일신문 「'클릭보다 발길'…대구 전통시장 디지털 지원 딜레마」(2026.10.21), 경인일보 전통시장 온라인 판매 보도</p>
+    </section>
+
+    <!-- WHAT 0 광장시장 사례 -->
+    <section class="slide" data-stage="What" aria-label="광장시장 사례">
+      <h2>같은 섬유 골목, 광장시장은 연결로 다시 일어섰습니다</h2>
+      <div class="cols-2">
+        <div class="block good"><h3>광장시장 원단 골목 (서울)</h3><ul><li>코로나 뒤 손님이 끊겨 문 닫기 직전까지 몰림</li><li>스마트오더 같은 디지털 전환으로 재도약 (2022 상인 인터뷰)</li></ul></div>
+        <div class="block good"><h3>광장시장 이불 골목 (서울)</h3><ul><li>외국인 관광객 사이에서 "이불 쇼핑의 성지"로 소문</li><li>손님이 섬유 가게까지 찾아오는 흐름이 생김</li></ul></div>
+      </div>
+      <div class="block bad" style="margin-top:1.2em"><h3>서문시장 섬유 상가</h3><ul><li>손님을 이어 줄 통로가 없고, 시장을 찾는 관광 손님도 섬유 가게까지 오지 않음</li></ul></div>
+      <p class="key">통로가 생기면 섬유 골목도 살아납니다. 서문시장에는 그 통로가 없습니다.</p>
+      <p class="source">출처: 아주경제 「스마트 기술로 부활한 광장시장 상인들」(2022.6), 위키트리 광장시장 이불 골목 보도. 광장시장 사례는 2022년 인터뷰 기준입니다.</p>
+    </section>
+
+    <!-- WHAT 1 한 문장 -->
+    <section class="slide" data-stage="What" aria-label="무엇을 주나">
+      <p class="muted" style="font-weight:700;margin-bottom:1em">우리가 만드는 것</p>
+      <p class="oneline">손님은 서문시장 원단을 둘러보고 사거나 맞춤 제작을 상담하고, 상인은 정리된 주문만 받습니다.</p>
+      <p class="muted" style="font-size:.9em;margin-bottom:.6em">맞춤 제작: AI가 상인 대신 묻는 것</p>
+      <div class="items">
+        <span>품목·수량</span><span>공간·창문 사진</span><span>대략 크기</span><span>원하는 느낌·예산</span><span>방염 필요 여부</span><span>희망 일정</span>
+      </div>
+      <p class="muted" style="font-size:.9em;margin:1.2em 0 .6em">AI가 손님에게 알려 주는 것</p>
+      <div class="items">
+        <span>원단 종류 (암막·린넨·시어)</span><span>소재·혼용률</span><span>빛 차단 정도</span><span>방염 여부</span><span>세탁·관리법</span><span>가게별 대략 가격대</span>
+      </div>
+      <p class="muted" style="margin-top:1.2em;font-size:.9em">상인이 원단 사진과 단가를 올리면 AI가 정리하고, 손님은 흩어진 가게의 원단을 한곳에서 둘러볼 수 있습니다. 정확한 실측, 확정 견적, 제작은 상인이 지금처럼 합니다. 손님이 직접 정확히 잴 필요가 없습니다.</p>
+    </section>
+
+    <!-- WHAT 2 두 가지 서비스 -->
+    <section class="slide" data-stage="What" aria-label="두 가지 서비스">
+      <h2>두 가지 서비스: 맞춤 제작과 원단 구매</h2>
+      <table class="cmp">
+        <thead><tr><th style="width:9em"></th><th>① 맞춤 제작</th><th>② 원단 구매</th></tr></thead>
+        <tbody>
+          <tr><td><b>손님</b></td><td>신혼부부·이사 가구, 펜션·숙박업·카페</td><td>취미 바느질, 디자이너, 패션학과 학생</td></tr>
+          <tr><td><b>원하는 것</b></td><td>커튼·침구·한복·쿠션 등을 맞추기</td><td>원하는 원단을 찾아 사기</td></tr>
+          <tr><td><b>AI가 하는 일</b></td><td>첫 상담, 원단 정보 안내, 주문 카드</td><td>원단 둘러보기, 자투리 원단, 가게 위치 안내</td></tr>
+          <tr><td><b>상인이 받는 것</b></td><td class="us">상담이 끝난 주문 카드 → 실측·제작</td><td class="us">구매 문의, 방문 예약</td></tr>
+        </tbody>
+      </table>
+      <p class="muted" style="margin-top:1.2em;font-size:.9em">문제의 주인은 서문시장 섬유 상인 하나입니다. 상인은 원단을 올려 두면 두 서비스 모두에서 손님을 받습니다. 대구시·중구청은 상인 65.3%가 원하는 홍보 지원의 연결 통로입니다.</p>
+    </section>
+
+    <!-- HOW 1 흐름 -->
+    <section class="slide" data-stage="How" aria-label="흐름">
+      <h2>손님은 카톡 한 번, 상인은 버튼 한 번</h2>
+      <div class="flow">
+        <div><b>1 · 손님</b>원단 둘러보기(구매) 또는 맞춤 제작 문의</div>
+        <div><b>2 · AI</b>첫 상담, 원단 정보 안내, 맞는 가게와 대략 가격대 안내</div>
+        <div><b>3 · AI → 상인</b>주문 카드 전달</div>
+        <div class="human"><b>4 · 상인</b>버튼으로 실측 날짜 확정 → 실측·제작</div>
+      </div>
+      <table class="cmp" style="margin-top:1.6em">
+        <thead><tr><th></th><th>지금</th><th>에이전트 이후</th></tr></thead>
+        <tbody>
+          <tr><td>첫 문의</td><td>전화로 하나하나 묻기</td><td class="us">AI가 상담</td></tr>
+          <tr><td>다시 묻기</td><td>빠진 정보로 여러 번 통화</td><td class="us">주문 카드에 다 있음</td></tr>
+          <tr><td>일정 잡기</td><td>통화로 맞추기</td><td class="us">버튼 하나</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- HOW 2 화면 -->
+    <section class="slide" data-stage="How" aria-label="예시 화면">
+      <div class="screens">
+        <div>
+          <div class="phone" role="img" aria-label="손님 상담 화면 예시">
+            <div class="phone-top"><b>서문시장 패브릭 상담</b><span>카카오톡</span></div>
+            <div class="msg agent">무엇을 도와드릴까요?<div class="chips"><span class="chip solid">맞춤 제작</span><span class="chip">원단 구매</span></div></div>
+            <div class="msg user">펜션 객실 커튼 8개 맞추려고요</div>
+            <div class="msg agent">숙박시설 커튼은 <b>방염 제품</b>이어야 해요. 창문 사진과 대략 가로 길이만 알려 주세요. 정확한 실측은 상인이 해요.</div>
+            <div class="msg user"><div class="photo">창문 사진</div>1.8m쯤, 암막으로 객실당 20만 원 안쪽이요</div>
+            <div class="msg agent">이런 원단이 맞아요.<br>· <b>방염 암막</b>: 빛 거의 차단, 물세탁 가능<br>· <b>방염 린넨풍</b>: 은은하게 비침, 드라이 권장<br>서문시장 가게 2곳에 있어요. 실측은 언제가 좋으세요?<div class="chips"><span class="chip solid">평일 오전</span><span class="chip">토요일 오후</span></div></div>
+          </div>
+          <p class="cap">손님: AI 첫 상담</p>
+        </div>
+        <div>
+          <div class="phone card" role="img" aria-label="상인 주문 카드 화면 예시" style="font-size:.8em">
+            <div class="phone-top"><b>새 손님 · 펜션 (군위)</b><span>서문 ○○커튼</span></div>
+            <dl>
+              <dt>품목</dt><dd>객실 커튼 8개 · 창문 사진 8장</dd>
+              <dt>대략 크기</dt><dd>가로 1.8m쯤</dd>
+              <dt>원하는 것</dt><dd>방염 암막 (손님이 원단 정보 확인)</dd>
+              <dt>예산</dt><dd>객실당 20만 원 안쪽</dd>
+              <dt>일정</dt><dd>3월 개업 전 · 실측 평일 오전</dd>
+            </dl>
+            <div class="chips"><span class="chip solid">3/2(월) 10시 확정</span><span class="chip">다른 날짜 제안</span><span class="chip">못 받아요</span></div>
+            <p class="muted" style="font-size:.85em;margin:.6em 0 0">전화가 편하면 [전화하기]도 그대로 있어요.</p>
+          </div>
+          <p class="cap">상인: 주문 카드와 버튼</p>
+        </div>
+      </div>
+      <p class="source">화면은 시연용 예시입니다.</p>
+    </section>
+
+    <!-- HOW 3 원단 둘러보기 -->
+    <section class="slide" data-stage="How" aria-label="원단 둘러보기">
+      <div class="screens">
+        <div>
+          <div class="phone" role="img" aria-label="상인 원단 등록 화면 예시">
+            <div class="phone-top"><b>원단 올리기</b><span>서문 ○○커튼</span></div>
+            <div class="msg user"><div class="photo">원단 사진</div>새로 들어온 원단이에요. 마당 12,000원</div>
+            <div class="msg agent">사진으로 보면 <b>암막 원단, 짙은 그레이</b>예요. 맞는지만 확인해 주세요.<br>· 소재: 폴리 100%<br>· 빛 차단: 높음<br>· 방염: 증빙 사진을 올려 주세요</div>
+            <div class="msg user"><div class="photo">방염 증빙 사진</div>맞아요</div>
+            <div class="msg agent">올렸어요 ✓ 이제 손님들이 <b>원단 둘러보기</b>에서 볼 수 있어요.</div>
+          </div>
+          <p class="cap">상인: 사진 한 장과 단가만 올리면 AI가 정리</p>
+        </div>
+        <div>
+          <div class="phone" role="img" aria-label="손님 원단 둘러보기 화면 예시">
+            <div class="phone-top"><b>서문시장 원단 둘러보기</b><span>카카오톡</span></div>
+            <div class="search">암막 · 방염 · 그레이 계열</div>
+            <div class="swatches">
+              <div class="sw"><i style="background:#4A4F5A"></i><div><b>방염 암막 그레이</b><span>○○커튼 · 마당 1.2만</span><br><em class="tagf">방염</em></div></div>
+              <div class="sw"><i style="background:#D9CBB4"></i><div><b>린넨풍 베이지</b><span>△△주단 · 마당 0.9만</span><br><em class="tagf">방염</em></div></div>
+              <div class="sw"><i style="background:#2E3A5C"></i><div><b>암막 네이비</b><span>□□커튼 · 마당 1.1만</span></div></div>
+              <div class="sw"><i style="background:#EDEAE4"></i><div><b>시어 화이트</b><span>○○커튼 · 마당 0.7만</span></div></div>
+            </div>
+            <div class="chips"><span class="chip solid">이 원단 구매 문의</span><span class="chip">이 원단으로 맞춤 제작</span><span class="chip">가게 위치</span></div>
+          </div>
+          <p class="cap">손님: 흩어진 가게의 원단을 한곳에서 둘러보기</p>
+        </div>
+      </div>
+      <p class="source">화면·원단·가격은 시연용 예시입니다.</p>
+    </section>
+
+    <!-- WHAT IF -->
+    <section class="slide" data-stage="What if" aria-label="달라지는 것">
+      <h2>상인은 가게를 지키며 시장 밖 손님을 받습니다</h2>
+      <div class="cols-3">
+        <div class="block good"><h3>효과</h3><ul><li>주문 1건당 상인 통화 0~1회</li><li>흩어진 가게의 원단을 한곳에서 보여 줌</li><li>상담 → 실측·방문 예약 전환</li></ul></div>
+        <div class="block bad"><h3>한계</h3><ul><li>손님이 에이전트를 처음 알게 되는 통로</li><li>60대 상인의 버튼 방식 적응</li><li>근거를 데이터와 관찰로만 채움</li></ul></div>
+        <div class="block"><h3>확장</h3><ul><li>대구시·중구청 홍보 지원과 연계</li><li>다음 단계: 관광객 체험, 사업자 대량 주문</li><li>대구의 다른 전통시장</li></ul></div>
+      </div>
+    </section>
+
+    <!-- 출처 -->
+    <section class="slide" data-stage="" aria-label="출처">
+      <h2>출처</h2>
+      <ul class="refs">
+        <li><a href="https://www.imaeil.com/page/view/2026080315574504094" target="_blank" rel="noopener">매일신문 – 서문시장·청라언덕 1층 공실 17.9% (2026.8)</a></li>
+        <li><a href="https://kbmaeil.com/article/20260730500220" target="_blank" rel="noopener">경북매일 – 대구 일반상가 공실률, 1층 10.2% (2026.7)</a></li>
+        <li><a href="https://www.newsis.com/view/NISX20260430_0003613114" target="_blank" rel="noopener">뉴시스 – 상가 1층 100곳 중 7곳 공실 (2026.4)</a></li>
+        <li><a href="https://www.imaeil.com/page/view/2026112813132473314" target="_blank" rel="noopener">매일신문 – 4지구 화재 10년, 대체상가 공실률 95% (2026.11.29)</a></li>
+        <li><a href="https://www.imaeil.com/page/view/1999110314110515681" target="_blank" rel="noopener">매일신문 – 국내 3대 시장, 백화점·브랜드 등장 (1999)</a></li>
+        <li><a href="https://www.imaeil.com/page/view/2008122006370015883" target="_blank" rel="noopener">매일신문 – 침구 매출 감소와 혼수철 (2008)</a></li>
+        <li><a href="https://www.imaeil.com/page/view/2005123010194502520" target="_blank" rel="noopener">매일신문 – 2지구 화재 (2005.12)</a></li>
+        <li><a href="https://www.imaeil.com/page/view/2023032622573866101" target="_blank" rel="noopener">매일신문 – 2지구 7년 만에 재탄생</a></li>
+        <li><a href="https://www.imaeil.com/page/view/2011031713024076542" target="_blank" rel="noopener">매일신문 – 대구 원단 구매와 동대문</a></li>
+        <li><a href="https://www.newsis.com/view/NISX20251022_0003373149" target="_blank" rel="noopener">뉴시스 – 서문시장 화재 10년, 4지구 재건축 표류 (2025.10)</a></li>
+        <li><a href="https://seoul.co.kr/news/society/2016/12/29/20161229800066" target="_blank" rel="noopener">서울신문 – 서문시장 큰불 한 달 (2016.12)</a></li>
+        <li><a href="https://www.imaeil.com/page/view/2020072815242996941" target="_blank" rel="noopener">매일신문 – 1·4지구 복합 재건축 무산 (2020.7)</a></li>
+        <li><a href="https://kbmaeil.com/article/20261106500203" target="_blank" rel="noopener">경북매일 – 4지구 토지 수용 절차 (2026.11)</a></li>
+        <li><a href="https://wowtale.net/2020/04/06/12316/" target="_blank" rel="noopener">와우테일 – 스와치온 원단 DB 20만 건</a></li>
+        <li><a href="https://www.fnnews.com/news/202610051006458528" target="_blank" rel="noopener">파이낸셜뉴스 – 대구 청년 순유출</a></li>
+        <li><a href="https://www.imaeil.com/page/view/2026102115050366778" target="_blank" rel="noopener">매일신문 – 대구 전통시장 디지털 지원 딜레마 (2026.10)</a></li>
+        <li><a href="https://www.kyeongin.com/article/1639658" target="_blank" rel="noopener">경인일보 – 온라인에서 밀리는 전통시장</a></li>
+        <li><a href="https://www.ajunews.com/view/20220613141724921" target="_blank" rel="noopener">아주경제 – 스마트 기술로 부활한 광장시장 상인들 (2022.6)</a></li>
+        <li><a href="https://www.wikitree.co.kr/articles/1139158" target="_blank" rel="noopener">위키트리 – 광장시장 이불 골목, 외국인 관광객 입소문</a></li>
+        <li><a href="https://kbmaeil.com/article/20260717500019" target="_blank" rel="noopener">경북매일 – 서문시장 외국인 재방문 (2026.7)</a></li>
+      </ul>
+      <p class="source">자료 조사 시점 2026년 12월.</p>
+    </section>
+
+  </main>
+
+  <div class="stage" id="stage" aria-hidden="true"></div>
+
+  <nav class="controls" aria-label="슬라이드 이동">
+    <button type="button" id="prev">이전</button>
+    <span class="count" id="count" aria-live="polite"></span>
+    <button type="button" id="next">다음</button>
+  </nav>
+</div>
+
+<script>
+(function () {
+  var slides = [].slice.call(document.querySelectorAll('.slide'));
+  var total = slides.length, current = 0;
+  var prev = document.getElementById('prev'), next = document.getElementById('next');
+  var count = document.getElementById('count'), marker = document.getElementById('marker');
+  var stage = document.getElementById('stage');
+  var ORDER = ['Why', 'What', 'How', 'What if'];
+
+  // 해시(#3)에서 슬라이드 번호 읽기
+  function fromHash() {
+    var n = parseInt((location.hash || '').replace('#', ''), 10) - 1;
+    return (n >= 0 && n < total) ? n : 0;
+  }
+
+  // 상단 4MAT 단계 표시
+  function drawStage(name) {
+    var idx = ORDER.indexOf(name);
+    stage.innerHTML = idx < 0 ? '' : ORDER.map(function (s, i) {
+      return '<span class="' + (i < idx ? 'done' : i === idx ? 'on' : '') + '">' + s + '</span>';
+    }).join('');
+  }
+
+  function show(i) {
+    current = Math.max(0, Math.min(total - 1, i));
+    slides.forEach(function (s, k) { s.classList.toggle('active', k === current); });
+    count.textContent = (current + 1) + ' / ' + total;
+    prev.disabled = current === 0;
+    next.disabled = current === total - 1;
+    marker.style.top = (6 + (current / (total - 1)) * 86) + '%';
+    drawStage(slides[current].getAttribute('data-stage'));
+    try { history.replaceState(null, '', '#' + (current + 1)); } catch (e) {}
+  }
+
+  prev.onclick = function () { show(current - 1); };
+  next.onclick = function () { show(current + 1); };
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); show(current + 1); }
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); show(current - 1); }
+    else if (e.key === 'Home') show(0);
+    else if (e.key === 'End') show(total - 1);
+  });
+
+  var tx = null;
+  document.addEventListener('touchstart', function (e) { tx = e.changedTouches[0].clientX; }, { passive: true });
+  document.addEventListener('touchend', function (e) {
+    if (tx === null) return;
+    var dx = e.changedTouches[0].clientX - tx;
+    if (Math.abs(dx) > 60) show(current + (dx < 0 ? 1 : -1));
+    tx = null;
+  }, { passive: true });
+
+  show(fromHash());
+})();
+</script>
+</body>
+</html>
