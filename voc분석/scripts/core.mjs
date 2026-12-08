@@ -46,7 +46,7 @@ export const readCsv = (file) => (fs.existsSync(file) ? parseCsv(fs.readFileSync
 // ---------- 합치기 ----------
 // 원문으로 이어 붙일 열 (있는 것만, 이 순서로). 열 이름이 다른 파일이 오면 여기에 추가한다.
 export const TEXT_COLUMNS = [
-  'title', 'content', '제목', '글 제목', '요약', '본문발췌', '의견 요약',
+  'title', 'content', '제목', '글 제목', '요약', '3줄요약', '본문발췌', '의견 요약',
   '좋았던 점', '아쉬운 점', '긍정적 시각', '우려·문제점',
 ];
 const DATE_COLUMNS = ['date_kst', '작성일', '날짜'];
@@ -57,6 +57,7 @@ export const MERGED_COLUMNS = ['voc_id', '출처종류', '원본파일', '원본
 
 /** 파일 이름으로 출처 종류를 정한다. */
 export function sourceType(file) {
+  file = path.basename(file);
   if (file.startsWith('원단앱리뷰')) return '앱리뷰';
   if (file.includes('티스토리')) return '티스토리';
   if (file.includes('블로그')) return '네이버블로그';
@@ -70,16 +71,28 @@ export function rowText(r) {
   const parts = [];
   for (const k of TEXT_COLUMNS) {
     if (!(k in r) || isEmpty(r[k])) continue;
-    parts.push(['title', 'content', '제목', '글 제목', '요약', '본문발췌'].includes(k) ? norm(r[k]) : `[${k}] ${norm(r[k])}`);
+    parts.push(['title', 'content', '제목', '글 제목', '요약', '3줄요약', '본문발췌'].includes(k) ? norm(r[k]) : `[${k}] ${norm(r[k])}`);
   }
   return parts.join(' / ');
 }
 
 export const vocId = (text) => 'V' + crypto.createHash('sha1').update(norm(text)).digest('hex').slice(0, 8);
 
-/** voc/ 의 CSV를 모두 읽어 하나로 합친다. 날짜와 원문이 같은 행은 한 번만 남긴다 (앱별 파일 = 통합 파일 중복). */
+/** dir 아래(하위 폴더 포함)의 CSV 경로를 dir 기준 상대 경로로. */
+function listCsv(dir, sub = '') {
+  const out = [];
+  for (const e of fs.readdirSync(path.join(dir, sub), { withFileTypes: true })) {
+    const rel = sub ? `${sub}/${e.name}` : e.name;
+    if (e.isDirectory()) out.push(...listCsv(dir, rel));
+    else if (e.name.toLowerCase().endsWith('.csv')) out.push(rel);
+  }
+  return out;
+}
+
+/** voc/ 의 CSV(하위 폴더 포함)를 모두 읽어 하나로 합친다. 날짜와 원문이 같은 행은 한 번만 남긴다 (앱별 파일 = 통합 파일 중복). */
 export function mergeVoc(dir = VOC_DIR) {
-  const files = fs.readdirSync(dir).filter((f) => f.toLowerCase().endsWith('.csv')).sort();
+  // 앱 리뷰 통합 파일이 앱별 파일보다 먼저 읽히도록 파일 이름 기준으로 정렬한다.
+  const files = listCsv(dir).sort((a, b) => path.basename(a).localeCompare(path.basename(b)) || a.localeCompare(b));
   const seen = new Set();
   const out = [];
   const report = [];
