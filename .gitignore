@@ -1,0 +1,6 @@
+# API 키
+.env
+# API 원본은 용량이 커서 git에 올리지 않는다 (스크립트로 재생성 가능)
+research/data/raw/*
+!research/data/raw/.gitkeep
+node_modules/
