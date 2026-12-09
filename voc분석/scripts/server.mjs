@@ -4,7 +4,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  ROOT, DATA_DIR, readJson, readCsv, readLabels, writeLabels, allLabels, agreement, validName, AXES, isExcluded,
+  ROOT, DATA_DIR, readJson, readCsv, readLabels, writeLabels, allLabels, agreement, validName, AXES, isExcluded, promoSignals,
 } from './core.mjs';
 
 const args = process.argv.slice(2);
@@ -51,7 +51,8 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/api/init') {
       const opts = readJson('기준값.json');
       const mine = Object.fromEntries(readLabels(name).filter((r) => r.라운드 === ROUND).map((r) => [r.voc_id, r]));
-      return send(res, 200, { name, round: ROUND, items: items(), mine, options: opts.축, 기준표_버전: opts.기준표_버전, 원인_직접입력: !!opts.원인_직접입력, 칭찬_자동: opts.칭찬_자동 ?? { 강도: '-' } });
+      const rules = opts.홍보광고_신호;
+      return send(res, 200, { name, round: ROUND, items: items().map((it) => ({ ...it, 신호: promoSignals(it.원문, rules) })), mine, options: opts.축, 기준표_버전: opts.기준표_버전, 원인_직접입력: !!opts.원인_직접입력, 칭찬_자동: opts.칭찬_자동 ?? { 강도: '-' } });
     }
     if (req.method === 'GET' && url.pathname === '/api/codebook') {
       const f = path.resolve(ROOT, readJson('기준값.json').기준표);
@@ -87,7 +88,7 @@ const server = http.createServer(async (req, res) => {
       const total = items().length;
       if (myDone() < total) return send(res, 403, { error: `내 판정 ${myDone()}/${total}. 20건을 모두 마친 뒤에 결과를 볼 수 있습니다.` });
       const ids = items().map((r) => r.voc_id);
-      return send(res, 200, { ...agreement(allLabels(), aiRows(), ROUND, ids), 완료_기준: cfg.완료_기준_평균 ?? 85 });
+      return send(res, 200, { ...agreement(allLabels(), aiRows(), ROUND, ids), 완료_기준: cfg.완료_기준_평균 ?? 85, AI_완료_기준: cfg.AI_완료_기준_평균 ?? 85 });
     }
     send(res, 404, { error: 'not found' });
   } catch (e) {

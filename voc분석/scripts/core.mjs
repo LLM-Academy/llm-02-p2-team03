@@ -239,3 +239,16 @@ export function agreement(people, ai, round, itemIds) {
   const avg = (k) => { const xs = AXES.map((a) => axes[a][k]).filter((v) => v != null); return xs.length ? Math.round(xs.reduce((x, y) => x + y, 0) / xs.length) : null; };
   return { 검수자: names, 완료: done, AI있음: aiMap.size > 0, 축: axes, 평균: { 사람끼리: avg('사람끼리'), AI_사람: avg('AI_사람') }, 건별: items };
 }
+
+/**
+ * 홍보·광고 신호: 원문에서 기준값.json 의 홍보광고_신호 표현을 찾는다.
+ * 반환: { 광고: [찾은 표현], 홍보: [찾은 표현] }. 판정이 아니라 검수자에게 보여 주는 단서다.
+ */
+export function promoSignals(text, rules) {
+  const out = { 광고: [], 홍보: [] };
+  for (const kind of ['광고', '홍보']) for (const p of rules?.[kind] ?? []) {
+    const m = String(text ?? '').match(new RegExp(p));
+    if (m && !out[kind].includes(m[0])) out[kind].push(m[0]);
+  }
+  return out;
+}

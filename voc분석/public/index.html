@@ -48,6 +48,15 @@
   .num { font-variant-numeric: tabular-nums; font-weight:600; }
   .section { margin-bottom:18px; }
   .full { grid-column: 1 / -1; }
+  main.review { grid-template-columns: 220px 1fr 250px; }
+  .signal { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:14px; height:fit-content; position:sticky; top:70px; font-size:14px; }
+  .signal h4 { margin:0 0 8px; font-size:14px; }
+  .tag { display:inline-block; padding:2px 8px; border-radius:10px; font-size:13px; margin:2px 4px 2px 0; }
+  .tag.ad { background:var(--warn-soft); color:var(--warn); }
+  .tag.promo { background:#fff3d6; color:#8a5a00; }
+  .verdict { font-weight:700; margin:6px 0 10px; }
+  mark.ad { background:var(--warn-soft); color:var(--warn); }
+  mark.promo { background:#fff3d6; }
   kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; padding:0 4px; font-size:12px; }
 </style>
 </head>
@@ -94,10 +103,30 @@ function progress() {
 
 function render() {
   progress();
+  $('#main').className = S.tab === 'review' ? 'review' : '';
   document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', b.dataset.tab === S.tab));
   if (S.tab === 'review') renderReview();
   else if (S.tab === 'codebook') renderCodebook();
   else renderResult();
+}
+
+// 원문에서 찾은 홍보·광고 표현을 칠한다.
+function highlight(text, sig) {
+  let h = esc(text);
+  for (const [kind, cls] of [['광고', 'ad'], ['홍보', 'promo']]) for (const w of sig?.[kind] ?? []) h = h.split(esc(w)).join(`<mark class="${cls}">${esc(w)}</mark>`);
+  return h;
+}
+function signalPanel(sig) {
+  const ad = sig?.광고 ?? [], pr = sig?.홍보 ?? [];
+  const verdict = ad.length ? '<span class="err">광고(협찬·체험단) 신호</span>' : pr.length ? '<span style="color:#8a5a00">업체 홍보 신호</span>' : '<span class="ok">신호 없음</span>';
+  return `<aside class="signal">
+    <h4>홍보 · 광고 확인</h4>
+    <div class="verdict">${verdict}</div>
+    ${ad.length ? `<div><b>광고</b><br>${ad.map((w) => `<span class="tag ad">${esc(w)}</span>`).join('')}</div>` : ''}
+    ${pr.length ? `<div style="margin-top:6px"><b>홍보</b><br>${pr.map((w) => `<span class="tag promo">${esc(w)}</span>`).join('')}</div>` : ''}
+    <p class="hint" style="margin-top:12px"><b>광고</b>: 업체에게 원단·돈을 받고 쓴 글 (협찬, 서포터즈, 체험단).<br><b>홍보</b>: 판매자·업체가 자기 가게·상품을 알리는 글.<br>둘 다 <b>관련성 X</b>.</p>
+    <p class="hint">표현만 보고 찾은 단서입니다. 신호가 없어도 업체 글이면 X, 신호가 있어도 고객 후기면 O.</p>
+  </aside>`;
 }
 
 function renderReview() {
@@ -109,7 +138,7 @@ function renderReview() {
     <aside>${list}</aside>
     <section class="card">
       <div class="meta"><b>${S.cur + 1}번</b><span>${esc(it.voc_id)}</span><span>${esc(it.출처종류)}</span><span>${esc(it.날짜)}</span>${it.별점 ? `<span>별점 ${esc(it.별점)}</span>` : ''}<span>${esc(it.원본파일)} ${esc(it.원본행)}행</span></div>
-      <div class="text">${esc(it.원문)}</div>
+      <div class="text">${highlight(it.원문, it.신호)}</div>
       ${AXES.map((a) => axisRow(a)).join('')}
       <div class="row"><b>검토</b><label><input type="checkbox" id="f-검토" ${S.draft.검토 ? 'checked' : ''}> 판정이 애매함 (기준표에 맞는 예시가 없음, 두 가지로 읽힘)</label></div>
       <div class="row"><b>메모</b><textarea id="f-메모" placeholder="왜 이렇게 판정했는지 한 줄 (선택)">${esc(S.draft.메모 ?? '')}</textarea></div>
@@ -119,7 +148,8 @@ function renderReview() {
         <button class="btn" id="save">저장하고 다음</button>
       </div>
       <p class="hint">다른 사람과 AI 판정은 내 ${S.items.length}건을 모두 저장한 뒤 <b>결과</b> 탭에서 볼 수 있습니다. 저장한 건도 다시 눌러 고칠 수 있습니다.</p>
-    </section>`;
+    </section>
+    ${signalPanel(it.신호)}`;
   document.querySelectorAll('aside button').forEach((b) => (b.onclick = () => { S.cur = +b.dataset.i; renderReview(); }));
   document.querySelectorAll('.chips button').forEach((b) => (b.onclick = () => {
     S.draft[b.dataset.a] = S.draft[b.dataset.a] === b.dataset.v ? '' : b.dataset.v;
@@ -200,7 +230,7 @@ async function renderResult() {
       <div class="section"><h3 style="margin:0 0 4px">일치율</h3>
         <p class="hint">지금 내 컴퓨터에 있는 판정 파일 기준입니다. 다른 사람 판정을 보려면 <kbd>git pull</kbd> 후 새로고침하세요. 완료: ${done}${j.AI있음 ? ' · AI 판정 있음' : ' · AI 판정 아직 없음'}</p>
         <table><tr><th>축</th><th>사람끼리</th><th>AI ↔ 사람</th></tr>${axes}<tr><th>6개 축 평균</th><th>${j.평균?.사람끼리 ?? '-'}%</th><th>${j.평균?.AI_사람 ?? '-'}%</th></tr></table>
-        <p><b>${j.평균?.사람끼리 >= j.완료_기준 ? `✅ 검수 완료 기준(사람끼리 평균 ${j.완료_기준}% 이상) 통과` : `⏳ 완료 기준(사람끼리 평균 ${j.완료_기준}% 이상)까지 ${j.완료_기준 - (j.평균?.사람끼리 ?? 0)}%p`}</b></p>
+        <p><b>${j.평균?.사람끼리 >= j.완료_기준 ? '✅' : '⏳'} ① 사람끼리 평균 ${j.완료_기준}% 이상 · ${j.평균?.AI_사람 != null && j.평균.AI_사람 >= j.AI_완료_기준 ? '✅' : '⏳'} ② AI ↔ 사람 평균 ${j.AI_완료_기준}% 이상</b><br><span class="hint">둘 다 ✅이면 검수를 끝내고 전체 분류로 넘어갑니다.</span></p>
         <p class="hint">관련성이 X(제외)인 판정은 나머지 축 비교에서 빠집니다. 원인을 비운 판정은 '(없음)'으로 비교합니다. 사람끼리 낮으면 기준표를, 사람끼리는 높은데 AI만 낮으면 AI 지시문을 고칩니다.</p>
       </div>
       <div class="section"><h3 style="margin:0 0 4px">갈린 건 (${diffs.length}건)</h3>
