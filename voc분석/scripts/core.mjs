@@ -200,9 +200,13 @@ export function allLabels() {
 // 제외 판정(1차: 제외-…, 2차부터: X)이면 나머지 축은 비교하지 않는다.
 export const isExcluded = (r) => { const v = String(r?.관련성 ?? ''); return v.startsWith('제외') || v === 'X'; };
 // 관련성 O인데 원인을 비운 판정(목록에 맞는 원인 없음)은 '(없음)'이라는 값으로 비교한다.
+// 기준표에서 합친 값(예: 단계 '계속 이용' → '단계불명')은 예전 판정도 새 값으로 읽는다.
+let MERGED;
+const merged = () => (MERGED ??= (() => { try { return readJson('기준값.json').합친_값 ?? {}; } catch { return {}; } })());
 const val = (r, axis) => {
   if (!r || (axis !== '관련성' && isExcluded(r))) return null;
-  const v = norm(r[axis] ?? '');
+  let v = norm(r[axis] ?? '');
+  v = merged()[axis]?.[v] ?? v;
   return !v && axis === '원인' && r.관련성 ? '(없음)' : v;
 };
 
