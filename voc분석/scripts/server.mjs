@@ -51,7 +51,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/api/init') {
       const opts = readJson('기준값.json');
       const mine = Object.fromEntries(readLabels(name).filter((r) => r.라운드 === ROUND).map((r) => [r.voc_id, r]));
-      return send(res, 200, { name, round: ROUND, items: items(), mine, options: opts.축, 기준표_버전: opts.기준표_버전, 원인_직접입력: !!opts.원인_직접입력 });
+      return send(res, 200, { name, round: ROUND, items: items(), mine, options: opts.축, 기준표_버전: opts.기준표_버전, 원인_직접입력: !!opts.원인_직접입력, 칭찬_자동: opts.칭찬_자동 ?? { 강도: '-' } });
     }
     if (req.method === 'GET' && url.pathname === '/api/codebook') {
       const f = path.resolve(ROOT, readJson('기준값.json').기준표);
@@ -67,7 +67,8 @@ const server = http.createServer(async (req, res) => {
       if (!row.관련성) return send(res, 400, { error: '관련성은 꼭 골라야 합니다' });
       if (isExcluded(row)) for (const a of AXES.slice(1)) row[a] = '';
       else {
-        if (row.유형 === '칭찬') row.강도 = '-';
+        // 칭찬은 기준값.json 의 칭찬_자동 값(강도·단계·원인)으로 고정한다.
+        if (row.유형 === '칭찬') Object.assign(row, opts.칭찬_자동 ?? { 강도: '-' });
         // 원인은 목록에 맞는 게 없으면 비울 수 있다. 대신 검토를 체크하고 메모를 남긴다.
         const miss = AXES.filter((a) => !row[a] && !(a === '원인' && row.검토 === 'Y' && row.메모.trim()));
         if (miss.length) {

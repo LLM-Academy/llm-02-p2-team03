@@ -124,8 +124,9 @@ function renderReview() {
   document.querySelectorAll('.chips button').forEach((b) => (b.onclick = () => {
     S.draft[b.dataset.a] = S.draft[b.dataset.a] === b.dataset.v ? '' : b.dataset.v;
     if (b.dataset.a === '원인' && $('#f-원인-새')) $('#f-원인-새').value = '';
-    if (b.dataset.a === '유형' && S.draft.유형 === '칭찬') S.draft.강도 = '-';
-    if (b.dataset.a === '유형' && S.draft.유형 !== '칭찬' && S.draft.강도 === '-') S.draft.강도 = '';
+    const auto = S.칭찬_자동 ?? { 강도: '-' };
+    if (b.dataset.a === '유형' && S.draft.유형 === '칭찬') Object.assign(S.draft, auto);
+    if (b.dataset.a === '유형' && S.draft.유형 !== '칭찬') for (const [k, v] of Object.entries(auto)) if (S.draft[k] === v) S.draft[k] = '';
     refreshChips();
   }));
   const nw = $('#f-원인-새');
@@ -150,14 +151,15 @@ function axisRow(a) {
 function refreshChips() {
   const ex = excluded(S.draft.관련성);
   document.querySelectorAll('.chips button').forEach((b) => b.classList.toggle('on', S.draft[b.dataset.a] === b.dataset.v));
-  document.querySelectorAll('.row[data-axis]').forEach((r) => r.classList.toggle('off', ex && r.dataset.axis !== '관련성'));
+  const fixed = S.draft.유형 === '칭찬' ? Object.keys(S.칭찬_자동 ?? { 강도: '-' }) : [];
+  document.querySelectorAll('.row[data-axis]').forEach((r) => r.classList.toggle('off', (ex && r.dataset.axis !== '관련성') || fixed.includes(r.dataset.axis)));
 }
 
 async function save() {
   const it = S.items[S.cur];
   const body = { voc_id: it.voc_id, ...S.draft };
   if (S.원인_직접입력 && body.원인 && !(S.options.원인 ?? []).includes(body.원인)) body.검토 = true;
-  if (body.유형 === '칭찬') body.강도 = '-';
+  if (body.유형 === '칭찬') Object.assign(body, S.칭찬_자동 ?? { 강도: '-' });
   const r = await fetch('/api/label', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const j = await r.json();
   if (!r.ok) { $('#msg').innerHTML = `<span class="err">${esc(j.error)}</span>`; return; }
