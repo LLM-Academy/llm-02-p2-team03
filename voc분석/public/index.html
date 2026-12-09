@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VOC 1차 검수</title>
+<title>VOC 검수</title>
 <style>
   :root { --bg:#f7f7f5; --card:#fff; --ink:#1f2328; --sub:#6b7078; --line:#e3e3df; --accent:#2f6f5e; --accent-soft:#e3f0ec; --warn:#b5462f; --warn-soft:#fbe9e4; }
   * { box-sizing: border-box; }
@@ -53,7 +53,7 @@
 </head>
 <body>
 <header>
-  <h1>VOC 1차 검수</h1>
+  <h1 id="title">VOC 검수</h1>
   <span class="who" id="who"></span>
   <div class="bar"><i id="bar"></i></div>
   <span class="who" id="count"></span>
@@ -71,12 +71,15 @@ const AXES = ['관련성', '단계', '유형', '강도', '원인', '품목'];
 let S = { items: [], mine: {}, options: {}, cur: 0, tab: 'review', draft: {} };
 
 const $ = (s) => document.querySelector(s);
+const excluded = (v) => String(v ?? '').startsWith('제외') || v === 'X';
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 async function init() {
   const r = await fetch('/api/init').then((r) => r.json());
   Object.assign(S, r);
   $('#who').textContent = `검수자: ${r.name} · 기준표 ${r.기준표_버전}`;
+  $('#title').textContent = `VOC ${r.round} 검수`;
+  document.title = `VOC ${r.round} 검수`;
   const firstTodo = S.items.findIndex((it) => !S.mine[it.voc_id]);
   S.cur = firstTodo === -1 ? 0 : firstTodo;
   render();
@@ -115,16 +118,18 @@ function renderReview() {
         <button class="btn ghost" id="prev">이전</button>
         <button class="btn" id="save">저장하고 다음</button>
       </div>
-      <p class="hint">다른 사람과 AI 판정은 내 20건을 모두 저장한 뒤 <b>결과</b> 탭에서 볼 수 있습니다. 저장한 건도 다시 눌러 고칠 수 있습니다.</p>
+      <p class="hint">다른 사람과 AI 판정은 내 ${S.items.length}건을 모두 저장한 뒤 <b>결과</b> 탭에서 볼 수 있습니다. 저장한 건도 다시 눌러 고칠 수 있습니다.</p>
     </section>`;
   document.querySelectorAll('aside button').forEach((b) => (b.onclick = () => { S.cur = +b.dataset.i; renderReview(); }));
   document.querySelectorAll('.chips button').forEach((b) => (b.onclick = () => {
     S.draft[b.dataset.a] = S.draft[b.dataset.a] === b.dataset.v ? '' : b.dataset.v;
-    if (b.dataset.a === '원인') $('#f-원인-새').value = '';
+    if (b.dataset.a === '원인' && $('#f-원인-새')) $('#f-원인-새').value = '';
+    if (b.dataset.a === '유형' && S.draft.유형 === '칭찬') S.draft.강도 = '-';
+    if (b.dataset.a === '유형' && S.draft.유형 !== '칭찬' && S.draft.강도 === '-') S.draft.강도 = '';
     refreshChips();
   }));
   const nw = $('#f-원인-새');
-  nw.oninput = () => { if (nw.value.trim()) { S.draft.원인 = nw.value.trim(); refreshChips(); } };
+  if (nw) nw.oninput = () => { if (nw.value.trim()) { S.draft.원인 = nw.value.trim(); refreshChips(); } };
   $('#f-검토').onchange = (e) => (S.draft.검토 = e.target.checked);
   $('#f-메모').oninput = (e) => (S.draft.메모 = e.target.value);
   $('#prev').onclick = () => { if (S.cur > 0) { S.cur--; renderReview(); } };
@@ -134,14 +139,16 @@ function renderReview() {
 
 function axisRow(a) {
   const opts = S.options[a] ?? [];
-  const extra = a === '원인'
+  const extra = a === '원인' && !S.원인_직접입력
+    ? `<p class="hint" style="margin:6px 0 0">맞는 원인이 없으면 비워 두고 아래 <b>검토</b>를 체크한 뒤 메모에 어떤 원인인지 적으세요.</p>`
+    : a === '원인'
     ? `<input type="text" id="f-원인-새" placeholder="목록에 없으면 새 원인 이름 입력 (자동으로 검토 표시)" value="${esc(opts.includes(S.draft.원인) ? '' : S.draft.원인 ?? '')}" style="margin-top:6px">`
     : '';
   return `<div class="row" data-axis="${a}"><b>${a}</b><div><div class="chips">${opts.map((v) => `<button data-a="${a}" data-v="${esc(v)}">${esc(v)}</button>`).join('')}</div>${extra}</div></div>`;
 }
 
 function refreshChips() {
-  const ex = String(S.draft.관련성 ?? '').startsWith('제외');
+  const ex = excluded(S.draft.관련성);
   document.querySelectorAll('.chips button').forEach((b) => b.classList.toggle('on', S.draft[b.dataset.a] === b.dataset.v));
   document.querySelectorAll('.row[data-axis]').forEach((r) => r.classList.toggle('off', ex && r.dataset.axis !== '관련성'));
 }
@@ -149,7 +156,8 @@ function refreshChips() {
 async function save() {
   const it = S.items[S.cur];
   const body = { voc_id: it.voc_id, ...S.draft };
-  if (body.원인 && !(S.options.원인 ?? []).includes(body.원인)) body.검토 = true;
+  if (S.원인_직접입력 && body.원인 && !(S.options.원인 ?? []).includes(body.원인)) body.검토 = true;
+  if (body.유형 === '칭찬') body.강도 = '-';
   const r = await fetch('/api/label', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const j = await r.json();
   if (!r.ok) { $('#msg').innerHTML = `<span class="err">${esc(j.error)}</span>`; return; }
@@ -182,7 +190,7 @@ async function renderResult() {
   const byId = Object.fromEntries(S.items.map((x, i) => [x.voc_id, i + 1]));
   const rows = diffs.map((x) => x.갈린축.map((a, k) => {
     const vals = cols.map((c) => (c === 'AI' ? x.AI : x.사람[c]));
-    const shown = vals.map((r) => (r ? (a !== '관련성' && String(r.관련성).startsWith('제외') ? '(제외)' : r[a]) : '–'));
+    const shown = vals.map((r) => (r ? (a !== '관련성' && excluded(r.관련성) ? '(제외)' : r[a]) : '–'));
     return `<tr>${k === 0 ? `<td rowspan="${x.갈린축.length}"><b>${byId[x.voc_id]}번</b><br><span class="hint">${esc(x.voc_id)}</span></td>` : ''}<td>${a}</td>${shown.map((v) => `<td class="diff">${esc(v)}</td>`).join('')}</tr>`;
   }).join('')).join('');
   $('#main').innerHTML = `
@@ -190,7 +198,7 @@ async function renderResult() {
       <div class="section"><h3 style="margin:0 0 4px">일치율</h3>
         <p class="hint">지금 내 컴퓨터에 있는 판정 파일 기준입니다. 다른 사람 판정을 보려면 <kbd>git pull</kbd> 후 새로고침하세요. 완료: ${done}${j.AI있음 ? ' · AI 판정 있음' : ' · AI 판정 아직 없음'}</p>
         <table><tr><th>축</th><th>사람끼리</th><th>AI ↔ 사람</th></tr>${axes}</table>
-        <p class="hint">관련성이 '제외'인 판정은 나머지 축 비교에서 빠집니다. 사람끼리 낮으면 기준표를, 사람끼리는 높은데 AI만 낮으면 AI 지시문을 고칩니다.</p>
+        <p class="hint">관련성이 X(제외)인 판정은 나머지 축 비교에서 빠집니다. 사람끼리 낮으면 기준표를, 사람끼리는 높은데 AI만 낮으면 AI 지시문을 고칩니다.</p>
       </div>
       <div class="section"><h3 style="margin:0 0 4px">갈린 건 (${diffs.length}건)</h3>
         <p class="hint">회의에서 이 표를 보며 기준표를 고칩니다.</p>

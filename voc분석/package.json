@@ -6,6 +6,8 @@
     "prepare:voc": "node scripts/prepare.mjs",
     "review": "node scripts/server.mjs",
     "result": "node scripts/result.mjs",
-    "test": "node scripts/test.mjs"
+    "test": "node scripts/test.mjs",
+    "organize": "node scripts/organize.mjs",
+    "sample": "node scripts/sample.mjs"
   }
 }

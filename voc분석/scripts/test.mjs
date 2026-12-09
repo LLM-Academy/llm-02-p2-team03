@@ -74,4 +74,31 @@ t('이름 검사: 경로 문자와 AI 는 거부', () => {
   assert.equal(validName(''), false);
 });
 
+const { clean, sentences, extract, dedupeSentences, matchKeywords } = await import('./organize.mjs');
+
+t('정리: 전화번호·계정·해시태그·HTML 지우기', () => {
+  assert.equal(clean('문의 053-123-4567 @shop.kr #서문시장원단 <div class="x">좋아요'), '문의 [전화번호] @계정 좋아요');
+  assert.equal(clean('☎️053. 252 1234'), '☎️[전화번호]');
+});
+
+t('정리: 3줄요약 번호와 문장부호로 나누기', () => {
+  assert.deepEqual(sentences('1) 첫 문장 2) 두번째요. 세번째!'), ['첫 문장', '두번째요.', '세번째!']);
+});
+
+t('정리: 키워드 문장과 앞뒤 1문장만 남김', () => {
+  const e = extract('인사합니다.\n날씨 얘기.\n주차가 너무 불편했어요.\n다음 문장.\n상관없는 말.\n또 상관없음.\n가격이 저렴해요.');
+  assert.equal(e.text, '날씨 얘기. 주차가 너무 불편했어요. 다음 문장. … 또 상관없음. 가격이 저렴해요.');
+  assert.deepEqual(e.keywords.불만, ['불편']);
+  assert.ok(e.keywords.칭찬.includes('저렴'));
+});
+
+t('정리: 겹치는 문장은 한 번만', () => {
+  const out = dedupeSentences(['서문시장 2지구 4층에 원단집이 많아요', '서문시장 2지구 4층에 원단집이 많아요 그리고 지하에 수선집', '전혀 다른 이야기입니다']);
+  assert.equal(out.length, 2);
+});
+
+t('정리: 천싸요 같은 상호는 "싸게" 칭찬으로 안 잡힘', () => {
+  assert.equal(matchKeywords('천싸요에서 샀어요').칭찬, undefined);
+});
+
 console.log(`\n${n}개 통과`);

@@ -140,13 +140,14 @@ export function rng(seed) {
 }
 
 /** 원본 파일마다 고르게(층화) n건을 뽑는다. 같은 입력과 seed면 항상 같은 결과. */
-export function stratifiedSample(rows, n, seed, minLen = 0) {
+export function stratifiedSample(rows, n, seed, minLen = 0, groupKey = '원본파일') {
   const rand = rng(seed);
   const groups = new Map();
   for (const r of rows) {
     if (r.원문.length < minLen) continue;
-    if (!groups.has(r.원본파일)) groups.set(r.원본파일, []);
-    groups.get(r.원본파일).push(r);
+    const g = r[groupKey];
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g).push(r);
   }
   const keys = [...groups.keys()].sort();
   for (const k of keys) {
@@ -196,8 +197,8 @@ export function allLabels() {
   return out;
 }
 
-// 제외 판정이면 나머지 축은 비교하지 않는다.
-const isExcluded = (r) => String(r?.관련성 ?? '').startsWith('제외');
+// 제외 판정(1차: 제외-…, 2차부터: X)이면 나머지 축은 비교하지 않는다.
+export const isExcluded = (r) => { const v = String(r?.관련성 ?? ''); return v.startsWith('제외') || v === 'X'; };
 const val = (r, axis) => (axis !== '관련성' && isExcluded(r) ? null : norm(r?.[axis] ?? ''));
 
 /**

@@ -4,7 +4,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  ROOT, DATA_DIR, readJson, readCsv, readLabels, writeLabels, allLabels, agreement, validName, AXES,
+  ROOT, DATA_DIR, readJson, readCsv, readLabels, writeLabels, allLabels, agreement, validName, AXES, isExcluded,
 } from './core.mjs';
 
 const args = process.argv.slice(2);
@@ -15,15 +15,15 @@ if (!validName(name)) {
 }
 const cfg = readJson('설정.json');
 const port = Number(args.find((a) => a.startsWith('--port='))?.split('=')[1] ?? cfg.포트);
-const ROUND = '1차';
-const SAMPLE = path.join(DATA_DIR, '1차_표본.csv');
+const ROUND = cfg.현재_라운드 ?? '1차';
+const SAMPLE = path.join(DATA_DIR, `${ROUND}_표본.csv`);
 if (!fs.existsSync(SAMPLE)) {
-  console.log('data/1차_표본.csv 가 없습니다. git pull 했는지 확인하세요.');
+  console.log(`data/${ROUND}_표본.csv 가 없습니다. git pull 했는지 확인하세요.`);
   process.exit(1);
 }
 
 const items = () => readCsv(SAMPLE);
-const aiRows = () => readCsv(path.join(DATA_DIR, 'ai_1차.csv'));
+const aiRows = () => readCsv(path.join(DATA_DIR, `ai_${ROUND}.csv`));
 const myDone = () => {
   const ids = new Set(items().map((r) => r.voc_id));
   return readLabels(name).filter((r) => r.라운드 === ROUND && ids.has(r.voc_id)).length;
@@ -51,7 +51,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/api/init') {
       const opts = readJson('기준값.json');
       const mine = Object.fromEntries(readLabels(name).filter((r) => r.라운드 === ROUND).map((r) => [r.voc_id, r]));
-      return send(res, 200, { name, round: ROUND, items: items(), mine, options: opts.축, 기준표_버전: opts.기준표_버전 });
+      return send(res, 200, { name, round: ROUND, items: items(), mine, options: opts.축, 기준표_버전: opts.기준표_버전, 원인_직접입력: !!opts.원인_직접입력 });
     }
     if (req.method === 'GET' && url.pathname === '/api/codebook') {
       const f = path.resolve(ROOT, readJson('기준값.json').기준표);
@@ -62,12 +62,21 @@ const server = http.createServer(async (req, res) => {
       const ids = new Set(items().map((r) => r.voc_id));
       if (!ids.has(b.voc_id)) return send(res, 400, { error: '표본에 없는 voc_id' });
       const row = { voc_id: b.voc_id, 라운드: ROUND, 검토: b.검토 ? 'Y' : '', 메모: String(b.메모 ?? '').slice(0, 500), 저장시각: new Date().toISOString() };
+      const opts = readJson('기준값.json');
       for (const a of AXES) row[a] = String(b[a] ?? '').slice(0, 50);
       if (!row.관련성) return send(res, 400, { error: '관련성은 꼭 골라야 합니다' });
-      if (!row.관련성.startsWith('제외')) {
-        const miss = AXES.filter((a) => !row[a]);
-        if (miss.length) return send(res, 400, { error: `빈 칸: ${miss.join(', ')}` });
-      } else for (const a of AXES.slice(1)) row[a] = '';
+      if (isExcluded(row)) for (const a of AXES.slice(1)) row[a] = '';
+      else {
+        if (row.유형 === '칭찬') row.강도 = '-';
+        // 원인은 목록에 맞는 게 없으면 비울 수 있다. 대신 검토를 체크하고 메모를 남긴다.
+        const miss = AXES.filter((a) => !row[a] && !(a === '원인' && row.검토 === 'Y' && row.메모.trim()));
+        if (miss.length) {
+          const hint = miss.includes('원인') ? ' (원인이 목록에 없으면 검토 체크 + 메모)' : '';
+          return send(res, 400, { error: `빈 칸: ${miss.join(', ')}${hint}` });
+        }
+        const bad = AXES.filter((a) => row[a] && !opts.축[a].includes(row[a]) && !(a === '원인' && opts.원인_직접입력));
+        if (bad.length) return send(res, 400, { error: `목록에 없는 값: ${bad.map((a) => `${a}=${row[a]}`).join(', ')}` });
+      }
       const rows = readLabels(name).filter((r) => !(r.라운드 === ROUND && r.voc_id === b.voc_id));
       rows.push(row);
       writeLabels(name, rows);
@@ -86,6 +95,6 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(port, '127.0.0.1', () => {
-  console.log(`검수자: ${name}  →  http://localhost:${port}`);
+  console.log(`${ROUND} 검수 · 검수자: ${name}  →  http://localhost:${port}`);
   console.log(`저장 위치: labels/${name}.csv  (끄려면 Ctrl+C)`);
 });
