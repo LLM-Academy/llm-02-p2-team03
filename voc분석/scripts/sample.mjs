@@ -15,7 +15,10 @@ if (fs.existsSync(out) && !process.argv.includes('--새표본')) {
   process.exit(0);
 }
 // 키워드가 하나도 없는 VOC(짧은 반응 등)는 표본에서 뺀다. 판정 연습이 되는 건만.
-const rows = readCsv(path.join(DATA_DIR, 'voc_정리.csv')).filter((r) => r.키워드없음 !== 'Y');
-const sample = stratifiedSample(rows, n, cfg.seed + round.length * 7, minLen, '출처종류');
+// 이전 라운드 표본에 나온 글은 다시 뽑지 않는다.
+const used = new Set(fs.readdirSync(DATA_DIR).filter((f) => /^\d+차_표본\.csv$/.test(f) && f !== `${round}_표본.csv`)
+  .flatMap((f) => readCsv(path.join(DATA_DIR, f)).map((r) => r.voc_id)));
+const rows = readCsv(path.join(DATA_DIR, 'voc_정리.csv')).filter((r) => r.키워드없음 !== 'Y' && !used.has(r.voc_id));
+const sample = stratifiedSample(rows, n, cfg.seed + parseInt(round, 10) * 7, minLen, '출처종류');
 fs.writeFileSync(out, toCsv(sample, MERGED_COLUMNS));
 console.log(`${round} 표본 ${sample.length}건 저장`, sample.reduce((m, r) => ((m[r.출처종류] = (m[r.출처종류] ?? 0) + 1), m), {}));

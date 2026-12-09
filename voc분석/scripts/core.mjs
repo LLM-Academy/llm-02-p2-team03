@@ -199,7 +199,12 @@ export function allLabels() {
 
 // 제외 판정(1차: 제외-…, 2차부터: X)이면 나머지 축은 비교하지 않는다.
 export const isExcluded = (r) => { const v = String(r?.관련성 ?? ''); return v.startsWith('제외') || v === 'X'; };
-const val = (r, axis) => (axis !== '관련성' && isExcluded(r) ? null : norm(r?.[axis] ?? ''));
+// 관련성 O인데 원인을 비운 판정(목록에 맞는 원인 없음)은 '(없음)'이라는 값으로 비교한다.
+const val = (r, axis) => {
+  if (!r || (axis !== '관련성' && isExcluded(r))) return null;
+  const v = norm(r[axis] ?? '');
+  return !v && axis === '원인' && r.관련성 ? '(없음)' : v;
+};
 
 /**
  * 한 라운드의 일치율.
@@ -231,5 +236,6 @@ export function agreement(people, ai, round, itemIds) {
     return { voc_id: id, 사람: judges, AI: aiMap.get(id) ?? null, 갈린축: diff };
   });
   const done = Object.fromEntries(names.map((n) => [n, itemIds.filter((id) => byPerson[n].has(id)).length]));
-  return { 검수자: names, 완료: done, AI있음: aiMap.size > 0, 축: axes, 건별: items };
+  const avg = (k) => { const xs = AXES.map((a) => axes[a][k]).filter((v) => v != null); return xs.length ? Math.round(xs.reduce((x, y) => x + y, 0) / xs.length) : null; };
+  return { 검수자: names, 완료: done, AI있음: aiMap.size > 0, 축: axes, 평균: { 사람끼리: avg('사람끼리'), AI_사람: avg('AI_사람') }, 건별: items };
 }

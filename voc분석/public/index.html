@@ -197,8 +197,9 @@ async function renderResult() {
     <section class="card full">
       <div class="section"><h3 style="margin:0 0 4px">일치율</h3>
         <p class="hint">지금 내 컴퓨터에 있는 판정 파일 기준입니다. 다른 사람 판정을 보려면 <kbd>git pull</kbd> 후 새로고침하세요. 완료: ${done}${j.AI있음 ? ' · AI 판정 있음' : ' · AI 판정 아직 없음'}</p>
-        <table><tr><th>축</th><th>사람끼리</th><th>AI ↔ 사람</th></tr>${axes}</table>
-        <p class="hint">관련성이 X(제외)인 판정은 나머지 축 비교에서 빠집니다. 사람끼리 낮으면 기준표를, 사람끼리는 높은데 AI만 낮으면 AI 지시문을 고칩니다.</p>
+        <table><tr><th>축</th><th>사람끼리</th><th>AI ↔ 사람</th></tr>${axes}<tr><th>6개 축 평균</th><th>${j.평균?.사람끼리 ?? '-'}%</th><th>${j.평균?.AI_사람 ?? '-'}%</th></tr></table>
+        <p><b>${j.평균?.사람끼리 >= j.완료_기준 ? `✅ 검수 완료 기준(사람끼리 평균 ${j.완료_기준}% 이상) 통과` : `⏳ 완료 기준(사람끼리 평균 ${j.완료_기준}% 이상)까지 ${j.완료_기준 - (j.평균?.사람끼리 ?? 0)}%p`}</b></p>
+        <p class="hint">관련성이 X(제외)인 판정은 나머지 축 비교에서 빠집니다. 원인을 비운 판정은 '(없음)'으로 비교합니다. 사람끼리 낮으면 기준표를, 사람끼리는 높은데 AI만 낮으면 AI 지시문을 고칩니다.</p>
       </div>
       <div class="section"><h3 style="margin:0 0 4px">갈린 건 (${diffs.length}건)</h3>
         <p class="hint">회의에서 이 표를 보며 기준표를 고칩니다.</p>

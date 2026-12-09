@@ -86,7 +86,7 @@ const server = http.createServer(async (req, res) => {
       const total = items().length;
       if (myDone() < total) return send(res, 403, { error: `내 판정 ${myDone()}/${total}. 20건을 모두 마친 뒤에 결과를 볼 수 있습니다.` });
       const ids = items().map((r) => r.voc_id);
-      return send(res, 200, agreement(allLabels(), aiRows(), ROUND, ids));
+      return send(res, 200, { ...agreement(allLabels(), aiRows(), ROUND, ids), 완료_기준: cfg.완료_기준_평균 ?? 85 });
     }
     send(res, 404, { error: 'not found' });
   } catch (e) {
