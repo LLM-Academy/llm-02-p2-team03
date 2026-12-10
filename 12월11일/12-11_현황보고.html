@@ -4,68 +4,79 @@
 <meta charset="utf-8">
 <title>12/11 현황 보고 · 팀 AXA</title>
 <style>
+  /* 큰장이음 웹 초안 컬러 토큰 */
+  :root {
+    --bg: #FFFFFF; --section: #F7F7F8; --brown: #9B4322; --navy: #2B4C65;
+    --ink: #1A1D20; --sub: #5C646D; --line: #E5E7EB;
+    --brown-soft: #F6ECE7; --brown-mid: #C98A6E; --gray-bar: #D5D9DF;
+    --serif: "Noto Serif KR", "AppleMyungjo", "Nanum Myeongjo", serif;
+    --sans: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+  }
   @page { size: 13.333in 7.5in; margin: 0; }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; }
-  body { font-family: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; color: #1f2a44; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .slide { width: 13.333in; height: 7.5in; padding: 0.42in 0.5in 0.4in; background: #fff; overflow: hidden; display: flex; flex-direction: column; page-break-after: always; break-after: page; }
-  .slide:last-child { page-break-after: auto; break-after: auto; }
-  .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.26in; }
-  h1 { font-size: 28pt; margin: 0; letter-spacing: -0.5px; }
-  .meta { font-size: 12pt; color: #5a6478; }
-  .cols { flex: 1; display: flex; gap: 0.3in; min-height: 0; }
-  .card { flex: 1; min-height: 0; background: #f3f5f9; border-radius: 12px; padding: 0.24in 0.28in; display: flex; flex-direction: column; }
-  h2 { font-size: 17pt; margin: 0 0 0.16in; display: flex; align-items: center; gap: 12px; }
-  .num { width: 0.42in; height: 0.42in; border-radius: 50%; color: #fff; font-size: 14pt; display: inline-flex; align-items: center; justify-content: center; flex: none; }
-  .n1 { background: #2e4a7d; } .n2 { background: #c8553d; } .n3 { background: #4f7a5a; }
-  .sub { font-size: 11pt; color: #5a6478; margin: -0.08in 0 0.12in; }
-  .foot { margin-top: auto; padding-top: 8px; font-size: 10.5pt; color: #5a6478; }
+  body { font-family: var(--sans); color: var(--ink); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .slide { width: 13.333in; height: 7.5in; padding: 0.4in 0.5in 0.36in; background: var(--bg); overflow: hidden; display: flex; flex-direction: column; break-after: page; position: relative; }
+  .slide:last-child { break-after: auto; }
+  .slide::before { content: ""; position: absolute; left: 0; top: 0; right: 0; height: 6px; background: var(--brown); }
+  .top { display: flex; justify-content: space-between; align-items: flex-end; padding-bottom: 0.16in; margin-bottom: 0.22in; border-bottom: 1px solid var(--line); }
+  .kicker { font-size: 9.5pt; font-weight: 700; color: var(--brown); letter-spacing: 2px; margin-bottom: 6px; }
+  h1 { font-family: var(--serif); font-size: 27pt; font-weight: 700; margin: 0; letter-spacing: -1.5px; }
+  .meta { font-size: 10.5pt; color: var(--sub); white-space: nowrap; display: flex; align-items: center; gap: 8px; }
+  .logo { width: 0.3in; height: 0.3in; border-radius: 50%; background: var(--brown); color: #fff; font-family: var(--serif); font-weight: 700; font-size: 11pt; display: inline-flex; align-items: center; justify-content: center; }
+  .cols { flex: 1; display: flex; gap: 0.28in; min-height: 0; }
+  .card { flex: 1; min-height: 0; background: var(--section); border-radius: 14px; padding: 0.22in 0.26in; display: flex; flex-direction: column; }
+  .card-k { font-size: 9pt; font-weight: 700; letter-spacing: 1.5px; color: var(--sub); }
+  h2 { font-family: var(--serif); font-size: 17pt; margin: 2px 0 0.1in; letter-spacing: -1px; }
+  .sub { font-size: 10.5pt; color: var(--sub); margin: 0 0 0.12in; }
+  .foot { margin-top: auto; padding-top: 8px; font-size: 10pt; color: var(--sub); line-height: 1.45; }
+  .foot b { color: var(--ink); }
+
   /* 채점 막대 */
-  .bars { display: flex; flex-direction: column; gap: 5px; }
-  .bar { display: grid; grid-template-columns: 2.35in 1fr; align-items: center; font-size: 12pt; height: 0.46in; }
+  .bars { display: flex; flex-direction: column; gap: 4px; }
+  .bar { display: grid; grid-template-columns: 2.3in 1fr; align-items: center; font-size: 12pt; height: 0.46in; }
   .bar .lab { text-align: right; padding-right: 12px; white-space: nowrap; line-height: 1.2; }
-  .bar .lab small { display: block; font-size: 9.5pt; font-weight: 400; color: #5a6478; }
+  .bar .lab small { display: block; font-size: 9.5pt; font-weight: 400; color: var(--sub); }
   .bar .track { display: flex; align-items: center; gap: 8px; }
-  .bar .fill { height: 0.26in; background: #b8c2d6; border-radius: 3px; }
-  .bar.hi .fill { background: #c8553d; }
-  .bar.mid .fill { background: #e3a08f; }
+  .bar .fill { height: 0.24in; background: var(--gray-bar); border-radius: 999px; }
+  .bar.hi .fill { background: var(--brown); } .bar.mid .fill { background: var(--brown-mid); }
   .bar.hi .lab, .bar.mid .lab { font-weight: 700; }
-  .bar .v { font-weight: 700; }
-  .tag { display: inline-block; font-size: 9pt; font-weight: 700; padding: 1px 6px; border-radius: 4px; margin-left: 4px; vertical-align: 1px; }
-  .t-new { background: #c8553d; color: #fff; }
-  .t-q { background: #fff; color: #c8553d; border: 1px solid #c8553d; }
-  /* 변경 표 */
-  table { width: 100%; border-collapse: collapse; background: #fff; font-size: 11.5pt; }
-  th, td { border: 1px solid #b8c2d6; padding: 7px 9px; text-align: left; vertical-align: top; line-height: 1.35; }
-  th { background: #2e4a7d; color: #fff; }
-  td.k { width: 1.15in; font-weight: 700; white-space: nowrap; }
-  .mt { margin-top: 0.16in; }
+  .bar .v { font-weight: 800; }
+  .chip { display: inline-block; font-size: 8.5pt; font-weight: 700; padding: 1px 7px; border-radius: 999px; margin-left: 3px; vertical-align: 1px; background: var(--brown); color: #fff; }
+  table { width: 100%; border-collapse: separate; border-spacing: 0; background: #fff; font-size: 11.5pt; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  th, td { padding: 8px 11px; text-align: left; vertical-align: top; line-height: 1.4; border-bottom: 1px solid var(--line); }
+  tr:last-child td { border-bottom: 0; }
+  th { background: var(--ink); color: #fff; font-weight: 700; }
+  td.k { width: 0.9in; font-weight: 700; color: var(--navy); white-space: nowrap; }
+  .mt { margin-top: 0.14in; }
+
   /* 인터뷰 */
   .pp { display: flex; flex-direction: column; gap: 7px; }
-  .pp div { background: #fff; border-left: 5px solid #b8c2d6; border-radius: 6px; padding: 8px 12px; font-size: 12pt; line-height: 1.35; }
-  .pp div.hot { border-left-color: #c8553d; }
-  .pp small { color: #5a6478; font-size: 10pt; }
-  .idea { margin-top: 0.14in; background: #fff4ef; border: 1.5px dashed #c8553d; border-radius: 8px; padding: 9px 12px; font-size: 12pt; line-height: 1.4; }
-  .idea b { color: #c8553d; }
-  /* 슬라이드 2: 에이전트 */
-  .agents { flex: 1; display: flex; gap: 0.24in; min-height: 0; }
-  .ag { flex: 1; background: #f3f5f9; border-radius: 12px; padding: 0.22in 0.24in; display: flex; flex-direction: column; border-top: 6px solid #2e4a7d; }
-  .ag.a2 { border-top-color: #c8553d; } .ag.a3 { border-top-color: #8a93a6; }
-  .ag .who { font-size: 10.5pt; font-weight: 700; color: #5a6478; letter-spacing: 0.5px; }
-  .ag h3 { font-size: 17pt; margin: 2px 0 0.12in; }
-  .flow { background: #fff; border-radius: 8px; padding: 9px 11px; font-size: 11.5pt; line-height: 1.45; margin-bottom: 0.12in; }
-  .flow b { color: #2e4a7d; }
+  .pp div { background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--gray-bar); border-radius: 10px; padding: 8px 13px; font-size: 12pt; line-height: 1.35; }
+  .pp div.hot { border-left-color: var(--brown); }
+  .pp small { color: var(--sub); font-size: 10pt; }
+  .idea { margin-top: 0.12in; background: var(--brown-soft); border-radius: 10px; padding: 10px 13px; font-size: 12pt; line-height: 1.45; }
+  .idea b { color: var(--brown); }
+
+  /* 에이전트 */
+  .agents { flex: 1; display: flex; gap: 0.22in; min-height: 0; }
+  .ag { flex: 1; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 0.2in 0.22in; display: flex; flex-direction: column; }
+  .ag .who { display: inline-block; align-self: flex-start; font-size: 9.5pt; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: var(--navy); color: #fff; }
+  .ag.a2 .who { background: var(--brown); } .ag.a3 .who { background: var(--sub); }
+  .ag h3 { font-family: var(--serif); font-size: 17pt; margin: 8px 0 0.1in; letter-spacing: -1px; }
+  .flow { background: var(--section); border-radius: 10px; padding: 9px 11px; font-size: 11.5pt; line-height: 1.45; margin-bottom: 0.1in; }
+  .flow b { color: var(--brown); }
   .ag ul { margin: 0; padding-left: 1.1em; font-size: 11.5pt; line-height: 1.5; }
   .ag li { margin-bottom: 3px; }
-  .state { margin-top: auto; padding-top: 10px; font-size: 11pt; }
-  .pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-weight: 700; font-size: 10.5pt; }
-  .p-done { background: #4f7a5a; color: #fff; }
-  .p-plan { background: #2e4a7d; color: #fff; }
-  .p-wait { background: #fff; color: #5a6478; border: 1px solid #8a93a6; }
-  .next { margin-top: 0.22in; display: grid; grid-template-columns: 1.6in 1fr; gap: 0 0.2in; background: #1f2a44; color: #fff; border-radius: 12px; padding: 0.18in 0.26in; align-items: center; }
-  .next .h { font-size: 15pt; font-weight: 700; line-height: 1.3; }
-  .next .h small { display: block; font-size: 10.5pt; font-weight: 400; color: #c6cede; }
-  .next ol { margin: 0; padding-left: 1.2em; columns: 2; column-gap: 0.4in; font-size: 11.5pt; line-height: 1.55; }
+  .ag li::marker { color: var(--brown); }
+  .state { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line); font-size: 10.5pt; color: var(--sub); }
+  .pill { display: inline-block; padding: 3px 11px; border-radius: 999px; font-weight: 700; font-size: 10pt; margin-right: 4px; }
+  .p-done { background: var(--brown); color: #fff; } .p-plan { background: var(--navy); color: #fff; } .p-wait { background: #fff; color: var(--sub); border: 1px solid var(--sub); }
+  .next { margin-top: 0.2in; display: grid; grid-template-columns: 1.7in 1fr; gap: 0 0.22in; background: var(--ink); color: #fff; border-radius: 14px; padding: 0.18in 0.28in; align-items: center; }
+  .next .h { font-family: var(--serif); font-size: 16pt; font-weight: 700; line-height: 1.3; }
+  .next .h small { display: block; font-family: var(--sans); font-size: 10pt; font-weight: 400; color: #AEB4BB; }
+  .next ol { margin: 0; padding-left: 1.2em; columns: 2; column-gap: 0.4in; font-size: 11.5pt; line-height: 1.6; }
+  .next li::marker { color: var(--brown-mid); font-weight: 700; }
 </style>
 </head>
 <body>
@@ -73,19 +84,19 @@
 <!-- 슬라이드 1 -->
 <div class="slide">
   <div class="top">
-    <h1>12/11 현황: MVP를 다시 짜고, 상인 목소리를 들었어요</h1>
-    <div class="meta">12/11 현황 보고 · 팀 AXA</div>
+    <div><div class="kicker">STATUS REPORT · 12/11</div><h1>MVP를 다시 짜고, 상인 목소리를 들었어요</h1></div>
+    <div class="meta"><span class="logo">큰</span>큰장이음 · 팀 AXA</div>
   </div>
 
   <div class="cols">
-    <!-- 왼쪽: 재채점 -->
     <div class="card" style="flex:1.15">
-      <h2><span class="num n1">1</span>해결책 재구성과 재채점</h2>
+      <div class="card-k">SOLUTION SCORING</div>
+      <h2>해결책 재구성과 재채점</h2>
       <div class="sub">9개 기준 × 1~5점 (45점 만점) · AI 채점 초안</div>
       <div class="bars">
         <div class="bar hi"><div class="lab">① 상품 등록 (상인)<small>원단을 찍고 말로 설명 → 상품 정보·포스터</small></div><div class="track"><div class="fill" style="width:77.8%"></div><span class="v">35</span></div></div>
-        <div class="bar hi"><div class="lab">② 주문 도우미와 견적<small>추천 + 필요한 양·예상 금액 <span class="tag t-new">합침</span></small></div><div class="track"><div class="fill" style="width:75.6%"></div><span class="v">34</span></div></div>
-        <div class="bar mid"><div class="lab">③ 배너 자동 생성<small>시즌 배너 6장, 주 1회 교체 <span class="tag t-new">신규</span></small></div><div class="track"><div class="fill" style="width:60%"></div><span class="v">27</span></div></div>
+        <div class="bar hi"><div class="lab">② 주문 도우미와 견적<small>추천 + 필요한 양·예상 금액 <span class="chip">합침</span></small></div><div class="track"><div class="fill" style="width:75.6%"></div><span class="v">34</span></div></div>
+        <div class="bar mid"><div class="lab">③ 배너 자동 생성<small>시즌 배너 6장, 주 1회 교체 <span class="chip">신규</span></small></div><div class="track"><div class="fill" style="width:60%"></div><span class="v">27</span></div></div>
         <div class="bar"><div class="lab">택배<small>추후 구현</small></div><div class="track"><div class="fill" style="width:48.9%"></div><span class="v">22</span></div></div>
         <div class="bar"><div class="lab">추천<small>상인용 트렌드는 개선안으로</small></div><div class="track"><div class="fill" style="width:46.7%"></div><span class="v">21</span></div></div>
       </div>
@@ -98,9 +109,9 @@
       <div class="foot">1·2위는 1점 차, 3위와는 7점 차 · 배너는 고객 VOC 근거가 없어 12/14에 포함 여부 결정</div>
     </div>
 
-    <!-- 오른쪽: 인터뷰 -->
     <div class="card">
-      <h2><span class="num n2">2</span>상인 인터뷰: 서문시장 커튼 상인 A</h2>
+      <div class="card-k">MERCHANT INTERVIEW</div>
+      <h2>상인 인터뷰: 서문시장 커튼 상인 A</h2>
       <div class="sub">가족 사업을 이어받아 서문시장 지점 3~4년 운영 · <b>상인 1명 의견</b></div>
       <div class="pp">
         <div class="hot"><b>홍보가 가장 힘들다</b><br><small>네이버 지도 광고는 비싸고 경쟁 업체가 많음</small></div>
@@ -121,13 +132,13 @@
 <!-- 슬라이드 2 -->
 <div class="slide">
   <div class="top">
-    <h1>에이전트별 기획 진행 상황</h1>
-    <div class="meta">12/11 현황 보고 · 팀 AXA</div>
+    <div><div class="kicker">AGENT PLANNING · 12/11</div><h1>에이전트별 기획 진행 상황</h1></div>
+    <div class="meta"><span class="logo">큰</span>큰장이음 · 팀 AXA</div>
   </div>
 
   <div class="agents">
     <div class="ag">
-      <div class="who">① 상인 · 35점</div>
+      <span class="who">① 상인 · 35점</span>
       <h3>상품 등록 에이전트</h3>
       <div class="flow"><b>영상 15~30초 촬영 + 말로 설명</b> → AI가 상품 정보 칸 채움 → 상인 확인·수정 → 등록 + 홍보 포스터</div>
       <ul>
@@ -135,11 +146,11 @@
         <li>칸마다 출처 표시 (말 / 영상 / AI 추정 / 확인 필요)</li>
         <li>혼용률·폭·가격은 <b>지어내지 않고 빈칸</b>으로 남김</li>
       </ul>
-      <div class="state"><span class="pill p-done">화면 시안 완성</span> 미리 써 둔 결과로 5개 화면을 눌러 볼 수 있음</div>
+      <div class="state"><span class="pill p-done">화면 시안 완성</span>5개 화면을 눌러 볼 수 있음</div>
     </div>
 
     <div class="ag a2">
-      <div class="who">② 고객 → 상인 · 34점</div>
+      <span class="who">② 고객 → 상인 · 34점</span>
       <h3>주문 도우미와 견적 에이전트</h3>
       <div class="flow">"아기 원피스 만들래요" → <b>원단 추천</b> → 크기 입력 → <b>필요한 양 · 사야 하는 양 · 예상 금액</b> → 상인 응답 (수락 / 다시 제안 / 불가)</div>
       <ul>
@@ -147,11 +158,11 @@
         <li>시연 품목: 아기 원피스 · 파우치 · 창문 커튼</li>
         <li>상인이 수락할 때 준비 예상일 입력 (VOC 4위 "제작 대기")</li>
       </ul>
-      <div class="state"><span class="pill p-plan">기획 · 구현 계획 완료</span> 원단 추천 세부는 아직</div>
+      <div class="state"><span class="pill p-plan">기획 · 구현 계획 완료</span>원단 추천 세부는 아직</div>
     </div>
 
     <div class="ag a3">
-      <div class="who">③ 고객 · 27점</div>
+      <span class="who">③ 고객 · 27점</span>
       <h3>주간 배너 자동 생성 에이전트</h3>
       <div class="flow">시즌·조건에 맞는 <b>배너 6장</b>을 만들어 사이트 첫 화면을 <b>일주일에 한 번</b> 교체</div>
       <ul>
@@ -159,7 +170,7 @@
         <li>배너를 누르면 그 주제로 주문 도우미 시작 (제안)</li>
         <li>고객 VOC 근거가 없는 것이 약점</li>
       </ul>
-      <div class="state"><span class="pill p-wait">기획서 작성 · MVP 포함 검토</span></div>
+      <div class="state"><span class="pill p-wait">기획서 작성</span>MVP 포함 검토</div>
     </div>
   </div>
 
