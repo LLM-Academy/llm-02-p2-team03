@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>VOC 분석 → 페인포인트 → 해결책 채점 · 팀 AXA</title>
+<style>
+  @page { size: A4; margin: 10mm 11mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", sans-serif; color: #1f2328; font-size: 8.4pt; line-height: 1.45; margin: 0; }
+  h1 { font-size: 15pt; margin: 0; letter-spacing: -0.3px; }
+  h2 { font-size: 10.2pt; margin: 0 0 5px; display: flex; align-items: center; gap: 6px; }
+  h2 .num { display: inline-block; width: 18px; height: 18px; border-radius: 50%; background: #1f2328; color: #fff; font-size: 8.5pt; text-align: center; line-height: 18px; }
+  p { margin: 2px 0 4px; }
+  .head { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #1f2328; padding-bottom: 4px; margin-bottom: 6px; }
+  .meta { color: #57606a; font-size: 7.8pt; text-align: right; }
+  .core { border-left: 4px solid #0969da; background: #eef5ff; padding: 5px 10px; margin-bottom: 7px; font-size: 8.6pt; }
+  .row { display: flex; gap: 10px; margin-bottom: 7px; }
+  .col { flex: 1; min-width: 0; }
+  .card { border: 1px solid #d0d7de; border-radius: 6px; padding: 7px 9px; }
+  table { width: 100%; border-collapse: collapse; font-size: 7.9pt; }
+  th, td { border: 1px solid #d0d7de; padding: 2.5px 4px; vertical-align: middle; text-align: left; }
+  th { background: #f0f3f6; font-weight: 700; }
+  td.n, th.n { text-align: center; white-space: nowrap; }
+  .note { color: #57606a; font-size: 7.2pt; margin-top: 3px; }
+  /* 흐름 */
+  .flow { display: flex; align-items: stretch; gap: 0; margin: 4px 0 5px; }
+  .step { flex: 1; border: 1.3px solid #1f2328; border-radius: 5px; padding: 4px 5px; text-align: center; background: #fff; }
+  .step b { display: block; font-size: 10pt; }
+  .step span { font-size: 7.2pt; color: #3d444d; }
+  .step.out { background: #eef5ff; border-color: #0969da; }
+  .ar { align-self: center; padding: 0 3px; color: #57606a; font-size: 9pt; }
+  .kpi { display: flex; gap: 6px; margin-top: 4px; }
+  .kpi div { flex: 1; background: #f6f8fa; border-radius: 4px; padding: 3px 6px; font-size: 7.6pt; }
+  .kpi b { font-size: 9.5pt; }
+  /* 채점표 */
+  .score th { font-size: 7.4pt; text-align: center; }
+  .score td.t { font-weight: 700; }
+  .score tr.top td { background: #eef9f0; }
+  .score tr.out td { color: #6e7781; }
+  .total { font-weight: 700; font-size: 8.6pt; }
+  .who { display: inline-block; font-size: 6.8pt; padding: 0 4px; border-radius: 3px; border: 1px solid #d0d7de; color: #57606a; margin-left: 2px; }
+  .m { background: #fff1e5; border-color: #f5c08f; color: #8a4600; }
+  .c { background: #eef5ff; border-color: #9ec5fe; color: #0b4f9c; }
+  .b { background: #eef9f0; border-color: #8fd19e; color: #1a7f37; }
+  /* MVP 흐름 */
+  .mvp { display: flex; align-items: stretch; margin: 3px 0 5px; }
+  .mvp .step { text-align: left; padding: 5px 6px; }
+  .mvp .step b { font-size: 8.6pt; }
+  ul { margin: 2px 0; padding-left: 14px; }
+  li { margin: 1px 0; }
+  .ask { background: #fff8e5; border: 1px solid #e3c46d; }
+</style>
+</head>
+<body>
+
+<div class="head">
+  <h1>VOC 분석 → 페인포인트 → 해결책 채점</h1>
+  <div class="meta">팀 AXA · 멘토 공유용 · 2026-12-10<br>12/9 VOC 분석 + 12/10 해결책 채점</div>
+</div>
+
+<div class="core">
+  <b>우리가 풀려는 문제</b>: 서문시장 섬유 상인은 원단 손님이 20~30대와 온라인으로 옮겨 가는데, 온라인으로 손님을 만날 방법을 혼자 만들고 이어 가기 어려워 새 수요를 놓치고 있다. → 그래서 우리는 <b>상인과 고객을 연결</b>한다.
+</div>
+
+<!-- 1. VOC 분석 + 2. 페인포인트 -->
+<div class="row">
+  <div class="col card">
+    <h2><span class="num">1</span>VOC 분석: 고객 목소리를 어떻게 읽었나</h2>
+    <div class="flow">
+      <div class="step"><b>6,287</b><span>모은 원문<br>(7개 출처)</span></div>
+      <div class="ar">▶</div>
+      <div class="step"><b>3,600</b><span>광고·중복<br>거른 뒤</span></div>
+      <div class="ar">▶</div>
+      <div class="step"><b>1,821</b><span>원단·시장과<br>관련 있는 글</span></div>
+      <div class="ar">▶</div>
+      <div class="step out"><b>808</b><span>불만·질문·요청<br>→ 페인포인트</span></div>
+    </div>
+    <ul>
+      <li><b>출처:</b> 원단 앱 리뷰, 네이버 블로그 3종, 인스타그램 게시물·댓글, 티스토리</li>
+      <li><b>분류 방법:</b> 사람 4명과 AI가 같은 20건을 서로 보지 않고 판정 → 일치율을 보고 기준표를 고치기를 <b>7번</b> 반복(v0 → v8) → 확정된 기준으로 AI가 3,600건을 전부 분류</li>
+      <li><b>AI가 사람 판정을 보고 답을 바꾸지 못하게</b> AI 결과를 먼저 잠가 두고(SHA-256 지문) 사람이 판정했어요</li>
+    </ul>
+    <div class="kpi">
+      <div>사람끼리 일치율<br><b>66% → 95%</b></div>
+      <div>AI ↔ 사람 일치율<br><b>72% → 87%</b></div>
+      <div>종료 조건<br><b>둘 다 85% 이상</b></div>
+    </div>
+    <p class="note">사람끼리는 1→7차, AI↔사람은 5→7차 값이에요(1~4차는 기록 없음). 출처: voc분석/data/정리_보고.md, 분류_보고.md</p>
+  </div>
+
+  <div class="col card">
+    <h2><span class="num">2</span>고객 페인포인트 Top 4</h2>
+    <table>
+      <tr><th class="n">순위</th><th>고객이 겪는 불편</th><th class="n">건수</th></tr>
+      <tr><td class="n">1</td><td>원단 쇼핑 앱이 멈추고 안 열려 결국 다른 곳에서 산다</td><td class="n">273</td></tr>
+      <tr><td class="n">2</td><td>시장에서 가게를 찾기 어렵고, 휴무·위치 정보가 틀려 헛걸음한다</td><td class="n">94</td></tr>
+      <tr><td class="n">3</td><td>가격을 미리 알 수 없고 가게마다 달라 비교가 어렵다</td><td class="n">143</td></tr>
+      <tr><td class="n">4</td><td>가도 못 산다: 품절, 소량 판매 불가, 제작 대기</td><td class="n">74</td></tr>
+    </table>
+    <p class="note">순위는 건수에 불편 강도와 출처 수를 함께 본 결과예요. 그래서 건수 순서와 다를 수 있어요(근거: voc분석/페인포인트_분석.md).</p>
+    <ul style="margin-top:4px">
+      <li><b>1위는 해결 대상에서 뺐어요.</b> 다른 원단앱의 오류라서 우리 서비스가 피해야 할 실패로만 참고해요.</li>
+      <li><b>상인 페인포인트</b>(보도·대구 전통시장 상인 설문 근거): 고령화, 촬영·등록·주문·포장·배송을 혼자 하기 벅참, 지원 사업이 끝나면 이어 가지 못함, 온라인 홍보를 원하는 목소리</li>
+    </ul>
+  </div>
+</div>
+
+<!-- 3. 해결책 채점 -->
+<div class="card" style="margin-bottom:7px">
+  <h2><span class="num">3</span>해결책 채점: 우리끼리 고르지 않고 기준으로 점수 매기기</h2>
+  <p>팀이 정한 <b>8개 기준</b>으로 해결책 후보 7개에 1~5점을 매겼어요(같은 무게, 40점 만점). <b>② 외부 협업</b>은 협업이 적게 필요할수록 높은 점수예요.</p>
+  <table class="score">
+    <tr>
+      <th>해결책</th><th>누구를 위한 것</th>
+      <th>① 2주 안에<br>가능</th><th>② 외부 협업<br>적음</th><th>③ 상인<br>불편 해결</th><th>④ 고객<br>불편 해결</th>
+      <th>⑤ 쓸 수 있는<br>데이터</th><th>⑥ 팀 방향<br>(연결)</th><th>⑦ 다른 서비스와<br>차별성</th><th>⑧ 지속<br>가능</th><th>합계</th>
+    </tr>
+    <tr class="top"><td class="t">A. 말로 상품 등록 (음성 인식)</td><td><span class="who m">상인</span></td><td class="n">4</td><td class="n">4</td><td class="n">5</td><td class="n">3</td><td class="n">3</td><td class="n">4</td><td class="n">3</td><td class="n">4</td><td class="n total">30</td></tr>
+    <tr class="top"><td class="t">B. 주문 도우미 (원단 추천 + 영상 + 매장 안내)</td><td><span class="who c">고객</span></td><td class="n">3</td><td class="n">3</td><td class="n">3</td><td class="n">5</td><td class="n">3</td><td class="n">5</td><td class="n">4</td><td class="n">3</td><td class="n total">29</td></tr>
+    <tr class="top"><td class="t">D. 견적 요청 · 진행 알림</td><td><span class="who b">둘 다</span></td><td class="n">4</td><td class="n">4</td><td class="n">3</td><td class="n">4</td><td class="n">3</td><td class="n">4</td><td class="n">3</td><td class="n">3</td><td class="n total">28</td></tr>
+    <tr><td class="t">C. 주문카드 (상인용 주문 정리)</td><td><span class="who m">상인</span></td><td class="n">4</td><td class="n">4</td><td class="n">4</td><td class="n">2</td><td class="n">3</td><td class="n">3</td><td class="n">2</td><td class="n">4</td><td class="n total">26</td></tr>
+    <tr class="out"><td class="t">G. 택배 허브 (시장 빈 점포 활용)</td><td><span class="who m">상인</span></td><td class="n">1</td><td class="n">1</td><td class="n">5</td><td class="n">2</td><td class="n">2</td><td class="n">4</td><td class="n">4</td><td class="n">2</td><td class="n total">21</td></tr>
+    <tr class="out"><td class="t">E. 수요 예측 · 재고관리</td><td><span class="who m">상인</span></td><td class="n">2</td><td class="n">2</td><td class="n">3</td><td class="n">3</td><td class="n">1</td><td class="n">2</td><td class="n">3</td><td class="n">2</td><td class="n total">18</td></tr>
+    <tr class="out"><td class="t">F. 유사 제품 추천</td><td><span class="who c">고객</span></td><td class="n">3</td><td class="n">3</td><td class="n">2</td><td class="n">2</td><td class="n">1</td><td class="n">3</td><td class="n">1</td><td class="n">3</td><td class="n total">18</td></tr>
+  </table>
+  <p class="note">현재 점수는 AI 초안이에요. 팀원이 각자 따로 채점한 뒤 비교하고, 점수 차이가 2점 이상 나는 칸만 토론해서 확정해요. 근거: 해결책/해결책_채점.md</p>
+</div>
+
+<!-- 4. MVP 제안 + 5. 멘토 질문 -->
+<div class="row" style="margin-bottom:0">
+  <div class="col card" style="flex:1.35">
+    <h2><span class="num">4</span>결과: MVP 제안 (게이트 2, 12/14 확정 예정)</h2>
+    <p>1~3위는 2점 차이라서, 하나만 고르지 않고 <b>상인 → 고객 → 연결</b>로 이어지는 흐름 하나로 묶었어요.</p>
+    <div class="mvp">
+      <div class="step"><b>A. 상인</b><span>말로 상품을 설명하면 등록 글이 만들어져요</span></div>
+      <div class="ar">▶</div>
+      <div class="step"><b>B. 고객</b><span>"아기 원피스 만들래요" → 원단 추천, 파는 가게 안내</span></div>
+      <div class="ar">▶</div>
+      <div class="step out"><b>D. 연결</b><span>소량·재단 되는지 견적 요청 → 상인 답변</span></div>
+    </div>
+    <ul>
+      <li><b>2주 안에 맞추려고 줄일 것:</b> A는 음성 → 글 변환만 해요. B는 영상을 예시 1~2개로 줄이고, D는 요청 1회와 답변 1회만 만들어요.</li>
+      <li><b>뺄 것:</b> G 택배 허브는 개선안으로 넘기고, E는 판매 데이터가 없어서 빼요. F는 B에 흡수하고, C는 D의 상인 화면으로 합쳐요.</li>
+    </ul>
+  </div>
+  <div class="col card ask">
+    <h2><span class="num">5</span>멘토님께 여쭙고 싶은 것</h2>
+    <ul>
+      <li>8개 기준을 <b>같은 무게</b>로 둬도 될까요? 상인·고객 불편과 팀 방향(③④⑥)을 더 무겁게 둬야 할까요?</li>
+      <li>A + B + D 세 기능을 묶은 MVP가 <b>2주</b>에 과하지 않을까요?</li>
+      <li>상품 등록과 견적에 들어가는 <b>가격</b>은 어떻게 다루는 게 좋을까요? 팀 규칙상 상인 개별 가격은 공개하지 않아요.</li>
+    </ul>
+    <p class="note" style="margin-top:5px"><b>한계</b>: 상인 쪽 근거는 보도·설문뿐이고 상인 VOC가 없어요. VOC로는 고객 나이를 알 수 없어요. 사람 확인 목록 498건을 아직 보지 않아서 Top 4 숫자가 바뀔 수 있어요.</p>
+  </div>
+</div>
+
+</body>
+</html>
