@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>고객·상인 여정지도</title>
+<style>
+  :root {
+    --blue: #8b3a1e;        /* 포인트: 테라코타 */
+    --blue-dark: #6e2c15;
+    --stage: #2b211c;       /* 단계 머리: 짙은 갈색 */
+    --ink: #2b211c;
+    --sub: #6b5d52;
+    --muted: #a39486;
+    --line: #e4dacb;
+    --bg: #f5f0e6;
+    --card: #fffdf8;
+    --plus-bg: #ecebdc;     /* + 구간: 세이지 베이지 */
+    --minus-bg: #f6e8dc;    /* − 구간: 살구 베이지 */
+    --red: #b4441f;
+    --red-bg: #f7e1d3;
+    --green: #5a6631;       /* 기회: 올리브 */
+    --amber: #9a6a1c;
+    --amber-bg: #f6ead0;
+    --itv: #4a3a2f;
+    --itv-bg: #ebe2d6;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 40px 32px 60px;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .map { max-width: 1320px; min-width: 1180px; margin: 0 auto 56px; }
+  .kicker { color: var(--blue); font-weight: 700; font-size: 13px; letter-spacing: 1.5px; margin-bottom: 8px; }
+  h1 { font-family: "AppleMyungjo", "Nanum Myeongjo", "Noto Serif KR", serif; font-weight: 700; font-size: 34px; margin: 0 0 10px; letter-spacing: -2px; word-spacing: 2px; }
+  h1 em { font-style: normal; color: var(--blue); }
+  .desc { color: var(--sub); font-size: 15px; margin: 0 0 22px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 18px 20px 8px;
+  }
+  .grid { display: grid; column-gap: 10px; }
+  .label {
+    font-weight: 700; font-size: 15px;
+    display: flex; align-items: center; gap: 6px;
+    padding-left: 4px;
+    border-top: 1px solid var(--line);
+  }
+  .label small { color: var(--amber); font-size: 11px; font-weight: 700; }
+  .stage {
+    background: var(--stage);
+    color: #fff;
+    border-radius: 10px;
+    text-align: center;
+    padding: 10px 6px 9px;
+  }
+  .stage b { display: block; font-size: 16px; }
+  .stage span { display: block; font-size: 12px; opacity: 0.85; margin-top: 2px; }
+  .head-blank { }
+  .curve-row { position: relative; height: 210px; border-top: 1px solid var(--line); }
+  .curve-row svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .cell {
+    border-top: 1px solid var(--line);
+    padding: 16px 6px;
+    text-align: center;
+    font-size: 14px;
+    line-height: 1.55;
+    color: var(--sub);
+  }
+  .pain .main { color: var(--ink); font-weight: 600; }
+  .pain .main.hot { color: var(--red); font-weight: 700; }
+  .tag {
+    display: inline-block;
+    font-size: 12px; font-weight: 700;
+    border-radius: 999px;
+    padding: 1px 9px;
+    margin-right: 4px;
+    vertical-align: 1px;
+  }
+  .tag.top { background: var(--red-bg); color: var(--red); }
+  .tag.itv { background: var(--itv-bg); color: var(--itv); }
+  .tag.est { background: var(--amber-bg); color: var(--amber); }
+  .src { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .pain-item + .pain-item { margin-top: 8px; }
+  .opp { color: var(--green); font-weight: 700; }
+  .opp .mvp { display: block; font-size: 12px; font-weight: 700; color: var(--green); opacity: 0.75; margin-bottom: 2px; }
+  .opp.none { color: var(--muted); font-weight: 400; }
+  .legend { color: var(--muted); font-size: 12px; margin: 10px 4px 0; }
+</style>
+</head>
+<body>
+
+<div id="maps"></div>
+
+<script>
+const MAPS = [
+  {
+    kicker: "CUSTOMER JOURNEY · 고객 여정지도",
+    title: '수진이 막히는 곳은 <em>"사는 단계"</em> — 다 골라 놓고 마지막에 막힌다',
+    desc: "수진(30대 초반 DIY 고객)의 여정 5단계 감정 곡선 — 최저점은 ④ 사기 · 감정은 팀 추정, 페인포인트는 VOC 3,600건(불만·질문·요청 808건) 근거",
+    stages: [
+      { name: "① 알게 됨", where: "인스타·유튜브 숏폼", score: 2, emo: "+2 설렘",
+        pains: [{ text: "만들 것은 정했지만 원단 이름·필요한 양을 모름", tag: ["est", "추정"] }],
+        opp: { mvp: "② 주문 도우미", text: "만들 것을 말하면 원단 조건으로 바꿔 줌" } },
+      { name: "② 찾기", where: "원단 앱·네이버·블로그", score: -1, emo: "−1 막막함",
+        pains: [
+          { text: "가게 찾기 어렵고 정보가 틀려 헛걸음", tag: ["top", "Top 2"], hot: true, src: "VOC 94건 · 출처 6종" },
+          { text: "앱이 멈춰 네이버·웹으로 떠남", tag: ["top", "Top 1"], hot: true, src: "VOC 273건 · 앱 리뷰" }
+        ],
+        opp: { mvp: "② 주문 도우미", text: "맞는 원단과 파는 가게를 한 번에 안내" } },
+      { name: "③ 고르기", where: "인스타 댓글·DM", score: -1, emo: "−1 망설임",
+        pains: [{ text: "가격을 미리 알 수 없고 가게마다 다름", tag: ["top", "Top 3"], hot: true, src: "VOC 143건 · 질문 97건" }],
+        opp: { mvp: "② 주문 도우미", text: "원단 조건과 가격 범위를 먼저 보여 줌" } },
+      { name: "④ 사기", where: "서문시장·온라인몰", score: -2, emo: "−2 최저점 · 좌절", low: true,
+        pains: [{ text: "품절, 소량 불가, 제작 대기", tag: ["top", "Top 4"], hot: true, src: "VOC 74건 · 출처 6종" }],
+        opp: { mvp: "③ 견적", text: "필요한 양 계산 + 소량 가능 여부를 사기 전에 확인" } },
+      { name: "⑤ 받은 뒤", where: "집·SNS 인증", score: 0, emo: "0 품질에 따라 갈림",
+        pains: [{ text: "올 풀림·수축·색감 차이, 환불 지연", src: "VOC 순위 밖 · 강도 높음" }],
+        opp: { mvp: "③ 진행 알림", text: "상인 확인·준비 상태를 표시", note: "품질 문제는 MVP 밖" } }
+    ]
+  },
+  {
+    kicker: "MERCHANT JOURNEY · 상인 여정지도",
+    title: '박 사장이 막히는 곳은 <em>"올리는 단계"</em> — 홍보할 돈도 시간도 없다',
+    desc: "박 사장(60대 초반 서문시장 원단 상인)의 여정 6단계 감정 곡선 — 최저점은 ② 올리기·홍보 · 감정은 팀 추정, 페인포인트는 커튼 상인 1명 인터뷰 + 보도·통계 근거",
+    stages: [
+      { name: "① 상품 준비", where: "가게", score: 0, emo: "0 평소대로",
+        pains: [{ text: "새 원단이 들어와도 알릴 곳이 없음", tag: ["est", "추정"] }],
+        opp: null },
+      { name: "② 올리기·홍보", where: "인스타·쇼핑몰·지도 광고", score: -2, emo: "−2 최저점 · 부담", low: true,
+        pains: [
+          { text: "홍보가 가장 힘듦, 광고비 부담", tag: ["itv", "인터뷰"], hot: true },
+          { text: "SNS·쇼핑몰을 만들었지만 꾸준히 못 함", tag: ["itv", "인터뷰"], hot: true },
+          { text: "원단 느낌을 사진으로 전하기 어려움", tag: ["itv", "인터뷰"] }
+        ],
+        opp: { mvp: "① 상품 등록", text: "사진 1장 + 말로 설명하면 상품 정보·포스터 자동 생성" } },
+      { name: "③ 문의 응대", where: "전화·DM", score: -1, emo: "−1 같은 질문 반복",
+        pains: [{ text: "가격·재고 문의에 하나씩 답함", tag: ["est", "추정"] }],
+        opp: { mvp: "② 주문 도우미", text: "가격 범위·조건을 먼저 안내해 반복 문의를 줄임" } },
+      { name: "④ 견적·주문", where: "가게·카톡·수첩", score: 0, emo: "0 평소대로",
+        pains: [{ text: "1마 같은 소량 주문 응대가 번거로움", tag: ["est", "추정"] }],
+        opp: { mvp: "③ 견적", text: "원단·양이 정리된 견적 요청을 확인만 함" } },
+      { name: "⑤ 준비·전달", where: "가게", score: -1, emo: "−1 진행 문의",
+        pains: [{ text: "\"언제 돼요?\" 연락에 전화로 답함", tag: ["est", "추정"] }],
+        opp: { mvp: "③ 진행 알림", text: "상태만 바꾸면 손님에게 표시" } },
+      { name: "⑥ 다시 찾게 하기", where: "단골·소개", score: -1, emo: "−1 소개에만 기댐",
+        pains: [{ text: "손님 대부분이 예전 단골·지인 소개", tag: ["itv", "인터뷰"] }],
+        opp: { mvp: "① 상품 등록", text: "등록한 상품이 계속 보여 새 손님이 들어올 길" } }
+    ]
+  }
+];
+
+function esc(s) { return s; }
+
+function renderMap(m, idx) {
+  const n = m.stages.length;
+  const cols = `110px repeat(${n}, 1fr)`;
+  const painCells = m.stages.map(s => `
+    <div class="cell pain">${s.pains.map(p => `
+      <div class="pain-item">
+        ${p.tag ? `<span class="tag ${p.tag[0]}">${p.tag[1]}</span>` : ""}<span class="main ${p.hot ? "hot" : ""}">${p.text}</span>
+        ${p.src ? `<span class="src">${p.src}</span>` : ""}
+      </div>`).join("")}
+    </div>`).join("");
+  const oppCells = m.stages.map(s => s.opp
+    ? `<div class="cell opp"><span class="mvp">${s.opp.mvp}</span>${s.opp.text}${s.opp.note ? `<span class="src">${s.opp.note}</span>` : ""}</div>`
+    : `<div class="cell opp none">—</div>`).join("");
+
+  return `
+  <section class="map">
+    <div class="kicker">${m.kicker}</div>
+    <h1>${m.title}</h1>
+    <p class="desc">${m.desc}</p>
+    <div class="card">
+      <div class="grid" style="grid-template-columns:${cols}">
+        <div class="head-blank"></div>
+        ${m.stages.map(s => `<div class="stage"><b>${s.name}</b><span>${s.where}</span></div>`).join("")}
+      </div>
+      <div class="grid" style="grid-template-columns:110px 1fr; margin-top:14px">
+        <div class="label">감정 <small>추정</small></div>
+        <div class="curve-row" id="curve-${idx}"><svg></svg></div>
+      </div>
+      <div class="grid" style="grid-template-columns:${cols}">
+        <div class="label">페인포인트</div>${painCells}
+        <div class="label">기회 (MVP)</div>${oppCells}
+      </div>
+      <p class="legend">감정 점수: +2 매우 좋음 · +1 좋음 · 0 보통 · −1 불편 · −2 매우 불편(포기·이탈) &nbsp;|&nbsp;
+        <span class="tag top">Top n</span>VOC 페인포인트 순위 <span class="tag itv">인터뷰</span>커튼 상인 1명 <span class="tag est">추정</span>근거 없이 팀이 채움</p>
+    </div>
+  </section>`;
+}
+
+// 점들을 지나는 매끈한 곡선 (Catmull-Rom → Bezier)
+function smoothPath(pts) {
+  let d = `M ${pts[0].x} ${pts[0].y}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
+    const t = 0.5 / 3 * 2;
+    const c1 = { x: p1.x + (p2.x - p0.x) * t / 2, y: p1.y + (p2.y - p0.y) * t / 2 };
+    const c2 = { x: p2.x - (p3.x - p1.x) * t / 2, y: p2.y - (p3.y - p1.y) * t / 2 };
+    d += ` C ${c1.x} ${c1.y}, ${c2.x} ${c2.y}, ${p2.x} ${p2.y}`;
+  }
+  return d;
+}
+
+function drawCurve(m, idx) {
+  const box = document.getElementById(`curve-${idx}`);
+  const svg = box.querySelector("svg");
+  const W = box.clientWidth, H = box.clientHeight;
+  const n = m.stages.length, gap = 10;
+  const colW = (W - gap * (n - 1)) / n;
+  const top = 34, bottom = H - 26;
+  const y = s => top + (2 - s) / 4 * (bottom - top);   // +2 → top, −2 → bottom
+  const y0 = y(0);
+  const pts = m.stages.map((s, i) => ({ x: i * (colW + gap) + colW / 2, y: y(s.score), s }));
+
+  let html = `
+    <rect x="0" y="0" width="${W}" height="${y0}" fill="var(--plus-bg)"/>
+    <rect x="0" y="${y0}" width="${W}" height="${H - y0}" fill="var(--minus-bg)" opacity="0.8"/>
+    <line x1="0" x2="${W}" y1="${y0}" y2="${y0}" stroke="#b9a996" stroke-dasharray="5 5"/>
+    <text x="10" y="22" font-size="16" fill="#6b5d52" font-weight="700">+</text>
+    <text x="10" y="${H - 10}" font-size="16" fill="#6b5d52" font-weight="700">−</text>
+    <text x="${W - 8}" y="${y0 - 6}" font-size="11" fill="#a39486" text-anchor="end">0 보통</text>
+    <path d="${smoothPath(pts)}" fill="none" stroke="#2b211c" stroke-width="3.5" stroke-linecap="round"/>`;
+  pts.forEach(p => {
+    const low = p.s.low;
+    const above = p.s.score >= 0 ? true : !low ? true : true;
+    const ly = p.y - 16;
+    html += `
+      <circle cx="${p.x}" cy="${p.y}" r="${low ? 10 : 7.5}" fill="${low ? "var(--red)" : "#2b211c"}" stroke="#fff" stroke-width="2.5"/>
+      <text x="${p.x}" y="${ly}" text-anchor="middle" font-size="13.5" font-weight="${low ? 800 : 600}"
+            fill="${low ? "var(--red)" : "#3a2e26"}" paint-order="stroke" stroke="${p.s.score >= 0 ? "#ecebdc" : "#f8eee5"}" stroke-width="5">${p.s.emo}</text>`;
+  });
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.innerHTML = html;
+}
+
+document.getElementById("maps").innerHTML = MAPS.map(renderMap).join("");
+const drawAll = () => MAPS.forEach(drawCurve);
+drawAll();
+window.addEventListener("resize", drawAll);
+</script>
+</body>
+</html>

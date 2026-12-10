@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>경쟁 서비스 포지셔닝 맵</title>
+<style>
+  :root {
+    --accent: #8b3a1e; --red: #b4441f; --ink: #2b211c; --sub: #6b5d52; --muted: #a39486;
+    --line: #e4dacb; --bg: #f5f0e6; --card: #fffdf8; --green: #5a6631;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 40px 48px; width: 1200px; background: var(--bg); color: var(--ink);
+         font-family: "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", sans-serif; -webkit-font-smoothing: antialiased; }
+  .kicker { color: var(--accent); font-weight: 700; font-size: 13px; letter-spacing: 1.5px; margin-bottom: 8px; }
+  h1 { font-family: "AppleMyungjo", "Nanum Myeongjo", "Noto Serif KR", serif; font-size: 34px; letter-spacing: -2px; word-spacing: 2px; margin: 0 0 10px; }
+  h1 em { font-style: normal; color: var(--accent); }
+  .desc { color: var(--sub); font-size: 15px; margin: 0 0 22px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px; }
+  svg { display: block; width: 100%; height: auto; }
+  .foot { color: var(--muted); font-size: 12px; margin: 12px 4px 0; line-height: 1.6; }
+</style>
+</head>
+<body>
+  <div class="kicker">POSITIONING MAP · 경쟁 서비스 포지셔닝</div>
+  <h1>개인 DIY 고객 + AI가 대신 — <em>아직 비어 있는 자리</em></h1>
+  <p class="desc">기존 원단 서비스는 업계용 동대문 소싱 앱이거나, 상인이 직접 운영해야 하는 채널이에요. 위치는 앱스토어 설명·기사·앱 리뷰를 보고 팀이 판단했어요(추정).</p>
+  <div class="card"><svg id="map" viewBox="0 0 1100 680"></svg></div>
+  <p class="foot">가로축: 누구를 위한 서비스인가 (업계 B2B ↔ 개인 DIY B2C) · 세로축: 상인의 등록·운영 부담을 누가 지나 (상인이 직접 ↔ 플랫폼·AI가 대신)<br>
+  ★ 우리 서비스 · ● 경쟁 서비스 · ○ 자체 재고 원단몰(시장 상인과 연결하지 않음) · 괄호 안은 앱 리뷰 평균 별점(우리 데이터)</p>
+
+<script>
+const W = 1100, H = 680, L = 90, R = 40, T = 40, B = 70;
+const cx = (L + W - R) / 2, cy = (T + H - B) / 2;
+const X = v => cx + v * (W - L - R) / 2 * 0.92;
+const Y = v => cy - v * (H - T - B) / 2 * 0.88;
+
+const pts = [
+  { n: "Weavo", s: "AI 사진 검색 · 팀 픽업 (4.54)", x: -0.48, y: 0.72 },
+  { n: "스와치온", s: "스와치 디지털화 · 해외 B2B", x: -0.86, y: 0.52 },
+  { n: "KIWI", s: "원단 목록 + 담당자 도움 (3.07)", x: -0.62, y: 0.22 },
+  { n: "신상마켓", s: "도매상이 직접 등록 · 의류 도매", x: -0.78, y: -0.66 },
+  { n: "원패브릭", s: "동대문 업체 100곳+ 입점 (4.28)", x: -0.5, y: -0.32 },
+  { n: "네이버 스마트스토어 · 동네시장 장보기", s: "상인이 직접 등록·응대", x: 0.42, y: -0.58 },
+  { n: "인스타그램 DM", s: "촬영·게시·응대 모두 상인 몫", x: 0.7, y: -0.84 },
+  { n: "천가게 등 원단몰", s: "자체 재고 판매 (3.70)", x: 0.6, y: -0.12, hollow: true },
+];
+
+let s = `
+  <rect x="${cx}" y="${T}" width="${W - R - cx}" height="${cy - T}" fill="#f6e8dc"/>
+  <rect x="${L}" y="${T}" width="${cx - L}" height="${cy - T}" fill="#f2efe6"/>
+  <rect x="${L}" y="${cy}" width="${cx - L}" height="${H - B - cy}" fill="#f8f5ee"/>
+  <rect x="${cx}" y="${cy}" width="${W - R - cx}" height="${H - B - cy}" fill="#f2efe6"/>
+  <line x1="${L}" x2="${W - R}" y1="${cy}" y2="${cy}" stroke="#b9a996" stroke-width="1.5"/>
+  <line x1="${cx}" x2="${cx}" y1="${T}" y2="${H - B}" stroke="#b9a996" stroke-width="1.5"/>
+  <text x="${L + 14}" y="${T + 26}" font-size="13" fill="#a39486" font-weight="700">업계 · 대행</text>
+  <text x="${W - R - 14}" y="${T + 26}" font-size="13" fill="#8b3a1e" font-weight="800" text-anchor="end">개인 DIY · AI가 대신</text>
+  <text x="${L + 14}" y="${H - B - 14}" font-size="13" fill="#a39486" font-weight="700">업계 · 상인 직접</text>
+  <text x="${W - R - 14}" y="${H - B - 14}" font-size="13" fill="#a39486" font-weight="700" text-anchor="end">개인 DIY · 상인 직접</text>
+  <text x="${L}" y="${H - B + 34}" font-size="15" fill="#2b211c" font-weight="700">◀ 업계 (디자이너·브랜드·도매)</text>
+  <text x="${W - R}" y="${H - B + 34}" font-size="15" fill="#2b211c" font-weight="700" text-anchor="end">개인 DIY 고객 ▶</text>
+  <text x="${L - 30}" y="${T + 6}" font-size="15" fill="#2b211c" font-weight="700" transform="rotate(-90 ${L - 30} ${T + 6})" text-anchor="end">플랫폼·AI가 대신 ▲</text>
+  <text x="${L - 30}" y="${H - B}" font-size="15" fill="#2b211c" font-weight="700" transform="rotate(-90 ${L - 30} ${H - B})" text-anchor="start">▼ 상인이 직접</text>
+`;
+
+pts.forEach(p => {
+  const x = X(p.x), y = Y(p.y);
+  s += p.hollow
+    ? `<circle cx="${x}" cy="${y}" r="9" fill="#fffdf8" stroke="#6b5d52" stroke-width="2.5"/>`
+    : `<circle cx="${x}" cy="${y}" r="9" fill="#2b211c" stroke="#fff" stroke-width="2.5"/>`;
+  s += `<text x="${x + 16}" y="${y - 2}" font-size="16" font-weight="700" fill="#2b211c">${p.n}</text>
+        <text x="${x + 16}" y="${y + 17}" font-size="12.5" fill="#6b5d52">${p.s}</text>`;
+});
+
+// 우리 서비스
+const ox = X(0.58), oy = Y(0.56);
+s += `
+  <circle cx="${ox}" cy="${oy}" r="130" fill="none" stroke="#b4441f" stroke-width="2" stroke-dasharray="7 7" opacity="0.7"/>
+  <path d="${star(ox, oy, 22, 10)}" fill="#b4441f" stroke="#fff" stroke-width="2.5"/>
+  <text x="${ox}" y="${oy - 36}" font-size="20" font-weight="800" fill="#8b3a1e" text-anchor="middle">우리 서비스</text>
+  <text x="${ox}" y="${oy + 46}" font-size="13.5" fill="#5a6631" font-weight="700" text-anchor="middle">사진 + 말 → AI가 상품 등록</text>
+  <text x="${ox}" y="${oy + 66}" font-size="13.5" fill="#5a6631" font-weight="700" text-anchor="middle">만들 것 → AI가 원단·가게 안내</text>
+`;
+
+function star(x, y, R, r) {
+  let d = "";
+  for (let i = 0; i < 10; i++) {
+    const rad = i % 2 ? r : R, a = -Math.PI / 2 + i * Math.PI / 5;
+    d += (i ? "L" : "M") + (x + rad * Math.cos(a)).toFixed(1) + " " + (y + rad * Math.sin(a)).toFixed(1) + " ";
+  }
+  return d + "Z";
+}
+document.getElementById("map").innerHTML = s;
+</script>
+</body>
+</html>
