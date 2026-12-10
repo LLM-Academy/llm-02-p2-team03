@@ -33,7 +33,7 @@
   .kpi div { flex: 1; background: #f6f8fa; border-radius: 4px; padding: 3px 6px; font-size: 7.6pt; }
   .kpi b { font-size: 9.5pt; }
   /* 채점표 */
-  .score th { font-size: 7.4pt; text-align: center; }
+  .score th { font-size: 7.4pt; text-align: center; white-space: nowrap; }
   .score td.t { font-weight: 700; }
   .score tr.top td { background: #eef9f0; }
   .score tr.out td { color: #6e7781; }
@@ -108,22 +108,18 @@
 <!-- 3. 해결책 채점 -->
 <div class="card" style="margin-bottom:7px">
   <h2><span class="num">3</span>해결책 채점: 우리끼리 고르지 않고 기준으로 점수 매기기</h2>
-  <p>팀이 정한 <b>8개 기준</b>으로 해결책 후보 7개에 1~5점을 매겼어요(같은 무게, 40점 만점). <b>② 외부 협업</b>은 협업이 적게 필요할수록 높은 점수예요.</p>
+  <p>팀이 정한 <b>9개 기준</b>으로 해결책 후보 5개에 1~5점을 매겼어요(같은 무게, 45점 만점). <b>② 외부 협업</b>은 협업이 적게 필요할수록 높은 점수예요.</p>
   <table class="score">
     <tr>
-      <th>해결책</th><th>누구를 위한 것</th>
-      <th>① 2주 안에<br>가능</th><th>② 외부 협업<br>적음</th><th>③ 상인<br>불편 해결</th><th>④ 고객<br>불편 해결</th>
-      <th>⑤ 쓸 수 있는<br>데이터</th><th>⑥ 팀 방향<br>(연결)</th><th>⑦ 다른 서비스와<br>차별성</th><th>⑧ 지속<br>가능</th><th>합계</th>
+      <th>해결책</th><th>대상</th><th>① 2주<br>가능</th><th>② 협업<br>적음</th><th>③ 상인<br>불편</th><th>④ 고객<br>불편</th><th>⑤ 데이터</th><th>⑥ 방향<br>(연결)</th><th>⑦ 차별성</th><th>⑧ 지속성</th><th>⑨ 에이<br>전트</th><th>합계</th>
     </tr>
-    <tr class="top"><td class="t">A. 말로 상품 등록 (음성 인식)</td><td><span class="who m">상인</span></td><td class="n">4</td><td class="n">4</td><td class="n">5</td><td class="n">3</td><td class="n">3</td><td class="n">4</td><td class="n">3</td><td class="n">4</td><td class="n total">30</td></tr>
-    <tr class="top"><td class="t">B. 주문 도우미 (원단 추천 + 영상 + 매장 안내)</td><td><span class="who c">고객</span></td><td class="n">3</td><td class="n">3</td><td class="n">3</td><td class="n">5</td><td class="n">3</td><td class="n">5</td><td class="n">4</td><td class="n">3</td><td class="n total">29</td></tr>
-    <tr class="top"><td class="t">D. 견적 요청 · 진행 알림</td><td><span class="who b">둘 다</span></td><td class="n">4</td><td class="n">4</td><td class="n">3</td><td class="n">4</td><td class="n">3</td><td class="n">4</td><td class="n">3</td><td class="n">3</td><td class="n total">28</td></tr>
-    <tr><td class="t">C. 주문카드 (상인용 주문 정리)</td><td><span class="who m">상인</span></td><td class="n">4</td><td class="n">4</td><td class="n">4</td><td class="n">2</td><td class="n">3</td><td class="n">3</td><td class="n">2</td><td class="n">4</td><td class="n total">26</td></tr>
-    <tr class="out"><td class="t">G. 택배 허브 (시장 빈 점포 활용)</td><td><span class="who m">상인</span></td><td class="n">1</td><td class="n">1</td><td class="n">5</td><td class="n">2</td><td class="n">2</td><td class="n">4</td><td class="n">4</td><td class="n">2</td><td class="n total">21</td></tr>
-    <tr class="out"><td class="t">E. 수요 예측 · 재고관리</td><td><span class="who m">상인</span></td><td class="n">2</td><td class="n">2</td><td class="n">3</td><td class="n">3</td><td class="n">1</td><td class="n">2</td><td class="n">3</td><td class="n">2</td><td class="n total">18</td></tr>
-    <tr class="out"><td class="t">F. 유사 제품 추천</td><td><span class="who c">고객</span></td><td class="n">3</td><td class="n">3</td><td class="n">2</td><td class="n">2</td><td class="n">1</td><td class="n">3</td><td class="n">1</td><td class="n">3</td><td class="n total">18</td></tr>
+    <tr class="top"><td class="t">1. 상품 등록<br><span style="font-weight:400;color:#57606a">사진 + 말로 설명 → 상품 정보·홍보 포스터</span></td><td><span class="who m">상인</span></td><td class="n">3</td><td class="n">4</td><td class="n">5</td><td class="n">3</td><td class="n">3</td><td class="n">5</td><td class="n">3</td><td class="n">4</td><td class="n">5</td><td class="n total">35</td></tr>
+    <tr class="top"><td class="t">2. 주문 도우미<br><span style="font-weight:400;color:#57606a">만들 제품 검색 → 원단 추천·영상·매장 위치</span></td><td><span class="who c">고객</span></td><td class="n">3</td><td class="n">3</td><td class="n">3</td><td class="n">5</td><td class="n">3</td><td class="n">5</td><td class="n">4</td><td class="n">3</td><td class="n">5</td><td class="n total">34</td></tr>
+    <tr class="top"><td class="t">4. 견적과 진행 알림<br><span style="font-weight:400;color:#57606a">필요한 양 vs 최소 판매 단위 → 견적</span></td><td><span class="who c">고객</span></td><td class="n">4</td><td class="n">4</td><td class="n">3</td><td class="n">5</td><td class="n">2</td><td class="n">4</td><td class="n">4</td><td class="n">3</td><td class="n">4</td><td class="n total">33</td></tr>
+    <tr class="out"><td class="t">5. 택배<br><span style="font-weight:400">빈 점포를 택배 허브로 (추후 구현)</span></td><td><span class="who b">둘 다</span></td><td class="n">1</td><td class="n">1</td><td class="n">5</td><td class="n">2</td><td class="n">2</td><td class="n">4</td><td class="n">4</td><td class="n">2</td><td class="n">1</td><td class="n total">22</td></tr>
+    <tr class="out"><td class="t">3. 추천<br><span style="font-weight:400">비슷한 원단, 색 트렌드·잘 나가는 품목</span></td><td><span class="who b">둘 다</span></td><td class="n">2</td><td class="n">2</td><td class="n">3</td><td class="n">2</td><td class="n">2</td><td class="n">3</td><td class="n">3</td><td class="n">2</td><td class="n">3</td><td class="n total">21</td></tr>
   </table>
-  <p class="note">현재 점수는 AI 초안이에요. 팀원이 각자 따로 채점한 뒤 비교하고, 점수 차이가 2점 이상 나는 칸만 토론해서 확정해요. 근거: 해결책/해결책_채점.md</p>
+  <p class="note">현재 점수는 AI 초안이에요. 팀원이 각자 따로 채점한 뒤 비교하고, 점수 차이가 2점 이상 나는 칸만 토론해서 확정해요. 상위 3개(33~35점)와 나머지(21~22점)는 11점 이상 차이가 나요. 근거: 해결책/해결책_채점.md</p>
 </div>
 
 <!-- 4. MVP 제안 + 5. 멘토 질문 -->
@@ -132,22 +128,23 @@
     <h2><span class="num">4</span>결과: MVP 제안 (게이트 2, 12/14 확정 예정)</h2>
     <p>1~3위는 2점 차이라서, 하나만 고르지 않고 <b>상인 → 고객 → 연결</b>로 이어지는 흐름 하나로 묶었어요.</p>
     <div class="mvp">
-      <div class="step"><b>A. 상인</b><span>말로 상품을 설명하면 등록 글이 만들어져요</span></div>
+      <div class="step"><b>1. 상인</b><span>원단 사진을 찍고 말로 설명하면 상품 정보가 채워져요</span></div>
       <div class="ar">▶</div>
-      <div class="step"><b>B. 고객</b><span>"아기 원피스 만들래요" → 원단 추천, 파는 가게 안내</span></div>
+      <div class="step"><b>2. 고객</b><span>"아기 원피스 만들래요" → 원단 추천, 파는 가게 안내</span></div>
       <div class="ar">▶</div>
-      <div class="step out"><b>D. 연결</b><span>소량·재단 되는지 견적 요청 → 상인 답변</span></div>
+      <div class="step out"><b>4. 연결</b><span>필요한 양과 최소 판매 단위를 비교해 견적</span></div>
     </div>
     <ul>
-      <li><b>2주 안에 맞추려고 줄일 것:</b> A는 음성 → 글 변환만 해요. B는 영상을 예시 1~2개로 줄이고, D는 요청 1회와 답변 1회만 만들어요.</li>
-      <li><b>뺄 것:</b> G 택배 허브는 개선안으로 넘기고, E는 판매 데이터가 없어서 빼요. F는 B에 흡수하고, C는 D의 상인 화면으로 합쳐요.</li>
+      <li><b>세 기능 모두 에이전트 적합성이 4~5점이에요:</b> 상인의 말·사진 이해, 고객의 "만들고 싶은 것"을 원단 조건으로 바꾸기, 필요한 원단 양 계산을 에이전트가 맡아요.</li>
+      <li><b>2주 안에 맞추려고 줄일 것:</b> 1은 포스터를 틀 하나로 줄이고 주문카드는 빼요. 2는 영상을 예시 1~2개로 줄이고, 4는 견적 1회와 상태 표시만 만들어요.</li>
+      <li><b>뺄 것:</b> 5 택배는 팀 결정대로 개선안으로 넘겨요. 3 추천은 고객용을 2에 흡수하고, 상인용 트렌드는 개선안으로 넘겨요.</li>
     </ul>
   </div>
   <div class="col card ask">
     <h2><span class="num">5</span>멘토님께 여쭙고 싶은 것</h2>
     <ul>
-      <li>8개 기준을 <b>같은 무게</b>로 둬도 될까요? 상인·고객 불편과 팀 방향(③④⑥)을 더 무겁게 둬야 할까요?</li>
-      <li>A + B + D 세 기능을 묶은 MVP가 <b>2주</b>에 과하지 않을까요?</li>
+      <li>9개 기준을 <b>같은 무게</b>로 둬도 될까요? 상인·고객 불편과 팀 방향(③④⑥)을 더 무겁게 둬야 할까요?</li>
+      <li>1 + 2 + 4 세 기능을 묶은 MVP가 <b>2주</b>에 과하지 않을까요?</li>
       <li>상품 등록과 견적에 들어가는 <b>가격</b>은 어떻게 다루는 게 좋을까요? 팀 규칙상 상인 개별 가격은 공개하지 않아요.</li>
     </ul>
     <p class="note" style="margin-top:5px"><b>한계</b>: 상인 쪽 근거는 보도·설문뿐이고 상인 VOC가 없어요. VOC로는 고객 나이를 알 수 없어요. 사람 확인 목록 498건을 아직 보지 않아서 Top 4 숫자가 바뀔 수 있어요.</p>

@@ -36,8 +36,9 @@
   /* 채점 */
   .crit { font-size: 10.5pt; color: #5a6478; margin: -0.06in 0 0.14in; }
   .bars { display: flex; flex-direction: column; gap: 6px; }
-  .bar { display: grid; grid-template-columns: 2.25in 1fr; align-items: center; font-size: 12pt; height: 0.34in; }
-  .bar .lab { text-align: right; padding-right: 12px; white-space: nowrap; }
+  .bar { display: grid; grid-template-columns: 2.6in 1fr; align-items: center; font-size: 12pt; height: 0.5in; }
+  .bar .lab { text-align: right; padding-right: 12px; white-space: nowrap; line-height: 1.2; }
+  .bar .lab small { display: block; font-size: 9.5pt; font-weight: 400; color: #5a6478; }
   .bar .track { display: flex; align-items: center; gap: 8px; }
   .bar .fill { height: 0.28in; background: #b8c2d6; border-radius: 3px; }
   .bar.hi .fill { background: #c8553d; }
@@ -86,22 +87,20 @@
 
     <!-- 오른쪽: 해결책 채점 -->
     <div class="card">
-      <h2><span class="num n2">2</span>해결책 채점: 8개 기준 × 1~5점 <span style="font-size:12pt;font-weight:400;color:#5a6478">(40점 만점)</span></h2>
-      <div class="crit">2주 가능 · 외부 협업 적음 · 상인 불편 · 고객 불편 · 데이터 · 팀 방향(연결) · 차별성 · 지속성 </div>
+      <h2><span class="num n2">2</span>해결책 채점: 9개 기준 × 1~5점 <span style="font-size:12pt;font-weight:400;color:#5a6478">(45점 만점)</span></h2>
+      <div class="crit">2주 가능 · 협업 적음 · 상인 불편 · 고객 불편 · 데이터 · 팀 방향 · 차별성 · 지속성 · 에이전트</div>
       <div class="bars">
-        <div class="bar hi"><div class="lab">A 말로 상품 등록 (상인)</div><div class="track"><div class="fill" style="width:75%"></div><span class="v">30</span></div></div>
-        <div class="bar hi"><div class="lab">B 주문 도우미 (고객)</div><div class="track"><div class="fill" style="width:72.5%"></div><span class="v">29</span></div></div>
-        <div class="bar hi"><div class="lab">D 견적·진행 알림 (연결)</div><div class="track"><div class="fill" style="width:70%"></div><span class="v">28</span></div></div>
-        <div class="bar"><div class="lab">C 주문카드 (상인)</div><div class="track"><div class="fill" style="width:65%"></div><span class="v">26</span></div></div>
-        <div class="bar"><div class="lab">G 택배 허브</div><div class="track"><div class="fill" style="width:52.5%"></div><span class="v">21</span></div></div>
-        <div class="bar"><div class="lab">E 수요 예측·재고</div><div class="track"><div class="fill" style="width:45%"></div><span class="v">18</span></div></div>
-        <div class="bar"><div class="lab">F 유사 제품 추천</div><div class="track"><div class="fill" style="width:45%"></div><span class="v">18</span></div></div>
+        <div class="bar hi"><div class="lab">1. 상품 등록 (상인)<small>사진 + 말 → 상품 정보·포스터</small></div><div class="track"><div class="fill" style="width:77.8%"></div><span class="v">35</span></div></div>
+        <div class="bar hi"><div class="lab">2. 주문 도우미 (고객)<small>제품 검색 → 원단 추천·매장 안내</small></div><div class="track"><div class="fill" style="width:75.6%"></div><span class="v">34</span></div></div>
+        <div class="bar hi"><div class="lab">4. 견적과 진행 알림 (고객)<small>필요한 양 vs 최소 판매 단위</small></div><div class="track"><div class="fill" style="width:73.3%"></div><span class="v">33</span></div></div>
+        <div class="bar"><div class="lab">5. 택배<small>추후 구현으로 결정</small></div><div class="track"><div class="fill" style="width:48.9%"></div><span class="v">22</span></div></div>
+        <div class="bar"><div class="lab">3. 추천<small>비슷한 원단·색 트렌드</small></div><div class="track"><div class="fill" style="width:46.7%"></div><span class="v">21</span></div></div>
       </div>
       <div class="mvp-t">MVP 제안: 1~3위를 한 흐름으로</div>
       <div class="mvp">
-        <div class="mstep"><b>A 상인</b><span>말로 상품 등록</span></div><div class="arr">▶</div>
-        <div class="mstep"><b>B 고객</b><span>원단 추천·가게 안내</span></div><div class="arr">▶</div>
-        <div class="mstep last"><b>D 연결</b><span>소량·재단 견적 요청</span></div>
+        <div class="mstep"><b>1 상인</b><span>사진 + 말로 상품 등록</span></div><div class="arr">▶</div>
+        <div class="mstep"><b>2 고객</b><span>원단 추천·가게 안내</span></div><div class="arr">▶</div>
+        <div class="mstep last"><b>4 연결</b><span>필요한 양으로 견적</span></div>
       </div>
       <div class="foot">AI 채점 초안 · 팀원 개별 채점 후 12/14(게이트 2)에 확정</div>
     </div>
