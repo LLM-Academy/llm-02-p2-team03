@@ -17,3 +17,12 @@ export interface Rules {
   flat: Record<string, { seamCm: number; piecesPerItem: number; source: string }>;
   curtain: Record<string, { pleat10: { 보통: number; 풍성: number }; topCm: number; bottomCm: number; source: string }>;
 }
+
+export interface User { id: string; role: 'customer' | 'merchant'; storeId?: string; name: string }
+
+export interface ProductRow extends Product {
+  pattern?: string; touch?: string; sheer?: string; stretch?: string; blend?: string;
+  fireproof?: boolean; wash?: string; yarn?: string; intro?: string; tags?: string[];
+  sources?: Record<string, string>; inStock: boolean; status: 'visible' | 'hidden';
+  thumbPath?: string; isDemo: boolean; createdAt: string;
+}
