@@ -4,6 +4,7 @@ import type { Rules, User } from '../types.ts';
 import { DuplicateQuoteForSession, SessionConflict, type Repo } from '../repo/repo.ts';
 import type { LlmClient } from '../agent/run.ts';
 import { QuoteError } from '../quote/transitions.ts';
+import type { Toss } from '../shop/toss.ts';
 
 export interface Req { method: string; path: string; body: unknown; token?: string }
 export interface Res { status: number; json: unknown }
@@ -81,11 +82,12 @@ export function parse<T>(schema: z.ZodType<T>, body: unknown): T {
   return r.data;
 }
 
-/** 앱이 쓰는 바깥 재료를 한 묶음으로 넘긴다. toss는 Task 12에서 더한다. */
+/** 앱이 쓰는 바깥 재료를 한 묶음으로 넘긴다. 시험은 test/deps.ts의 testDeps로 만든다. */
 export interface Deps {
   repo: Repo;
   auth: Auth;
   llm: LlmClient;
   rules: Rules;
+  toss: Toss;
   now: () => Date;
 }

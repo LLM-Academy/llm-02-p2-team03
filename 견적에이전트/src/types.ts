@@ -26,3 +26,13 @@ export interface ProductRow extends Product {
   sources?: Record<string, string>; inStock: boolean; status: 'visible' | 'hidden';
   thumbPath?: string; isDemo: boolean; createdAt: string;
 }
+
+// ───────── 주문·결제 (설계 5.3) ─────────
+
+/** 주문 줄 상태. pending은 결제 전(설계에 없음, 상인 화면에 결제 전 줄이 뜨지 않게 더했다) */
+export type PrepStatus = 'pending' | 'preparing' | 'ready' | 'cancelled';
+/** 이름·단가·양·금액은 주문 당시 복사값. 금액은 원 단위 정수 */
+export interface OrderItem { id: string; orderId: string; productId: string; storeId: string; productName: string; qtyMa: number; pricePerMa: number; amount: number; prepStatus: PrepStatus; readyIn?: string }
+export interface Order { id: string; userId: string; source: 'quote' | 'cart'; quoteRequestId?: string; totalAmount: number; status: 'pending_payment' | 'paid' | 'cancelled'; createdAt: string; items: OrderItem[] }
+/** 주문 하나에 결제 하나. raw는 토스 응답 원문 */
+export interface Payment { orderId: string; paymentKey: string; amount: number; refundedAmount: number; status: 'done' | 'partial_cancelled' | 'cancelled'; method: string; approvedAt: string; raw: unknown }

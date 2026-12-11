@@ -4,13 +4,14 @@ import { createQuoteApp, newQuoteId } from '../src/apps/quote.ts';
 import { memoryRepo } from '../src/repo/memory.ts';
 import { fakeAuth } from '../src/auth/auth.ts';
 import { lazyLlm, realDeps } from '../src/api/deps.ts';
-import { HttpError, type App, type Deps } from '../src/http/app.ts';
+import { HttpError, type App } from '../src/http/app.ts';
 import type { LlmClient } from '../src/agent/run.ts';
 import type { ProductRow } from '../src/types.ts';
 import { newSession } from '../src/agent/session.ts';
 import type { QuoteRequest } from '../src/quote/transitions.ts';
 import { products, rules } from './helpers.ts';
 import { contractQuote } from './repo.contract.ts';
+import { testDeps } from './deps.ts';
 
 // 가짜 클라이언트 (옛 server.test.ts와 같다): "만들고 싶어요"에는 원단 찾기 도구를, "[고객 확인 완료]"에는 견적 도구를 부르고, 그 밖에는 글로 답한다
 const client: LlmClient = { beta: { messages: { create: async (params: any) => {
@@ -39,7 +40,7 @@ const NOW = new Date('2026-12-15T01:00:00Z');
 
 function setup(o: { products?: ProductRow[]; llm?: LlmClient; now?: () => Date } = {}) {
   const repo = memoryRepo({ products: o.products ?? rows() });
-  const deps: Deps = { repo, auth: fakeAuth(users), llm: o.llm ?? client, rules, now: o.now ?? (() => NOW) };
+  const deps = testDeps({ repo, auth: fakeAuth(users), llm: o.llm ?? client, rules, now: o.now ?? (() => NOW) });
   const app = createQuoteApp(deps);
   return { repo, app, deps, call: (method: string, path: string, token: string | undefined, body?: unknown) => call(app, method, path, body, token) };
 }
@@ -100,6 +101,8 @@ test('대화 → 선택 → 확인 → 견적 요청이 끝까지 돈다 (옛: �
   assert.equal((await repo.getSession(sessionId))?.quoteRequestId, q.json.id);
   const acc = await call('POST', `/quotes/${q.json.id}/merchant`, 'm1', { kind: 'accept', readyIn: '내일' });
   assert.equal(acc.json.status, 'awaiting_payment');
+  // 결제 대기가 되면 주문이 생긴다 (Task 12)
+  assert.equal((await repo.getOrder(acc.json.orderId))?.totalAmount, 10000);
   // 준비 완료는 Task 12로 옮겼다
   assert.equal((await call('POST', `/quotes/${q.json.id}/ready`, 'm1', {})).status, 404);
 });
@@ -408,6 +411,8 @@ test('동시에 두 번 응답해도 하나만 바뀐다 (조건부 갱신이 fa
   const r = await app({ method: 'POST', path: `/quotes/${q.id}/merchant`, body: { kind: 'accept', readyIn: '오늘' }, token: 'm1' }) as any;
   assert.deepEqual([r.status, r.json.error], [409, '이미 처리된 요청이에요']);
   assert.equal((await repo.getQuote(q.id))?.status, 'rejected');
+  // 수락하며 만든 주문은 취소된다
+  assert.deepEqual((await repo.listOrders({ userId: 'c1' })).map(o => o.status), ['cancelled']);
   // 손님 결정도 같다
   const c = contractQuote('QBBBBBB', { userId: 'c1', storeId: 'S01', sessionId: 'sess2', status: 'countered', merchant: { kind: 'counter', buyMa: 3, reason: 'x', readyIn: '오늘' } });
   await repo.insertQuote(c);
@@ -416,6 +421,7 @@ test('동시에 두 번 응답해도 하나만 바뀐다 (조건부 갱신이 fa
   const d = await app({ method: 'POST', path: `/quotes/${c.id}/customer`, body: { decision: 'accept' }, token: 'c1' }) as any;
   assert.deepEqual([d.status, d.json.error], [409, '이미 처리된 요청이에요']);
   assert.equal((await repo.getQuote(c.id))?.status, 'cancelled');
+  assert.deepEqual((await repo.listOrders({ userId: 'c1' })).map(o => o.status), ['cancelled', 'cancelled']);
 });
 
 test('재제안 → 설명 → 고객 수락', async () => {

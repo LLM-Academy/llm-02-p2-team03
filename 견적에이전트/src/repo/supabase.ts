@@ -258,5 +258,23 @@ export function supabaseRepo(sb: SupabaseClient): Repo {
       const { error } = await sb.from('search_logs').insert(rows.map(r => ({ word: r.word, kind: r.kind, searched_at: when })));
       if (error) fail('검색 기록 저장 실패', error);
     },
+
+    // Task 13: orders·order_items·payments 표가 생기면 진짜 쿼리로 바꾼다. 그 전에는 부르면 던진다(→ 500).
+    // 메모리 판(memory.ts)과 계약 시험(repo.contract.ts)이 지켜야 할 동작이다.
+    insertOrder: orderStoreLater,       // Task 13
+    getOrder: orderStoreLater,          // Task 13
+    getOrderByItem: orderStoreLater,    // Task 13
+    listOrders: orderStoreLater,        // Task 13
+    updateOrderStatus: orderStoreLater, // Task 13
+    updateOrderItems: orderStoreLater,  // Task 13
+    updateOrderItem: orderStoreLater,   // Task 13
+    insertPayment: orderStoreLater,     // Task 13
+    getPayment: orderStoreLater,        // Task 13
+    addRefund: orderStoreLater,         // Task 13
   };
+}
+
+/** Task 13 전까지의 자리 표시 */
+async function orderStoreLater(): Promise<never> {
+  throw new Error('주문 저장은 Task 13에서 붙여요');
 }

@@ -1,4 +1,4 @@
-import type { ProductRow } from '../types.ts';
+import type { Order, Payment, PrepStatus, ProductRow } from '../types.ts';
 import type { QuoteRequest, Status } from '../quote/transitions.ts';
 import type { Session } from '../agent/session.ts';
 
@@ -49,4 +49,30 @@ export interface Repo {
   listSessions(userId: string): Promise<{ id: string; title: string; updatedAt: string; quoteRequestId?: string }[]>;
   /** 검색 조건 단어만 남긴다. 문장 원문과 회원 번호는 남기지 않는다 */
   logSearch(rows: { word: string; kind: 'material' | 'use' }[], at: Date): Promise<void>;
+
+  // ───────── 주문·결제 (Task 12) ─────────
+  /** 주문과 줄을 함께 넣는다. 같은 주문 id(또는 줄 id)가 이미 있으면 거절하고 아무것도 넣지 않는다 */
+  insertOrder(o: Order): Promise<void>;
+  getOrder(id: string): Promise<Order | undefined>;
+  /** 그 줄이 든 주문 전체(모든 줄 포함) */
+  getOrderByItem(itemId: string): Promise<Order | undefined>;
+  /**
+   * 최근 것(createdAt)이 위. userId면 그 손님의 주문 전부.
+   * storeId면 그 가게 줄이 하나라도 있는 주문만, 줄은 그 가게 것만 담아서 준다(totalAmount는 주문 전체 그대로).
+   */
+  listOrders(f: { userId?: string; storeId?: string }): Promise<Order[]>;
+  /** 지금 상태가 expect일 때만 next로 바꾼다. 바꿨으면 true */
+  updateOrderStatus(id: string, expect: Order['status'], next: Order['status']): Promise<boolean>;
+  /** 그 주문에서 상태가 expect인 줄을 모두 next로 바꾼다(없으면 아무 일도 없다) */
+  updateOrderItems(orderId: string, expect: PrepStatus, next: PrepStatus): Promise<void>;
+  /** 그 줄이 expect일 때만 next로 바꾼다. 바꿨으면 true */
+  updateOrderItem(itemId: string, expect: PrepStatus, next: PrepStatus): Promise<boolean>;
+  /** 그 주문의 결제가 이미 있으면 false이고 아무것도 넣지 않는다 */
+  insertPayment(p: Payment): Promise<boolean>;
+  getPayment(orderId: string): Promise<Payment | undefined>;
+  /**
+   * refundedAmount에 amount를 더하고 status를 맞춘다(다 돌려줬으면 cancelled, 아니면 partial_cancelled).
+   * 결제가 없거나 결제 금액을 넘게 되면 던지고 아무것도 바꾸지 않는다. 한 문장(원자적)으로 한다.
+   */
+  addRefund(orderId: string, amount: number): Promise<void>;
 }

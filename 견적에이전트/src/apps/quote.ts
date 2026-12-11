@@ -1,4 +1,3 @@
-import { randomInt } from 'node:crypto';
 import { z } from 'zod';
 import { route, needMerchant, parse, HttpError, READ_ONLY, type App, type Deps } from '../http/app.ts';
 import { DuplicateQuoteForSession } from '../repo/repo.ts';
@@ -8,7 +7,9 @@ import { createProductStore, MAX_RECOMMEND, type ProductStore } from '../store/p
 import { newSession, type ChatMessage, type Session } from '../agent/session.ts';
 import { quoteItems, recommend, supportedItems, type Card, type ToolContext } from '../agent/tools.ts';
 import { explainCounter, runTurn, type TurnResult } from '../agent/run.ts';
-import { counterDiff, customerDecide, merchantRespond, newRequest, type QuoteRequest } from '../quote/transitions.ts';
+import { counterDiff, customerDecide, merchantRespond, newRequest, type QuoteRequest, type Status } from '../quote/transitions.ts';
+import { randomId } from '../ids.ts';
+import { newItemId, newOrderId, orderFromQuote } from '../shop/rules.ts';
 
 const sessionId = z.uuid();
 const productId = z.string().min(1).max(20);
@@ -35,15 +36,10 @@ const QUOTE_NOT_FOUND = '견적 요청을 찾지 못했어요';
 const ALREADY = '이미 처리된 요청이에요';
 const TITLE_LENGTH = 20;
 
-const ID_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const ID_RETRIES = 3;
 
 /** 'Q' + 헷갈리는 글자(I, O, 0, 1)를 뺀 대문자·숫자 6자 */
-export function newQuoteId(): string {
-  let id = 'Q';
-  for (let i = 0; i < 6; i++) id += ID_CHARS[randomInt(ID_CHARS.length)];
-  return id;
-}
+export const newQuoteId = (): string => randomId('Q', 6);
 
 /** 상인에게는 손님 이름만 보인다. 회원 번호와 대화 번호는 뺀다 */
 function forMerchant(q: QuoteRequest): Omit<QuoteRequest, 'userId' | 'sessionId'> {
@@ -134,6 +130,32 @@ export function createQuoteApp(deps: Deps): App {
         if (attempt >= ID_RETRIES) throw e;
       }
     }
+  };
+
+  /**
+   * 견적이 결제 대기(next)가 되는 곳(상인 수락, 손님의 재제안 수락)에서 부른다.
+   * 결제 대기 주문을 먼저 넣고, 그 주문 번호를 넣은 견적으로 조건부 갱신한다.
+   * 갱신이 false(다른 요청이 먼저 바꿨다)거나 던지면 방금 만든 주문을 취소한다. 결제 승인은 견적이 가리키는 주문만 받으므로
+   * 취소마저 실패해 남은 주문도 결제되지 않는다.
+   */
+  const toAwaitingPayment = async (expect: Status, next: QuoteRequest): Promise<QuoteRequest> => {
+    const order = orderFromQuote(next, { order: newOrderId(), item: newItemId() }, deps.now());
+    await repo.insertOrder(order);
+    const withOrder: QuoteRequest = { ...next, orderId: order.id };
+    const drop = () => repo.updateOrderStatus(order.id, 'pending_payment', 'cancelled')
+      .catch((e: unknown) => { console.error('[quote] 쓰지 않을 주문을 취소하지 못했어요:', order.id, e instanceof Error ? e.message : e); return false; });
+    let updated: boolean;
+    try {
+      updated = await repo.updateQuote(next.id, expect, withOrder);
+    } catch (e) {
+      await drop();
+      throw e;
+    }
+    if (!updated) {
+      await drop();
+      throw new HttpError(409, ALREADY);
+    }
+    return withOrder;
   };
 
   return route(deps.auth, {
@@ -263,6 +285,7 @@ export function createQuoteApp(deps: Deps): App {
       const q = await repo.getQuote(params.id);
       if (!q || q.storeId !== user.storeId) throw new HttpError(404, QUOTE_NOT_FOUND);
       const next = merchantRespond(q, req.body);
+      if (next.status === 'awaiting_payment') return forMerchant(await toAwaitingPayment('requested', next));
       if (!(await repo.updateQuote(q.id, 'requested', next))) throw new HttpError(409, ALREADY);
       return forMerchant(next);
     },
@@ -272,6 +295,7 @@ export function createQuoteApp(deps: Deps): App {
       const q = await repo.getQuote(params.id);
       if (!q || q.userId !== user.id) throw new HttpError(404, QUOTE_NOT_FOUND);
       const next = customerDecide(q, decision);
+      if (next.status === 'awaiting_payment') return toAwaitingPayment(q.status, next);
       // 취소는 requested에서도 되므로 읽은 상태를 조건으로 쓴다 (수락은 언제나 countered)
       if (!(await repo.updateQuote(q.id, q.status, next))) throw new HttpError(409, ALREADY);
       return next;

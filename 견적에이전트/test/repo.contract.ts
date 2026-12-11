@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DuplicateQuoteForSession, SessionConflict, type Repo } from '../src/repo/repo.ts';
-import type { ProductRow } from '../src/types.ts';
+import type { Order, OrderItem, Payment, ProductRow } from '../src/types.ts';
 import type { QuoteRequest } from '../src/quote/transitions.ts';
 import { newSession, type Session } from '../src/agent/session.ts';
 
@@ -40,6 +40,23 @@ export const contractQuote = (id: string, o: Partial<QuoteRequest> = {}): QuoteR
   itemText: '아기 원피스', inputs: { type: 'clothes', item: '아기 원피스', size: 90, count: 1 },
   needMa: 1.5, buyMa: 2, pricePerMa: 5000, amount: 10000, belowMin: false, direct: false,
   status: 'requested', requestedAt: '2026-12-15T01:00:00.000Z', ...o,
+});
+
+/** 장바구니 주문 하나. items의 orderId는 id로 맞춘다. totalAmount는 줄 금액의 합 */
+export const contractOrder = (id: string, items: Partial<OrderItem>[], o: Partial<Order> = {}): Order => {
+  const full = items.map((it, i): OrderItem => ({
+    id: `I${id.slice(1)}${i}`, orderId: id, productId: 'P001', storeId: 'S01', productName: '20수 면 평직',
+    qtyMa: 2, pricePerMa: 5000, amount: 10000, prepStatus: 'pending', ...it,
+  }));
+  return {
+    id, userId: 'U1', source: 'cart', totalAmount: full.reduce((s, it) => s + it.amount, 0),
+    status: 'pending_payment', createdAt: '2026-12-15T01:00:00.000Z', items: full, ...o,
+  };
+};
+
+export const contractPayment = (orderId: string, o: Partial<Payment> = {}): Payment => ({
+  orderId, paymentKey: 'pk_' + orderId, amount: 10000, refundedAmount: 0, status: 'done',
+  method: '카드', approvedAt: '2026-12-15T01:05:00.000Z', raw: { status: 'DONE', n: [1, 2] }, ...o,
 });
 
 const contractSession = (id: string, o: Partial<Session> = {}): Session => ({
@@ -200,5 +217,116 @@ export function repoContract(name: string, make: () => Promise<ContractWorld & {
       { id: ids.sessions.b, title: '최근', updatedAt: '2026-12-11T03:00:00.000Z', quoteRequestId: 'Q1' },
       { id: ids.sessions.a, title: '오래된', updatedAt: '2026-12-11T01:00:00.000Z' },
     ]);
+  });
+
+  // ───────── 주문·결제 (Task 12) ─────────
+  // 줄은 기본이 가게 a의 상품. 가게 b 줄은 { productId: w.ids.visible2, storeId: ids.storeB }로 넣는다
+  const order = (id: string, items: Partial<OrderItem>[] = [{}], o: Partial<Order> = {}) =>
+    contractOrder(id, items.map(it => ({ productId: ids.product, storeId: ids.storeA, ...it })), { userId: ids.u1, ...o });
+  const storeBItem = (w: ContractWorld, o: Partial<OrderItem> = {}): Partial<OrderItem> =>
+    ({ productId: w.ids.visible2, storeId: ids.storeB, productName: 'b 원단', amount: 3000, pricePerMa: 1500, ...o });
+
+  withWorld('insertOrder 뒤 getOrder는 같은 값(줄 포함)이고, 없는 id는 undefined', async w => {
+    const o = order('OCT0000000001', [{ readyIn: '내일' }, storeBItem(w)]);
+    await w.repo.insertOrder(o);
+    assert.deepEqual(await w.repo.getOrder(o.id), o);
+    assert.equal(await w.repo.getOrder('OCT0000000404'), undefined);
+    // 돌려받은 값을 바꿔도 저장소는 그대로다
+    const got = await w.repo.getOrder(o.id);
+    got!.items[0].prepStatus = 'ready';
+    got!.status = 'paid';
+    assert.deepEqual(await w.repo.getOrder(o.id), o);
+  });
+
+  withWorld('같은 id로 insertOrder하면 거절되고 처음 값이 그대로다', async w => {
+    const o = order('OCT0000000001');
+    await w.repo.insertOrder(o);
+    await assert.rejects(w.repo.insertOrder(order('OCT0000000001', [{ id: 'IOTHER0000001', amount: 1 }])));
+    assert.deepEqual(await w.repo.getOrder(o.id), o);
+  });
+
+  withWorld('getOrderByItem은 그 줄이 든 주문 전체를 돌려준다', async w => {
+    const o = order('OCT0000000001', [{}, storeBItem(w)]);
+    await w.repo.insertOrder(o);
+    assert.deepEqual(await w.repo.getOrderByItem(o.items[1].id), o);
+    assert.equal(await w.repo.getOrderByItem('INOPE00000000'), undefined);
+  });
+
+  withWorld('listOrders: userId는 최근 것이 위, storeId는 그 가게 줄이 있는 주문만 그 가게 줄만 담아서(총액은 그대로)', async w => {
+    const o1 = order('OCT0000000001', [{}], { createdAt: '2026-12-15T01:00:00.000Z' });
+    const o2 = order('OCT0000000002', [{}, storeBItem(w)], { createdAt: '2026-12-15T03:00:00.000Z' });
+    const o3 = order('OCT0000000003', [storeBItem(w)], { userId: ids.u2, createdAt: '2026-12-15T02:00:00.000Z' });
+    for (const o of [o1, o2, o3]) await w.repo.insertOrder(o);
+    assert.deepEqual((await w.repo.listOrders({ userId: ids.u1 })).map(o => o.id), [o2.id, o1.id]);
+    assert.deepEqual(await w.repo.listOrders({ userId: ids.u9 }), []);
+    const b = await w.repo.listOrders({ storeId: ids.storeB });
+    assert.deepEqual(b.map(o => o.id), [o2.id, o3.id]);
+    assert.deepEqual(b[0].items.map(i => i.id), [o2.items[1].id]);
+    assert.equal(b[0].totalAmount, o2.totalAmount);
+    assert.deepEqual(b[1], o3);
+    const a = await w.repo.listOrders({ storeId: ids.storeA });
+    assert.deepEqual(a.map(o => o.id), [o2.id, o1.id]);
+    assert.deepEqual(a[0].items.map(i => i.id), [o2.items[0].id]);
+    assert.deepEqual(await w.repo.listOrders({ storeId: w.stores.none }), []);
+  });
+
+  withWorld('updateOrderStatus는 상태가 expect일 때만 바꾸고 true', async w => {
+    await w.repo.insertOrder(order('OCT0000000001'));
+    assert.equal(await w.repo.updateOrderStatus('OCT0000000001', 'paid', 'cancelled'), false);
+    assert.equal((await w.repo.getOrder('OCT0000000001'))?.status, 'pending_payment');
+    assert.equal(await w.repo.updateOrderStatus('OCT0000000404', 'pending_payment', 'paid'), false);
+    assert.equal(await w.repo.updateOrderStatus('OCT0000000001', 'pending_payment', 'paid'), true);
+    assert.equal((await w.repo.getOrder('OCT0000000001'))?.status, 'paid');
+    const rs = await Promise.all([
+      w.repo.updateOrderStatus('OCT0000000001', 'paid', 'cancelled'),
+      w.repo.updateOrderStatus('OCT0000000001', 'paid', 'cancelled'),
+    ]);
+    assert.equal(rs.filter(Boolean).length, 1);
+  });
+
+  withWorld('updateOrderItems는 그 주문에서 expect인 줄을 모두 바꾸고 다른 줄·주문은 그대로다', async w => {
+    const o = order('OCT0000000001', [{}, storeBItem(w), { id: 'ICT0000000099', prepStatus: 'cancelled' }]);
+    const other = order('OCT0000000002', [{}]);
+    await w.repo.insertOrder(o);
+    await w.repo.insertOrder(other);
+    await w.repo.updateOrderItems(o.id, 'pending', 'preparing');
+    assert.deepEqual((await w.repo.getOrder(o.id))?.items.map(i => i.prepStatus), ['preparing', 'preparing', 'cancelled']);
+    assert.deepEqual((await w.repo.getOrder(other.id))?.items.map(i => i.prepStatus), ['pending']);
+    await w.repo.updateOrderItems(o.id, 'pending', 'preparing');   // 바꿀 줄이 없어도 오류가 아니다
+    assert.deepEqual((await w.repo.getOrder(o.id))?.items.map(i => i.prepStatus), ['preparing', 'preparing', 'cancelled']);
+  });
+
+  withWorld('updateOrderItem은 그 줄이 expect일 때만 바꾸고, 동시에 두 번이면 하나만 true', async w => {
+    const o = order('OCT0000000001', [{ prepStatus: 'preparing' }, storeBItem(w, { prepStatus: 'preparing' })]);
+    await w.repo.insertOrder(o);
+    assert.equal(await w.repo.updateOrderItem(o.items[0].id, 'pending', 'ready'), false);
+    assert.equal(await w.repo.updateOrderItem('INOPE00000000', 'preparing', 'ready'), false);
+    const rs = await Promise.all([
+      w.repo.updateOrderItem(o.items[0].id, 'preparing', 'cancelled'),
+      w.repo.updateOrderItem(o.items[0].id, 'preparing', 'cancelled'),
+    ]);
+    assert.equal(rs.filter(Boolean).length, 1);
+    assert.deepEqual((await w.repo.getOrder(o.id))?.items.map(i => i.prepStatus), ['cancelled', 'preparing']);
+  });
+
+  withWorld('insertPayment는 같은 주문에 두 번이면 false이고 처음 값이 그대로다', async w => {
+    await w.repo.insertOrder(order('OCT0000000001'));
+    assert.equal(await w.repo.getPayment('OCT0000000001'), undefined);
+    const p = contractPayment('OCT0000000001');
+    assert.equal(await w.repo.insertPayment(p), true);
+    assert.equal(await w.repo.insertPayment(contractPayment('OCT0000000001', { paymentKey: 'pk_other' })), false);
+    assert.deepEqual(await w.repo.getPayment('OCT0000000001'), p);
+  });
+
+  withWorld('addRefund는 환불 금액을 더하고 상태를 맞추며, 결제가 없거나 넘치면 던진다', async w => {
+    await w.repo.insertOrder(order('OCT0000000001', [{}, storeBItem(w)]));
+    await assert.rejects(w.repo.addRefund('OCT0000000001', 1000));
+    await w.repo.insertPayment(contractPayment('OCT0000000001', { amount: 13000 }));
+    await w.repo.addRefund('OCT0000000001', 3000);
+    assert.deepEqual([(await w.repo.getPayment('OCT0000000001'))?.refundedAmount, (await w.repo.getPayment('OCT0000000001'))?.status], [3000, 'partial_cancelled']);
+    await assert.rejects(w.repo.addRefund('OCT0000000001', 10001));
+    assert.equal((await w.repo.getPayment('OCT0000000001'))?.refundedAmount, 3000);
+    await w.repo.addRefund('OCT0000000001', 10000);
+    assert.deepEqual([(await w.repo.getPayment('OCT0000000001'))?.refundedAmount, (await w.repo.getPayment('OCT0000000001'))?.status], [13000, 'cancelled']);
   });
 }

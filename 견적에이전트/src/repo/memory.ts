@@ -1,4 +1,4 @@
-import type { ProductRow } from '../types.ts';
+import type { Order, Payment, ProductRow } from '../types.ts';
 import type { QuoteRequest } from '../quote/transitions.ts';
 import type { Session } from '../agent/session.ts';
 import { DuplicateQuoteForSession, SessionConflict, type Repo } from './repo.ts';
@@ -9,6 +9,9 @@ export function memoryRepo(seed: { products?: ProductRow[] } = {}, now: () => Da
   const quotes = new Map<string, QuoteRequest>();
   const sessions = new Map<string, Session>();
   const searches: { word: string; kind: 'material' | 'use'; at: string }[] = [];
+  const orders = new Map<string, Order>();
+  const payments = new Map<string, Payment>();
+  const orderOfItem = (itemId: string): Order | undefined => [...orders.values()].find(o => o.items.some(i => i.id === itemId));
 
   const nextId = (): string => {
     let max = 0;
@@ -84,6 +87,65 @@ export function memoryRepo(seed: { products?: ProductRow[] } = {}, now: () => Da
     },
     async logSearch(rows, at) {
       for (const r of rows) searches.push({ word: r.word, kind: r.kind, at: at.toISOString() });
+    },
+    async insertOrder(o) {
+      if (orders.has(o.id)) throw new Error('이미 있는 주문이에요: ' + o.id);
+      for (const it of o.items) {
+        if (it.orderId !== o.id) throw new Error('줄의 orderId가 주문과 달라요: ' + it.id);
+        if (orderOfItem(it.id) || o.items.filter(x => x.id === it.id).length > 1) throw new Error('이미 있는 주문 줄이에요: ' + it.id);
+      }
+      orders.set(o.id, structuredClone(o));
+    },
+    async getOrder(id) {
+      const o = orders.get(id);
+      return o && structuredClone(o);
+    },
+    async getOrderByItem(itemId) {
+      const o = orderOfItem(itemId);
+      return o && structuredClone(o);
+    },
+    async listOrders(f) {
+      return [...orders.values()]
+        .filter(o => (!f.userId || o.userId === f.userId) && (!f.storeId || o.items.some(i => i.storeId === f.storeId)))
+        .sort((a, b) => (a.createdAt === b.createdAt ? 0 : a.createdAt < b.createdAt ? 1 : -1) || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0))
+        .map(o => {
+          const c = structuredClone(o);
+          if (f.storeId) c.items = c.items.filter(i => i.storeId === f.storeId);
+          return c;
+        });
+    },
+    async updateOrderStatus(id, expect, next) {
+      const o = orders.get(id);
+      if (!o || o.status !== expect) return false;
+      o.status = next;
+      return true;
+    },
+    async updateOrderItems(orderId, expect, next) {
+      for (const it of orders.get(orderId)?.items ?? []) if (it.prepStatus === expect) it.prepStatus = next;
+    },
+    async updateOrderItem(itemId, expect, next) {
+      const it = orderOfItem(itemId)?.items.find(i => i.id === itemId);
+      if (!it || it.prepStatus !== expect) return false;
+      it.prepStatus = next;
+      return true;
+    },
+    async insertPayment(p) {
+      if (!orders.has(p.orderId)) throw new Error('없는 주문의 결제예요: ' + p.orderId);
+      if (payments.has(p.orderId)) return false;
+      payments.set(p.orderId, structuredClone(p));
+      return true;
+    },
+    async getPayment(orderId) {
+      const p = payments.get(orderId);
+      return p && structuredClone(p);
+    },
+    async addRefund(orderId, amount) {
+      const p = payments.get(orderId);
+      if (!p) throw new Error('결제가 없어요: ' + orderId);
+      if (!Number.isInteger(amount) || amount <= 0) throw new Error('환불 금액은 양의 정수여야 해요');
+      if (p.refundedAmount + amount > p.amount) throw new Error('결제 금액보다 많이 환불할 수 없어요: ' + orderId);
+      p.refundedAmount += amount;
+      p.status = p.refundedAmount >= p.amount ? 'cancelled' : 'partial_cancelled';
     },
     searchLog() { return structuredClone(searches); },
   };

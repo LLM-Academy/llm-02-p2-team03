@@ -79425,8 +79425,33 @@ function supabaseRepo(sb) {
       const when = at.toISOString();
       const { error: error62 } = await sb.from("search_logs").insert(rows.map((r) => ({ word: r.word, kind: r.kind, searched_at: when })));
       if (error62) fail("\uAC80\uC0C9 \uAE30\uB85D \uC800\uC7A5 \uC2E4\uD328", error62);
-    }
+    },
+    // Task 13: orders·order_items·payments 표가 생기면 진짜 쿼리로 바꾼다. 그 전에는 부르면 던진다(→ 500).
+    // 메모리 판(memory.ts)과 계약 시험(repo.contract.ts)이 지켜야 할 동작이다.
+    insertOrder: orderStoreLater,
+    // Task 13
+    getOrder: orderStoreLater,
+    // Task 13
+    getOrderByItem: orderStoreLater,
+    // Task 13
+    listOrders: orderStoreLater,
+    // Task 13
+    updateOrderStatus: orderStoreLater,
+    // Task 13
+    updateOrderItems: orderStoreLater,
+    // Task 13
+    updateOrderItem: orderStoreLater,
+    // Task 13
+    insertPayment: orderStoreLater,
+    // Task 13
+    getPayment: orderStoreLater,
+    // Task 13
+    addRefund: orderStoreLater
+    // Task 13
   };
+}
+async function orderStoreLater() {
+  throw new Error("\uC8FC\uBB38 \uC800\uC7A5\uC740 Task 13\uC5D0\uC11C \uBD99\uC5EC\uC694");
 }
 
 // src/auth/auth.ts
@@ -79443,6 +79468,64 @@ function supabaseAuth(sb) {
       const user = { id: data.user.id, role: row.role, name: row.name };
       if (row.store_id) user.storeId = row.store_id;
       return user;
+    }
+  };
+}
+
+// src/shop/toss.ts
+var BASE = "https://api.tosspayments.com/v1/payments";
+var TIMEOUT_MS = 1e4;
+var NETWORK = { ok: false, code: "NETWORK", message: "\uACB0\uC81C \uC11C\uBC84\uC5D0 \uC5F0\uACB0\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694" };
+var BAD_RESPONSE = { ok: false, code: "BAD_RESPONSE", message: "\uACB0\uC81C \uC11C\uBC84 \uC751\uB2F5\uC744 \uC77D\uC9C0 \uBABB\uD588\uC5B4\uC694" };
+function createToss(a) {
+  if (!a.secretKey) throw new Error("\uD1A0\uC2A4 \uBE44\uBC00 \uC5F4\uC1E0\uAC00 \uC5C6\uC5B4\uC694");
+  if (a.secretKey.startsWith("live_")) throw new Error("\uD1A0\uC2A4 \uC2E4\uC81C \uACB0\uC81C \uC5F4\uC1E0(live_)\uB294 \uC4F0\uC9C0 \uC54A\uC544\uC694. \uD14C\uC2A4\uD2B8 \uC5F4\uC1E0\uB97C \uB123\uC5B4 \uC8FC\uC138\uC694");
+  const authorization = "Basic " + Buffer.from(a.secretKey + ":").toString("base64");
+  const doFetch = a.fetch ?? fetch;
+  const post2 = async (url2, body, idempotencyKey) => {
+    const headers = { Authorization: authorization, "Content-Type": "application/json" };
+    if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
+    let status;
+    let text2;
+    try {
+      const res = await doFetch(url2, { method: "POST", headers, body: JSON.stringify(body), signal: AbortSignal.timeout(TIMEOUT_MS) });
+      status = res.status;
+      text2 = await res.text();
+    } catch {
+      return NETWORK;
+    }
+    let raw;
+    try {
+      raw = JSON.parse(text2);
+    } catch {
+      return BAD_RESPONSE;
+    }
+    if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return BAD_RESPONSE;
+    const r = raw;
+    if (status < 200 || status >= 300) {
+      return {
+        ok: false,
+        code: typeof r.code === "string" ? r.code : `HTTP_${status}`,
+        message: typeof r.message === "string" ? r.message : "\uACB0\uC81C \uC11C\uBC84\uC5D0\uC11C \uBB38\uC81C\uAC00 \uC0DD\uACBC\uC5B4\uC694"
+      };
+    }
+    return { ok: true, raw: r };
+  };
+  return {
+    async confirm({ paymentKey, orderId, amount, idempotencyKey }) {
+      const r = await post2(`${BASE}/confirm`, { paymentKey, orderId, amount }, idempotencyKey);
+      if (!r.ok) return r;
+      return {
+        ok: true,
+        method: typeof r.raw.method === "string" ? r.raw.method : "",
+        // 승인 응답에는 늘 있다. 없으면 받은 시각으로 둔다(돈은 이미 움직였으니 실패로 보지 않는다)
+        approvedAt: typeof r.raw.approvedAt === "string" ? r.raw.approvedAt : (/* @__PURE__ */ new Date()).toISOString(),
+        raw: r.raw
+      };
+    },
+    async cancel({ paymentKey, cancelAmount, cancelReason, idempotencyKey }) {
+      const r = await post2(`${BASE}/${encodeURIComponent(paymentKey)}/cancel`, { cancelAmount, cancelReason }, idempotencyKey);
+      return r.ok ? { ok: true, raw: r.raw } : r;
     }
   };
 }
@@ -79473,6 +79556,15 @@ function lazyLlm(make) {
     beta: { messages: { create: async (params) => (await get2()).beta.messages.create(params) } }
   };
 }
+function realToss(secretKey) {
+  if (!secretKey) return notReady();
+  try {
+    return createToss({ secretKey });
+  } catch (e) {
+    console.error("[toss] \uACB0\uC81C \uD074\uB77C\uC774\uC5B8\uD2B8\uB97C \uB9CC\uB4E4\uC9C0 \uBABB\uD588\uC5B4\uC694:", e instanceof Error ? e.message : e);
+    return notReady();
+  }
+}
 function realDeps(env = process.env) {
   const url2 = env.SUPABASE_URL;
   const key = env.SUPABASE_SECRET_KEY;
@@ -79482,6 +79574,7 @@ function realDeps(env = process.env) {
     auth: sb ? supabaseAuth(sb) : notReady(),
     llm: lazyLlm(() => createLlmClient(env)),
     rules: loadRules(),
+    toss: realToss(env.TOSS_SECRET_KEY),
     now: () => /* @__PURE__ */ new Date()
   };
 }

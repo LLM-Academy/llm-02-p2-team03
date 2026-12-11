@@ -35748,15 +35748,15 @@ var init_client = __esm({
             }
             const retryMessage = shouldRetry2 ? `error; no more retries left` : `error; not retryable`;
             loggerFor(this).info(`${responseInfo} - ${retryMessage}`);
-            const errText = await response.text().catch((err2) => castToError(err2).message);
-            const errJSON = safeJSON(errText);
-            const errMessage = errJSON ? void 0 : errText;
+            const errText2 = await response.text().catch((err2) => castToError(err2).message);
+            const errJSON = safeJSON(errText2);
+            const errMessage = errJSON ? void 0 : errText2;
             debugLogRequestDetails(loggerFor(this), `[${requestLogID}] response error (${retryMessage})`, {
               retryOfRequestLogID,
               url: response.url,
               status: response.status,
               headers: response.headers,
-              body: errJSON ?? errText,
+              body: errJSON ?? errText2,
               durationMs: Date.now() - startTime
             });
             releaseRequestSignal(controller);
@@ -52601,18 +52601,18 @@ var validateAsync = async (schema, value, _ctx) => {
   return result.issues.length === 0;
 };
 var _encode = (_Err) => {
-  const parse3 = _parse(_Err);
+  const parse4 = _parse(_Err);
   const fn = (schema, value, _ctx, _params) => {
     const ctx = _ctx ? { ..._ctx, direction: "backward" } : { direction: "backward" };
-    return parse3(schema, value, ctx, finalizeParams(fn, _params));
+    return parse4(schema, value, ctx, finalizeParams(fn, _params));
   };
   return fn;
 };
 var encode = /* @__PURE__ */ _encode($ZodRealError);
 var _decode = (_Err) => {
-  const parse3 = _parse(_Err);
+  const parse4 = _parse(_Err);
   const fn = (schema, value, _ctx, _params) => {
-    return parse3(schema, value, _ctx, finalizeParams(fn, _params));
+    return parse4(schema, value, _ctx, finalizeParams(fn, _params));
   };
   return fn;
 };
@@ -54107,7 +54107,7 @@ function capSize(inst, size) {
   if (!caps.length)
     return;
   const cap = Math.min(...caps.map((c) => c[0]));
-  const parse3 = inst._zod.parse;
+  const parse4 = inst._zod.parse;
   inst._zod.parse = (payload, ctx) => {
     const n = size(payload.value);
     if (n > cap && !ctx?.skipChecks && ctx?.direction !== "backward") {
@@ -54121,7 +54121,7 @@ function capSize(inst, size) {
         }
       }
     }
-    return parse3(payload, ctx);
+    return parse4(payload, ctx);
   };
 }
 var arraySize = (input2) => Array.isArray(input2) ? input2.length : -1;
@@ -70469,6 +70469,15 @@ var QuoteError = class extends Error {
     this.code = code;
   }
 };
+var STATUS_LABEL = {
+  requested: "\uC694\uCCAD",
+  countered: "\uC0C1\uC778 \uD655\uC778 (\uB2E4\uC2DC \uC81C\uC548)",
+  awaiting_payment: "\uACB0\uC81C \uB300\uAE30",
+  preparing: "\uC900\uBE44 \uC911",
+  ready: "\uC900\uBE44 \uC644\uB8CC",
+  rejected: "\uBD88\uAC00",
+  cancelled: "\uCDE8\uC18C"
+};
 var shortText = external_exports.string().trim().min(1).max(100);
 var responseSchema = external_exports.discriminatedUnion("kind", [
   external_exports.object({ kind: external_exports.literal("accept"), readyIn: shortText }),
@@ -70482,6 +70491,25 @@ var responseSchema = external_exports.discriminatedUnion("kind", [
   }),
   external_exports.object({ kind: external_exports.literal("reject"), reason: external_exports.enum(["\uD488\uC808", "\uC18C\uB7C9 \uD310\uB9E4 \uC548 \uD568", "\uAE30\uD0C0"]) })
 ]);
+var mustBe = (r, ...allowed) => {
+  if (!allowed.includes(r.status)) throw new QuoteError("bad_state", `\uC9C0\uAE08 \uC0C1\uD0DC(${STATUS_LABEL[r.status]})\uC5D0\uC11C\uB294 \uD560 \uC218 \uC5C6\uC5B4\uC694`);
+};
+function markPaid(r) {
+  mustBe(r, "awaiting_payment");
+  return { ...r, status: "preparing" };
+}
+function markReady(r) {
+  mustBe(r, "preparing");
+  return { ...r, status: "ready" };
+}
+function markSoldOut(r) {
+  mustBe(r, "preparing");
+  return { ...r, status: "rejected", merchant: { kind: "reject", reason: "\uD488\uC808" } };
+}
+function cancelUnpaid(r) {
+  mustBe(r, "awaiting_payment");
+  return { ...r, status: "cancelled" };
+}
 
 // src/http/app.ts
 var HttpError = class extends Error {
@@ -70537,6 +70565,14 @@ function route(auth, routes, opts = {}) {
       return { status: 500, json: { error: "\uC11C\uBC84\uC5D0\uC11C \uBB38\uC81C\uAC00 \uC0DD\uACBC\uC5B4\uC694" } };
     }
   };
+}
+function needMerchant(user) {
+  if (user.role !== "merchant" || !user.storeId) throw new HttpError(403, "\uC0C1\uC778\uB9CC \uC4F8 \uC218 \uC788\uC5B4\uC694");
+}
+function parse3(schema, body) {
+  const r = schema.safeParse(body);
+  if (!r.success) throw new HttpError(400, "\uC694\uCCAD \uB0B4\uC6A9\uC744 \uB2E4\uC2DC \uD655\uC778\uD574 \uC8FC\uC138\uC694: " + r.error.issues.map((i) => i.path.join(".")).join(", "));
+  return r.data;
 }
 
 // src/http/node.ts
@@ -70595,9 +70631,161 @@ function nodeHandler(app, prefix) {
 }
 
 // src/apps/shop.ts
+var bodies = {
+  confirm: external_exports.object({
+    paymentKey: external_exports.string().min(1).max(200),
+    orderId: external_exports.string().regex(/^[A-Za-z0-9_-]{6,64}$/),
+    // 토스의 orderId 규칙
+    amount: external_exports.number().int().positive()
+    // 원 단위 정수. 비교에만 쓴다
+  })
+};
+var ORDER_NOT_FOUND = "\uC8FC\uBB38\uC744 \uCC3E\uC9C0 \uBABB\uD588\uC5B4\uC694";
+var ITEM_NOT_FOUND = "\uC8FC\uBB38 \uC904\uC744 \uCC3E\uC9C0 \uBABB\uD588\uC5B4\uC694";
+var ALREADY = "\uC774\uBBF8 \uCC98\uB9AC\uB41C \uC694\uCCAD\uC774\uC5D0\uC694";
+var ALREADY_PAID = "\uC774\uBBF8 \uACB0\uC81C\uB41C \uC8FC\uBB38\uC774\uC5D0\uC694";
+var NOT_PENDING = "\uC774\uBBF8 \uACB0\uC81C\uB410\uAC70\uB098 \uCDE8\uC18C\uB41C \uC8FC\uBB38\uC774\uC5D0\uC694";
+var AMOUNT_MISMATCH = "\uACB0\uC81C \uAE08\uC561\uC774 \uC8FC\uBB38\uACFC \uB2EC\uB77C\uC694";
+var NOT_PREPARING = "\uC900\uBE44 \uC911\uC778 \uC8FC\uBB38 \uC904\uC774 \uC544\uB2C8\uC5D0\uC694";
+var ORDER_CANCELLED = "\uC8FC\uBB38\uC774 \uC774\uBBF8 \uCDE8\uC18C\uB410\uC5B4\uC694";
+var CANCELLED_REFUNDED = "\uC8FC\uBB38\uC774 \uC774\uBBF8 \uCDE8\uC18C\uB410\uC5B4\uC694. \uACB0\uC81C\uB294 \uCDE8\uC18C\uD588\uC5B4\uC694";
+var PAID_BUT_STUCK = "\uACB0\uC81C\uB294 \uB410\uC9C0\uB9CC \uC8FC\uBB38\uC744 \uB9C8\uCE58\uC9C0 \uBABB\uD588\uC5B4\uC694. \uAC00\uAC8C\uC5D0 \uBB38\uC758\uD574 \uC8FC\uC138\uC694";
+var SOLDOUT_STUCK = "\uD658\uBD88\uC740 \uB410\uC9C0\uB9CC \uB9C8\uBB34\uB9AC\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694. \uB2E4\uC2DC \uD655\uC778\uD574 \uC8FC\uC138\uC694";
+var errText = (e) => e instanceof Error ? e.message : String(e);
+function forMerchant(o, storeId) {
+  return {
+    id: o.id,
+    source: o.source,
+    ...o.quoteRequestId ? { quoteRequestId: o.quoteRequestId } : {},
+    status: o.status,
+    createdAt: o.createdAt,
+    items: o.items.filter((i) => i.storeId === storeId)
+  };
+}
 function createShopApp(deps) {
+  const { repo, toss } = deps;
+  const ownOrder = async (id, user) => {
+    const o = await repo.getOrder(id);
+    if (!o || o.userId !== user.id) throw new HttpError(404, ORDER_NOT_FOUND);
+    return o;
+  };
+  const merchantItem = async (itemId, storeId) => {
+    const order = await repo.getOrderByItem(itemId);
+    const item = order?.items.find((i) => i.id === itemId);
+    if (!order || !item || item.storeId !== storeId) throw new HttpError(404, ITEM_NOT_FOUND);
+    return { order, item };
+  };
+  const quoteOf = async (o) => {
+    if (o.source !== "quote" || !o.quoteRequestId) return void 0;
+    const q = await repo.getQuote(o.quoteRequestId);
+    return q?.orderId === o.id ? q : void 0;
+  };
+  const advanceQuote = async (o, from, step) => {
+    const q = await quoteOf(o);
+    if (!q || q.status !== from) return;
+    if (!await repo.updateQuote(q.id, from, step(q))) console.error("[shop] \uACAC\uC801 \uC0C1\uD0DC\uB97C \uBC14\uAFB8\uC9C0 \uBABB\uD588\uC5B4\uC694(\uB2E4\uB978 \uC694\uCCAD\uC774 \uBA3C\uC800 \uBC14\uAFC8):", q.id, from);
+  };
+  const refundCancelledOrder = async (orderId, payment) => {
+    const r = await toss.cancel({ paymentKey: payment.paymentKey, cancelAmount: payment.amount, cancelReason: "\uC8FC\uBB38\uC774 \uCDE8\uC18C\uB410\uC5B4\uC694", idempotencyKey: `cancel-${orderId}` });
+    if (!r.ok) {
+      console.error("[shop] \uACB0\uC81C\uB294 \uB410\uB294\uB370 \uC8FC\uBB38\uC774 \uCDE8\uC18C\uB410\uACE0, \uACB0\uC81C \uCDE8\uC18C\uB3C4 \uC2E4\uD328\uD588\uC5B4\uC694. \uC190\uC73C\uB85C \uD658\uBD88\uD574\uC57C \uD574\uC694:", orderId, r.code, r.message);
+      throw new HttpError(500, PAID_BUT_STUCK);
+    }
+    await repo.addRefund(orderId, payment.amount);
+    throw new HttpError(409, CANCELLED_REFUNDED);
+  };
+  const settle2 = async (orderId, payment, won) => {
+    const order = await repo.getOrder(orderId);
+    if (!order) throw new Error("\uACB0\uC81C\uD55C \uC8FC\uBB38\uC774 \uC5C6\uC5B4\uC694: " + orderId);
+    let paid = order.status === "paid";
+    if (order.status === "pending_payment") {
+      paid = await repo.updateOrderStatus(orderId, "pending_payment", "paid") || (await repo.getOrder(orderId))?.status === "paid";
+    }
+    if (!paid) {
+      if (won) return refundCancelledOrder(orderId, payment);
+      throw new HttpError(409, ORDER_CANCELLED);
+    }
+    await repo.updateOrderItems(orderId, "pending", "preparing");
+    await advanceQuote(order, "awaiting_payment", markPaid);
+    return { ok: true, order: await repo.getOrder(orderId) };
+  };
   return route(deps.auth, {
-    "GET /health": () => ({ ok: true, app: "shop" })
+    "GET /health": () => ({ ok: true, app: "shop" }),
+    "GET /orders": async ({ user }) => {
+      if (user.role === "merchant") {
+        needMerchant(user);
+        return (await repo.listOrders({ storeId: user.storeId })).filter((o) => o.status !== "pending_payment" && o.items.some((i) => i.prepStatus !== "pending")).map((o) => forMerchant(o, user.storeId));
+      }
+      return repo.listOrders({ userId: user.id });
+    },
+    "POST /orders/:id/cancel": async ({ user, params }) => {
+      const order = await ownOrder(params.id, user);
+      if (order.status !== "pending_payment" || await repo.getPayment(order.id)) throw new HttpError(409, NOT_PENDING);
+      if (!await repo.updateOrderStatus(order.id, "pending_payment", "cancelled")) throw new HttpError(409, NOT_PENDING);
+      await advanceQuote(order, "awaiting_payment", cancelUnpaid);
+      return { ok: true, order: await repo.getOrder(order.id) };
+    },
+    "POST /payments/confirm": async ({ req, user }) => {
+      const b = parse3(bodies.confirm, req.body);
+      const order = await ownOrder(b.orderId, user);
+      if (order.status === "paid") {
+        const saved2 = await repo.getPayment(order.id);
+        if (saved2?.paymentKey !== b.paymentKey) throw new HttpError(409, ALREADY_PAID);
+        return settle2(order.id, saved2, false);
+      }
+      if (order.status !== "pending_payment") throw new HttpError(409, NOT_PENDING);
+      if (b.amount !== order.totalAmount) throw new HttpError(400, AMOUNT_MISMATCH);
+      if (order.source === "quote" && (await quoteOf(order))?.status !== "awaiting_payment") throw new HttpError(409, NOT_PENDING);
+      const r = await toss.confirm({ paymentKey: b.paymentKey, orderId: order.id, amount: order.totalAmount, idempotencyKey: `confirm-${order.id}-${b.paymentKey}` });
+      if (!r.ok) throw new HttpError(402, r.message);
+      const payment = {
+        orderId: order.id,
+        paymentKey: b.paymentKey,
+        amount: order.totalAmount,
+        refundedAmount: 0,
+        status: "done",
+        method: r.method,
+        approvedAt: r.approvedAt,
+        raw: r.raw
+      };
+      if (await repo.insertPayment(payment)) return settle2(order.id, payment, true);
+      const saved = await repo.getPayment(order.id);
+      if (saved?.paymentKey !== b.paymentKey) {
+        console.error("[shop] \uC2B9\uC778\uB41C \uACB0\uC81C\uC640 \uC800\uC7A5\uB41C \uACB0\uC81C\uC758 \uD0A4\uAC00 \uB2EC\uB77C\uC694. \uD655\uC778\uC774 \uD544\uC694\uD574\uC694:", order.id);
+        throw new HttpError(409, ALREADY_PAID);
+      }
+      return settle2(order.id, saved, false);
+    },
+    "POST /order-items/:id/ready": async ({ user, params }) => {
+      needMerchant(user);
+      const { order, item } = await merchantItem(params.id, user.storeId);
+      if (!await repo.updateOrderItem(item.id, "preparing", "ready")) throw new HttpError(409, NOT_PREPARING);
+      await advanceQuote(order, "preparing", markReady);
+      return { ok: true, order: forMerchant(await repo.getOrder(order.id), user.storeId) };
+    },
+    "POST /order-items/:id/soldout": async ({ user, params }) => {
+      needMerchant(user);
+      const { order, item } = await merchantItem(params.id, user.storeId);
+      if (item.prepStatus !== "preparing") throw new HttpError(409, NOT_PREPARING);
+      const payment = await repo.getPayment(order.id);
+      if (!payment) throw new Error("\uACB0\uC81C \uC5C6\uB294 \uC900\uBE44 \uC911 \uC904\uC774\uC5D0\uC694: " + item.id);
+      const r = await toss.cancel({ paymentKey: payment.paymentKey, cancelAmount: item.amount, cancelReason: "\uD488\uC808", idempotencyKey: `soldout-${item.id}` });
+      if (!r.ok) throw new HttpError(502, r.message);
+      if (!await repo.updateOrderItem(item.id, "preparing", "cancelled")) throw new HttpError(409, ALREADY);
+      try {
+        await repo.addRefund(order.id, item.amount);
+        await repo.updateProduct(item.productId, item.storeId, { inStock: false });
+        const after = await repo.getOrder(order.id);
+        if (after?.items.every((i) => i.prepStatus === "cancelled") && !await repo.updateOrderStatus(order.id, "paid", "cancelled")) {
+          console.error("[shop] \uBAA8\uB4E0 \uC904\uC774 \uCDE8\uC18C\uB410\uB294\uB370 \uC8FC\uBB38\uC744 \uCDE8\uC18C\uB85C \uBC14\uAFB8\uC9C0 \uBABB\uD588\uC5B4\uC694:", order.id);
+        }
+        await advanceQuote(order, "preparing", markSoldOut);
+      } catch (e) {
+        console.error("[shop] \uD488\uC808 \uD658\uBD88\uC740 \uB410\uC9C0\uB9CC \uB9C8\uBB34\uB9AC\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694:", item.id, errText(e));
+        throw new HttpError(500, SOLDOUT_STUCK);
+      }
+      return { ok: true, order: forMerchant(await repo.getOrder(order.id), user.storeId) };
+    }
   }, { public: ["GET /health"] });
 }
 
@@ -79366,8 +79554,33 @@ function supabaseRepo(sb) {
       const when = at.toISOString();
       const { error: error62 } = await sb.from("search_logs").insert(rows.map((r) => ({ word: r.word, kind: r.kind, searched_at: when })));
       if (error62) fail("\uAC80\uC0C9 \uAE30\uB85D \uC800\uC7A5 \uC2E4\uD328", error62);
-    }
+    },
+    // Task 13: orders·order_items·payments 표가 생기면 진짜 쿼리로 바꾼다. 그 전에는 부르면 던진다(→ 500).
+    // 메모리 판(memory.ts)과 계약 시험(repo.contract.ts)이 지켜야 할 동작이다.
+    insertOrder: orderStoreLater,
+    // Task 13
+    getOrder: orderStoreLater,
+    // Task 13
+    getOrderByItem: orderStoreLater,
+    // Task 13
+    listOrders: orderStoreLater,
+    // Task 13
+    updateOrderStatus: orderStoreLater,
+    // Task 13
+    updateOrderItems: orderStoreLater,
+    // Task 13
+    updateOrderItem: orderStoreLater,
+    // Task 13
+    insertPayment: orderStoreLater,
+    // Task 13
+    getPayment: orderStoreLater,
+    // Task 13
+    addRefund: orderStoreLater
+    // Task 13
   };
+}
+async function orderStoreLater() {
+  throw new Error("\uC8FC\uBB38 \uC800\uC7A5\uC740 Task 13\uC5D0\uC11C \uBD99\uC5EC\uC694");
 }
 
 // src/auth/auth.ts
@@ -79384,6 +79597,64 @@ function supabaseAuth(sb) {
       const user = { id: data.user.id, role: row.role, name: row.name };
       if (row.store_id) user.storeId = row.store_id;
       return user;
+    }
+  };
+}
+
+// src/shop/toss.ts
+var BASE = "https://api.tosspayments.com/v1/payments";
+var TIMEOUT_MS = 1e4;
+var NETWORK = { ok: false, code: "NETWORK", message: "\uACB0\uC81C \uC11C\uBC84\uC5D0 \uC5F0\uACB0\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694" };
+var BAD_RESPONSE = { ok: false, code: "BAD_RESPONSE", message: "\uACB0\uC81C \uC11C\uBC84 \uC751\uB2F5\uC744 \uC77D\uC9C0 \uBABB\uD588\uC5B4\uC694" };
+function createToss(a) {
+  if (!a.secretKey) throw new Error("\uD1A0\uC2A4 \uBE44\uBC00 \uC5F4\uC1E0\uAC00 \uC5C6\uC5B4\uC694");
+  if (a.secretKey.startsWith("live_")) throw new Error("\uD1A0\uC2A4 \uC2E4\uC81C \uACB0\uC81C \uC5F4\uC1E0(live_)\uB294 \uC4F0\uC9C0 \uC54A\uC544\uC694. \uD14C\uC2A4\uD2B8 \uC5F4\uC1E0\uB97C \uB123\uC5B4 \uC8FC\uC138\uC694");
+  const authorization = "Basic " + Buffer.from(a.secretKey + ":").toString("base64");
+  const doFetch = a.fetch ?? fetch;
+  const post2 = async (url2, body, idempotencyKey) => {
+    const headers = { Authorization: authorization, "Content-Type": "application/json" };
+    if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
+    let status;
+    let text;
+    try {
+      const res = await doFetch(url2, { method: "POST", headers, body: JSON.stringify(body), signal: AbortSignal.timeout(TIMEOUT_MS) });
+      status = res.status;
+      text = await res.text();
+    } catch {
+      return NETWORK;
+    }
+    let raw;
+    try {
+      raw = JSON.parse(text);
+    } catch {
+      return BAD_RESPONSE;
+    }
+    if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return BAD_RESPONSE;
+    const r = raw;
+    if (status < 200 || status >= 300) {
+      return {
+        ok: false,
+        code: typeof r.code === "string" ? r.code : `HTTP_${status}`,
+        message: typeof r.message === "string" ? r.message : "\uACB0\uC81C \uC11C\uBC84\uC5D0\uC11C \uBB38\uC81C\uAC00 \uC0DD\uACBC\uC5B4\uC694"
+      };
+    }
+    return { ok: true, raw: r };
+  };
+  return {
+    async confirm({ paymentKey, orderId, amount, idempotencyKey }) {
+      const r = await post2(`${BASE}/confirm`, { paymentKey, orderId, amount }, idempotencyKey);
+      if (!r.ok) return r;
+      return {
+        ok: true,
+        method: typeof r.raw.method === "string" ? r.raw.method : "",
+        // 승인 응답에는 늘 있다. 없으면 받은 시각으로 둔다(돈은 이미 움직였으니 실패로 보지 않는다)
+        approvedAt: typeof r.raw.approvedAt === "string" ? r.raw.approvedAt : (/* @__PURE__ */ new Date()).toISOString(),
+        raw: r.raw
+      };
+    },
+    async cancel({ paymentKey, cancelAmount, cancelReason, idempotencyKey }) {
+      const r = await post2(`${BASE}/${encodeURIComponent(paymentKey)}/cancel`, { cancelAmount, cancelReason }, idempotencyKey);
+      return r.ok ? { ok: true, raw: r.raw } : r;
     }
   };
 }
@@ -79414,6 +79685,15 @@ function lazyLlm(make) {
     beta: { messages: { create: async (params) => (await get2()).beta.messages.create(params) } }
   };
 }
+function realToss(secretKey) {
+  if (!secretKey) return notReady();
+  try {
+    return createToss({ secretKey });
+  } catch (e) {
+    console.error("[toss] \uACB0\uC81C \uD074\uB77C\uC774\uC5B8\uD2B8\uB97C \uB9CC\uB4E4\uC9C0 \uBABB\uD588\uC5B4\uC694:", e instanceof Error ? e.message : e);
+    return notReady();
+  }
+}
 function realDeps(env = process.env) {
   const url2 = env.SUPABASE_URL;
   const key = env.SUPABASE_SECRET_KEY;
@@ -79423,6 +79703,7 @@ function realDeps(env = process.env) {
     auth: sb ? supabaseAuth(sb) : notReady(),
     llm: lazyLlm(() => createLlmClient(env)),
     rules: loadRules(),
+    toss: realToss(env.TOSS_SECRET_KEY),
     now: () => /* @__PURE__ */ new Date()
   };
 }

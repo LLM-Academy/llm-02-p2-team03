@@ -3,9 +3,8 @@ import assert from 'node:assert/strict';
 import { createProductsApp } from '../src/apps/products.ts';
 import { memoryRepo } from '../src/repo/memory.ts';
 import { fakeAuth } from '../src/auth/auth.ts';
-import { rules } from './helpers.ts';
 import { contractRow } from './repo.contract.ts';
-import type { Deps } from '../src/http/app.ts';
+import { testDeps } from './deps.ts';
 import type { ProductRow } from '../src/types.ts';
 
 const users = [
@@ -21,7 +20,7 @@ const draft = {
 
 function setup(seed: ProductRow[] = []) {
   const repo = memoryRepo({ products: seed });
-  const app = createProductsApp({ repo, auth: fakeAuth(users), rules, now: () => new Date(), llm: undefined as never } as Deps);
+  const app = createProductsApp(testDeps({ repo, auth: fakeAuth(users) }));
   const call = (method: string, path: string, token: string | undefined, body?: unknown) => app({ method, path, token, body });
   return { repo, call };
 }

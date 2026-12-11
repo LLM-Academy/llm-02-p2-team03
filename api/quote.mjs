@@ -70675,9 +70675,6 @@ function nodeHandler(app, prefix) {
   };
 }
 
-// src/apps/quote.ts
-import { randomInt } from "node:crypto";
-
 // src/calc/view.ts
 function buildQuoteView(items) {
   if (items.length === 0) throw new RangeError("\uC6D0\uB2E8\uC774 \uD558\uB098 \uC774\uC0C1 \uC788\uC5B4\uC57C \uD574\uC694");
@@ -71171,6 +71168,47 @@ async function explainCounter(a) {
   }
 }
 
+// src/ids.ts
+import { randomInt } from "node:crypto";
+var ID_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+function randomId(prefix, length) {
+  let id = prefix;
+  for (let i = 0; i < length; i++) id += ID_CHARS[randomInt(ID_CHARS.length)];
+  return id;
+}
+
+// src/shop/rules.ts
+var newOrderId = () => randomId("O", 12);
+var newItemId = () => randomId("I", 12);
+var positiveInt = (n) => Number.isInteger(n) && n > 0;
+function orderFromQuote(q, ids, now) {
+  const f = q.final;
+  if (!f) throw new Error(`\uCD5C\uC885 \uAC12\uC774 \uC5C6\uB294 \uACAC\uC801\uC774\uC5D0\uC694: ${q.id}`);
+  if (!positiveInt(f.amount)) throw new Error(`\uACAC\uC801 \uAE08\uC561\uC774 \uC591\uC758 \uC815\uC218\uAC00 \uC544\uB2C8\uC5D0\uC694: ${q.id} ${f.amount}`);
+  const items = [{
+    id: ids.item,
+    orderId: ids.order,
+    productId: q.productId,
+    storeId: q.storeId,
+    productName: q.productName,
+    qtyMa: f.buyMa,
+    pricePerMa: f.pricePerMa,
+    amount: f.amount,
+    prepStatus: "pending",
+    ...f.readyIn ? { readyIn: f.readyIn } : {}
+  }];
+  return {
+    id: ids.order,
+    userId: q.userId,
+    source: "quote",
+    quoteRequestId: q.id,
+    totalAmount: items.reduce((s, it) => s + it.amount, 0),
+    status: "pending_payment",
+    createdAt: now.toISOString(),
+    items
+  };
+}
+
 // src/apps/quote.ts
 var sessionId = external_exports.uuid();
 var productId = external_exports.string().min(1).max(20);
@@ -71195,13 +71233,8 @@ var SESSION_NOT_FOUND = "\uB300\uD654\uB97C \uCC3E\uC9C0 \uBABB\uD588\uC5B4\uC69
 var QUOTE_NOT_FOUND = "\uACAC\uC801 \uC694\uCCAD\uC744 \uCC3E\uC9C0 \uBABB\uD588\uC5B4\uC694";
 var ALREADY = "\uC774\uBBF8 \uCC98\uB9AC\uB41C \uC694\uCCAD\uC774\uC5D0\uC694";
 var TITLE_LENGTH = 20;
-var ID_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 var ID_RETRIES = 3;
-function newQuoteId() {
-  let id = "Q";
-  for (let i = 0; i < 6; i++) id += ID_CHARS[randomInt(ID_CHARS.length)];
-  return id;
-}
+var newQuoteId = () => randomId("Q", 6);
 function forMerchant(q) {
   const { userId: _u, sessionId: _s, ...rest } = q;
   return rest;
@@ -71262,6 +71295,27 @@ function createQuoteApp(deps) {
         if (attempt >= ID_RETRIES) throw e;
       }
     }
+  };
+  const toAwaitingPayment = async (expect, next) => {
+    const order = orderFromQuote(next, { order: newOrderId(), item: newItemId() }, deps.now());
+    await repo.insertOrder(order);
+    const withOrder = { ...next, orderId: order.id };
+    const drop = () => repo.updateOrderStatus(order.id, "pending_payment", "cancelled").catch((e) => {
+      console.error("[quote] \uC4F0\uC9C0 \uC54A\uC744 \uC8FC\uBB38\uC744 \uCDE8\uC18C\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694:", order.id, e instanceof Error ? e.message : e);
+      return false;
+    });
+    let updated;
+    try {
+      updated = await repo.updateQuote(next.id, expect, withOrder);
+    } catch (e) {
+      await drop();
+      throw e;
+    }
+    if (!updated) {
+      await drop();
+      throw new HttpError(409, ALREADY);
+    }
+    return withOrder;
   };
   return route(deps.auth, {
     "GET /health": () => ({ ok: true, app: "quote" }),
@@ -71380,6 +71434,7 @@ function createQuoteApp(deps) {
       const q = await repo.getQuote(params.id);
       if (!q || q.storeId !== user.storeId) throw new HttpError(404, QUOTE_NOT_FOUND);
       const next = merchantRespond(q, req.body);
+      if (next.status === "awaiting_payment") return forMerchant(await toAwaitingPayment("requested", next));
       if (!await repo.updateQuote(q.id, "requested", next)) throw new HttpError(409, ALREADY);
       return forMerchant(next);
     },
@@ -71388,6 +71443,7 @@ function createQuoteApp(deps) {
       const q = await repo.getQuote(params.id);
       if (!q || q.userId !== user.id) throw new HttpError(404, QUOTE_NOT_FOUND);
       const next = customerDecide(q, decision);
+      if (next.status === "awaiting_payment") return toAwaitingPayment(q.status, next);
       if (!await repo.updateQuote(q.id, q.status, next)) throw new HttpError(409, ALREADY);
       return next;
     },
@@ -80171,8 +80227,33 @@ function supabaseRepo(sb) {
       const when = at.toISOString();
       const { error: error62 } = await sb.from("search_logs").insert(rows.map((r) => ({ word: r.word, kind: r.kind, searched_at: when })));
       if (error62) fail2("\uAC80\uC0C9 \uAE30\uB85D \uC800\uC7A5 \uC2E4\uD328", error62);
-    }
+    },
+    // Task 13: orders·order_items·payments 표가 생기면 진짜 쿼리로 바꾼다. 그 전에는 부르면 던진다(→ 500).
+    // 메모리 판(memory.ts)과 계약 시험(repo.contract.ts)이 지켜야 할 동작이다.
+    insertOrder: orderStoreLater,
+    // Task 13
+    getOrder: orderStoreLater,
+    // Task 13
+    getOrderByItem: orderStoreLater,
+    // Task 13
+    listOrders: orderStoreLater,
+    // Task 13
+    updateOrderStatus: orderStoreLater,
+    // Task 13
+    updateOrderItems: orderStoreLater,
+    // Task 13
+    updateOrderItem: orderStoreLater,
+    // Task 13
+    insertPayment: orderStoreLater,
+    // Task 13
+    getPayment: orderStoreLater,
+    // Task 13
+    addRefund: orderStoreLater
+    // Task 13
   };
+}
+async function orderStoreLater() {
+  throw new Error("\uC8FC\uBB38 \uC800\uC7A5\uC740 Task 13\uC5D0\uC11C \uBD99\uC5EC\uC694");
 }
 
 // src/auth/auth.ts
@@ -80189,6 +80270,64 @@ function supabaseAuth(sb) {
       const user = { id: data.user.id, role: row.role, name: row.name };
       if (row.store_id) user.storeId = row.store_id;
       return user;
+    }
+  };
+}
+
+// src/shop/toss.ts
+var BASE = "https://api.tosspayments.com/v1/payments";
+var TIMEOUT_MS = 1e4;
+var NETWORK = { ok: false, code: "NETWORK", message: "\uACB0\uC81C \uC11C\uBC84\uC5D0 \uC5F0\uACB0\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694" };
+var BAD_RESPONSE = { ok: false, code: "BAD_RESPONSE", message: "\uACB0\uC81C \uC11C\uBC84 \uC751\uB2F5\uC744 \uC77D\uC9C0 \uBABB\uD588\uC5B4\uC694" };
+function createToss(a) {
+  if (!a.secretKey) throw new Error("\uD1A0\uC2A4 \uBE44\uBC00 \uC5F4\uC1E0\uAC00 \uC5C6\uC5B4\uC694");
+  if (a.secretKey.startsWith("live_")) throw new Error("\uD1A0\uC2A4 \uC2E4\uC81C \uACB0\uC81C \uC5F4\uC1E0(live_)\uB294 \uC4F0\uC9C0 \uC54A\uC544\uC694. \uD14C\uC2A4\uD2B8 \uC5F4\uC1E0\uB97C \uB123\uC5B4 \uC8FC\uC138\uC694");
+  const authorization = "Basic " + Buffer.from(a.secretKey + ":").toString("base64");
+  const doFetch = a.fetch ?? fetch;
+  const post2 = async (url2, body, idempotencyKey) => {
+    const headers = { Authorization: authorization, "Content-Type": "application/json" };
+    if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
+    let status;
+    let text;
+    try {
+      const res = await doFetch(url2, { method: "POST", headers, body: JSON.stringify(body), signal: AbortSignal.timeout(TIMEOUT_MS) });
+      status = res.status;
+      text = await res.text();
+    } catch {
+      return NETWORK;
+    }
+    let raw;
+    try {
+      raw = JSON.parse(text);
+    } catch {
+      return BAD_RESPONSE;
+    }
+    if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return BAD_RESPONSE;
+    const r = raw;
+    if (status < 200 || status >= 300) {
+      return {
+        ok: false,
+        code: typeof r.code === "string" ? r.code : `HTTP_${status}`,
+        message: typeof r.message === "string" ? r.message : "\uACB0\uC81C \uC11C\uBC84\uC5D0\uC11C \uBB38\uC81C\uAC00 \uC0DD\uACBC\uC5B4\uC694"
+      };
+    }
+    return { ok: true, raw: r };
+  };
+  return {
+    async confirm({ paymentKey, orderId, amount, idempotencyKey }) {
+      const r = await post2(`${BASE}/confirm`, { paymentKey, orderId, amount }, idempotencyKey);
+      if (!r.ok) return r;
+      return {
+        ok: true,
+        method: typeof r.raw.method === "string" ? r.raw.method : "",
+        // 승인 응답에는 늘 있다. 없으면 받은 시각으로 둔다(돈은 이미 움직였으니 실패로 보지 않는다)
+        approvedAt: typeof r.raw.approvedAt === "string" ? r.raw.approvedAt : (/* @__PURE__ */ new Date()).toISOString(),
+        raw: r.raw
+      };
+    },
+    async cancel({ paymentKey, cancelAmount, cancelReason, idempotencyKey }) {
+      const r = await post2(`${BASE}/${encodeURIComponent(paymentKey)}/cancel`, { cancelAmount, cancelReason }, idempotencyKey);
+      return r.ok ? { ok: true, raw: r.raw } : r;
     }
   };
 }
@@ -80219,6 +80358,15 @@ function lazyLlm(make) {
     beta: { messages: { create: async (params) => (await get2()).beta.messages.create(params) } }
   };
 }
+function realToss(secretKey) {
+  if (!secretKey) return notReady();
+  try {
+    return createToss({ secretKey });
+  } catch (e) {
+    console.error("[toss] \uACB0\uC81C \uD074\uB77C\uC774\uC5B8\uD2B8\uB97C \uB9CC\uB4E4\uC9C0 \uBABB\uD588\uC5B4\uC694:", e instanceof Error ? e.message : e);
+    return notReady();
+  }
+}
 function realDeps(env = process.env) {
   const url2 = env.SUPABASE_URL;
   const key = env.SUPABASE_SECRET_KEY;
@@ -80228,6 +80376,7 @@ function realDeps(env = process.env) {
     auth: sb ? supabaseAuth(sb) : notReady(),
     llm: lazyLlm(() => createLlmClient(env)),
     rules: loadRules(),
+    toss: realToss(env.TOSS_SECRET_KEY),
     now: () => /* @__PURE__ */ new Date()
   };
 }
