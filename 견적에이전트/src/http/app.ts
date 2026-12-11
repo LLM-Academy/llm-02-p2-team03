@@ -44,7 +44,10 @@ export function route(auth: Auth, routes: Record<string, Handler>, opts: { publi
       if (!found) throw new HttpError(404, '없는 주소예요');
       const m = req.path.match(found.re)!;
       const params: Record<string, string> = {};
-      found.names.forEach((n, i) => { params[n] = decodeURIComponent(m[i + 1]); });
+      found.names.forEach((n, i) => {
+        try { params[n] = decodeURIComponent(m[i + 1]); }
+        catch { throw new HttpError(400, '주소 형식이 올바르지 않아요'); }
+      });
 
       let user: User | null = null;
       if (!publicKeys.has(found.key)) {

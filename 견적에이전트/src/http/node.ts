@@ -23,7 +23,8 @@ async function readJson(req: IncomingMessage): Promise<unknown> {
 
 function pathOf(url: URL, prefix: string): string {
   const q = url.searchParams.get('path');
-  if (q !== null) return '/' + q.replace(/^\/+/, '');
+  // searchParams가 이미 한 번 풀었으니, 앱이 한 번만 풀도록 칸마다 다시 인코딩한다
+  if (q !== null) return '/' + q.replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/');
   let p = url.pathname;
   if (p === prefix || p.startsWith(prefix + '/')) p = p.slice(prefix.length);
   return p === '' ? '/' : p;

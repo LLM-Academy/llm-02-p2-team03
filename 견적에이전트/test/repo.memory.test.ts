@@ -5,7 +5,7 @@ import type { ProductRow } from '../src/types.ts';
 
 const row = (id: string, o: Partial<ProductRow> = {}): ProductRow => ({
   id, storeId: 'S01', name: id, widthCm: 110, sellUnitMa: 1, minMa: 1, pricePerMa: 1000,
-  material: '면', thickness: '중간' as any, color: '흰색', uses: [],
+  material: '면', thickness: '보통', color: '흰색', uses: [],
   inStock: true, status: 'visible', isDemo: false, createdAt: '2026-01-01T00:00:00.000Z', ...o,
 });
 const { id: _i, createdAt: _c, ...draft } = row('x');

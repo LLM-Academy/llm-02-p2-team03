@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { nodeHandler } from '../src/http/node.ts';
-import type { App, Req } from '../src/http/app.ts';
+import { route, type App, type Req } from '../src/http/app.ts';
+import { fakeAuth } from '../src/auth/auth.ts';
 
 let last: Req | undefined;
 const app: App = async req => { last = req; return { status: 200, json: { path: req.path, body: req.body, token: req.token } }; };
@@ -59,4 +60,19 @@ test('JSON이 아니면 400', async () => {
 test('이미 파싱된 req.body는 그대로 쓴다', async () => {
   const r = await call(base2 + '/a', { method: 'POST', body: '{"ignored":true}' });
   assert.deepEqual(r.json.body, { a: 1 });
+});
+
+test('?path=의 값은 끝까지 한 번만 풀린다', async () => {
+  const routed = route(fakeAuth([{ id: 'u1', role: 'customer', name: '손님' }]), { 'GET /items/:id': c => ({ id: c.params.id }) });
+  const s = createServer(nodeHandler(routed, '/api/shop'));
+  await new Promise<void>(r => s.listen(0, '127.0.0.1', r));
+  try {
+    const b = `http://127.0.0.1:${(s.address() as AddressInfo).port}`;
+    const h = { authorization: 'Bearer u1' };
+    assert.equal((await call(b + '/api/shop?path=items/100%25', { headers: h })).json.id, '100%');
+    assert.equal((await call(b + '/api/shop/items/100%25', { headers: h })).json.id, '100%');
+    assert.equal((await call(b + '/api/shop/items/%zz', { headers: h })).status, 400);
+  } finally {
+    s.close();
+  }
 });

@@ -68,3 +68,17 @@ test('모르는 오류는 500이고 글자는 "서버에서 문제가 생겼어�
     console.error = orig;
   }
 });
+
+test('주소 인코딩이 잘못되면 400이고 로그를 남기지 않는다', async () => {
+  const orig = console.error;
+  let logged = 0;
+  console.error = () => { logged++; };
+  try {
+    const r = await app({ method: 'POST', path: '/quotes/%zz/merchant', body: {}, token: 'm1' });
+    assert.equal(r.status, 400);
+    assert.deepEqual(r.json, { error: '주소 형식이 올바르지 않아요' });
+    assert.equal(logged, 0);
+  } finally {
+    console.error = orig;
+  }
+});
