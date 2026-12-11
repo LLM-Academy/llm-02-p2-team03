@@ -91,5 +91,10 @@ export function supabaseRepo(sb: SupabaseClient): Repo {
       if (error) fail('상품 수정 실패', error);
       return data ? fromRow(data as DbRow) : undefined;
     },
+    async thumbUploadUrl(path) {
+      const { data, error } = await sb.storage.from('thumbs').createSignedUploadUrl(path);
+      if (error) fail('썸네일 올리기 주소 만들기 실패', error);
+      return { uploadUrl: data!.signedUrl, token: data!.token };
+    },
   };
 }

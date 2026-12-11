@@ -99,6 +99,20 @@ test('updateProduct: 고친 줄을 돌려주고, 오류는 던진다', async () 
   await assert.rejects(supabaseRepo(stubClient([{ data: null, error: { message: '망가짐' } }]).sb).updateProduct('P001', 'S01', { name: 'x' }), /망가짐/);
 });
 
+function storageStub(result: Result) {
+  const seen: string[] = [];
+  const sb = { storage: { from: (bucket: string) => ({ createSignedUploadUrl: async (path: string) => { seen.push(bucket, path); return result; } }) } };
+  return { sb: sb as unknown as SupabaseClient, seen };
+}
+test('thumbUploadUrl: thumbs 통에서 서명 주소를 만들어 돌려준다', async () => {
+  const { sb, seen } = storageStub({ data: { signedUrl: 'https://x/u', token: 'tk', path: 'S01/a.png' }, error: null });
+  assert.deepEqual(await supabaseRepo(sb).thumbUploadUrl('S01/a.png'), { uploadUrl: 'https://x/u', token: 'tk' });
+  assert.deepEqual(seen, ['thumbs', 'S01/a.png']);
+});
+test('thumbUploadUrl: 저장소 오류는 던진다', async () => {
+  await assert.rejects(supabaseRepo(storageStub({ data: null, error: { message: '통 없음' } }).sb).thumbUploadUrl('S01/a.png'), /통 없음/);
+});
+
 function authStub(getUser: Result, profile: Result) {
   const seen: string[] = [];
   const sb = {

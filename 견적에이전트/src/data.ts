@@ -3,7 +3,7 @@ import { z } from 'zod';
 import rulesJson from '../data/rules.json' with { type: 'json' };
 import type { Product, Rules } from './types.ts';
 
-const productSchema = z.object({
+export const productSchema = z.object({
   id: z.string().min(1), storeId: z.string().min(1), name: z.string().min(1),
   widthCm: z.number().int().positive(),
   sellUnitMa: z.number().positive().refine(v => Number.isInteger(v * 2), '판매 단위는 0.5마의 배수여야 해요'),

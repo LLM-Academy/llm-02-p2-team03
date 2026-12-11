@@ -35,5 +35,8 @@ export function memoryRepo(seed: { products?: ProductRow[] } = {}, now: () => Da
       products.set(id, next);
       return structuredClone(next);
     },
+    async thumbUploadUrl(path) {
+      return { uploadUrl: 'memory://' + path, token: 't' };
+    },
   };
 }

@@ -42323,6 +42323,11 @@ function supabaseRepo(sb) {
       const { data, error: error62 } = await sb.from("products").update(row).eq("id", id).eq("store_id", storeId).select("*").maybeSingle();
       if (error62) fail("\uC0C1\uD488 \uC218\uC815 \uC2E4\uD328", error62);
       return data ? fromRow(data) : void 0;
+    },
+    async thumbUploadUrl(path) {
+      const { data, error: error62 } = await sb.storage.from("thumbs").createSignedUploadUrl(path);
+      if (error62) fail("\uC378\uB124\uC77C \uC62C\uB9AC\uAE30 \uC8FC\uC18C \uB9CC\uB4E4\uAE30 \uC2E4\uD328", error62);
+      return { uploadUrl: data.signedUrl, token: data.token };
     }
   };
 }

@@ -15844,18 +15844,18 @@ var validateAsync = async (schema, value, _ctx) => {
   return result.issues.length === 0;
 };
 var _encode = (_Err) => {
-  const parse3 = _parse(_Err);
+  const parse4 = _parse(_Err);
   const fn = (schema, value, _ctx, _params) => {
     const ctx = _ctx ? { ..._ctx, direction: "backward" } : { direction: "backward" };
-    return parse3(schema, value, ctx, finalizeParams(fn, _params));
+    return parse4(schema, value, ctx, finalizeParams(fn, _params));
   };
   return fn;
 };
 var encode = /* @__PURE__ */ _encode($ZodRealError);
 var _decode = (_Err) => {
-  const parse3 = _parse(_Err);
+  const parse4 = _parse(_Err);
   const fn = (schema, value, _ctx, _params) => {
-    return parse3(schema, value, _ctx, finalizeParams(fn, _params));
+    return parse4(schema, value, _ctx, finalizeParams(fn, _params));
   };
   return fn;
 };
@@ -17350,7 +17350,7 @@ function capSize(inst, size) {
   if (!caps.length)
     return;
   const cap = Math.min(...caps.map((c) => c[0]));
-  const parse3 = inst._zod.parse;
+  const parse4 = inst._zod.parse;
   inst._zod.parse = (payload, ctx) => {
     const n = size(payload.value);
     if (n > cap && !ctx?.skipChecks && ctx?.direction !== "backward") {
@@ -17364,7 +17364,7 @@ function capSize(inst, size) {
         }
       }
     }
-    return parse3(payload, ctx);
+    return parse4(payload, ctx);
   };
 }
 var arraySize = (input2) => Array.isArray(input2) ? input2.length : -1;
@@ -23336,8 +23336,8 @@ function ko_default() {
 }
 
 // node_modules/zod/v4/locales/lt.js
-var capitalizeFirstCharacter = (text) => {
-  return text.charAt(0).toUpperCase() + text.slice(1);
+var capitalizeFirstCharacter = (text2) => {
+  return text2.charAt(0).toUpperCase() + text2.slice(1);
 };
 function getUnitTypeFromNumber(number4) {
   const abs = Math.abs(number4);
@@ -33779,6 +33779,14 @@ function route(auth, routes, opts = {}) {
     }
   };
 }
+function needMerchant(user) {
+  if (user.role !== "merchant" || !user.storeId) throw new HttpError(403, "\uC0C1\uC778\uB9CC \uC4F8 \uC218 \uC788\uC5B4\uC694");
+}
+function parse3(schema, body) {
+  const r = schema.safeParse(body);
+  if (!r.success) throw new HttpError(400, "\uC694\uCCAD \uB0B4\uC6A9\uC744 \uB2E4\uC2DC \uD655\uC778\uD574 \uC8FC\uC138\uC694: " + r.error.issues.map((i) => i.path.join(".")).join(", "));
+  return r.data;
+}
 
 // src/http/node.ts
 var MAX_BODY_BYTES = 64 * 1024;
@@ -33835,10 +33843,108 @@ function nodeHandler(app, prefix) {
   };
 }
 
+// data/rules.json
+var rules_default = {
+  clothes: {
+    "\uC544\uAE30 \uC6D0\uD53C\uC2A4": {
+      table: { "80": { "110": 100, "150": 80 }, "90": { "110": 110, "150": 90 }, "100": { "110": 140, "150": 100 } },
+      source: "Twig + Tale Children's Fable Dress \uC6D0\uB2E8 \uD544\uC694\uB7C9 \uD45C (\uD574\uC678 \uD328\uD134 1\uC885 \uAE30\uC900)"
+    }
+  },
+  flat: { \uD30C\uC6B0\uCE58: { seamCm: 1, piecesPerItem: 2, source: "\uC2DC\uC5F0\uC6A9 \uAC12 (\uC2DC\uC811 1cm, \uC6D0\uBB38 \uC7AC\uD655\uC778 \uD544\uC694)" } },
+  curtain: { "\uCC3D\uBB38 \uCEE4\uD2BC": { pleat10: { \uBCF4\uD1B5: 15, \uD48D\uC131: 20 }, topCm: 20, bottomCm: 20, source: "\uC2DC\uC5F0\uC6A9 \uAC12 (\uC8FC\uB984 \uBC30\uC218\xB7\uB2E8 \uC5EC\uC720, \uC6D0\uBB38 \uC7AC\uD655\uC778 \uD544\uC694)" } }
+};
+
+// src/data.ts
+var productSchema = external_exports.object({
+  id: external_exports.string().min(1),
+  storeId: external_exports.string().min(1),
+  name: external_exports.string().min(1),
+  widthCm: external_exports.number().int().positive(),
+  sellUnitMa: external_exports.number().positive().refine((v) => Number.isInteger(v * 2), "\uD310\uB9E4 \uB2E8\uC704\uB294 0.5\uB9C8\uC758 \uBC30\uC218\uC5EC\uC57C \uD574\uC694"),
+  minMa: external_exports.number().positive(),
+  pricePerMa: external_exports.number().int().positive(),
+  material: external_exports.string().min(1),
+  thickness: external_exports.enum(["\uC587\uC74C", "\uBCF4\uD1B5", "\uB450\uAEBC\uC6C0"]),
+  color: external_exports.string().min(1),
+  uses: external_exports.array(external_exports.string().min(1)).min(1)
+});
+var rulesSchema = external_exports.object({
+  clothes: external_exports.record(external_exports.string(), external_exports.object({
+    table: external_exports.record(external_exports.string(), external_exports.record(external_exports.string(), external_exports.number().int().positive())),
+    source: external_exports.string()
+  })),
+  flat: external_exports.record(external_exports.string(), external_exports.object({
+    seamCm: external_exports.number().int().nonnegative(),
+    piecesPerItem: external_exports.number().int().positive(),
+    source: external_exports.string()
+  })),
+  curtain: external_exports.record(external_exports.string(), external_exports.object({
+    pleat10: external_exports.object({ \uBCF4\uD1B5: external_exports.number().int().positive(), \uD48D\uC131: external_exports.number().int().positive() }),
+    topCm: external_exports.number().int().nonnegative(),
+    bottomCm: external_exports.number().int().nonnegative(),
+    source: external_exports.string()
+  }))
+});
+function loadRules() {
+  return rulesSchema.parse(rules_default);
+}
+
 // src/apps/products.ts
+var text = external_exports.string().max(100);
+var SOURCES = ["\uB9D0", "\uC601\uC0C1", "\uCD94\uC815", "\uC9C1\uC811 \uD655\uC778"];
+function fields(storeId) {
+  return productSchema.omit({ id: true, storeId: true }).extend({
+    pattern: text.optional(),
+    touch: text.optional(),
+    sheer: text.optional(),
+    stretch: text.optional(),
+    blend: text.optional(),
+    wash: text.optional(),
+    yarn: text.optional(),
+    intro: text.optional(),
+    fireproof: external_exports.boolean().optional(),
+    tags: external_exports.array(text).max(10).optional(),
+    sources: external_exports.record(external_exports.string(), external_exports.enum(SOURCES)).optional(),
+    thumbPath: external_exports.string().regex(new RegExp(`^${storeId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/[A-Za-z0-9-]+\\.(jpg|png|webp)$`)).optional(),
+    inStock: external_exports.boolean().optional()
+  });
+}
+var NOT_FOUND = "\uC0C1\uD488\uC744 \uCC3E\uC9C0 \uBABB\uD588\uC5B4\uC694";
 function createProductsApp(deps) {
+  const { repo } = deps;
   return route(deps.auth, {
-    "GET /health": () => ({ ok: true, app: "products" })
+    "GET /health": () => ({ ok: true, app: "products" }),
+    "POST /": async (c) => {
+      needMerchant(c.user);
+      const body = parse3(fields(c.user.storeId), c.req.body);
+      return repo.insertProduct({ ...body, inStock: body.inStock ?? true, storeId: c.user.storeId, status: "visible", isDemo: false });
+    },
+    "GET /mine": async (c) => {
+      needMerchant(c.user);
+      return repo.listProducts({ storeId: c.user.storeId, includeHidden: true });
+    },
+    "POST /thumb-url": async (c) => {
+      needMerchant(c.user);
+      const { ext } = parse3(external_exports.object({ ext: external_exports.enum(["jpg", "png", "webp"]) }), c.req.body);
+      const path = `${c.user.storeId}/${crypto.randomUUID()}.${ext}`;
+      return { path, ...await repo.thumbUploadUrl(path) };
+    },
+    "PATCH /:id": async (c) => {
+      needMerchant(c.user);
+      const patch = parse3(fields(c.user.storeId).partial(), c.req.body);
+      if (Object.keys(patch).length === 0) throw new HttpError(400, "\uACE0\uCE60 \uB0B4\uC6A9\uC774 \uC5C6\uC5B4\uC694");
+      const row = await repo.updateProduct(c.params.id, c.user.storeId, patch);
+      if (!row) throw new HttpError(404, NOT_FOUND);
+      return row;
+    },
+    "POST /:id/hide": async (c) => {
+      needMerchant(c.user);
+      const { hidden } = parse3(external_exports.object({ hidden: external_exports.boolean() }), c.req.body);
+      const row = await repo.updateProduct(c.params.id, c.user.storeId, { status: hidden ? "hidden" : "visible" });
+      if (!row) throw new HttpError(404, NOT_FOUND);
+      return row;
+    }
   }, { public: ["GET /health"] });
 }
 
@@ -37865,9 +37971,9 @@ function createFetchClient(options) {
         },
         body: body ? JSON.stringify(body) : void 0
       });
-      const text = await res.text();
+      const text2 = await res.text();
       const isJson = (res.headers.get("content-type") || "").includes("application/json");
-      const data = isJson && text ? JSON.parse(text) : text;
+      const data = isJson && text2 ? JSON.parse(text2) : text2;
       if (!res.ok) {
         const errBody = isJson ? data : void 0;
         const errorDetail = errBody?.error;
@@ -42177,53 +42283,6 @@ function shouldShowDeprecationWarning() {
 }
 if (shouldShowDeprecationWarning()) console.warn("\u26A0\uFE0F  Node.js 20 and below are deprecated and will no longer be supported in future versions of @supabase/supabase-js. Please upgrade to Node.js 22 or later. For more information, visit: https://github.com/orgs/supabase/discussions/45715");
 
-// data/rules.json
-var rules_default = {
-  clothes: {
-    "\uC544\uAE30 \uC6D0\uD53C\uC2A4": {
-      table: { "80": { "110": 100, "150": 80 }, "90": { "110": 110, "150": 90 }, "100": { "110": 140, "150": 100 } },
-      source: "Twig + Tale Children's Fable Dress \uC6D0\uB2E8 \uD544\uC694\uB7C9 \uD45C (\uD574\uC678 \uD328\uD134 1\uC885 \uAE30\uC900)"
-    }
-  },
-  flat: { \uD30C\uC6B0\uCE58: { seamCm: 1, piecesPerItem: 2, source: "\uC2DC\uC5F0\uC6A9 \uAC12 (\uC2DC\uC811 1cm, \uC6D0\uBB38 \uC7AC\uD655\uC778 \uD544\uC694)" } },
-  curtain: { "\uCC3D\uBB38 \uCEE4\uD2BC": { pleat10: { \uBCF4\uD1B5: 15, \uD48D\uC131: 20 }, topCm: 20, bottomCm: 20, source: "\uC2DC\uC5F0\uC6A9 \uAC12 (\uC8FC\uB984 \uBC30\uC218\xB7\uB2E8 \uC5EC\uC720, \uC6D0\uBB38 \uC7AC\uD655\uC778 \uD544\uC694)" } }
-};
-
-// src/data.ts
-var productSchema = external_exports.object({
-  id: external_exports.string().min(1),
-  storeId: external_exports.string().min(1),
-  name: external_exports.string().min(1),
-  widthCm: external_exports.number().int().positive(),
-  sellUnitMa: external_exports.number().positive().refine((v) => Number.isInteger(v * 2), "\uD310\uB9E4 \uB2E8\uC704\uB294 0.5\uB9C8\uC758 \uBC30\uC218\uC5EC\uC57C \uD574\uC694"),
-  minMa: external_exports.number().positive(),
-  pricePerMa: external_exports.number().int().positive(),
-  material: external_exports.string().min(1),
-  thickness: external_exports.enum(["\uC587\uC74C", "\uBCF4\uD1B5", "\uB450\uAEBC\uC6C0"]),
-  color: external_exports.string().min(1),
-  uses: external_exports.array(external_exports.string().min(1)).min(1)
-});
-var rulesSchema = external_exports.object({
-  clothes: external_exports.record(external_exports.string(), external_exports.object({
-    table: external_exports.record(external_exports.string(), external_exports.record(external_exports.string(), external_exports.number().int().positive())),
-    source: external_exports.string()
-  })),
-  flat: external_exports.record(external_exports.string(), external_exports.object({
-    seamCm: external_exports.number().int().nonnegative(),
-    piecesPerItem: external_exports.number().int().positive(),
-    source: external_exports.string()
-  })),
-  curtain: external_exports.record(external_exports.string(), external_exports.object({
-    pleat10: external_exports.object({ \uBCF4\uD1B5: external_exports.number().int().positive(), \uD48D\uC131: external_exports.number().int().positive() }),
-    topCm: external_exports.number().int().nonnegative(),
-    bottomCm: external_exports.number().int().nonnegative(),
-    source: external_exports.string()
-  }))
-});
-function loadRules() {
-  return rulesSchema.parse(rules_default);
-}
-
 // src/repo/supabase.ts
 var COLUMNS = {
   id: "id",
@@ -42323,6 +42382,11 @@ function supabaseRepo(sb) {
       const { data, error: error62 } = await sb.from("products").update(row).eq("id", id).eq("store_id", storeId).select("*").maybeSingle();
       if (error62) fail("\uC0C1\uD488 \uC218\uC815 \uC2E4\uD328", error62);
       return data ? fromRow(data) : void 0;
+    },
+    async thumbUploadUrl(path) {
+      const { data, error: error62 } = await sb.storage.from("thumbs").createSignedUploadUrl(path);
+      if (error62) fail("\uC378\uB124\uC77C \uC62C\uB9AC\uAE30 \uC8FC\uC18C \uB9CC\uB4E4\uAE30 \uC2E4\uD328", error62);
+      return { uploadUrl: data.signedUrl, token: data.token };
     }
   };
 }

@@ -70,4 +70,10 @@ export function repoContract(name: string, make: () => Promise<ContractWorld & {
     assert.equal(ok?.name, '새 이름');
     assert.equal((await w.repo.getProduct(w.ids.visible1))?.name, '새 이름');
   });
+
+  withWorld('thumbUploadUrl은 주소와 토큰을 돌려준다', async w => {
+    const r = await w.repo.thumbUploadUrl(`${w.stores.a}/x.png`);
+    assert.ok(r.uploadUrl);
+    assert.ok(r.token);
+  });
 }
