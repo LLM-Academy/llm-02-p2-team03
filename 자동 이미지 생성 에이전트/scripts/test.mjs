@@ -174,7 +174,7 @@ t('⑦ 새로 들어온 원단: 4주 안에 들어온 원단만, 품절·숨김�
   assert.deepEqual(newArrivals('2026-12-21', fabrics).map((f) => f.id), ['d', 'a', 'b']); // 적으면 최근에 들어온 순으로 채움
   const t7 = pickNewTheme('2026-12-21', fabrics, { thickness: '두꺼움' });
   assert.deepEqual(t7.fabrics, ['기모', '누빔', '린넨']);
-  assert.equal(t7.label, '새로 들어온 원단');
+  assert.equal(t7.label, '최근 들어온 원단'); // 4주 안에 2개뿐이라 예전 것으로 채움 → '새로' 라고 하지 않음
 });
 
 // ── ② 계절, ③ 학교, ④ 아기 ────────────────────────────
@@ -430,7 +430,9 @@ await tt('Claude 웹 검색: 중간에 멈추면(pause_turn) 이어서 묻고, �
   assert.deepEqual(got.sources, [{ title: '기사 A', url: 'https://example.com/a' }]);
 });
 
-const sixDrafts = (overrides = {}) => ['new', 'search', 'trend', 'baby', 'diy', 'season', 'holiday'].map((slot) => ({ ...goodBaby, slot, ...(overrides[slot] ?? {}) }));
+// 칸마다 제목을 다르게 (같은 제목은 칸끼리 겹침으로 걸린다)
+const SLOT_TITLES = { new: '이번에 온 원단', search: '많이 찾는 원단', trend: '겨울 감성 컬러', baby: '우리 아기 낮잠 이불', diy: '넥워머 만들기', season: '포근한 겨울 원단', holiday: '성탄 준비 원단' };
+const sixDrafts = (overrides = {}) => ['new', 'search', 'trend', 'baby', 'diy', 'season', 'holiday'].map((slot) => ({ ...goodBaby, slot, title: SLOT_TITLES[slot], ...(overrides[slot] ?? {}) }));
 
 await tt('배너 기획: 6칸을 칸 순서대로 돌려주고, 문제가 있는 칸만 다시 쓴 것으로 바꾼다', async () => {
   const themes = pick('2026-12-21', H(['2026-12-25', '기독탄신일']));
@@ -1082,6 +1084,119 @@ t('승인 미리보기: 웹사이트 디자인 사진과 검수 결과를 보여
   assert.ok(html.includes('검수 떨어짐(사람)') && html.includes('웹사이트 기본 사진'));
   assert.ok(html.includes('c · 검수 안 함'));
   assert.equal(designPhotosHtml({ slot: 'new' }), '');
+});
+
+await tt('Cloudflare 하루 양이 끝나면 다시 하지 않고, 남은 칸은 부르지도 않는다', async () => {
+  const { makeCloudflare, explainImageError } = await import('./image.mjs');
+  let calls = 0;
+  const f = async () => { calls++; return new Response(JSON.stringify({ success: false, errors: [{ code: 4006, message: 'you have used up your daily free allocation of 10,000 neurons' }] }), { status: 429 }); };
+  const waits = [];
+  const cf = makeCloudflare({ account: 'a', token: 't', fetchFn: f, retry: { sleep: async (ms) => waits.push(ms) } });
+  const e1 = await cf.drawWide({ subject: 'red fabric' }).catch((e) => e);
+  assert.equal(calls, 1);
+  assert.deepEqual(waits, []);
+  assert.match(explainImageError(e1), /하루 무료 양/);
+  await assert.rejects(cf.drawWide({ subject: 'blue fabric' }));
+  assert.equal(calls, 1);
+});
+
+await tt('제미나이: 오늘 양이 끝나면 기다리지 않고 예비 모델로 한 번, 둘 다 끝나면 묻지도 않는다', async () => {
+  const daily = [429, { error: { code: 429, status: 'RESOURCE_EXHAUSTED', message: 'You exceeded your current quota', details: [
+    { '@type': 'type.googleapis.com/google.rpc.QuotaFailure', violations: [{ quotaId: 'GenerateRequestsPerDayPerProjectPerModel-FreeTier' }] },
+    { '@type': 'type.googleapis.com/google.rpc.RetryInfo', retryDelay: '40s' }] } }];
+  const waits = [];
+  const f = fakeFetch([daily, daily]);
+  const ai = makeGemini({ key: 'k', fetchFn: f, sleep: async (ms) => waits.push(ms) });
+  const e1 = await ask(ai).catch((e) => e);
+  assert.deepEqual(waits, []);
+  assert.deepEqual(f.calls.map((c) => c.url.match(/models\/(.+):/)[1]), ['gemini-3.8-flash', 'gemini-3.6-flash']);
+  assert.match(explainError(e1), /오늘 무료 양/);
+  await assert.rejects(ask(ai));
+  assert.equal(f.calls.length, 2); // 두 모델 모두 끝: 더 부르지 않음
+  // 기본 모델만 끝났으면 예비 모델로 계속 쓴다
+  const g = fakeFetch([daily, gem('{"a":1}'), gem('{"b":2}')]);
+  const ai2 = makeGemini({ key: 'k', fetchFn: g, sleep: async (ms) => waits.push(ms) });
+  assert.equal(await ask(ai2), '{"a":1}');
+  assert.equal(await ask(ai2), '{"b":2}');
+  assert.deepEqual(waits, []);
+});
+
+await tt('트렌드: 웹 검색은 됐는데 정리가 실패해도 멈추지 않고 뉴스·계절 기본값으로 넘어간다', async () => {
+  const { summarizeTrends } = await import('./trend.mjs');
+  const { seasonFor, loadRules } = await import('./calendar.mjs');
+  const season = seasonFor('2026-12-14', loadRules().season);
+  const ai = { name: 'x', model: 'x', search: async () => ({ text: '올겨울 벨벳', sources: [{ title: 't', url: 'u' }] }), json: async () => { throw new Error('quota'); } };
+  const noNews = async () => new Response('', { status: 503 });
+  const t = await summarizeTrends({ ai, week: '2026-12-14', season, fetchFn: noNews });
+  assert.equal(t.fallback, true);
+  assert.match(t.searchError, /정리하지 못함/);
+});
+
+await tt('⑦ 4주 안에 새 원단이 적으면 \'새로\' 라고 하지 않고 \'최근 들어온\' 으로 말한다', async () => {
+  const { checkDraft, ruleBanner } = await import('./plan.mjs');
+  const { seasonFor } = await import('./calendar.mjs');
+  const season = seasonFor('2027-10-04', loadRules().season);
+  const old = [{ id: 'a', name: '울 체크', addedAt: '2026-09-01', materials: ['울'] }, { id: 'b', name: '기모 무지', addedAt: '2026-09-20', materials: ['기모'] }];
+  const th = pickNewTheme('2027-10-04', old, season);
+  assert.equal(th.stale, true);
+  assert.equal(th.label, '최근 들어온 원단');
+  const fresh = pickNewTheme('2026-12-21', [{ id: 'x', name: 'n', addedAt: '2026-12-10', materials: ['울'] }, { id: 'y', name: 'n', addedAt: '2026-12-11', materials: ['울'] }, { id: 'z', name: 'n', addedAt: '2026-12-12', materials: ['울'] }], season);
+  assert.equal(fresh.stale, false);
+  assert.equal(fresh.label, '새로 들어온 원단');
+  const lie = { eyebrow: '방금 입고', title: '새 원단', desc: ['울 체크', '만나요'], titleFont: 'sans', pointColor: '#5A3D6B', textSide: 'right', imagePrompt: 'x' };
+  assert.ok(checkDraft(lie, { theme: th, season }).errors.some((e) => /최근에 들어온/.test(e)));
+  const rule = ruleBanner('new', th, season, {});
+  assert.deepEqual(checkDraft(rule, { theme: th, season }).errors, []);
+});
+
+await tt('⑥ 많이 찾는 원단: 철 지난 단어는 빼고, 자료가 오래되면 이번 계절 소재를 돌아가며', async () => {
+  const { searchWordFor, outOfSeason } = await import('./search_rank.mjs');
+  const seasons = loadRules().season.seasons;
+  const summer = seasons.find((s) => s.name === '여름');
+  assert.equal(outOfSeason('누빔', summer, seasons), true);
+  assert.equal(outOfSeason('린넨', summer, seasons), false);
+  assert.equal(outOfSeason('벨벳', summer, seasons), false); // 어느 계절에도 없는 단어는 계절을 안 탐
+  const data = { weeks: ['2027-06-07', '2027-06-14', '2027-06-21', '2027-06-28', '2027-07-05'], rows: [
+    { word: '누빔', counts: [10, 20, 40, 80, 160] }, { word: '린넨', counts: [10, 12, 14, 16, 18] }] };
+  assert.equal(searchWordFor('2027-07-05', { data }), '린넨'); // 누빔이 제일 늘었지만 여름이라 뺌
+  // 자료의 마지막 주가 4주 넘게 지난 회차: 계절 소재
+  const winter = searchWordFor('2027-12-20', { data });
+  assert.ok(seasons.find((s) => s.name === '겨울').materials.includes(winter));
+  // 회차보다 뒤의 주는 보지 않는다: 6/21 회차에는 6/28·7/5 숫자를 안 씀
+  const later = { weeks: data.weeks, rows: [{ word: '린넨', counts: [10, 30, 50, 51, 52] }, { word: '시어서커', counts: [10, 11, 12, 90, 200] }] };
+  assert.equal(searchWordFor('2027-06-21', { data: later }), '린넨');
+});
+
+await tt('⑤ 트렌드 칸: 찾은 트렌드 소재(벨벳)는 계절표에 없어도 쓸 수 있고, 못 찾은 주는 계절표만', async () => {
+  const { planBanners } = await import('./plan.mjs');
+  const rules = loadRules();
+  const week = '2026-12-14';
+  const themes = pickCalendarThemes(week, [], rules);
+  const seen = [];
+  const ai = { name: 'x', model: 'x', json: async ({ prompt }) => { seen.push(prompt); throw new Error('quota'); } };
+  const found = { colors: ['버건디', '크림', '네이비'], materials: ['벨벳', '레더', '울'], patterns: ['체크', '무지', '헤링본'], sources: [], fallback: false };
+  await planBanners({ ai, week, themes, trends: found, searchWord: '누빔', rules });
+  assert.match(seen[0], /벨벳/);
+  const { checkDraft } = await import('./plan.mjs');
+  const season = (await import('./calendar.mjs')).seasonFor(week, rules.season);
+  const draft = { fabricQuery: { materials: ['벨벳'] } };
+  const t = { slot: 'trend', label: '패션 트렌드', fabrics: ['벨벳', '레더', '울'] };
+  assert.ok(!checkDraft(draft, { theme: t, season }).errors.some((e) => /소재표/.test(e)));
+  assert.ok(checkDraft(draft, { theme: { ...t, fabrics: [] }, season }).errors.some((e) => /소재표/.test(e)));
+});
+
+await tt('칸끼리 겹침: ③ DIY 주인공 원단과 ⑥ 단어가 같으면 피하고, 같은 제목은 문제로 잡는다', async () => {
+  const { busyWords, sameTitleErrors } = await import('./plan.mjs');
+  const { searchWordFor } = await import('./search_rank.mjs');
+  const themes = { holiday: { theme: '크리스마스', fabrics: ['체크 기모'] }, diy: { theme: '누빔 방석·쿠션 커버', scene: '누빔 방석, 울 쿠션 커버', fabrics: ['누빔', '울', '기모'] } };
+  assert.deepEqual(busyWords(themes), ['누빔', '울']);
+  assert.deepEqual(busyWords({ holiday: { theme: '현충일', memorial: true, fabrics: ['무지'] } }), []);
+  const data = { weeks: ['2026-11-16', '2026-11-23', '2026-11-30', '2026-12-07', '2026-12-14'], rows: [
+    { word: '누빔', counts: [40, 52, 66, 81, 95] }, { word: '뽀글이', counts: [30, 42, 58, 70, 79] }] };
+  assert.equal(searchWordFor('2026-12-14', { data, avoid: [] }), '누빔');
+  assert.equal(searchWordFor('2026-12-14', { data, avoid: ['누빔', '울'] }), '뽀글이');
+  const e = sameTitleErrors([{ slot: 'season', title: '포근한 겨울' }, { slot: 'baby', title: '포근한  겨울' }, { slot: 'diy', title: '다른 제목' }]);
+  assert.deepEqual(Object.keys(e), ['baby']);
 });
 
 console.log(`\n${n}개 통과`);

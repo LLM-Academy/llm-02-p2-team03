@@ -52,6 +52,35 @@ export function allowedMaterials(theme, season) {
   return [...new Set([...season.materials, ...season.babyMaterials, ...(theme.fabrics ?? [])])];
 }
 
+/**
+ * 이번 회차 ①행사·③DIY 칸의 주인공 원단 (이름에 들어간 소재, DIY 는 첫 소재).
+ * ⑥칸 검색 단어가 이것과 같으면 두 칸이 같은 원단을 말하게 된다 (2026-12-11 점검: ③ 누빔 방석 + ⑥ 누빔).
+ */
+export function busyWords(themes) {
+  const words = [];
+  for (const slot of ['holiday', 'diy']) {
+    const t = themes[slot];
+    if (!t || t.memorial) continue;
+    const name = `${t.theme ?? ''} ${t.scene ?? ''}`;
+    words.push(...(t.fabrics ?? []).filter((f) => name.includes(f)));
+    if (slot === 'diy' && t.fabrics?.[0]) words.push(t.fabrics[0]);
+  }
+  return [...new Set(words)];
+}
+
+/** 칸끼리 제목이 같으면 뒤 칸에 문제로 적는다 (AI 가 다시 쓰거나, 규칙표 문구로) */
+export function sameTitleErrors(banners) {
+  const seen = new Map();
+  const errors = {};
+  for (const b of banners) {
+    const key = String(b.title ?? '').replace(/\s/g, '');
+    if (!key) continue;
+    if (seen.has(key)) (errors[b.slot] ??= []).push(`${b.slot}: 제목 '${b.title}'이 ${seen.get(key)} 칸과 같아요. 칸마다 다르게 써 주세요`);
+    else seen.set(key, b.slot);
+  }
+  return errors;
+}
+
 /** 배너 한 장 검사. errors 가 비어 있으면 통과. */
 export function checkDraft(draft, { theme, season }) {
   const errors = [];
@@ -67,6 +96,12 @@ export function checkDraft(draft, { theme, season }) {
   if (theme.memorial) {
     const w = text.match(MEMORIAL_BANNED)?.[0];
     if (w) errors.push(`${label}: 기리는 날에는 판매 말('${w}')을 쓰지 않아요`);
+  }
+
+  // 새 원단이 없는 주에 '새로·방금·신상·입고' 라고 쓰면 거짓말
+  if (theme.stale) {
+    const w = text.match(/새로|방금|신상|입고|새 원단/)?.[0];
+    if (w) errors.push(`${label}: 이번엔 새 원단이 없어서 '${w}'라고 쓸 수 없어요 (최근에 들어온 원단이에요)`);
   }
 
   const en = text.match(ENGLISH_BANNED)?.[0];
@@ -149,6 +184,8 @@ function describeSlots(slotThemes, season, trends) {
     search: '손님들이 요즘 검색창에 많이 찾는 단어(theme)의 원단',
     new: '가게에 새로 들어온 원단 소개. 새 원단 이름 목록(scene)을 참고',
   };
+  // 새 원단이 없어 예전 원단으로 채운 주: '새로·방금·신상' 이라고 쓰면 거짓말
+  if (slotThemes.new?.stale) ROLE.new = '최근에 가게에 들어온 원단 소개. 이번 달 새 원단은 없으니 "새로·방금·신상·입고" 같은 말은 쓰지 않는다. 원단 이름 목록(scene)을 참고';
   return SLOTS.map(({ slot, label }) => {
     const t = slotThemes[slot];
     const info = {
@@ -159,7 +196,7 @@ function describeSlots(slotThemes, season, trends) {
       웹사이트사진자리: (PHOTO_SETS[slot] ?? []).map(shapeOf),
     };
     if (slot === 'trend') {
-      info.트렌드 = { colors: trends.colors, materials: trends.materials, patterns: trends.patterns, note: '이번 계절 소재와 맞는 조합 하나를 골라 theme 에 적는다' };
+      info.트렌드 = { colors: trends.colors, materials: trends.materials, patterns: trends.patterns, note: '트렌드 소재나 이번 계절 소재 중 어울리는 조합 하나를 골라 theme 에 적는다' };
       if (trends.fallback) info.트렌드.note = '이번 주는 트렌드 검색을 못 해 계절 기본값이다. "요즘 뜨는", "유행" 같은 말은 쓰지 말고 계절 추천으로 쓴다';
     }
     return JSON.stringify(info);
@@ -221,7 +258,7 @@ export function ruleBanner(slot, theme, season, { searchWord } = {}) {
     search: { eyebrow: '손님들이 자주 찾는', title: cut(`${searchWord ?? short} 원단`, 12),
       desc: [cut(`${searchWord ?? short} 원단을`, 20), '여러 가게에서 한눈에'], pointColor: '#7A3E2E',
       imagePrompt: `stacked ${enFabrics([searchWord])}, a fabric swatch book, ${props}.` },
-    new: { eyebrow: '새로 들어왔어요', title: '이번에 온 원단', desc: [fitJoin(Array.isArray(theme.scene) ? theme.scene : String(theme.scene ?? '').split(','), 20) || cut(two, 20), '새 원단을 먼저 만나요'], pointColor: '#5A3D6B',
+    new: { eyebrow: theme.stale ? '최근에 들어왔어요' : '새로 들어왔어요', title: theme.stale ? '요즘 들인 원단' : '이번에 온 원단', desc: [fitJoin(Array.isArray(theme.scene) ? theme.scene : String(theme.scene ?? '').split(','), 20) || cut(two, 20), theme.stale ? '가게에서 직접 만나요' : '새 원단을 먼저 만나요'], pointColor: '#5A3D6B',
       imagePrompt: `brand new folded ${enFabrics(f)}, fabric rolls with paper tags without text, ${props}.` },
   }[slot];
   return { ...base, ...T };
@@ -241,7 +278,8 @@ export async function planBanners({ ai, week, themes, trends, searchWord, rules,
   const label = Object.fromEntries(SLOTS.map((s) => [s.slot, s.label]));
   const slotThemes = {
     holiday: themes.holiday, season: themes.season, diy: themes.diy, baby: themes.baby,
-    trend: { slot: 'trend', label: label.trend, theme: '이번 주 트렌드', fabrics: [], thickness: season.thickness, memorial: false, showMore: true },
+    // 찾은 트렌드 소재(벨벳·레더 등)도 쓸 수 있게 (2026-12-11 점검: 계절표에 없으면 막혀서 트렌드를 못 씀). 못 찾은 주는 계절표만
+    trend: { slot: 'trend', label: label.trend, theme: '이번 주 트렌드', fabrics: trends?.fallback ? [] : [...(trends?.materials ?? [])], thickness: season.thickness, memorial: false, showMore: true },
     search: { slot: 'search', label: label.search, theme: searchWord, fabrics: [searchWord], thickness: season.thickness, memorial: false, showMore: true },
     new: themes.new ?? pickNewTheme(week, fabrics, season),
   };
@@ -250,14 +288,15 @@ export async function planBanners({ ai, week, themes, trends, searchWord, rules,
     const got = d.banners.map((b) => b.slot);
     return SLOTS.every((s) => got.filter((x) => x === s.slot).length === 1) && got.length === SLOTS.length ? [] : [`${SLOTS.length}칸(${SLOTS.map((s) => s.slot).join(', ')})을 하나씩 써 주세요. 지금: ${got.join(', ')}`];
   };
-  const check = (banners) => Object.fromEntries(banners.map((b) => {
+  const check = (banners) => { const dup = sameTitleErrors(banners); return Object.fromEntries(banners.map((b) => {
     const { errors } = checkDraft(b, { theme: slotThemes[b.slot], season });
+    errors.push(...(dup[b.slot] ?? []));
     if (b.slot === 'trend' && trends.fallback) { // 검색을 못 한 주에는 근거 없는 '인기·유행' 말을 막는다
       const w = [b.eyebrow, b.title, ...(b.desc ?? [])].join(' ').match(NO_EVIDENCE)?.[0];
       if (w) errors.push(`${label.trend}: 이번 주는 트렌드 검색을 못 해서 '${w}' 같은 말을 쓸 수 없어요`);
     }
     return [b.slot, { ...b, errors }];
-  }));
+  })); };
 
   let first;
   try {
@@ -284,7 +323,7 @@ export async function planBanners({ ai, week, themes, trends, searchWord, rules,
   }
   return SLOTS.map(({ slot }) => ({
     ...chosen[slot],
-    label: label[slot],
+    label: slotThemes[slot].label ?? label[slot],
     ...(slot === 'new' ? { newIds: slotThemes.new.fabricIds } : {}),
     memorial: !!slotThemes[slot].memorial,
     showMore: slotThemes[slot].showMore !== false,
@@ -294,13 +333,18 @@ export async function planBanners({ ai, week, themes, trends, searchWord, rules,
 // ── 명령줄: 트렌드 → 배너 6장 → '더보기' 원단, out/<주>/plan.json 에 저장 ──
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const week = periodStart(process.argv[2] ?? todayKst());
-  const searchWord = process.argv[3] ?? searchWordFor(week); // ⑥칸: 지난 4주 검색이 가장 많이 는 단어 (search_rank.mjs)
+  let searchWord = process.argv[3] ?? searchWordFor(week); // ⑥칸: 지난 4주 검색이 가장 많이 는 단어 (search_rank.mjs)
   try {
     loadEnv();
     const ai = makeAi({ log: (m) => console.log(`   ⚠ ${m}`) });
     const rules = loadRules();
     const season = seasonFor(week, rules.season);
     const themes = pickCalendarThemes(week, loadHolidays(week).items, rules);
+    const avoid = busyWords(themes);
+    if (avoid.includes(searchWord)) { // ⑥칸 단어가 ①·③칸 주인공 원단과 같으면 다른 단어로
+      const other = searchWordFor(week, { avoid });
+      if (other !== searchWord) { console.log(`⑥칸 단어 '${searchWord}'는 다른 칸과 겹쳐서 '${other}'로 바꿔요`); searchWord = other; }
+    }
     console.log(`${week} 주 · ${ai.name} ${ai.model}\n1/3 트렌드 찾는 중...`);
     const trends = await summarizeTrends({ ai, week, season, log: (m) => console.log(`   ⚠ ${m}`) });
     if (trends.fallback) console.log(`   ⚠ 검색 못 함 → 계절 기본값 사용 (${trends.searchError})`);
