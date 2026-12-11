@@ -79417,8 +79417,89 @@ function sessionFromRow(r) {
   }
   return s;
 }
+function orderToRows(o) {
+  return {
+    order: {
+      id: o.id,
+      user_id: o.userId,
+      source: o.source,
+      quote_request_id: o.quoteRequestId ?? null,
+      total_amount: o.totalAmount,
+      status: o.status,
+      created_at: o.createdAt
+    },
+    items: o.items.map((it) => ({
+      id: it.id,
+      order_id: it.orderId,
+      product_id: it.productId,
+      store_id: it.storeId,
+      product_name: it.productName,
+      qty_ma: it.qtyMa,
+      price_per_ma: it.pricePerMa,
+      amount: it.amount,
+      prep_status: it.prepStatus,
+      ready_in: it.readyIn ?? null
+    }))
+  };
+}
+function orderItemFromRow(r) {
+  const it = {
+    id: r.id,
+    orderId: r.order_id,
+    productId: r.product_id,
+    storeId: r.store_id,
+    productName: r.product_name,
+    qtyMa: Number(r.qty_ma),
+    pricePerMa: Number(r.price_per_ma),
+    amount: Number(r.amount),
+    prepStatus: r.prep_status
+  };
+  const readyIn = orUndef(r.ready_in);
+  if (readyIn !== void 0) it.readyIn = readyIn;
+  return it;
+}
+function orderFromRow(r) {
+  const items = (r.order_items ?? []).map(orderItemFromRow).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  const o = {
+    id: r.id,
+    userId: r.user_id,
+    source: r.source,
+    totalAmount: Number(r.total_amount),
+    status: r.status,
+    createdAt: iso(r.created_at),
+    items
+  };
+  const quoteRequestId = orUndef(r.quote_request_id);
+  if (quoteRequestId !== void 0) o.quoteRequestId = quoteRequestId;
+  return o;
+}
+function paymentToRow(p) {
+  return {
+    order_id: p.orderId,
+    payment_key: p.paymentKey,
+    amount: p.amount,
+    refunded_amount: p.refundedAmount,
+    status: p.status,
+    method: p.method,
+    approved_at: p.approvedAt,
+    raw: p.raw ?? null
+  };
+}
+function paymentFromRow(r) {
+  return {
+    orderId: r.order_id,
+    paymentKey: r.payment_key,
+    amount: Number(r.amount),
+    refundedAmount: Number(r.refunded_amount),
+    status: r.status,
+    method: r.method,
+    approvedAt: iso(r.approved_at),
+    raw: r.raw ?? null
+  };
+}
 var UNIQUE_VIOLATION = "23505";
 var QUOTE_SESSION_UNIQUE = "quote_requests_session_id_key";
+var PAYMENT_ORDER_UNIQUE = "payments_order_id_key";
 var SAFE_QUOTE_ID = /^[A-Za-z0-9_-]+$/;
 function fail(what, e) {
   throw new Error(`${what}: ${e.message}`);
@@ -79433,6 +79514,11 @@ function supabaseRepo(sb) {
       if (n) max = Math.max(max, Number(n[1]));
     }
     return "P" + String(max + 1).padStart(3, "0");
+  };
+  const getOrder = async (id) => {
+    const { data, error: error62 } = await sb.from("orders").select("*, order_items(*)").eq("id", id).order("id", { referencedTable: "order_items" }).maybeSingle();
+    if (error62) fail("\uC8FC\uBB38 \uC77D\uAE30 \uC2E4\uD328", error62);
+    return data ? orderFromRow(data) : void 0;
   };
   return {
     async listProducts(o = {}) {
@@ -79555,32 +79641,65 @@ function supabaseRepo(sb) {
       const { error: error62 } = await sb.from("search_logs").insert(rows.map((r) => ({ word: r.word, kind: r.kind, searched_at: when })));
       if (error62) fail("\uAC80\uC0C9 \uAE30\uB85D \uC800\uC7A5 \uC2E4\uD328", error62);
     },
-    // Task 13: orders·order_items·payments 표가 생기면 진짜 쿼리로 바꾼다. 그 전에는 부르면 던진다(→ 500).
-    // 메모리 판(memory.ts)과 계약 시험(repo.contract.ts)이 지켜야 할 동작이다.
-    insertOrder: orderStoreLater,
-    // Task 13
-    getOrder: orderStoreLater,
-    // Task 13
-    getOrderByItem: orderStoreLater,
-    // Task 13
-    listOrders: orderStoreLater,
-    // Task 13
-    updateOrderStatus: orderStoreLater,
-    // Task 13
-    updateOrderItems: orderStoreLater,
-    // Task 13
-    updateOrderItem: orderStoreLater,
-    // Task 13
-    insertPayment: orderStoreLater,
-    // Task 13
-    getPayment: orderStoreLater,
-    // Task 13
-    addRefund: orderStoreLater
-    // Task 13
+    // ───────── 주문·결제 (db/003_orders.sql) ─────────
+    async insertOrder(o) {
+      const { order, items } = orderToRows(o);
+      const { error: error62 } = await sb.rpc("insert_order", { p_order: order, p_items: items });
+      if (error62) fail("\uC8FC\uBB38 \uC800\uC7A5 \uC2E4\uD328", error62);
+    },
+    getOrder,
+    async getOrderByItem(itemId) {
+      const { data, error: error62 } = await sb.from("order_items").select("order_id").eq("id", itemId).maybeSingle();
+      if (error62) fail("\uC8FC\uBB38 \uC904 \uC77D\uAE30 \uC2E4\uD328", error62);
+      if (!data) return void 0;
+      return getOrder(data.order_id);
+    },
+    async listOrders(f) {
+      let q = sb.from("orders").select(f.storeId !== void 0 ? "*, order_items!inner(*)" : "*, order_items(*)");
+      if (f.userId !== void 0) q = q.eq("user_id", f.userId);
+      if (f.storeId !== void 0) q = q.eq("order_items.store_id", f.storeId);
+      const { data, error: error62 } = await q.order("created_at", { ascending: false }).order("id", { ascending: false }).order("id", { referencedTable: "order_items" });
+      if (error62) fail("\uC8FC\uBB38 \uBAA9\uB85D \uC77D\uAE30 \uC2E4\uD328", error62);
+      return (data ?? []).map((r) => {
+        const o = orderFromRow(r);
+        if (f.storeId !== void 0) o.items = o.items.filter((i) => i.storeId === f.storeId);
+        return o;
+      });
+    },
+    async updateOrderStatus(id, expect, next) {
+      const { data, error: error62 } = await sb.from("orders").update({ status: next }).eq("id", id).eq("status", expect).select("id");
+      if (error62) fail("\uC8FC\uBB38 \uC0C1\uD0DC \uC218\uC815 \uC2E4\uD328", error62);
+      return (data ?? []).length === 1;
+    },
+    async updateOrderItems(orderId, expect, next) {
+      const { error: error62 } = await sb.from("order_items").update({ prep_status: next }).eq("order_id", orderId).eq("prep_status", expect);
+      if (error62) fail("\uC8FC\uBB38 \uC904 \uC0C1\uD0DC \uC218\uC815 \uC2E4\uD328", error62);
+    },
+    async updateOrderItem(itemId, expect, next) {
+      const { data, error: error62 } = await sb.from("order_items").update({ prep_status: next }).eq("id", itemId).eq("prep_status", expect).select("id");
+      if (error62) fail("\uC8FC\uBB38 \uC904 \uC0C1\uD0DC \uC218\uC815 \uC2E4\uD328", error62);
+      return (data ?? []).length === 1;
+    },
+    async insertPayment(p) {
+      const { error: error62 } = await sb.from("payments").insert(paymentToRow(p));
+      if (!error62) return true;
+      if (error62.code === UNIQUE_VIOLATION) {
+        const e = error62;
+        if (`${e.message} ${e.details ?? ""}`.includes(PAYMENT_ORDER_UNIQUE)) return false;
+      }
+      return fail("\uACB0\uC81C \uC800\uC7A5 \uC2E4\uD328", error62);
+    },
+    async getPayment(orderId) {
+      const { data, error: error62 } = await sb.from("payments").select("*").eq("order_id", orderId).maybeSingle();
+      if (error62) fail("\uACB0\uC81C \uC77D\uAE30 \uC2E4\uD328", error62);
+      return data ? paymentFromRow(data) : void 0;
+    },
+    async addRefund(orderId, amount) {
+      if (!Number.isInteger(amount) || amount <= 0) throw new Error("\uD658\uBD88 \uAE08\uC561\uC740 \uC591\uC758 \uC815\uC218\uC5EC\uC57C \uD574\uC694");
+      const { error: error62 } = await sb.rpc("add_refund", { p_order_id: orderId, p_amount: amount });
+      if (error62) fail("\uD658\uBD88 \uAE30\uB85D \uC2E4\uD328", error62);
+    }
   };
-}
-async function orderStoreLater() {
-  throw new Error("\uC8FC\uBB38 \uC800\uC7A5\uC740 Task 13\uC5D0\uC11C \uBD99\uC5EC\uC694");
 }
 
 // src/auth/auth.ts

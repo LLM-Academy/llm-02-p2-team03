@@ -1,11 +1,11 @@
-// 실제 Supabase 프로젝트에 계약 테스트를 돌린다: npm run test:db  (.env에 SUPABASE_* 필요, db/001·002 적용과 db:seed 이후)
+// 실제 Supabase 프로젝트에 계약 테스트를 돌린다: npm run test:db  (.env에 SUPABASE_* 필요, db/001·002·003 적용과 db:seed 이후)
 // npm test에는 들어가지 않는다(파일 이름이 .test.ts가 아니다).
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { supabaseRepo } from '../src/repo/supabase.ts';
 import { randomUUID } from 'node:crypto';
-import { repoContract, contractRow, contractQuote, type ContractIds } from './repo.contract.ts';
+import { repoContract, contractRow, contractQuote, contractOrder, contractPayment, type ContractIds } from './repo.contract.ts';
 import { toRow } from '../src/repo/supabase.ts';
 
 const need = ['SUPABASE_URL', 'SUPABASE_SECRET_KEY', 'SUPABASE_PUBLISHABLE_KEY'] as const;
@@ -37,9 +37,25 @@ const testUsers = () => (usersPromise ??= (async () => ({ u1: (await createUser(
 
 async function cleanup(): Promise<void> {
   const stores = Object.values(STORES);
-  // 견적 → 대화 → 상품 → 가게 순서 (외래 키)
+  // 견적 → 결제 → 주문(줄은 같이 지워짐) → 대화 → 상품 → 가게 순서 (외래 키: 견적이 주문을, 결제가 주문을, 줄이 상품을 가리킨다)
+  const qd = await admin.from('quote_requests').delete().in('store_id', stores);
+  if (qd.error) throw new Error(qd.error.message);
+  const orderIds = new Set<string>();
+  const byStore = await admin.from('order_items').select('order_id').in('store_id', stores);
+  if (byStore.error) throw new Error(byStore.error.message);
+  for (const r of byStore.data ?? []) orderIds.add((r as { order_id: string }).order_id);
+  if (createdUsers.length) {
+    const byUser = await admin.from('orders').select('id').in('user_id', createdUsers);
+    if (byUser.error) throw new Error(byUser.error.message);
+    for (const r of byUser.data ?? []) orderIds.add((r as { id: string }).id);
+  }
+  if (orderIds.size) {
+    const pd = await admin.from('payments').delete().in('order_id', [...orderIds]);
+    if (pd.error) throw new Error(pd.error.message);
+    const od = await admin.from('orders').delete().in('id', [...orderIds]);
+    if (od.error) throw new Error(od.error.message);
+  }
   const steps = [
-    admin.from('quote_requests').delete().in('store_id', stores),
     createdUsers.length ? admin.from('chat_sessions').delete().in('user_id', createdUsers) : undefined,
     admin.from('products').delete().in('store_id', stores),
   ];
@@ -154,6 +170,84 @@ test('supabase: quote_requests는 손님 본인과 그 가게 상인에게만 �
     assert.ok(bad.error);
   } finally {
     await admin.auth.admin.deleteUser(merchant.id); // profiles.store_id가 가게를 쥐고 있어 가게보다 먼저 지운다
+    await cleanup();
+  }
+});
+
+// ───────── 주문·결제 표의 읽기 권한 (db/003의 RLS와 revoke) ─────────
+
+test('supabase: orders·payments는 주문한 손님에게만, order_items는 그 손님과 그 가게 상인(결제 전 줄은 빼고)에게만 보이고, 브라우저 열쇠로는 쓸 수 없다', async () => {
+  await seedWorld();
+  const a = await createUser('시험손님A');
+  const b = await createUser('시험손님B');
+  const mA = await createUser('시험상인A');
+  const mB = await createUser('시험상인B');
+  try {
+    for (const [m, store] of [[mA, STORES.a], [mB, STORES.b]] as const) {
+      const r = await admin.from('profiles').update({ role: 'merchant', store_id: store }).eq('id', m.id);
+      assert.equal(r.error, null);
+    }
+    const repo = supabaseRepo(admin);
+    const oid = 'OPERM0000001';
+    const item = (n: number, storeId: string, productId: string, prepStatus: 'pending' | 'preparing') =>
+      ({ id: `IPERM00000${n}`, productId, storeId, prepStatus, amount: 1000 * n });
+    await repo.insertOrder(contractOrder(oid, [
+      item(1, STORES.a, IDS.visible1, 'preparing'), item(2, STORES.a, IDS.visible1, 'pending'), item(3, STORES.b, IDS.visible2, 'preparing'),
+    ], { userId: a.id, status: 'paid' }));
+    assert.equal(await repo.insertPayment(contractPayment(oid, { amount: 6000 })), true);
+
+    const count = async (c: SupabaseClient, table: string) => {
+      const r = await c.from(table).select('*').limit(50);
+      return r.data?.length ?? 0; // 권한 오류로 막혀도 0줄로 본다
+    };
+    const itemIds = async (c: SupabaseClient) => {
+      const r = await c.from('order_items').select('id').eq('order_id', oid);
+      return (r.data ?? []).map(x => (x as { id: string }).id).sort();
+    };
+    const clientA = await signedIn(a);
+    // 주문한 손님: 주문 1, 결제 1, 줄 3
+    assert.equal(await count(clientA, 'orders'), 1);
+    assert.equal(await count(clientA, 'payments'), 1);
+    assert.deepEqual(await itemIds(clientA), ['IPERM000001', 'IPERM000002', 'IPERM000003']);
+    // 다른 손님: 주문·결제·줄 0줄
+    const clientB = await signedIn(b);
+    for (const t of ['orders', 'payments', 'order_items']) assert.equal(await count(clientB, t), 0, t);
+    // 상인: 주문·결제는 못 보고, 자기 가게의 줄만(결제 전 pending 줄은 빼고) 본다
+    const clientMA = await signedIn(mA);
+    const clientMB = await signedIn(mB);
+    for (const c of [clientMA, clientMB]) for (const t of ['orders', 'payments']) assert.equal(await count(c, t), 0, t);
+    assert.deepEqual(await itemIds(clientMA), ['IPERM000001']);
+    assert.deepEqual(await itemIds(clientMB), ['IPERM000003']);
+    // 다른 가게 상인이 가게 필터로 물어도 0줄 (Realtime 필터와 같은 조건)
+    const other = await clientMB.from('order_items').select('id').eq('store_id', STORES.a);
+    assert.equal(other.data?.length ?? 0, 0);
+    // 공개 열쇠만: 0줄
+    const anon = createClient(url, process.env.SUPABASE_PUBLISHABLE_KEY!, opts);
+    for (const t of ['orders', 'payments', 'order_items']) assert.equal(await count(anon, t), 0, t);
+
+    // 쓰기: 어느 브라우저 열쇠로도 못 한다 (revoke 때문에 오류가 나고, 값은 그대로다)
+    for (const c of [clientA, clientMA, anon]) {
+      const upd = await c.from('orders').update({ status: 'cancelled' }).eq('id', oid).select('id');
+      assert.ok(upd.error || (upd.data?.length ?? 0) === 0);
+      const updItem = await c.from('order_items').update({ prep_status: 'ready' }).eq('id', 'IPERM000001').select('id');
+      assert.ok(updItem.error || (updItem.data?.length ?? 0) === 0);
+      const ins = await c.from('orders').insert({ id: 'OPERM0000002', user_id: a.id, source: 'cart', total_amount: 1, status: 'paid' });
+      assert.ok(ins.error);
+      const insPay = await c.from('payments').insert({ order_id: oid, payment_key: 'pk_x', amount: 1, status: 'done', method: '카드', approved_at: new Date().toISOString() });
+      assert.ok(insPay.error);
+      // 서버 함수도 부를 수 없다 (service_role만)
+      assert.ok((await c.rpc('add_refund', { p_order_id: oid, p_amount: 1 })).error);
+      assert.ok((await c.rpc('insert_order', { p_order: {}, p_items: [] })).error);
+    }
+    const after = await repo.getOrder(oid);
+    assert.equal(after?.status, 'paid');
+    assert.deepEqual(after?.items.map(i => i.prepStatus), ['preparing', 'pending', 'preparing']);
+    assert.equal((await repo.getPayment(oid))?.refundedAmount, 0);
+    // 한도: 결제 금액(6000)보다 많은 환불은 서버 열쇠로도 안 된다
+    await assert.rejects(repo.addRefund(oid, 6001));
+  } finally {
+    await admin.auth.admin.deleteUser(mA.id); // profiles.store_id가 가게를 쥐고 있어 가게보다 먼저 지운다
+    await admin.auth.admin.deleteUser(mB.id);
     await cleanup();
   }
 });

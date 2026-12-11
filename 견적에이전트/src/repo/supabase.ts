@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { ProductRow } from '../types.ts';
+import type { Order, OrderItem, Payment, PrepStatus, ProductRow } from '../types.ts';
 import type { QuoteRequest, Status } from '../quote/transitions.ts';
 import type { Session } from '../agent/session.ts';
 import { DuplicateQuoteForSession, SessionConflict, type Repo } from './repo.ts';
@@ -107,10 +107,66 @@ export function sessionFromRow(r: DbRow): Session {
   return s;
 }
 
+// ───────── 주문·결제 ─────────
+
+/** Order → { orders 줄, order_items 줄들 }. 빈 칸(quoteRequestId, readyIn)은 null로 보낸다. */
+export function orderToRows(o: Order): { order: DbRow; items: DbRow[] } {
+  return {
+    order: {
+      id: o.id, user_id: o.userId, source: o.source, quote_request_id: o.quoteRequestId ?? null,
+      total_amount: o.totalAmount, status: o.status, created_at: o.createdAt,
+    },
+    items: o.items.map(it => ({
+      id: it.id, order_id: it.orderId, product_id: it.productId, store_id: it.storeId, product_name: it.productName,
+      qty_ma: it.qtyMa, price_per_ma: it.pricePerMa, amount: it.amount, prep_status: it.prepStatus, ready_in: it.readyIn ?? null,
+    })),
+  };
+}
+
+export function orderItemFromRow(r: DbRow): OrderItem {
+  const it: OrderItem = {
+    id: r.id as string, orderId: r.order_id as string, productId: r.product_id as string, storeId: r.store_id as string,
+    productName: r.product_name as string, qtyMa: Number(r.qty_ma), pricePerMa: Number(r.price_per_ma), amount: Number(r.amount),
+    prepStatus: r.prep_status as PrepStatus,
+  };
+  const readyIn = orUndef(r.ready_in as string | null);
+  if (readyIn !== undefined) it.readyIn = readyIn;
+  return it;
+}
+
+/** orders 줄에 order_items 배열을 붙여 읽은 것(select('*, order_items(*)')) → Order. 줄은 번호(id) 순으로 돌려준다. */
+export function orderFromRow(r: DbRow): Order {
+  const items = ((r.order_items ?? []) as DbRow[]).map(orderItemFromRow).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const o: Order = {
+    id: r.id as string, userId: r.user_id as string, source: r.source as Order['source'],
+    totalAmount: Number(r.total_amount), status: r.status as Order['status'], createdAt: iso(r.created_at), items,
+  };
+  const quoteRequestId = orUndef(r.quote_request_id as string | null);
+  if (quoteRequestId !== undefined) o.quoteRequestId = quoteRequestId;
+  return o;
+}
+
+export function paymentToRow(p: Payment): DbRow {
+  return {
+    order_id: p.orderId, payment_key: p.paymentKey, amount: p.amount, refunded_amount: p.refundedAmount,
+    status: p.status, method: p.method, approved_at: p.approvedAt, raw: p.raw ?? null,
+  };
+}
+
+export function paymentFromRow(r: DbRow): Payment {
+  return {
+    orderId: r.order_id as string, paymentKey: r.payment_key as string, amount: Number(r.amount),
+    refundedAmount: Number(r.refunded_amount), status: r.status as Payment['status'], method: r.method as string,
+    approvedAt: iso(r.approved_at), raw: r.raw ?? null,
+  };
+}
+
 const UNIQUE_VIOLATION = '23505';
 /** db/002_quote.sql에서 이름을 붙인 "대화 하나에 견적 하나" 제약 */
 const QUOTE_SESSION_UNIQUE = 'quote_requests_session_id_key';
 /** PostgREST 필터 글자(쉼표, 점, 괄호 등)가 섞이면 or() 필터가 깨지므로 견적 번호 모양만 받는다 */
+/** db/003_orders.sql에서 이름을 붙인 "주문 하나에 결제 하나" 제약. 다른 unique(payment_key)와 가르는 데 쓴다 */
+const PAYMENT_ORDER_UNIQUE = 'payments_order_id_key';
 const SAFE_QUOTE_ID = /^[A-Za-z0-9_-]+$/;
 
 function fail(what: string, e: { message: string }): never {
@@ -128,6 +184,13 @@ export function supabaseRepo(sb: SupabaseClient): Repo {
       if (n) max = Math.max(max, Number(n[1]));
     }
     return 'P' + String(max + 1).padStart(3, '0');
+  };
+
+  const getOrder = async (id: string): Promise<Order | undefined> => {
+    const { data, error } = await sb.from('orders').select('*, order_items(*)').eq('id', id)
+      .order('id', { referencedTable: 'order_items' }).maybeSingle();
+    if (error) fail('주문 읽기 실패', error);
+    return data ? orderFromRow(data as DbRow) : undefined;
   };
 
   return {
@@ -259,22 +322,68 @@ export function supabaseRepo(sb: SupabaseClient): Repo {
       if (error) fail('검색 기록 저장 실패', error);
     },
 
-    // Task 13: orders·order_items·payments 표가 생기면 진짜 쿼리로 바꾼다. 그 전에는 부르면 던진다(→ 500).
-    // 메모리 판(memory.ts)과 계약 시험(repo.contract.ts)이 지켜야 할 동작이다.
-    insertOrder: orderStoreLater,       // Task 13
-    getOrder: orderStoreLater,          // Task 13
-    getOrderByItem: orderStoreLater,    // Task 13
-    listOrders: orderStoreLater,        // Task 13
-    updateOrderStatus: orderStoreLater, // Task 13
-    updateOrderItems: orderStoreLater,  // Task 13
-    updateOrderItem: orderStoreLater,   // Task 13
-    insertPayment: orderStoreLater,     // Task 13
-    getPayment: orderStoreLater,        // Task 13
-    addRefund: orderStoreLater,         // Task 13
+    // ───────── 주문·결제 (db/003_orders.sql) ─────────
+    async insertOrder(o) {
+      // 주문과 줄을 함수 하나(한 거래)로 넣는다. 줄이 실패하면 주문도 들어가지 않는다.
+      const { order, items } = orderToRows(o);
+      const { error } = await sb.rpc('insert_order', { p_order: order, p_items: items });
+      if (error) fail('주문 저장 실패', error);
+    },
+    getOrder,
+    async getOrderByItem(itemId) {
+      const { data, error } = await sb.from('order_items').select('order_id').eq('id', itemId).maybeSingle();
+      if (error) fail('주문 줄 읽기 실패', error);
+      if (!data) return undefined;
+      return getOrder((data as { order_id: string }).order_id);
+    },
+    async listOrders(f) {
+      // storeId면 줄을 안쪽 결합(!inner)으로 걸러서, 그 가게 줄이 있는 주문만 오고 줄도 그 가게 것만 담긴다.
+      let q = sb.from('orders').select(f.storeId !== undefined ? '*, order_items!inner(*)' : '*, order_items(*)');
+      if (f.userId !== undefined) q = q.eq('user_id', f.userId);
+      if (f.storeId !== undefined) q = q.eq('order_items.store_id', f.storeId);
+      const { data, error } = await q.order('created_at', { ascending: false }).order('id', { ascending: false })
+        .order('id', { referencedTable: 'order_items' });
+      if (error) fail('주문 목록 읽기 실패', error);
+      return ((data ?? []) as DbRow[]).map(r => {
+        const o = orderFromRow(r);
+        if (f.storeId !== undefined) o.items = o.items.filter(i => i.storeId === f.storeId); // 받은 값도 한 번 더 거른다
+        return o;
+      });
+    },
+    async updateOrderStatus(id, expect, next) {
+      const { data, error } = await sb.from('orders').update({ status: next }).eq('id', id).eq('status', expect).select('id');
+      if (error) fail('주문 상태 수정 실패', error);
+      return (data ?? []).length === 1;
+    },
+    async updateOrderItems(orderId, expect, next) {
+      const { error } = await sb.from('order_items').update({ prep_status: next }).eq('order_id', orderId).eq('prep_status', expect);
+      if (error) fail('주문 줄 상태 수정 실패', error);
+    },
+    async updateOrderItem(itemId, expect, next) {
+      const { data, error } = await sb.from('order_items').update({ prep_status: next }).eq('id', itemId).eq('prep_status', expect).select('id');
+      if (error) fail('주문 줄 상태 수정 실패', error);
+      return (data ?? []).length === 1;
+    },
+    async insertPayment(p) {
+      const { error } = await sb.from('payments').insert(paymentToRow(p));
+      if (!error) return true;
+      if (error.code === UNIQUE_VIOLATION) {
+        const e = error as { message: string; details?: string };
+        // 같은 주문의 두 번째 결제만 false. 다른 주문에 이미 있는 payment_key 같은 것은 오류로 던진다.
+        if (`${e.message} ${e.details ?? ''}`.includes(PAYMENT_ORDER_UNIQUE)) return false;
+      }
+      return fail('결제 저장 실패', error);
+    },
+    async getPayment(orderId) {
+      const { data, error } = await sb.from('payments').select('*').eq('order_id', orderId).maybeSingle();
+      if (error) fail('결제 읽기 실패', error);
+      return data ? paymentFromRow(data as DbRow) : undefined;
+    },
+    async addRefund(orderId, amount) {
+      if (!Number.isInteger(amount) || amount <= 0) throw new Error('환불 금액은 양의 정수여야 해요');
+      // 한도 검사와 더하기는 SQL 함수 한 문장에서 한다(읽고 쓰는 틈이 없다)
+      const { error } = await sb.rpc('add_refund', { p_order_id: orderId, p_amount: amount });
+      if (error) fail('환불 기록 실패', error);
+    },
   };
-}
-
-/** Task 13 전까지의 자리 표시 */
-async function orderStoreLater(): Promise<never> {
-  throw new Error('주문 저장은 Task 13에서 붙여요');
 }

@@ -27,6 +27,12 @@
   <section id="list" aria-label="견적 요청 목록" aria-live="polite">
     <div class="empty-list" id="emptyNote">아직 들어온 견적 요청이 없어요.</div>
   </section>
+  <section id="ordersBox" aria-label="결제된 주문" hidden>
+    <h2 class="q-section">결제된 주문</h2>
+    <div id="orderList" aria-live="polite">
+      <div class="empty-list" id="emptyOrders">결제된 주문이 아직 없어요.</div>
+    </div>
+  </section>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>

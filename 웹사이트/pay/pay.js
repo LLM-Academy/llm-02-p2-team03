@@ -1,0 +1,114 @@
+/*
+ * 결제 결과 화면 (pay/success.html, pay/fail.html) → 전역 KJPay
+ * success.html 불러오는 순서: supabase-js → kj-config.js → kj-client.js → pay.js
+ * fail.html 은 서버를 부르지 않아서 pay.js 만 불러와요.
+ * 주소에서 온 글자는 모두 textContent 로만 화면에 넣어요 (마크업 해석 없음).
+ * 어느 화면인지는 <body data-page="success|fail"> 로 알아요.
+ */
+(function () {
+  'use strict';
+
+  var BAD = '결제 정보가 올바르지 않아요';
+  var ORDER_ID = /^[A-Za-z0-9_-]{6,64}$/;
+  var QUOTE_ID = /^[A-Za-z0-9_-]+$/;
+  var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  var CODE_MAX = 100, MESSAGE_MAX = 300;
+
+  // 주소의 ?이름=값 에서 처음 나온 값을 돌려줘요. 없거나 풀 수 없으면 null.
+  function param(search, name) {
+    if (typeof search !== 'string') return null;
+    var parts = search.replace(/^\?/, '').split('#')[0].split('&');
+    for (var i = 0; i < parts.length; i++) {
+      var eq = parts[i].indexOf('=');
+      var k = eq < 0 ? parts[i] : parts[i].slice(0, eq);
+      if (k !== name) continue;
+      try { return decodeURIComponent((eq < 0 ? '' : parts[i].slice(eq + 1)).replace(/\+/g, ' ')); } catch (e) { return null; }
+    }
+    return null;
+  }
+
+  // 토스가 성공 주소에 붙여 준 paymentKey, orderId, amount 를 서버에 보내기 전에 확인해요.
+  function parsePayParams(search) {
+    var paymentKey = param(search, 'paymentKey');
+    var orderId = param(search, 'orderId');
+    var amount = param(search, 'amount');
+    if (!paymentKey || paymentKey.length > 200) return { ok: false, message: BAD };
+    if (orderId === null || !ORDER_ID.test(orderId)) return { ok: false, message: BAD };
+    if (amount === null || !/^[1-9][0-9]*$/.test(amount) || !Number.isSafeInteger(Number(amount))) return { ok: false, message: BAD };
+    return { ok: true, paymentKey: paymentKey, orderId: orderId, amount: Number(amount) };
+  }
+
+  // 실패 주소의 code, message. 너무 길면 잘라요. 없으면 빈 글자.
+  function parseFailParams(search) {
+    var code = param(search, 'code') || '';
+    var message = param(search, 'message') || '';
+    return { code: code.slice(0, CODE_MAX), message: message.slice(0, MESSAGE_MAX) };
+  }
+
+  function $(id) { return document.getElementById(id); }
+  function msgOf(e) { return (e && e.message) || '요청을 처리하지 못했어요'; }
+  function showAlert(text) {
+    var a = $('alert');
+    a.textContent = text || '';
+    a.hidden = !text;
+  }
+
+  // 한 화면을 여는 동안 승인 요청은 한 번만 보내요 (이중 전송 막기).
+  var sent = false;
+
+  // 주문이 견적에서 왔으면 그 대화로, 못 찾으면 /quote/ 로 돌아가요.
+  async function backHref(KJ, order) {
+    var id = order && order.quoteRequestId;
+    if (typeof id !== 'string' || !QUOTE_ID.test(id)) return '/quote/';
+    try {
+      var q = await KJ.api('/api/quote/quotes/' + id);
+      if (q && typeof q.sessionId === 'string' && UUID.test(q.sessionId)) return '/quote/?s=' + q.sessionId;
+    } catch (e) { /* 못 찾아도 돌아갈 곳은 있어요 */ }
+    return '/quote/';
+  }
+
+  async function runSuccess() {
+    var KJ = window.KJ;
+    if (!KJ || !KJ.ready) {
+      if (KJ) KJ.showSetupNotice($('setup'));
+      $('resultTitle').textContent = '결제 설정이 필요해요';
+      return;
+    }
+    var me = await KJ.requireLogin();
+    if (!me) return; // 로그인 화면으로 보내는 중이에요
+    var p = parsePayParams(location.search);
+    if (!p.ok) {
+      $('resultTitle').textContent = '결제를 확인하지 못했어요';
+      showAlert(p.message);
+      return;
+    }
+    if (sent) return;
+    sent = true;
+    try {
+      var r = await KJ.api('/api/shop/payments/confirm', { paymentKey: p.paymentKey, orderId: p.orderId, amount: p.amount });
+      $('resultTitle').textContent = '결제가 끝났어요';
+      $('resultText').textContent = '사장님이 준비를 시작해요. 진행 상황은 견적 화면에서 볼 수 있어요.';
+      $('backLink').setAttribute('href', await backHref(KJ, r && r.order));
+    } catch (e) {
+      $('resultTitle').textContent = '결제를 확인하지 못했어요';
+      showAlert(msgOf(e));
+      if (e && (e.status === 402 || e.status === 500 || e.status === 502 || e.status === 503)) {
+        $('resultText').textContent = '잠시 뒤에 이 화면을 새로고침하면 다시 확인해요. 같은 결제가 두 번 되지는 않아요.';
+      }
+    }
+  }
+
+  function runFail() {
+    var f = parseFailParams(location.search);
+    showAlert(f.message || '결제를 마치지 못했어요');
+    var c = $('failCode');
+    c.textContent = f.code ? '오류 코드: ' + f.code : '';
+    c.hidden = !f.code;
+  }
+
+  window.KJPay = { parsePayParams: parsePayParams, parseFailParams: parseFailParams };
+
+  var page = document.body && document.body.getAttribute ? document.body.getAttribute('data-page') : null;
+  if (page === 'success') runSuccess().catch(function (e) { showAlert(msgOf(e)); });
+  else if (page === 'fail') runFail();
+})();

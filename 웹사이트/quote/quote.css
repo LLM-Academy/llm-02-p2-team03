@@ -83,3 +83,6 @@ form#send input { flex: 1; }
   .grid2 > span:nth-child(odd) { margin-top: 6px; }
 }
 #list { display: flex; flex-direction: column; gap: 12px; }
+.q-section { font-size: 17px; margin: 16px 0 8px; }
+#orderList { display: flex; flex-direction: column; gap: 12px; }
+.row.item { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }

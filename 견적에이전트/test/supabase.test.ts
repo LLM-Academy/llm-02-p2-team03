@@ -2,10 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { DuplicateQuoteForSession, SessionConflict } from '../src/repo/repo.ts';
-import { supabaseRepo, toRow, fromRow, quoteToRow, quoteFromRow, sessionToRow, sessionFromRow } from '../src/repo/supabase.ts';
+import { supabaseRepo, toRow, fromRow, quoteToRow, quoteFromRow, sessionToRow, sessionFromRow, orderToRows, orderFromRow, paymentToRow, paymentFromRow } from '../src/repo/supabase.ts';
 import { supabaseAuth } from '../src/auth/auth.ts';
 import { realDeps } from '../src/api/deps.ts';
-import { contractRow, contractQuote } from './repo.contract.ts';
+import { contractRow, contractQuote, contractOrder, contractPayment } from './repo.contract.ts';
 import { newSession, type Session } from '../src/agent/session.ts';
 import type { QuoteRequest } from '../src/quote/transitions.ts';
 
@@ -26,6 +26,12 @@ function stubClient(results: Result[]) {
       q.maybeSingle = finish; q.single = finish;
       q.then = (res: (r: Result) => unknown, rej: (e: unknown) => unknown) => finish().then(res, rej);
       return q;
+    },
+    // rpc(이름, 인자): 호출 기록의 table은 'rpc:이름', 인자는 ops의 rpc 항목에 남긴다
+    rpc(name: string, args: unknown) {
+      calls.push({ table: 'rpc:' + name, ops: [['rpc', [args]]] });
+      const finish = async () => results.shift() ?? { data: null, error: { message: '결과 없음' } };
+      return { then: (res: (r: Result) => unknown, rej: (e: unknown) => unknown) => finish().then(res, rej) };
     },
   };
   return { sb: sb as unknown as SupabaseClient, calls };
@@ -392,4 +398,187 @@ test('logSearch: 빈 목록이면 요청을 보내지 않고, 아니면 단어·
     { word: '아기 옷', kind: 'use', searched_at: '2026-12-11T00:00:00.000Z' },
   ]]]]);
   await assert.rejects(supabaseRepo(stubClient([{ data: null, error: { message: '망가짐' } }]).sb).logSearch([{ word: '면', kind: 'material' }], new Date()), /망가짐/);
+});
+
+// ───────── 주문·결제 (Task 13) ─────────
+
+const twoItemOrder = () => contractOrder('OAB234CD5678', [
+  { readyIn: '내일', prepStatus: 'preparing' },
+  { storeId: 'S02', productId: 'P002', productName: '리넨', qtyMa: 1.5, pricePerMa: 4000, amount: 6000 },
+], { source: 'quote', quoteRequestId: 'QAB234', status: 'paid' });
+
+/** DB가 돌려주는 모양(소문자·밑줄, 시각 +00:00, order_items 배열)으로 만든다 */
+const dbOrder = (o = twoItemOrder()) => {
+  const { order, items } = orderToRows(o);
+  return { ...order, created_at: '2026-12-15T01:00:00+00:00', order_items: items };
+};
+
+test('orderToRows/orderFromRow: 모두 채워도, 최소한이어도 왕복하면 같다 (빈 칸은 null이 아니라 undefined)', () => {
+  const full = twoItemOrder();
+  assert.deepEqual(orderFromRow(dbOrder(full)), full);
+  const min = contractOrder('OMIN234CD567', [{}]);
+  const { order, items } = orderToRows(min);
+  assert.equal(order.quote_request_id, null);
+  assert.equal(items[0].ready_in, null);
+  const back = orderFromRow({ ...order, order_items: items });
+  assert.deepEqual(back, min);
+  assert.equal('quoteRequestId' in back, false);
+  assert.equal('readyIn' in back.items[0], false);
+});
+test('orderToRows: DB 칸은 소문자와 밑줄이고, 줄은 order_items 칸이다', () => {
+  const { order, items } = orderToRows(twoItemOrder());
+  assert.deepEqual(Object.keys(order).sort(), ['created_at', 'id', 'quote_request_id', 'source', 'status', 'total_amount', 'user_id']);
+  assert.equal(order.total_amount, 16000);
+  assert.deepEqual(Object.keys(items[0]).sort(), ['amount', 'id', 'order_id', 'prep_status', 'price_per_ma', 'product_id', 'product_name', 'qty_ma', 'ready_in', 'store_id']);
+  assert.equal(items[1].qty_ma, 1.5);
+  assert.equal('totalAmount' in order, false);
+});
+test('orderFromRow: numeric이 글자로 와도 숫자로, 줄은 번호 순으로 돌려준다', () => {
+  const row = dbOrder();
+  row.order_items = [{ ...row.order_items[1], qty_ma: '1.5' }, row.order_items[0]];
+  const o = orderFromRow(row);
+  assert.deepEqual(o.items.map(i => i.id), [twoItemOrder().items[0].id, twoItemOrder().items[1].id]);
+  assert.equal(o.items[1].qtyMa, 1.5);
+  assert.equal(orderFromRow({ ...row, order_items: null }).items.length, 0);
+});
+test('paymentToRow/paymentFromRow: 왕복하면 같고, raw가 없으면 null로 보낸다', () => {
+  const p = contractPayment('O1', { refundedAmount: 3000, status: 'partial_cancelled' });
+  const row = paymentToRow(p);
+  assert.deepEqual(Object.keys(row).sort(), ['amount', 'approved_at', 'method', 'order_id', 'payment_key', 'raw', 'refunded_amount', 'status']);
+  assert.deepEqual(paymentFromRow({ ...row, approved_at: '2026-12-15T01:05:00+00:00', amount: '10000' }), p);
+  assert.equal(paymentToRow({ ...p, raw: undefined }).raw, null);
+});
+
+test('insertOrder: insert_order 함수 한 번에 주문과 줄을 보낸다 (표에 직접 넣지 않는다)', async () => {
+  const o = twoItemOrder();
+  const { sb, calls } = stubClient([{ data: null, error: null }]);
+  await supabaseRepo(sb).insertOrder(o);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].table, 'rpc:insert_order');
+  const { order, items } = orderToRows(o);
+  assert.deepEqual(calls[0].ops, [['rpc', [{ p_order: order, p_items: items }]]]);
+  await assert.rejects(supabaseRepo(stubClient([{ data: null, error: { message: 'duplicate key', code: '23505' } }]).sb).insertOrder(o), /주문 저장 실패: duplicate key/);
+});
+
+test('getOrder: 주문과 줄을 한 번에 읽고(줄은 번호 순), 없으면 undefined, 오류는 던진다', async () => {
+  const hit = stubClient([{ data: dbOrder(), error: null }]);
+  assert.deepEqual(await supabaseRepo(hit.sb).getOrder('OAB234CD5678'), twoItemOrder());
+  assert.equal(hit.calls.length, 1);
+  assert.equal(hit.calls[0].table, 'orders');
+  assert.deepEqual(opsOf(hit.calls[0]), ['select:"*, order_items(*)"', 'eq:"id":"OAB234CD5678"', 'order:"id":{"referencedTable":"order_items"}']);
+  assert.equal(await supabaseRepo(stubClient([{ data: null, error: null }]).sb).getOrder('O404'), undefined);
+  await assert.rejects(supabaseRepo(stubClient([{ data: null, error: { message: '망가짐' } }]).sb).getOrder('O1'), /망가짐/);
+});
+
+test('getOrderByItem: 줄로 주문 번호를 찾아 그 주문 전체를 읽는다. 줄이 없으면 undefined', async () => {
+  const o = twoItemOrder();
+  const { sb, calls } = stubClient([{ data: { order_id: o.id }, error: null }, { data: dbOrder(o), error: null }]);
+  assert.deepEqual(await supabaseRepo(sb).getOrderByItem(o.items[1].id), o);
+  assert.equal(calls[0].table, 'order_items');
+  assert.deepEqual(opsOf(calls[0]), ['select:"order_id"', `eq:"id":${JSON.stringify(o.items[1].id)}`]);
+  assert.equal(calls[1].table, 'orders');
+  assert.ok(opsOf(calls[1]).includes('eq:"id":"OAB234CD5678"'));
+  const none = stubClient([{ data: null, error: null }]);
+  assert.equal(await supabaseRepo(none.sb).getOrderByItem('I404'), undefined);
+  assert.equal(none.calls.length, 1);
+  await assert.rejects(supabaseRepo(stubClient([{ data: null, error: { message: '망가짐' } }]).sb).getOrderByItem('I1'), /망가짐/);
+});
+
+test('listOrders: userId는 내 주문만 최근 것부터 (줄은 모두)', async () => {
+  const { sb, calls } = stubClient([{ data: [dbOrder()], error: null }]);
+  assert.deepEqual(await supabaseRepo(sb).listOrders({ userId: 'U1' }), [twoItemOrder()]);
+  assert.equal(calls[0].table, 'orders');
+  assert.deepEqual(opsOf(calls[0]), [
+    'select:"*, order_items(*)"', 'eq:"user_id":"U1"',
+    'order:"created_at":{"ascending":false}', 'order:"id":{"ascending":false}', 'order:"id":{"referencedTable":"order_items"}',
+  ]);
+  const all = stubClient([{ data: [], error: null }]);
+  assert.deepEqual(await supabaseRepo(all.sb).listOrders({}), []);
+  assert.ok(!opsOf(all.calls[0]).some(x => x.startsWith('eq:')));
+  await assert.rejects(supabaseRepo(stubClient([{ data: null, error: { message: '망가짐' } }]).sb).listOrders({}), /망가짐/);
+});
+
+test('listOrders: storeId는 줄을 안쪽 결합으로 거르고, 그 가게 줄만 담아서 돌려준다 (받은 값이 섞여도 거른다)', async () => {
+  const o = twoItemOrder();
+  const { sb, calls } = stubClient([{ data: [dbOrder(o)], error: null }]);   // 일부러 두 가게 줄이 다 온 것으로 흉내
+  const out = await supabaseRepo(sb).listOrders({ storeId: 'S02' });
+  assert.deepEqual(out.map(x => x.items.map(i => i.id)), [[o.items[1].id]]);
+  assert.equal(out[0].totalAmount, o.totalAmount);   // 총액은 주문 전체 그대로
+  assert.deepEqual(opsOf(calls[0]), [
+    'select:"*, order_items!inner(*)"', 'eq:"order_items.store_id":"S02"',
+    'order:"created_at":{"ascending":false}', 'order:"id":{"ascending":false}', 'order:"id":{"referencedTable":"order_items"}',
+  ]);
+  const both = stubClient([{ data: [], error: null }]);
+  await supabaseRepo(both.sb).listOrders({ userId: 'U1', storeId: 'S01' });
+  const ops = opsOf(both.calls[0]);
+  assert.ok(ops.includes('eq:"user_id":"U1"') && ops.includes('eq:"order_items.store_id":"S01"'));
+});
+
+test('updateOrderStatus: 지금 상태가 expect일 때만 바꾸고, 한 줄이 바뀌면 true', async () => {
+  const hit = stubClient([{ data: [{ id: 'O1' }], error: null }]);
+  assert.equal(await supabaseRepo(hit.sb).updateOrderStatus('O1', 'pending_payment', 'paid'), true);
+  assert.equal(hit.calls[0].table, 'orders');
+  assert.deepEqual(opsOf(hit.calls[0]), ['update:{"status":"paid"}', 'eq:"id":"O1"', 'eq:"status":"pending_payment"', 'select:"id"']);
+  assert.equal(await supabaseRepo(stubClient([{ data: [], error: null }]).sb).updateOrderStatus('O1', 'paid', 'cancelled'), false);
+  assert.equal(await supabaseRepo(stubClient([{ data: null, error: null }]).sb).updateOrderStatus('O1', 'paid', 'cancelled'), false);
+  await assert.rejects(supabaseRepo(stubClient([{ data: null, error: { message: '망가짐' } }]).sb).updateOrderStatus('O1', 'paid', 'cancelled'), /망가짐/);
+});
+
+test('updateOrderItems: 그 주문에서 expect인 줄을 한 번에 바꾼다 (바뀐 줄이 없어도 오류가 아니다)', async () => {
+  const { sb, calls } = stubClient([{ data: null, error: null }]);
+  await supabaseRepo(sb).updateOrderItems('O1', 'pending', 'preparing');
+  assert.equal(calls[0].table, 'order_items');
+  assert.deepEqual(opsOf(calls[0]), ['update:{"prep_status":"preparing"}', 'eq:"order_id":"O1"', 'eq:"prep_status":"pending"']);
+  await assert.rejects(supabaseRepo(stubClient([{ data: null, error: { message: '망가짐' } }]).sb).updateOrderItems('O1', 'pending', 'preparing'), /망가짐/);
+});
+
+test('updateOrderItem: 그 줄이 expect일 때만 바꾸고, 한 줄이 바뀌면 true', async () => {
+  const hit = stubClient([{ data: [{ id: 'I1' }], error: null }]);
+  assert.equal(await supabaseRepo(hit.sb).updateOrderItem('I1', 'preparing', 'ready'), true);
+  assert.equal(hit.calls[0].table, 'order_items');
+  assert.deepEqual(opsOf(hit.calls[0]), ['update:{"prep_status":"ready"}', 'eq:"id":"I1"', 'eq:"prep_status":"preparing"', 'select:"id"']);
+  assert.equal(await supabaseRepo(stubClient([{ data: [], error: null }]).sb).updateOrderItem('I1', 'preparing', 'ready'), false);
+  await assert.rejects(supabaseRepo(stubClient([{ data: null, error: { message: '망가짐' } }]).sb).updateOrderItem('I1', 'preparing', 'ready'), /망가짐/);
+});
+
+test('insertPayment: payments에 넣고 true. 같은 주문의 두 번째 결제(payments_order_id_key)만 false, 나머지 오류는 던진다', async () => {
+  const p = contractPayment('O1');
+  const ok = stubClient([{ data: null, error: null }]);
+  assert.equal(await supabaseRepo(ok.sb).insertPayment(p), true);
+  assert.equal(ok.calls[0].table, 'payments');
+  assert.deepEqual(ok.calls[0].ops, [['insert', [paymentToRow(p)]]]);
+  const dupOrder = { data: null, error: { message: 'duplicate key value violates unique constraint "payments_order_id_key"', code: '23505' } };
+  assert.equal(await supabaseRepo(stubClient([dupOrder]).sb).insertPayment(p), false);
+  // 제약 이름이 details에만 있어도 알아본다
+  assert.equal(await supabaseRepo(stubClient([{ data: null, error: { message: 'dup', details: 'constraint payments_order_id_key', code: '23505' } as never }]).sb).insertPayment(p), false);
+  // 다른 주문에 이미 있는 payment_key는 false가 아니라 오류
+  const dupKey = { data: null, error: { message: 'duplicate key value violates unique constraint "payments_payment_key_key"', code: '23505' } };
+  await assert.rejects(supabaseRepo(stubClient([dupKey]).sb).insertPayment(p), /payments_payment_key_key/);
+  // 제약 이름을 알 수 없는 23505도 false로 삼키지 않는다
+  await assert.rejects(supabaseRepo(stubClient([{ data: null, error: { message: 'dup', code: '23505' } }]).sb).insertPayment(p), /dup/);
+  await assert.rejects(supabaseRepo(stubClient([{ data: null, error: { message: '외래 키', code: '23503' } }]).sb).insertPayment(p), /외래 키/);
+});
+
+test('getPayment: order_id로 한 줄 읽고, 없으면 undefined', async () => {
+  const p = contractPayment('O1');
+  const hit = stubClient([{ data: { ...paymentToRow(p), approved_at: '2026-12-15T01:05:00+00:00' }, error: null }]);
+  assert.deepEqual(await supabaseRepo(hit.sb).getPayment('O1'), p);
+  assert.equal(hit.calls[0].table, 'payments');
+  assert.deepEqual(opsOf(hit.calls[0]), ['select:"*"', 'eq:"order_id":"O1"']);
+  assert.equal(await supabaseRepo(stubClient([{ data: null, error: null }]).sb).getPayment('O404'), undefined);
+  await assert.rejects(supabaseRepo(stubClient([{ data: null, error: { message: '망가짐' } }]).sb).getPayment('O1'), /망가짐/);
+});
+
+test('addRefund: add_refund 함수 한 번으로 더한다 (읽지 않는다). 함수가 거절하면 던지고, 잘못된 금액은 보내지도 않는다', async () => {
+  const { sb, calls } = stubClient([{ data: null, error: null }]);
+  await supabaseRepo(sb).addRefund('O1', 3000);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].table, 'rpc:add_refund');
+  assert.deepEqual(calls[0].ops, [['rpc', [{ p_order_id: 'O1', p_amount: 3000 }]]]);
+  await assert.rejects(supabaseRepo(stubClient([{ data: null, error: { message: '환불할 수 없어요(결제가 없거나 결제 금액보다 많아요): O1' } }]).sb).addRefund('O1', 99999), /환불할 수 없어요/);
+  for (const bad of [0, -1, 1.5, NaN]) {
+    const none = stubClient([]);
+    await assert.rejects(supabaseRepo(none.sb).addRefund('O1', bad), /양의 정수/);
+    assert.equal(none.calls.length, 0);
+  }
 });

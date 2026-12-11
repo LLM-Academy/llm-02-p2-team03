@@ -93,6 +93,77 @@
     };
   }
 
+  // ── 결제 판단 (순수 함수) ─────────────────────────────────────
+
+  var NEED_SETUP = '결제 설정이 필요해요';
+  var TEST_ONLY = '시험용 결제 열쇠만 쓸 수 있어요';
+  var ORDER_NAME_MAX = 100;
+
+  // 토스 클라이언트 열쇠 확인. 비었으면 설정 안내, live_ 이거나 test_ 가 아니면 거절해요(시험 결제만 써요).
+  function tossKeyCheck(key) {
+    var k = typeof key === 'string' ? key.trim() : '';
+    if (!k) return { ok: false, message: NEED_SETUP };
+    if (k.indexOf('test_') !== 0) return { ok: false, message: TEST_ONLY };
+    return { ok: true, key: k };
+  }
+
+  // 토스 결제창에 보일 주문 이름: 앞뒤 공백을 자르고 최대 100자(글자 단위). 비면 기본 이름을 써요.
+  function orderNameOf(name) {
+    var t = typeof name === 'string' ? name.replace(/\s+/g, ' ').trim() : '';
+    if (!t) return '원단 주문';
+    var chars = Array.from(t);
+    return chars.length > ORDER_NAME_MAX ? chars.slice(0, ORDER_NAME_MAX - 1).join('') + '…' : t;
+  }
+
+  // 견적에 맞는 주문 찾기: 견적이 가리키는 주문 번호 먼저, 없으면 견적 번호로.
+  function orderForQuote(orders, quote) {
+    if (!Array.isArray(orders) || !quote) return null;
+    var i, o;
+    if (quote.orderId) {
+      for (i = 0; i < orders.length; i++) { o = orders[i]; if (o && o.id === quote.orderId) return o; }
+    }
+    for (i = 0; i < orders.length; i++) { o = orders[i]; if (o && o.quoteRequestId && o.quoteRequestId === quote.id) return o; }
+    return null;
+  }
+
+  var REFUNDED = '품절로 취소되어 환불됐어요';
+
+  // 결제 뒤 상인이 품절로 취소한 견적(주문이 있고, 사유가 품절인 불가)이면 환불 안내 문구를, 아니면 ''.
+  function refundNote(quote) {
+    if (!quote || quote.status !== 'rejected' || !quote.orderId) return '';
+    return quote.merchant && quote.merchant.reason === '품절' ? REFUNDED : '';
+  }
+
+  /*
+   * 견적 상태와 주문 상태로 손님 화면의 결제 버튼을 정해요.
+   *   canPay          "결제하기" 버튼을 켜요 (견적이 결제 대기이고 주문이 결제 전일 때만)
+   *   canCancelOrder  "주문 취소" 버튼을 보여요 (결제 전 주문)
+   *   note            버튼 대신(또는 옆에) 보일 안내 글
+   * order 는 undefined(아직 못 읽음) / null(없음) / 주문 객체.
+   */
+  function payPlan(quote, order) {
+    var none = { canPay: false, canCancelOrder: false, note: '' };
+    var refunded = refundNote(quote);
+    if (refunded) return { canPay: false, canCancelOrder: false, note: refunded };
+    if (!statusView(quote).canPay) return none;
+    if (order === undefined) return { canPay: false, canCancelOrder: false, note: '주문을 확인하고 있어요' };
+    if (!order) return { canPay: false, canCancelOrder: false, note: '주문을 찾지 못했어요. 잠시 뒤에 다시 열어 주세요' };
+    if (order.status === 'pending_payment') return { canPay: true, canCancelOrder: true, note: '' };
+    if (order.status === 'paid') return { canPay: false, canCancelOrder: false, note: '결제를 확인하고 있어요' };
+    return { canPay: false, canCancelOrder: false, note: '취소된 주문이에요' };
+  }
+
+  // 상인 주문 줄 상태 → 화면에 보일 말, 버튼을 보일지(준비 중인 줄만).
+  var ITEM_STATUS = {
+    preparing: { label: '준비 중', actions: true },
+    ready: { label: '준비 완료', actions: false },
+    cancelled: { label: '품절로 취소', actions: false },
+  };
+  function itemView(item) {
+    var s = item && Object.prototype.hasOwnProperty.call(ITEM_STATUS, item.prepStatus) ? ITEM_STATUS[item.prepStatus] : null;
+    return s ? { visible: true, label: s.label, actions: s.actions } : { visible: false, label: '', actions: false };
+  }
+
   // 실제 화면에서 쓰는 연결: KJ.onChange 로 실시간을 듣고, 안 되면 poll 로 물어요.
   function watchTable(table, filter, poll) {
     var KJ = window.KJ;
@@ -142,6 +213,12 @@
     startWatch: startWatch,
     watchTable: watchTable,
     filterSafe: filterSafe,
+    tossKeyCheck: tossKeyCheck,
+    orderNameOf: orderNameOf,
+    orderForQuote: orderForQuote,
+    refundNote: refundNote,
+    payPlan: payPlan,
+    itemView: itemView,
     won: won,
     msgOf: msgOf,
     h: h,

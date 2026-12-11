@@ -2,7 +2,7 @@
  * 상인 견적 화면 (quote/merchant.html)
  * 불러오는 순서: supabase-js → kj-config.js → kj-client.js → common.js → merchant.js
  * 서버에서 온 글자는 모두 textContent / DOM 만들기로만 넣어요.
- * "준비 완료"와 "품절로 취소" 버튼은 주문 줄 작업에서 붙여요 (이 화면에는 없어요).
+ * 결제된 주문은 /api/shop/orders 로 읽고, 준비 중인 줄에 "준비 완료"·"품절로 취소" 버튼을 둬요.
  */
 (function () {
   'use strict';
@@ -11,6 +11,8 @@
   var Q = window.KJQuote;
   var h = Q.h, won = Q.won, msgOf = Q.msgOf;
   var API = '/api/quote';
+  var SHOP = '/api/shop';
+  var SOLDOUT_ASK = '환불돼요. 취소할까요?';
   var ALREADY = '이미 처리된 요청이에요';
 
   function $(id) { return document.getElementById(id); }
@@ -142,6 +144,91 @@
     note.hidden = els.length > 0;
   }
 
+  // ── 결제된 주문 (주문 줄 단위로 준비 완료·품절 취소) ──────────────
+
+  var orderCards = new Map();      // 주문 id → { json, el }
+  var inflight = new Set();        // 요청을 보내는 중인 줄 id
+  var itemButtons = new Map();     // 줄 id → 그 줄의 버튼들 (보내는 동안 막으려고)
+  var ordersRefreshing = false, ordersAgain = false;
+  var ordersWatcher = null;
+
+  function refreshOrders() {
+    if (ordersRefreshing) { ordersAgain = true; return Promise.resolve(); }
+    ordersRefreshing = true;
+    return (async function () {
+      try {
+        do {
+          ordersAgain = false;
+          var list;
+          try { list = await KJ.api(SHOP + '/orders'); } catch (e) { showAlert(msgOf(e)); return; }
+          drawOrders(Array.isArray(list) ? list : []);
+        } while (ordersAgain);
+      } finally { ordersRefreshing = false; }
+    })();
+  }
+
+  // 한 줄에 한 번에 하나만 보내요. 끝나면(실패해도) 그 주문 카드를 새로 그리고 목록을 다시 읽어요.
+  async function itemAction(orderId, item, action) {
+    if (inflight.has(item.id)) return;
+    if (action === 'soldout' && !window.confirm(SOLDOUT_ASK)) return;
+    inflight.add(item.id);
+    showAlert('');
+    (itemButtons.get(item.id) || []).forEach(function (b) { b.disabled = true; });
+    try {
+      await KJ.api(SHOP + '/order-items/' + encodeURIComponent(item.id) + '/' + action, {});
+    } catch (e) {
+      showAlert(msgOf(e));
+    } finally {
+      inflight.delete(item.id);
+      itemButtons.delete(item.id);
+      orderCards.delete(orderId);   // 눌려 있던 버튼을 풀려고 이 카드는 새로 그려요
+    }
+    await refreshOrders();
+  }
+
+  function itemRow(orderId, it) {
+    var v = Q.itemView(it);
+    var busy = inflight.has(it.id);
+    var kids = [
+      h('span', null, it.productName, ' · ', h('span', { class: 'num' }, it.qtyMa + '마 · ' + won(it.amount))),
+      h('span', { class: 'pill' + (it.prepStatus === 'ready' ? ' good' : it.prepStatus === 'cancelled' ? ' bad' : '') }, v.label),
+    ];
+    if (v.actions) {
+      var readyBtn = h('button', { type: 'button', 'data-action': 'ready', onclick: function () { itemAction(orderId, it, 'ready'); } }, '준비 완료');
+      var soldBtn = h('button', { type: 'button', class: 'ghost', 'data-action': 'soldout', onclick: function () { itemAction(orderId, it, 'soldout'); } }, '품절로 취소');
+      readyBtn.disabled = busy; soldBtn.disabled = busy;
+      itemButtons.set(it.id, [readyBtn, soldBtn]);
+      kids.push(h('span', { class: 'btns' }, readyBtn, soldBtn));
+    }
+    return h('div', { class: 'row item' }, kids);
+  }
+
+  function orderCard(o, items) {
+    var title = '주문 ' + o.id + (o.quoteRequestId ? ' · 견적 ' + o.quoteRequestId : '');
+    return h('article', { class: 'card' },
+      h('h3', null, title),
+      items.map(function (it) { return itemRow(o.id, it); }));
+  }
+
+  function drawOrders(list) {
+    var root = $('orderList');
+    var note = $('emptyOrders');
+    var els = [];
+    list.forEach(function (o) {
+      var items = (o.items || []).filter(function (it) { return Q.itemView(it).visible; }); // 결제 전(pending) 줄은 안 보여요
+      if (!items.length) return;
+      var json = JSON.stringify([o, Array.from(inflight)]);
+      var old = orderCards.get(o.id);
+      if (old && old.json === json) { els.push(old.el); return; }
+      var el = orderCard(o, items);
+      orderCards.set(o.id, { json: json, el: el });
+      els.push(el);
+    });
+    var same = root.children.length === els.length && els.every(function (e, i) { return root.children[i] === e; });
+    if (!same) root.replaceChildren.apply(root, els.length ? els : [note]);
+    note.hidden = els.length > 0;
+  }
+
   function gate(text) {
     $('gateText').textContent = text;
     $('gate').hidden = false;
@@ -160,9 +247,11 @@
       gate('상인 계정으로 로그인해 주세요');
       return;
     }
-    await refresh();
+    $('ordersBox').hidden = false;
+    await Promise.all([refresh(), refreshOrders()]);
     var filter = Q.filterSafe(me.storeId) ? 'store_id=eq.' + me.storeId : null;
     watcher = filter ? Q.watchTable('quote_requests', filter, refresh) : Q.startWatch({ subscribe: null, poll: refresh });
+    ordersWatcher = filter ? Q.watchTable('order_items', filter, refreshOrders) : Q.startWatch({ subscribe: null, poll: refreshOrders });
   }
 
   init().catch(function (e) { showAlert(msgOf(e)); });

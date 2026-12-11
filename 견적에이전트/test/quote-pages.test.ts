@@ -1,13 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { STATUS_LABEL } from '../src/quote/transitions.ts';
 
 const read = (name: string) => readFileSync(new URL(`../../웹사이트/quote/${name}`, import.meta.url), 'utf8');
 const COMMON = read('common.js');
 const CUSTOMER = read('customer.js');
 const MERCHANT = read('merchant.js');
+const PAY = readFileSync(new URL('../../웹사이트/pay/pay.js', import.meta.url), 'utf8');
 
 const plain = (v: unknown) => JSON.parse(JSON.stringify(v));
 const flush = async () => { for (let i = 0; i < 12; i++) await new Promise(r => setImmediate(r)); };
@@ -25,6 +26,7 @@ function fakeDom() {
       replaceChildren(...n: any[]) { e.children = n; },
       setAttribute(k: string, v: string) { e.attrs[k] = v; },
       removeAttribute(k: string) { delete e.attrs[k]; },
+      getAttribute(k: string) { return k in e.attrs ? e.attrs[k] : null; },
       querySelectorAll: () => [], focus() {}, remove() {},
     };
     return e;
@@ -54,7 +56,7 @@ type KJStub = Record<string, any>;
 function boot(page: 'customer' | 'merchant', kj: KJStub, search = '') {
   const { document, els } = fakeDom();
   const replaced: string[] = [];
-  const location = { pathname: '/quote/', search, href: '' };
+  const location = { pathname: '/quote/', search, href: '', origin: 'https://shop.test' };
   const history = { replaceState: (_a: unknown, _b: unknown, url: string) => { replaced.push(url); } };
   const win: any = { KJ: kj, location };
   const ctx = vm.createContext({
@@ -63,7 +65,7 @@ function boot(page: 'customer' | 'merchant', kj: KJStub, search = '') {
   });
   vm.runInContext(COMMON, ctx);
   vm.runInContext(page === 'customer' ? CUSTOMER : MERCHANT, ctx);
-  return { els, replaced, win, $: (id: string) => document.getElementById(id) };
+  return { els, replaced, win, document, $: (id: string) => document.getElementById(id) };
 }
 
 // ── 순수 함수 ────────────────────────────────────────────────
@@ -286,41 +288,234 @@ test('손님: 409 읽기 전용 답이면 입력 칸을 잠그고 그 문구를 
   assert.equal(p.$('lockNote').hidden, false);
 });
 
-test('손님: 견적을 요청한 대화를 열면 잠그고 견적 카드를 그리며 실시간을 구독한다 (결제 버튼은 자리만)', async () => {
-  const quote = {
-    id: 'QAB2C3D', productName: '리넨', status: 'awaiting_payment', requestedAt: '2026-12-11T01:00:00Z',
-    final: { buyMa: 2, pricePerMa: 5000, amount: 10000, readyIn: '내일' },
-  };
-  const subs: any[] = [];
+const PAY_QUOTE = {
+  id: 'QAB2C3D', productName: '리넨', status: 'awaiting_payment', requestedAt: '2026-12-11T01:00:00Z', orderId: 'OAB2C3D4E5F6',
+  final: { buyMa: 2, pricePerMa: 5000, amount: 10000, readyIn: '내일' },
+};
+const PAY_ORDER = {
+  id: 'OAB2C3D4E5F6', userId: 'u1', source: 'quote', quoteRequestId: 'QAB2C3D', totalAmount: 10000, status: 'pending_payment',
+  createdAt: '2026-12-11T01:00:00Z', items: [],
+};
+
+/** 견적을 요청한 대화를 여는 손님 화면. 주문 목록·POST를 기록하는 가짜 서버 */
+function payPage(o: { quote?: any; orders?: any[]; posts?: { path: string; body: unknown }[]; subs?: any[]; failPost?: Error } = {}) {
+  const quote = o.quote ?? PAY_QUOTE;
+  const posts = o.posts ?? [];
+  const reads: string[] = [];
   const kj = {
     ready: true, requireLogin: async () => ({ id: 'u1' }),
-    onChange: (table: string, filter: string, cb: unknown, st: unknown) => { subs.push({ table, filter, cb, st }); return () => {}; },
-    api: async (path: string) => {
+    onChange: (table: string, filter: string, cb: unknown, st: unknown) => { (o.subs ?? []).push({ table, filter, cb, st }); return () => {}; },
+    api: async (path: string, body?: unknown) => {
+      if (body !== undefined) {
+        posts.push({ path, body });
+        if (o.failPost) throw o.failPost;
+        return { ok: true };
+      }
+      reads.push(path);
       if (path === '/api/quote/sessions') return [{ id: UUID, title: '아기 원피스', updatedAt: 'x', quoteRequestId: quote.id }];
-      if (path === '/api/quote/sessions/' + UUID) return { id: UUID, title: 't', quoteRequestId: quote.id, messages: [{ role: 'user', text: '[고객 확인 완료] 고른 원단: 리넨' }, { role: 'user', text: '원피스요' }, { role: 'assistant', text: '추천해 드려요' }] };
+      if (path === '/api/quote/sessions/' + UUID) return { id: UUID, title: 't', quoteRequestId: quote.id, messages: [] };
       if (path === '/api/quote/quotes/' + quote.id) return quote;
+      if (path === '/api/shop/orders') return o.orders ?? [PAY_ORDER];
       throw new Error('예상 못한 호출 ' + path);
     },
   };
   const p = boot('customer', kj, '?s=' + UUID);
+  return { p, posts, reads };
+}
+const payButton = (p: any) => findAll(p.$('log'), e => e.attrs && e.attrs['data-action'] === 'pay')[0];
+
+test('손님: 견적을 요청한 대화를 열면 잠그고 견적 카드를 그리며 실시간을 구독하고, 결제 대기면 결제하기 버튼이 켜진다', async () => {
+  const subs: any[] = [];
+  const { p } = payPage({ subs });
   await flush();
   assert.equal(p.$('text').disabled, true);
   assert.equal(p.$('lockNote').textContent, '견적을 요청한 대화는 이어 쓸 수 없어요');
   const log = p.$('log');
   const texts = log.children.map(textOf);
-  assert.ok(!texts.some((t: string) => t.includes('[고객 확인 완료]')));
-  assert.ok(texts.includes('원피스요') && texts.includes('추천해 드려요'));
   assert.ok(texts.some((t: string) => t.includes('결제를 기다리고 있어요')));
-  const pay = findAll(log, e => e.attrs && e.attrs['data-action'] === 'pay')[0];
+  const pay = payButton(p);
   assert.ok(pay, '결제하기 버튼');
-  assert.equal(pay.attrs['aria-disabled'], 'true');
-  assert.ok(texts.some((t: string) => t.includes('결제는 곧 연결돼요')));
+  assert.equal(pay.attrs['aria-disabled'], undefined);
+  assert.equal(pay.disabled, false);
+  assert.ok(!texts.some((t: string) => t.includes('결제는 곧 연결돼요')));
+  assert.ok(button(log, '주문 취소'), '결제 전 주문은 취소할 수 있다');
   assert.equal(subs.length, 1);
   assert.equal(subs[0].table, 'quote_requests');
-  assert.equal(subs[0].filter, 'id=eq.' + quote.id);
+  assert.equal(subs[0].filter, 'id=eq.' + PAY_QUOTE.id);
   assert.equal(typeof subs[0].st, 'function', '구독 상태를 받아야 끊김을 알 수 있다');
   const item = findAll(p.$('sessionList'), e => e.tagName === 'BUTTON')[0];
   assert.equal(item.attrs['aria-current'], 'true');
+});
+
+test('손님: 주문을 못 찾으면 결제 버튼 없이 안내만 보인다', async () => {
+  const { p } = payPage({ orders: [] });
+  await flush();
+  assert.equal(payButton(p), undefined);
+  assert.ok(p.$('log').children.map(textOf).some((t: string) => t.includes('주문을 찾지 못했어요')));
+});
+
+test('손님: 토스 열쇠가 비었으면 결제 설정 안내만 하고 아무것도 부르지 않는다', async () => {
+  const { p, posts, reads } = payPage();
+  await flush();
+  let tossCalls = 0;
+  p.win.TossPayments = () => { tossCalls++; };
+  const before = reads.length;
+  p.win.KJ_CONFIG = { tossClientKey: '' };
+  click(payButton(p));
+  await flush();
+  assert.equal(p.$('alert').textContent, '결제 설정이 필요해요');
+  assert.equal(tossCalls, 0);
+  assert.equal(reads.length, before, '주문을 다시 읽지도 않는다');
+  assert.deepEqual(posts, []);
+});
+
+test('손님: live_ 열쇠는 거절한다', async () => {
+  const { p } = payPage();
+  await flush();
+  let tossCalls = 0;
+  p.win.TossPayments = () => { tossCalls++; };
+  p.win.KJ_CONFIG = { tossClientKey: 'live_ck_abc' };
+  click(payButton(p));
+  await flush();
+  assert.equal(p.$('alert').textContent, '시험용 결제 열쇠만 쓸 수 있어요');
+  assert.equal(tossCalls, 0);
+});
+
+test('손님: 결제하기는 SDK를 한 번만 불러오고 주문 금액·번호·상품 이름으로 결제창을 연다', async () => {
+  const { p } = payPage({ quote: { ...PAY_QUOTE, productName: '  리넨   혼방 ' } });
+  await flush();
+  const calls: { key: unknown; customer: unknown; req: unknown }[] = [];
+  p.win.KJ_CONFIG = { tossClientKey: 'test_ck_abc' };
+  click(payButton(p));
+  await flush();
+  // 스크립트 태그가 한 번 만들어졌다: 가짜 문서의 body에 붙는다
+  const doc = p.document as any;
+  const tags = doc.body.children.filter((c: any) => c.tagName === 'SCRIPT');
+  assert.equal(tags.length, 1);
+  assert.equal(tags[0].src, 'https://js.tosspayments.com/v2/standard');
+  p.win.TossPayments = (key: unknown) => ({
+    payment: (o: unknown) => ({ requestPayment: async (req: unknown) => { calls.push({ key, customer: o, req }); } }),
+  });
+  tags[0].listeners.load[0]();
+  await flush();
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].key, 'test_ck_abc');
+  assert.deepEqual(plain(calls[0].customer), { customerKey: 'u1' });
+  assert.deepEqual(plain(calls[0].req), {
+    method: 'CARD', amount: { currency: 'KRW', value: 10000 }, orderId: 'OAB2C3D4E5F6', orderName: '리넨 혼방',
+    successUrl: 'https://shop.test/pay/success.html', failUrl: 'https://shop.test/pay/fail.html',
+  });
+  click(payButton(p));
+  await flush();
+  assert.equal(calls.length, 2);
+  assert.equal(doc.body.children.filter((c: any) => c.tagName === 'SCRIPT').length, 1, 'SDK는 한 번만 불러온다');
+});
+
+test('손님: 결제창 오류(창 닫기 등)는 그 문구를 알림에 보이고 버튼을 다시 연다', async () => {
+  const { p } = payPage();
+  await flush();
+  p.win.KJ_CONFIG = { tossClientKey: 'test_ck_abc' };
+  p.win.TossPayments = () => ({ payment: () => ({ requestPayment: async () => { throw Object.assign(new Error('사용자가 결제를 취소했어요'), { code: 'USER_CANCEL' }); } }) });
+  const btn = payButton(p);
+  click(btn);
+  await flush();
+  assert.equal(p.$('alert').textContent, '사용자가 결제를 취소했어요');
+  assert.equal(btn.disabled, false);
+});
+
+test('손님: 결제 직전에 주문이 이미 결제·취소됐으면 결제창을 열지 않는다', async () => {
+  const orders = [PAY_ORDER];
+  const { p } = payPage({ orders });
+  await flush();
+  let tossCalls = 0;
+  p.win.KJ_CONFIG = { tossClientKey: 'test_ck_abc' };
+  p.win.TossPayments = () => { tossCalls++; return { payment: () => ({ requestPayment: async () => {} }) }; };
+  orders[0] = { ...PAY_ORDER, status: 'paid' };
+  click(payButton(p));
+  await flush();
+  assert.equal(tossCalls, 0);
+  assert.equal(p.$('alert').textContent, '이미 결제됐거나 취소된 주문이에요');
+});
+
+test('손님: 주문 취소는 물어본 뒤에만 보내고, 취소하겠다고 하면 /api/shop/orders/:id/cancel', async () => {
+  const { p, posts } = payPage();
+  await flush();
+  p.win.confirm = () => false;
+  click(button(p.$('log'), '주문 취소'));
+  await flush();
+  assert.deepEqual(posts, []);
+  let asked = '';
+  p.win.confirm = (m: string) => { asked = m; return true; };
+  click(button(p.$('log'), '주문 취소'));
+  await flush();
+  assert.equal(asked, '주문을 취소할까요?');
+  assert.deepEqual(plain(posts), [{ path: '/api/shop/orders/OAB2C3D4E5F6/cancel', body: {} }]);
+});
+
+test('손님: 주문 취소가 409면 그 문구를 보인다', async () => {
+  const { p } = payPage({ failPost: Object.assign(new Error('이미 결제됐거나 취소된 주문이에요'), { status: 409 }) });
+  await flush();
+  p.win.confirm = () => true;
+  click(button(p.$('log'), '주문 취소'));
+  await flush();
+  assert.equal(p.$('alert').textContent, '이미 결제됐거나 취소된 주문이에요');
+});
+
+test('손님: 결제 뒤 품절로 불가가 된 견적은 환불 안내를 보이고 결제 버튼은 없다', async () => {
+  const quote = { ...PAY_QUOTE, status: 'rejected', merchant: { kind: 'reject', reason: '품절' } };
+  const { p } = payPage({ quote });
+  await flush();
+  const texts = p.$('log').children.map(textOf);
+  assert.ok(texts.some((t: string) => t.includes('품절로 취소되어 환불됐어요')));
+  assert.equal(payButton(p), undefined);
+});
+
+test('KJQuote 결제 판단: 열쇠 확인, 주문 이름, 주문 찾기, 환불 안내, 버튼 정하기', () => {
+  const Q = common();
+  assert.deepEqual(plain(Q.tossKeyCheck('')), { ok: false, message: '결제 설정이 필요해요' });
+  assert.deepEqual(plain(Q.tossKeyCheck('   ')), { ok: false, message: '결제 설정이 필요해요' });
+  assert.deepEqual(plain(Q.tossKeyCheck(undefined)), { ok: false, message: '결제 설정이 필요해요' });
+  assert.deepEqual(plain(Q.tossKeyCheck('live_ck_x')), { ok: false, message: '시험용 결제 열쇠만 쓸 수 있어요' });
+  assert.deepEqual(plain(Q.tossKeyCheck('abc')), { ok: false, message: '시험용 결제 열쇠만 쓸 수 있어요' });
+  assert.deepEqual(plain(Q.tossKeyCheck(' test_ck_x ')), { ok: true, key: 'test_ck_x' });
+
+  assert.equal(Q.orderNameOf('  리넨\n 혼방  '), '리넨 혼방');
+  assert.equal(Q.orderNameOf(''), '원단 주문');
+  assert.equal(Q.orderNameOf(null), '원단 주문');
+  assert.equal(Array.from(Q.orderNameOf('가'.repeat(100))).length, 100);
+  assert.equal(Q.orderNameOf('가'.repeat(100)), '가'.repeat(100));
+  const long = Q.orderNameOf('나'.repeat(150));
+  assert.equal(Array.from(long).length, 100);
+  assert.ok(long.endsWith('…'));
+  assert.equal(Array.from(Q.orderNameOf('😀'.repeat(120))).length, 100, '글자 단위로 자른다(이모지를 반으로 가르지 않는다)');
+
+  const orders = [{ id: 'O1', quoteRequestId: 'Q9' }, { id: 'O2', quoteRequestId: 'Q1' }];
+  assert.equal(Q.orderForQuote(orders, { id: 'Q1', orderId: 'O1' }).id, 'O1');
+  assert.equal(Q.orderForQuote(orders, { id: 'Q1' }).id, 'O2');
+  assert.equal(Q.orderForQuote(orders, { id: 'Q404' }), null);
+  assert.equal(Q.orderForQuote(null, { id: 'Q1' }), null);
+
+  const sold = { id: 'Q1', status: 'rejected', orderId: 'O1', merchant: { reason: '품절' } };
+  assert.equal(Q.refundNote(sold), '품절로 취소되어 환불됐어요');
+  assert.equal(Q.refundNote({ ...sold, orderId: undefined }), '', '주문이 없는(결제 전) 품절 거절은 환불이 아니다');
+  assert.equal(Q.refundNote({ ...sold, merchant: { reason: '소량 판매 안 함' } }), '');
+  assert.equal(Q.refundNote({ ...sold, status: 'preparing' }), '');
+
+  const aw = { id: 'Q1', status: 'awaiting_payment', orderId: 'O1' };
+  const plan = (q: unknown, o: unknown) => plain(Q.payPlan(q, o));
+  assert.deepEqual(plan(aw, { status: 'pending_payment' }), { canPay: true, canCancelOrder: true, note: '' });
+  assert.equal(plan(aw, undefined).canPay, false);
+  assert.equal(plan(aw, null).canPay, false);
+  assert.equal(plan(aw, { status: 'paid' }).canPay, false);
+  assert.equal(plan(aw, { status: 'cancelled' }).canPay, false);
+  assert.equal(plan({ ...aw, status: 'preparing' }, { status: 'pending_payment' }).canPay, false, '견적이 결제 대기가 아니면 켜지 않는다');
+  assert.equal(plan(sold, { status: 'cancelled' }).note, '품절로 취소되어 환불됐어요');
+
+  assert.deepEqual(plain(Q.itemView({ prepStatus: 'preparing' })), { visible: true, label: '준비 중', actions: true });
+  assert.deepEqual(plain(Q.itemView({ prepStatus: 'ready' })), { visible: true, label: '준비 완료', actions: false });
+  assert.deepEqual(plain(Q.itemView({ prepStatus: 'cancelled' })), { visible: true, label: '품절로 취소', actions: false });
+  assert.equal(Q.itemView({ prepStatus: 'pending' }).visible, false);
+  assert.equal(Q.itemView({ prepStatus: 'toString' }).visible, false);
 });
 
 const MERCHANT_USER = { id: 'm1', role: 'merchant', storeId: 's01', name: '김상인' };
@@ -341,7 +536,7 @@ test('상인: 로그인 안 했으면 requireLogin, 상인이 아니면 안내�
   assert.deepEqual(apiCalls, []);
 });
 
-test('상인: 목록을 읽고 내 가게 필터로 구독한다', async () => {
+test('상인: 목록을 읽고 내 가게 필터로 견적과 주문 줄을 구독한다', async () => {
   const subs: any[] = [];
   const kj = {
     ready: true, user: async () => MERCHANT_USER, requireLogin: async () => MERCHANT_USER,
@@ -350,19 +545,20 @@ test('상인: 목록을 읽고 내 가게 필터로 구독한다', async () => {
   };
   const p = boot('merchant', kj);
   await flush();
-  assert.equal(subs.length, 1);
-  assert.equal(subs[0].t, 'quote_requests');
-  assert.equal(subs[0].f, 'store_id=eq.s01');
-  assert.equal(typeof subs[0].cb, 'function');
-  assert.equal(typeof subs[0].st, 'function');
+  assert.deepEqual(subs.map(x => [x.t, x.f]), [['quote_requests', 'store_id=eq.s01'], ['order_items', 'store_id=eq.s01']]);
+  for (const x of subs) { assert.equal(typeof x.cb, 'function'); assert.equal(typeof x.st, 'function'); }
   assert.equal(p.$('emptyNote').hidden, false);
+  assert.equal(p.$('ordersBox').hidden, false);
+  assert.equal(p.$('emptyOrders').hidden, false);
 });
 
+const QUOTE_ROW = {
+  id: 'QAB2C3D', customerName: '손님', productName: '리넨', itemText: '원피스', needMa: 2, buyMa: 2, pricePerMa: 5000, amount: 10000,
+  belowMin: false, direct: false, status: 'requested', requestedAt: '2026-12-11T01:00:00Z', storeId: 's01',
+};
+
 test('상인: 수락 요청 본문 모양, 그리고 409 "이미 처리된 요청이에요"면 목록을 다시 읽고 문구를 보인다', async () => {
-  const q = {
-    id: 'QAB2C3D', customerName: '손님', productName: '리넨', itemText: '원피스', needMa: 2, buyMa: 2, pricePerMa: 5000, amount: 10000,
-    belowMin: false, direct: false, status: 'requested', requestedAt: '2026-12-11T01:00:00Z', storeId: 's01',
-  };
+  const q = QUOTE_ROW;
   const posts: { path: string; body: unknown }[] = [];
   let listReads = 0;
   const kj = {
@@ -372,6 +568,7 @@ test('상인: 수락 요청 본문 모양, 그리고 409 "이미 처리된 요�
         posts.push({ path, body });
         throw Object.assign(new Error('이미 처리된 요청이에요'), { status: 409 });
       }
+      if (path === '/api/shop/orders') return [];
       listReads++;
       return [q];
     },
@@ -381,7 +578,6 @@ test('상인: 수락 요청 본문 모양, 그리고 409 "이미 처리된 요�
   assert.equal(listReads, 1);
   const list = p.$('list');
   assert.equal(findAll(list, e => e.tagName === 'ARTICLE').length, 1);
-  assert.equal(findAll(list, e => e.tagName === 'BUTTON' && textOf(e) === '준비 완료').length, 0, '준비 완료 버튼은 없다');
   click(button(list, '수락'));
   click(button(list, '수락 확정'));
   await flush();
@@ -393,8 +589,256 @@ test('상인: 수락 요청 본문 모양, 그리고 409 "이미 처리된 요�
   assert.equal(listReads, 2, '409 뒤에 목록을 다시 읽는다');
 });
 
-test('화면 코드는 innerHTML 등 마크업 해석을 쓰지 않는다', () => {
-  for (const [name, src] of [['common.js', COMMON], ['customer.js', CUSTOMER], ['merchant.js', MERCHANT]]) {
+// ── 상인: 결제된 주문 ────────────────────────────────────────
+
+const mItem = (id: string, prepStatus: string, o: Record<string, unknown> = {}) =>
+  ({ id, orderId: 'OAB2C3D4E5F6', productId: 'P001', storeId: 's01', productName: '리넨', qtyMa: 2, pricePerMa: 5000, amount: 10000, prepStatus, ...o });
+const mOrder = (items: unknown[], o: Record<string, unknown> = {}) =>
+  ({ id: 'OAB2C3D4E5F6', source: 'quote', quoteRequestId: 'QAB2C3D', status: 'paid', createdAt: '2026-12-11T01:00:00Z', items, ...o });
+
+function orderPage(o: { orders: () => any[]; fail?: Error; hold?: Promise<void> }) {
+  const subs: any[] = [];
+  const posts: { path: string; body: unknown }[] = [];
+  const reads: string[] = [];
+  const kj = {
+    ready: true, user: async () => MERCHANT_USER, requireLogin: async () => MERCHANT_USER,
+    onChange: (t: string, f: string, cb: unknown, st: unknown) => { subs.push({ t, f, cb, st }); return () => {}; },
+    api: async (path: string, body?: unknown) => {
+      if (body !== undefined) {
+        posts.push({ path, body });
+        if (o.hold) await o.hold;
+        if (o.fail) throw o.fail;
+        return { ok: true };
+      }
+      reads.push(path);
+      if (path === '/api/shop/orders') return o.orders();
+      return [];
+    },
+  };
+  return { p: boot('merchant', kj), subs, posts, reads };
+}
+
+test('상인: 결제된 주문은 준비 중인 줄에만 버튼이 있고, 결제 전(pending) 줄은 보이지 않는다', async () => {
+  const { p, reads } = orderPage({ orders: () => [
+    mOrder([mItem('I1', 'preparing'), mItem('I2', 'ready'), mItem('I3', 'cancelled'), mItem('I4', 'pending')]),
+    mOrder([mItem('I5', 'pending')], { id: 'OPENDING0001' }),
+  ] });
+  await flush();
+  assert.ok(reads.includes('/api/shop/orders'));
+  const box = p.$('orderList');
+  assert.equal(findAll(box, e => e.tagName === 'ARTICLE').length, 1, '보일 줄이 없는 주문은 카드가 없다');
+  assert.equal(findAll(box, e => e.className === 'row item').length, 3);
+  assert.equal(findAll(box, e => e.tagName === 'BUTTON' && textOf(e) === '준비 완료').length, 1);
+  assert.equal(findAll(box, e => e.tagName === 'BUTTON' && textOf(e) === '품절로 취소').length, 1);
+  const text = textOf(box);
+  assert.ok(text.includes('주문 OAB2C3D4E5F6') && text.includes('견적 QAB2C3D'));
+  assert.ok(text.includes('준비 완료') && text.includes('품절로 취소') && text.includes('준비 중'));
+  assert.equal(p.$('emptyOrders').hidden, true);
+});
+
+test('상인: 준비 완료 버튼은 /api/shop/order-items/:id/ready 로 보내고, 누르는 동안 버튼을 막고, 끝나면 목록을 다시 읽는다', async () => {
+  let release!: () => void;
+  const hold = new Promise<void>(r => { release = r; });
+  let status = 'preparing';
+  const { p, posts, reads } = orderPage({ orders: () => [mOrder([mItem('IAB2C3D4E5F6', status)])], hold });
+  await flush();
+  const ready = button(p.$('orderList'), '준비 완료');
+  const soldout = button(p.$('orderList'), '품절로 취소');
+  click(ready);
+  await flush();
+  assert.deepEqual(plain(posts), [{ path: '/api/shop/order-items/IAB2C3D4E5F6/ready', body: {} }]);
+  assert.equal(ready.disabled, true);
+  assert.equal(soldout.disabled, true);
+  click(ready);           // 보내는 중에 또 누르면 무시
+  await flush();
+  assert.equal(posts.length, 1);
+  const before = reads.filter(r => r === '/api/shop/orders').length;
+  status = 'ready';
+  release();
+  await flush();
+  assert.equal(reads.filter(r => r === '/api/shop/orders').length, before + 1);
+  assert.equal(button(p.$('orderList'), '준비 완료'), undefined, '준비가 끝난 줄에는 버튼이 없다');
+});
+
+test('상인: 품절로 취소는 "환불돼요. 취소할까요?"를 묻고, 아니라고 하면 아무것도 보내지 않는다', async () => {
+  const { p, posts } = orderPage({ orders: () => [mOrder([mItem('IAB2C3D4E5F6', 'preparing')])] });
+  await flush();
+  const asked: string[] = [];
+  p.win.confirm = (m: string) => { asked.push(m); return false; };
+  click(button(p.$('orderList'), '품절로 취소'));
+  await flush();
+  assert.deepEqual(asked, ['환불돼요. 취소할까요?']);
+  assert.deepEqual(posts, []);
+  p.win.confirm = (m: string) => { asked.push(m); return true; };
+  click(button(p.$('orderList'), '품절로 취소'));
+  await flush();
+  assert.deepEqual(plain(posts), [{ path: '/api/shop/order-items/IAB2C3D4E5F6/soldout', body: {} }]);
+  assert.equal(asked.length, 2);
+});
+
+test('상인: 409·502 문구는 알림에 보이고 목록을 다시 읽고 버튼이 다시 켜진다', async () => {
+  for (const [status, msg] of [[409, '준비 중인 주문 줄이 아니에요'], [502, '카드사에서 취소하지 못했어요']] as const) {
+    const { p, reads } = orderPage({ orders: () => [mOrder([mItem('IAB2C3D4E5F6', 'preparing')])], fail: Object.assign(new Error(msg), { status }) });
+    await flush();
+    p.win.confirm = () => true;
+    const before = reads.filter(r => r === '/api/shop/orders').length;
+    click(button(p.$('orderList'), '품절로 취소'));
+    await flush();
+    assert.equal(p.$('alert').textContent, msg, String(status));
+    assert.equal(reads.filter(r => r === '/api/shop/orders').length, before + 1, String(status));
+    const again = button(p.$('orderList'), '품절로 취소');
+    assert.equal(again.disabled, false, '실패하면 다시 누를 수 있다');
+  }
+});
+
+test('상인: order_items 변화를 받으면 주문 목록을 다시 읽는다', async () => {
+  let items = [mItem('I1', 'preparing')];
+  const { p, subs } = orderPage({ orders: () => [mOrder(items)] });
+  await flush();
+  assert.equal(findAll(p.$('orderList'), e => e.tagName === 'ARTICLE').length, 1);
+  items = [mItem('I1', 'preparing'), mItem('I9', 'preparing', { productName: '면' })];
+  subs.find(x => x.t === 'order_items').cb();
+  await flush();
+  assert.equal(findAll(p.$('orderList'), e => e.className === 'row item').length, 2);
+});
+
+// ── 결제 결과 화면 (pay/pay.js) ──────────────────────────────
+
+function payVm() {
+  const { document } = fakeDom();
+  const ctx = vm.createContext({ window: {}, document, location: { search: '' } });
+  vm.runInContext(PAY, ctx);
+  return (ctx as any).window.KJPay;
+}
+
+test('parsePayParams: 올바른 주소만 통과시키고 amount는 숫자로 바꾼다', () => {
+  const { parsePayParams } = payVm();
+  assert.deepEqual(plain(parsePayParams('?paymentKey=tgen_abc&orderId=OAB2C3D4E5F6&amount=10000')), { ok: true, paymentKey: 'tgen_abc', orderId: 'OAB2C3D4E5F6', amount: 10000 });
+  assert.deepEqual(plain(parsePayParams('?amount=500&orderId=ABC-def_12&paymentKey=k%2Fk')), { ok: true, paymentKey: 'k/k', orderId: 'ABC-def_12', amount: 500 });
+  const bad = { ok: false, message: '결제 정보가 올바르지 않아요' };
+  const base = 'paymentKey=pk&orderId=OAB2C3D4E5F6&amount=10000';
+  for (const search of [
+    '', '?', '?' + base.replace('paymentKey=pk&', ''), '?' + base.replace('orderId=OAB2C3D4E5F6&', ''), '?' + base.replace('&amount=10000', ''),
+    '?paymentKey=&orderId=OAB2C3D4E5F6&amount=10000',
+    '?paymentKey=' + 'k'.repeat(201) + '&orderId=OAB2C3D4E5F6&amount=10000',
+    '?paymentKey=pk&orderId=SHORT&amount=10000',
+    '?paymentKey=pk&orderId=' + 'A'.repeat(65) + '&amount=10000',
+    '?paymentKey=pk&orderId=OAB2C3D4E5F6%2F..&amount=10000',
+    '?paymentKey=pk&orderId=OAB2C3D4E5F6&amount=0',
+    '?paymentKey=pk&orderId=OAB2C3D4E5F6&amount=-5',
+    '?paymentKey=pk&orderId=OAB2C3D4E5F6&amount=1.5',
+    '?paymentKey=pk&orderId=OAB2C3D4E5F6&amount=1e3',
+    '?paymentKey=pk&orderId=OAB2C3D4E5F6&amount=010',
+    '?paymentKey=pk&orderId=OAB2C3D4E5F6&amount=abc',
+    '?paymentKey=pk&orderId=OAB2C3D4E5F6&amount=99999999999999999999',
+    '?paymentKey=%E0%A4%A&orderId=OAB2C3D4E5F6&amount=1',
+  ]) assert.deepEqual(plain(parsePayParams(search)), bad, search);
+  assert.deepEqual(plain(parsePayParams(undefined)), bad);
+  assert.equal(parsePayParams('?paymentKey=' + 'k'.repeat(200) + '&orderId=OAB2C3D4E5F6&amount=1').ok, true, '200자까지는 된다');
+});
+
+test('parseFailParams: code와 message를 그대로(너무 길면 잘라서) 돌려준다', () => {
+  const { parseFailParams } = payVm();
+  assert.deepEqual(plain(parseFailParams('?code=PAY_PROCESS_CANCELED&message=%EC%82%AC%EC%9A%A9%EC%9E%90%EA%B0%80+%EC%B7%A8%EC%86%8C%ED%96%88%EC%96%B4%EC%9A%94&orderId=O1')), { code: 'PAY_PROCESS_CANCELED', message: '사용자가 취소했어요' });
+  assert.deepEqual(plain(parseFailParams('')), { code: '', message: '' });
+  assert.equal(parseFailParams('?message=' + 'a'.repeat(500)).message.length, 300);
+});
+
+function payPageBoot(page: 'success' | 'fail', search: string, kj?: KJStub) {
+  const { document, els } = fakeDom();
+  document.body.attrs['data-page'] = page;
+  const location = { search, pathname: '/pay/' + page + '.html' };
+  const ctx = vm.createContext({ window: { KJ: kj }, document, location, console });
+  vm.runInContext(PAY, ctx);
+  return { $: (id: string) => document.getElementById(id), els };
+}
+const GOOD = '?paymentKey=pk_test_1&orderId=OAB2C3D4E5F6&amount=10000';
+
+test('결제 완료 화면: 로그인 확인 뒤 승인 요청을 한 번만 보내고, 성공하면 "결제가 끝났어요"와 대화 링크', async () => {
+  const calls: { path: string; body?: unknown }[] = [];
+  let login = 0;
+  const kj = {
+    ready: true, requireLogin: async () => { login++; return { id: 'u1' }; },
+    api: async (path: string, body?: unknown) => {
+      calls.push({ path, body });
+      if (path === '/api/shop/payments/confirm') return { ok: true, order: { id: 'OAB2C3D4E5F6', quoteRequestId: 'QAB2C3D', status: 'paid' } };
+      if (path === '/api/quote/quotes/QAB2C3D') return { id: 'QAB2C3D', sessionId: UUID };
+      throw new Error('예상 못한 호출 ' + path);
+    },
+  };
+  const p = payPageBoot('success', GOOD, kj);
+  await flush();
+  assert.equal(login, 1);
+  assert.deepEqual(plain(calls[0]), { path: '/api/shop/payments/confirm', body: { paymentKey: 'pk_test_1', orderId: 'OAB2C3D4E5F6', amount: 10000 } });
+  assert.equal(calls.filter(c => c.path === '/api/shop/payments/confirm').length, 1);
+  assert.equal(p.$('resultTitle').textContent, '결제가 끝났어요');
+  assert.equal(p.$('backLink').attrs.href, '/quote/?s=' + UUID);
+  assert.equal(p.$('alert').textContent, '');
+});
+
+test('결제 완료 화면: 주문에서 대화를 못 찾으면 /quote/ 로 돌아가게 한다', async () => {
+  const kj = {
+    ready: true, requireLogin: async () => ({ id: 'u1' }),
+    api: async (path: string) => {
+      if (path === '/api/shop/payments/confirm') return { ok: true, order: { id: 'OAB2C3D4E5F6', source: 'cart', status: 'paid' } };
+      throw new Error('부르면 안 돼요 ' + path);
+    },
+  };
+  const p = payPageBoot('success', GOOD, kj);
+  await flush();
+  assert.equal(p.$('resultTitle').textContent, '결제가 끝났어요');
+  assert.equal(p.$('backLink').attrs.href, '/quote/');
+});
+
+test('결제 완료 화면: 서버가 거절하면 그 문구를 보이고, 승인은 한 번만 보낸다', async () => {
+  let confirms = 0;
+  const kj = {
+    ready: true, requireLogin: async () => ({ id: 'u1' }),
+    api: async () => { confirms++; throw Object.assign(new Error('결제 금액이 주문과 달라요'), { status: 400 }); },
+  };
+  const p = payPageBoot('success', GOOD, kj);
+  await flush();
+  assert.equal(confirms, 1);
+  assert.equal(p.$('alert').textContent, '결제 금액이 주문과 달라요');
+  assert.equal(p.$('alert').hidden, false);
+  assert.notEqual(p.$('resultTitle').textContent, '결제가 끝났어요');
+});
+
+test('결제 완료 화면: 주소가 잘못되면 서버를 부르지 않고 안내한다', async () => {
+  let apiCalls = 0;
+  const kj = { ready: true, requireLogin: async () => ({ id: 'u1' }), api: async () => { apiCalls++; return {}; } };
+  const p = payPageBoot('success', '?paymentKey=pk&orderId=x&amount=1', kj);
+  await flush();
+  assert.equal(apiCalls, 0);
+  assert.equal(p.$('alert').textContent, '결제 정보가 올바르지 않아요');
+});
+
+test('결제 완료 화면: 로그인 안 했으면 아무것도 보내지 않고, 설정이 비었으면 안내만 한다', async () => {
+  let apiCalls = 0;
+  payPageBoot('success', GOOD, { ready: true, requireLogin: async () => null, api: async () => { apiCalls++; return {}; } });
+  await flush();
+  assert.equal(apiCalls, 0);
+  let notice: unknown = null;
+  const p = payPageBoot('success', GOOD, { ready: false, showSetupNotice: (el: unknown) => { notice = el; } });
+  await flush();
+  assert.equal(notice, p.$('setup'));
+});
+
+test('결제 실패 화면: code와 message를 textContent로 보인다 (마크업으로 풀지 않는다)', () => {
+  const p = payPageBoot('fail', '?code=PAY_PROCESS_CANCELED&message=%3Cb%3E%EC%B7%A8%EC%86%8C%3C%2Fb%3E');
+  assert.equal(p.$('alert').textContent, '<b>취소</b>');
+  assert.equal(p.$('failCode').textContent, '오류 코드: PAY_PROCESS_CANCELED');
+  assert.equal(p.$('failCode').hidden, false);
+  const none = payPageBoot('fail', '');
+  assert.equal(none.$('alert').textContent, '결제를 마치지 못했어요');
+  assert.equal(none.$('failCode').hidden, true);
+});
+
+test('화면 코드는 innerHTML 등 마크업 해석을 쓰지 않는다 (견적 화면과 결제 화면 모두)', () => {
+  const dir = new URL('../../웹사이트/pay/', import.meta.url);
+  const payFiles = readdirSync(dir).filter(f => f.endsWith('.js')).map(f => ['pay/' + f, readFileSync(new URL(f, dir), 'utf8')]);
+  assert.ok(payFiles.length >= 1, 'pay/*.js를 찾았다');
+  for (const [name, src] of [['common.js', COMMON], ['customer.js', CUSTOMER], ['merchant.js', MERCHANT], ...payFiles]) {
     assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write/.test(src), name);
   }
 });

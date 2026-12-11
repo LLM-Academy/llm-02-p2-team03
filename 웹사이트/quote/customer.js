@@ -14,6 +14,9 @@
   var NOT_FOUND = '대화를 찾지 못했어요';
   var CONFIRM_MARK = '[고객 확인 완료]'; // 서버가 넣는 안내 글이라 지난 글 다시 그리기에서는 감춰요
   var REFRESH_LIST = { '/chat': 1, '/confirm': 1, '/quotes': 1 };
+  var SHOP = '/api/shop';
+  var TOSS_SDK = 'https://js.tosspayments.com/v2/standard';
+  var SDK_FAIL = '결제창을 불러오지 못했어요. 잠시 뒤에 다시 눌러 주세요';
 
   var LABEL = { size: '사이즈(키)', count: '개수', widthCm: '완성 가로(cm)', heightCm: '완성 세로(cm)', windowWidthCm: '창 가로(cm)', windowHeightCm: '창 세로(cm)', pleat: '주름 정도', needCm: '필요한 양(cm)', amount: '필요한 양', unit: '단위' };
   var REQUIRED = { clothes: ['size', 'count'], flat: ['widthCm', 'heightCm', 'count'], curtain: ['windowWidthCm', 'windowHeightCm', 'pleat'], direct: ['amount', 'unit'] };
@@ -32,6 +35,9 @@
   var watcher = null;
   var sessionsCache = [];
   var seq = 0;
+  var me = null;            // 로그인한 회원 (토스 customerKey로 써요)
+  var paying = false;       // 결제창을 여는 중에는 다시 누르지 못하게 해요
+  var tossLoading = null;
 
   // ── 알림과 입력 칸 ────────────────────────────────────────
 
@@ -305,6 +311,30 @@
       actions);
   }
 
+  // ── 결제 (토스페이먼츠 SDK v2, 시험 열쇠만) ────────────────────
+
+  // 결제창 스크립트는 처음 누를 때 한 번만 불러와요.
+  function loadToss() {
+    if (window.TossPayments) return Promise.resolve();
+    if (tossLoading) return tossLoading;
+    tossLoading = new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = TOSS_SDK;
+      s.async = true;
+      s.addEventListener('load', function () {
+        if (window.TossPayments) resolve();
+        else { tossLoading = null; reject(new Error(SDK_FAIL)); }
+      });
+      s.addEventListener('error', function () { tossLoading = null; reject(new Error(SDK_FAIL)); });
+      (document.head || document.body).append(s);
+    });
+    return tossLoading;
+  }
+
+  function readOrder(quote) {
+    return KJ.api(SHOP + '/orders').then(function (list) { return Q.orderForQuote(list, quote); });
+  }
+
   // ── 견적 진행 (실시간, 끊기면 10초마다 한 번 다시 묻기) ──────
 
   function stopWatch() { if (watcher) { watcher.stop(); watcher = null; } }
@@ -315,15 +345,71 @@
     var el = push(h('div', { class: 'card' }));
     var explained = null;
     var lastJson = '';
+    var latest = first;
+    var order;                // undefined: 아직 못 읽음, null: 없음, 아니면 이 견적의 주문
+    var loadingOrder = false;
 
     var decide = act(async function (decision) {
       var q = await call('/quotes/' + first.id + '/customer', { decision: decision });
       if (q && my === epoch) draw(q);
     });
 
+    // 결제하기: 주문을 다시 읽어 결제 전인지 확인하고, 주문 금액 그대로 토스 결제창을 열어요.
+    async function startPay(q, btn) {
+      if (paying) return;
+      var chk = Q.tossKeyCheck((window.KJ_CONFIG || {}).tossClientKey);
+      if (!chk.ok) { showAlert(chk.message); return; }
+      paying = true;
+      if (btn) btn.disabled = true;
+      showAlert('');
+      try {
+        var fresh = await readOrder(q);
+        if (my !== epoch) return;
+        if (!fresh || fresh.status !== 'pending_payment') {
+          showAlert('이미 결제됐거나 취소된 주문이에요');
+          order = undefined; lastJson = '';
+          await poll();
+          return;
+        }
+        order = fresh;
+        await loadToss();
+        var payment = window.TossPayments(chk.key).payment({ customerKey: me.id });
+        await payment.requestPayment({
+          method: 'CARD',
+          amount: { currency: 'KRW', value: fresh.totalAmount },
+          orderId: fresh.id,
+          orderName: Q.orderNameOf(q.productName),
+          successUrl: location.origin + '/pay/success.html',
+          failUrl: location.origin + '/pay/fail.html',
+        });
+      } catch (e) {
+        showAlert(msgOf(e));
+      } finally {
+        paying = false;
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    // 결제 전 주문 취소: 물어본 뒤에 보내요. 끝나면 견적을 다시 읽어 화면을 맞춰요.
+    async function cancelOrder(ord, btn) {
+      if (!window.confirm('주문을 취소할까요?')) return;
+      if (btn) btn.disabled = true;
+      showAlert('');
+      try {
+        await KJ.api(SHOP + '/orders/' + encodeURIComponent(ord.id) + '/cancel', {});
+      } catch (e) {
+        showAlert(msgOf(e));
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+      order = undefined; lastJson = '';
+      await poll();
+    }
+
     function draw(q) {
       if (my !== epoch) return;
-      var json = JSON.stringify(q);
+      latest = q;
+      var json = JSON.stringify([q, order === undefined ? 0 : order]);
       if (json === lastJson) return;
       lastJson = json;
       var v = Q.statusView(q);
@@ -351,13 +437,23 @@
       if (fin && (q.status === 'awaiting_payment' || q.status === 'preparing' || q.status === 'ready')) {
         kids.push(h('div', null, fin.buyMa + '마 · ', h('span', { class: 'price num' }, won(fin.amount)), ' · 준비 예상: ' + fin.readyIn));
       }
-      if (v.canPay) {
-        // 결제는 다음 작업에서 이 버튼에 연결돼요. 지금은 눌러도 아무 일도 없어요.
-        kids.push(h('div', { class: 'btns' },
-          h('button', { type: 'button', 'data-action': 'pay', 'aria-disabled': 'true', 'aria-describedby': 'payNote-' + q.id, onclick: function (ev) { ev.preventDefault(); } }, '결제하기'),
-          h('span', { class: 'fine', id: 'payNote-' + q.id }, '결제는 곧 연결돼요')));
+      var plan = Q.payPlan(q, order);
+      if (v.canPay && order === undefined && !loadingOrder) {
+        loadingOrder = true;
+        readOrder(q).then(function (o) { order = o; }, function () { order = null; }).then(function () {
+          loadingOrder = false;
+          if (my === epoch) { lastJson = ''; draw(latest); }
+        });
       }
-      if (q.status === 'rejected') kids.push(h('div', null, '사유: ' + (m.reason || '')));
+      if (plan.canPay) {
+        var payBtn = h('button', { type: 'button', 'data-action': 'pay', onclick: act(function () { return startPay(q, payBtn); }) }, '결제하기');
+        var cancelBtn = plan.canCancelOrder
+          ? h('button', { type: 'button', class: 'ghost', 'data-action': 'cancel-order', onclick: act(function () { return cancelOrder(order, cancelBtn); }) }, '주문 취소')
+          : null;
+        kids.push(h('div', { class: 'btns' }, payBtn, cancelBtn));
+      }
+      if (plan.note) kids.push(h('div', { class: Q.refundNote(q) ? null : 'sub', 'data-role': 'pay-note' }, plan.note));
+      if (q.status === 'rejected' && !Q.refundNote(q)) kids.push(h('div', null, '사유: ' + (m.reason || '')));
       if (v.canDecide) {
         var b = [];
         if (q.status === 'countered') b.push(h('button', { type: 'button', onclick: function () { decide('accept'); } }, '수락'));
@@ -486,7 +582,7 @@
       $('text').disabled = true; $('sendBtn').disabled = true; $('newBtn').disabled = true;
       return;
     }
-    var me = await KJ.requireLogin();
+    me = await KJ.requireLogin();
     if (!me) return; // 로그인 화면으로 보내는 중이에요
     var fromUrl = Q.sessionIdFromUrl(location.search);
     loadList();
