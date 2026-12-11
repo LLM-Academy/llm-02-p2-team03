@@ -49,7 +49,7 @@
     text-align: left; font-size: 11.5px; color: var(--sub); font-weight: 700;
     padding: 10px 12px; border-bottom: 1.5px solid var(--ink);
   }
-  table.change td { padding: 13.5px 12px; border-bottom: 1px solid var(--line); vertical-align: top; line-height: 1.45; }
+  table.change td { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; line-height: 1.45; }
   table.change tr:last-child td { border-bottom: 0; }
   td.what { font-weight: 700; white-space: nowrap; width: 108px; }
   td.ba { width: 44%; }
@@ -63,13 +63,13 @@
   .chip.doc { background: var(--green-bg); color: var(--green); }
 
   /* 2장 */
-  .features { display: grid; grid-template-columns: 1fr; gap: 10px; margin-bottom: 10px; }
+  .features { display: grid; grid-template-columns: 1fr; gap: 8px; margin-bottom: 8px; }
   .feat { padding: 0; overflow: hidden; display: grid; grid-template-columns: 150px 1fr; }
   .feat-head { background: var(--ink); color: #fff; padding: 11px 14px 10px; }
   .feat-head .no { font-size: 9.5px; color: #f0c3a6; font-weight: 700; letter-spacing: 1px; }
   .feat-head .name { font-size: 18px; font-weight: 800; margin-top: 1px; }
   .feat-head .who { font-size: 11.5px; opacity: 0.8; margin-top: 2px; }
-  .feat-body { padding: 10px 14px 11px; font-size: 11.6px; line-height: 1.5; display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px; }
+  .feat-body { padding: 8px 14px 9px; font-size: 11.2px; line-height: 1.42; display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px; }
   .feat-body .pain { grid-column: 1 / -1; }
   .feat-head { display: flex; flex-direction: column; justify-content: center; }
   .sec-t { font-size: 11px; font-weight: 800; letter-spacing: 0.5px; margin: 2px 0 4px; }
@@ -79,13 +79,13 @@
   li { margin: 2px 0; }
   ul.later li { color: var(--sub); }
   .why { font-size: 10.5px; color: var(--muted); }
-  .pain { font-size: 10.8px; color: var(--sub); background: #f6efe4; border-radius: 6px; padding: 6px 10px; margin-top: 9px; }
+  .pain { font-size: 10.8px; color: var(--sub); background: #f6efe4; border-radius: 6px; padding: 5px 10px; margin-top: 6px; }
   .pain b { color: var(--red); }
-  .bottom-row { display: grid; grid-template-columns: 1fr; gap: 10px; }
-  .box { padding: 10px 14px; font-size: 11.3px; line-height: 1.45; }
-  .box h3 { margin: 0 0 7px; font-size: 13.5px; }
+  .bottom-row { display: grid; grid-template-columns: 1fr; gap: 8px; }
+  .box { padding: 8px 14px; font-size: 11px; line-height: 1.45; }
+  .box h3 { margin: 0 0 4px; font-size: 13.5px; }
   .box table { width: 100%; border-collapse: collapse; }
-  .box td { padding: 4.5px 8px 4.5px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .box td { padding: 3px 8px 3px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
   .box tr:last-child td { border-bottom: 0; }
   .box td:first-child { font-weight: 700; white-space: nowrap; width: 200px; }
 
@@ -126,7 +126,7 @@
   <h1>무엇을 바꿨고, <em>왜 바꿨나</em></h1>
   <p class="lead">처음 기획에서 VOC 3,600건 분석, 상인 인터뷰, 페르소나·여정지도, 경쟁 서비스 분석을 거치며 바꾼 부분이에요. 한 줄에 하나씩, 바꾼 이유와 근거를 함께 적었어요.</p>
 
-  <div class="summary"><b>한 줄 요약</b> 상인이 사진을 찍고 말로 설명하면 상품이 올라가고, 고객이 만들 것을 말하면 맞는 원단·서문시장 가게·필요한 양까지 이어진다.</div>
+  <div class="summary"><b>한 줄 요약</b> 상인이 사진을 찍고 말로 설명하면 상품이 올라가고, 고객이 만들 것을 말하면 맞는 원단·필요한 양·예상 금액까지 견적으로 이어진다.</div>
 
   <div class="card" style="padding: 2px 4px;">
     <table class="change">
@@ -144,14 +144,20 @@
         <td class="ba"><span class="before">후보 7개 × 기준 8개</span><span class="arrow">→</span><span class="after">후보 5개 × 기준 9개 (에이전트 적합성 추가)</span></td>
         <td>AI 에이전트가 실제로 일을 덜어 주는지를 따로 보려고 기준을 추가하고 겹치는 후보를 합쳤어요 <span class="chip doc">해결책 채점</span></td></tr>
       <tr><td class="what">MVP 범위</td>
-        <td class="ba"><span class="before">후보 전체 검토</span><span class="arrow">→</span><span class="after">Top 3: 상품 등록 · 주문 도우미 · 견적과 진행 알림</span></td>
-        <td>핵심 흐름 하나를 처음부터 끝까지 돌리려고요. 택배 허브(협조 필요)·추천(데이터 없음)은 개선안으로 뺐어요</td></tr>
+        <td class="ba"><span class="before">후보 전체 검토</span><span class="arrow">→</span><span class="after">Top 3: 상품 등록 · 주문 도우미와 견적 · 배너 자동 생성</span></td>
+        <td>핵심 흐름 하나를 처음부터 끝까지 돌리려고요. 택배 허브(협조 필요)·추천(데이터 없음)은 개선안으로 뺐어요 <span class="chip doc">해결책 채점</span></td></tr>
+      <tr><td class="what">해결책 재구성</td>
+        <td class="ba"><span class="before">주문 도우미 / 견적과 진행 알림 따로</span><span class="arrow">→</span><span class="after">둘을 합치고, 배너 자동 생성 추가</span></td>
+        <td>추천에서 견적까지 고객 한 흐름이라 한 기능으로 묶었어요. 배너는 상인 홍보 요구로 넣고, MVP 포함은 12/14에 정해요 <span class="chip doc">MVP</span></td></tr>
+      <tr><td class="what">매장 안내</td>
+        <td class="ba"><span class="before">가게 위치·층·휴무일 안내</span><span class="arrow">→</span><span class="after">빼고 온라인에서 고르고 견적</span></td>
+        <td>온라인 서비스라 가게를 찾아가게 하는 대신 견적 요청으로 상인과 이어요 <span class="chip doc">MVP</span></td></tr>
       <tr><td class="what">상품 등록</td>
         <td class="ba"><span class="before">사진 1장 + 음성</span><span class="arrow">→</span><span class="after">근접·원거리·비교 사진 가이드 검토</span></td>
         <td>커튼 상인이 재질을 전하려고 이미 이 세 가지 사진을 함께 올리고 있었어요 <span class="chip itv">인터뷰</span></td></tr>
       <tr><td class="what">기능 우선순위</td>
         <td class="ba"><span class="before">채점 점수만으로 판단</span><span class="arrow">→</span><span class="after">여정지도 감정 최저점으로 한 번 더 확인</span></td>
-        <td>고객은 ④ 사기(−2), 상인은 ② 올리기·홍보(−2)가 가장 낮아요 → ③ 견적, ① 상품 등록이 직접 겨냥해요 <span class="chip doc">여정지도</span></td></tr>
+        <td>고객은 ④ 사기(−2), 상인은 ② 올리기·홍보(−2)가 가장 낮아요 → ② 견적, ① 상품 등록이 직접 겨냥해요 <span class="chip doc">여정지도</span></td></tr>
       <tr><td class="what">차별점</td>
         <td class="ba"><span class="before">"원단 연결 서비스"로만 설명</span><span class="arrow">→</span><span class="after">개인 DIY 대상 · 말로 설명 · 서문시장</span></td>
         <td>업계용 동대문 소싱 앱(Weavo·KIWI)과 겹치지 않는 자리를 분명히 했어요 <span class="chip doc">경쟁 분석</span></td></tr>
@@ -167,7 +173,7 @@
 <section class="page">
   <div class="kicker">12/10 산출물 · 2 / 3 · 기능 목록</div>
   <h1>12/18까지 만들 것, <em>확장으로 미룰 것</em></h1>
-  <p class="lead">기준은 "상인 등록 → 고객 추천 → 견적 요청 → 상인 확인"이 한 번에 돌아가는 시연판이에요. 이 흐름에 꼭 필요한 것만 만들고, 나머지는 확장 계획으로 미뤄요.</p>
+  <p class="lead">기준은 "상인 등록 → 고객 추천 → 견적 요청 → 상인 응답"이 한 번에 돌아가는 시연판이에요. 이 흐름에 꼭 필요한 것만 만들고, 나머지는 확장 계획으로 미뤄요.</p>
 
   <div class="features">
     <div class="card feat">
@@ -176,7 +182,7 @@
         <div><div class="sec-t now">● 12/18까지 만듦</div>
         <ul>
           <li>원단 사진 1장 + 음성 설명 입력</li>
-          <li>에이전트가 상품 정보 칸 채우기 (종류·색·소재·폭·용도)</li>
+          <li>에이전트가 정보 칸 채우기 (종류·색·폭·판매 단위·단가)</li>
           <li>상인이 확인·수정한 뒤 등록</li>
           <li>홍보 포스터 정해진 틀 1종 자동 생성</li>
         </ul></div>
@@ -189,39 +195,40 @@
       </div>
     </div>
     <div class="card feat">
-      <div class="feat-head"><div class="no">FEATURE 02 · 고객</div><div class="name">② 주문 도우미</div><div class="who">화면 + 에이전트 · 개발 담당 1명</div></div>
+      <div class="feat-head"><div class="no">FEATURE 02 · 고객 → 상인</div><div class="name">② 주문 도우미와 견적</div><div class="who">화면 + 에이전트 · 개발 담당 1명</div></div>
       <div class="feat-body">
         <div><div class="sec-t now">● 12/18까지 만듦</div>
         <ul>
-          <li>"만들 제품"을 말이나 글로 입력</li>
-          <li>원단 조건으로 바꿔 등록 상품 중 추천 + 이유</li>
-          <li>파는 가게 위치·층·휴무일 안내</li>
-          <li>비슷한 원단 함께 보여 주기</li>
+          <li>만들 제품을 말·글로 입력 → 원단 조건으로 추천 + 이유</li>
+          <li>제품·크기 → 필요한 양·사야 할 양·예상 금액 <span class="why">(규칙 계산)</span></li>
+          <li>견적 요청 → 상인 응답 (수락 / 다시 제안 / 불가)</li>
+          <li>진행 상태(요청→확인→준비 중→완료)와 준비 예상일</li>
         </ul></div>
         <div><div class="sec-t later">○ 확장 계획</div>
         <ul class="later">
-          <li>사진으로 비슷한 원단 찾기 <span class="why">(Weavo 참고)</span></li>
-          <li>길찾기 연동, 실시간 재고, 구매 기록 추천</li>
+          <li>결제·채팅, 여러 번 재제안, 문자·카카오 알림</li>
+          <li>겉감+안감 묶음 견적, 구매 기록 추천, 실시간 재고</li>
+          <li>커튼 방문 실측 흐름 <span class="why">(인터뷰)</span></li>
         </ul></div>
-        <div class="pain">겨냥하는 불편: <b>고객 ② 찾기 · ③ 고르기 (−1)</b> · VOC 2·3위</div>
+        <div class="pain">겨냥하는 불편: <b>고객 ④ 사기 (−2, 최저점)</b> · ② 찾기 · ③ 고르기 (−1) · VOC 2·3·4위</div>
       </div>
     </div>
     <div class="card feat">
-      <div class="feat-head"><div class="no">FEATURE 03 · 고객 → 상인</div><div class="name">③ 견적과 진행 알림</div><div class="who">화면 + 에이전트 · 개발 담당 1명</div></div>
+      <div class="feat-head"><div class="no">FEATURE 03 · 고객</div><div class="name">③ 배너 자동 생성</div><div class="who">이미지 생성 에이전트 · 개발 담당 1명</div></div>
       <div class="feat-body">
         <div><div class="sec-t now">● 12/18까지 만듦</div>
         <ul>
-          <li>만들 제품·크기 → 필요한 원단 양 계산</li>
-          <li>최소 판매 단위와 비교해 "살 수 있는지, 얼마나" 안내</li>
-          <li>견적 요청 1회 → 상인 확인 1회</li>
-          <li>진행 상태 표시 (요청 → 확인 → 준비 완료)</li>
+          <li>조건 6가지(공휴일·계절·입학 등)별 배너 1장씩, 모두 6장</li>
+          <li>날짜로 이번 주 주제 고르기 (트렌드는 가상 데이터)</li>
+          <li>"지금 만들기" → 사람이 승인 → 첫 화면에 올리기</li>
+          <li>배너를 누르면 주제가 주문 도우미에 들어감 <span class="why">(팀 확인)</span></li>
         </ul></div>
         <div><div class="sec-t later">○ 확장 계획</div>
         <ul class="later">
-          <li>결제·채팅, 문자·카카오 알림 발송</li>
-          <li>커튼 방문 실측 예약 흐름 <span class="why">(인터뷰)</span></li>
+          <li>주 1회 자동 실행, 방문자별 맞춤 배너</li>
+          <li>실제 트렌드·검색 기록 분석, 클릭 통계</li>
         </ul></div>
-        <div class="pain">겨냥하는 불편: <b>고객 ④ 사기 (−2, 최저점)</b> · VOC 4위 74건</div>
+        <div class="pain">겨냥하는 불편: <b>상인 ② 올리기·홍보 (−2)</b> · 고객 VOC 근거는 없어 <b>12/14 게이트 2에서 포함 여부 결정</b></div>
       </div>
     </div>
   </div>
@@ -232,7 +239,8 @@
       <table>
         <tr><td>공실 택배 허브</td><td>공간·택배사·상인회 협조가 필요해 2주 안에 시연판도 어려워요</td></tr>
         <tr><td>상인용 트렌드 추천</td><td>판매·재고 데이터가 없어요. 고객용 "비슷한 원단"은 ②에 흡수했어요</td></tr>
-        <tr><td>AI 설치 미리보기·색상 바꿔 보기</td><td>커튼 상인이 먼저 제안한 기능이에요. ② 주문 도우미의 확장으로 붙이는 안을 검토해요</td></tr>
+        <tr><td>AI 설치 미리보기·색상 바꿔 보기</td><td>커튼 상인이 먼저 제안한 기능이에요. ② 주문 도우미와 견적의 확장으로 붙이는 안을 검토해요</td></tr>
+        <tr><td>매장 위치·층·휴무일 안내</td><td>온라인 서비스라 뺐어요. 수령 방법(배송·찾아가기)도 개선안에 적어요</td></tr>
         <tr><td>여러 가게 견적 한 화면 비교</td><td>상인 개별 가격을 모아 보여 주면 정보교환 담합 소지가 있어서 뺐어요</td></tr>
       </table>
     </div>
@@ -241,7 +249,8 @@
       <table>
         <tr><td>멈추지 않는 시연판</td><td>경쟁 앱 불만 1순위가 앱 오류 (VOC 1위)</td></tr>
         <tr><td>시연용 가상 데이터 표시</td><td>팀이 만든 상품·판매 단위 값은 화면에 표시</td></tr>
-        <tr><td>사람이 마지막에 확인</td><td>AI가 채운 정보는 상인이 확인한 뒤 등록</td></tr>
+        <tr><td>사람이 마지막에 확인</td><td>상품 정보는 상인이, 배너는 승인자가 확인한 뒤 올림</td></tr>
+        <tr><td>숫자를 지어내지 않음</td><td>원단 양·금액은 계산 규칙에서만, 배너에 글자·가격 넣지 않음</td></tr>
         <tr><td>개인정보·API 키</td><td>고객 연락처는 받지 않고, 키는 환경 변수로</td></tr>
       </table>
     </div>
@@ -260,17 +269,17 @@
       기획 보완, 법률 최소 체크, 사용자 흐름, 시연 시나리오, 검증 진행·반응 기록, 한계점·개선안
       <div class="out">결과물: 사용자 흐름, 검증 기록, 한계점 메모</div></div>
     <div class="card member"><div class="role plan">데이터 · 발표</div><div class="nm">석유진</div>
-      소요량 기준표·샘플 상품·가게 정보 등 시연 데이터, 산출물 정리, 발표 자료와 리허설
+      소요량 기준표·샘플 상품·판매 단위·단가 등 시연 데이터, 산출물 정리, 발표 자료와 리허설
       <div class="out">결과물: 시연 데이터, 발표 자료</div></div>
     <div class="card member"><div class="role dev">개발 · ① 상품 등록</div><div class="nm">이인덕</div>
       상인 화면, 사진·음성 인식 에이전트, 정보 칸 채우기, 확인·수정, 포스터 생성
       <div class="out">결과물: 상인 등록 화면 + 등록 에이전트</div></div>
-    <div class="card member"><div class="role dev">개발 · ② 주문 도우미</div><div class="nm">손효민</div>
-      고객 화면, 만들 것 → 원단 조건 변환 에이전트, 추천·추천 이유, 가게 안내
-      <div class="out">결과물: 고객 추천 화면 + 추천 에이전트</div></div>
-    <div class="card member"><div class="role dev">개발 · ③ 견적과 진행 알림</div><div class="nm">조인철</div>
-      견적 화면, 필요한 양 계산 에이전트, 최소 판매 단위 비교, 견적 요청·확인, 진행 상태
-      <div class="out">결과물: 견적·진행 화면 + 견적 에이전트</div></div>
+    <div class="card member"><div class="role dev">개발 · ② 주문 도우미와 견적</div><div class="nm">손효민</div>
+      고객 화면, 원단 조건 변환·추천, 필요한 양·금액 계산, 견적 요청·상인 응답, 진행 상태
+      <div class="out">결과물: 추천·견적 화면 + 견적 에이전트</div></div>
+    <div class="card member"><div class="role dev">개발 · ③ 배너 자동 생성</div><div class="nm">조인철</div>
+      첫 화면 배너 영역, 주제 고르기·이미지 생성 에이전트, 승인 화면, 배너 → 주문 도우미 연결
+      <div class="out">결과물: 첫 화면 배너 + 배너 에이전트</div></div>
   </div>
 
   <div class="card gantt">
@@ -278,8 +287,8 @@
     <div class="g-head">김서영<small class="plan">기획 · 검증</small></div>
     <div class="g-head">석유진<small class="plan">데이터 · 발표</small></div>
     <div class="g-head">이인덕<small class="dev">① 상품 등록</small></div>
-    <div class="g-head">손효민<small class="dev">② 주문 도우미</small></div>
-    <div class="g-head">조인철<small class="dev">③ 견적과 진행 알림</small></div>
+    <div class="g-head">손효민<small class="dev">② 주문 도우미와 견적</small></div>
+    <div class="g-head">조인철<small class="dev">③ 배너 자동 생성</small></div>
     <div class="g-date today"><b>12/10 목 · 오늘</b><span class="g-ph ph-plan">기획 보완 · 산출물</span><small>기획 보완 문서와 산출물 제출</small></div>
     <div class="g-cell done">페르소나·여정지도, 경쟁 분석<span class="g-done">✓ 완료</span></div>
     <div class="g-cell">12/10 산출물 PDF</div>
@@ -288,28 +297,28 @@
     <div class="g-cell">기능 목록 확인, 개발 환경 준비</div>
     <div class="g-date"><b>12/11 금</b><span class="g-ph ph-plan">설계 · 데이터</span><small>화면 설계와 데이터 초안이 공유됨</small></div>
     <div class="g-cell">법률 최소 체크, 사용자 흐름 초안</div>
-    <div class="g-cell">소요량 기준표, 샘플 상품·가게 정보</div>
+    <div class="g-cell">소요량 기준표, 샘플 상품·단가</div>
     <div class="g-cell">상인 화면 설계, 인식 프롬프트</div>
-    <div class="g-cell">고객 화면 설계, 조건 변환 프롬프트</div>
-    <div class="g-cell">견적 화면 설계, 계산 규칙</div>
+    <div class="g-cell">고객 화면 설계, 조건 변환 프롬프트·계산 규칙</div>
+    <div class="g-cell">배너 조건 6가지 정리, 이미지 생성 서비스 고르기</div>
     <div class="g-date"><b>12/14 월</b><span class="g-ph ph-gate">게이트 2 · MVP 확정</span><small>넣을 것·뺄 것, 주고받을 데이터 모양 확정</small></div>
-    <div class="g-cell key">게이트 2 진행: 넣을 것·뺄 것 확정</div>
+    <div class="g-cell key">게이트 2 진행: 배너 포함 여부 등 확정</div>
     <div class="g-cell key">시연 데이터 완성, 데이터 모양 합의</div>
     <div class="g-cell">사진·음성 → 정보 칸 채우기</div>
-    <div class="g-cell">만들 것 → 원단 조건</div>
-    <div class="g-cell">필요한 원단 양 계산</div>
+    <div class="g-cell">만들 것 → 원단 조건, 필요한 양 계산</div>
+    <div class="g-cell">주제 고르기 → 이미지 생성</div>
     <div class="g-date"><b>12/15 화</b><span class="g-ph ph-dev">구현 ① 기능별</span><small>세 기능이 각자 혼자서 돌아감</small></div>
     <div class="g-cell">시연 시나리오, 검증 질문지</div>
     <div class="g-cell">발표 흐름 초안</div>
     <div class="g-cell key">확인·수정 화면 + 포스터</div>
-    <div class="g-cell key">추천 + 가게 위치·층·휴무일</div>
-    <div class="g-cell key">최소 판매 단위 비교, 견적 요청</div>
-    <div class="g-date"><b>12/16 수</b><span class="g-ph ph-dev">구현 ② 합치기</span><small>등록 → 추천 → 견적 → 확인이 한 번에 돌아감</small></div>
+    <div class="g-cell key">추천 + 견적 요청·상인 응답</div>
+    <div class="g-cell key">배너 6장 + 승인 화면</div>
+    <div class="g-date"><b>12/16 수</b><span class="g-ph ph-dev">구현 ② 합치기</span><small>등록 → 추천 → 견적 → 상인 응답이 한 번에 돌아감</small></div>
     <div class="g-cell">통합 시연 점검</div>
     <div class="g-cell">시연 데이터 점검, 발표 자료</div>
     <div class="g-cell">상품 목록에 연결</div>
-    <div class="g-cell">①·③과 연결</div>
-    <div class="g-cell">상인 확인·진행 상태 연결</div>
+    <div class="g-cell">상품 목록·진행 상태 연결</div>
+    <div class="g-cell">배너 → 주문 도우미 연결</div>
     <div class="g-date"><b>12/17 목</b><span class="g-ph ph-test">검증 · 수정</span><small>반응 기록 정리, 큰 오류 수정</small></div>
     <div class="g-cell key">사용자 반응 기록 (상인·DIY 지인)</div>
     <div class="g-cell">검증 결과 반영</div>
