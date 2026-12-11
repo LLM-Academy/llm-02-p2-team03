@@ -17,7 +17,6 @@ const ALREADY = '이미 처리된 요청이에요';
 const ALREADY_PAID = '이미 결제된 주문이에요';
 const NOT_PENDING = '이미 결제됐거나 취소된 주문이에요';
 const AMOUNT_MISMATCH = '결제 금액이 주문과 달라요';
-const NOT_PREPARING = '준비 중인 주문 줄이 아니에요';
 const SAVE_FAILED = '결제는 됐지만 저장하지 못했어요. 결제 완료 화면에서 다시 시도해 주세요';
 const SOLDOUT_UNDONE = '품절 취소를 마치지 못했어요. 가게 기록을 확인해 주세요';
 const ORDER_CANCELLED = '주문이 이미 취소됐어요';
@@ -181,7 +180,7 @@ export function createShopApp(deps: Deps): App {
     'POST /order-items/:id/ready': async ({ user, params }) => {
       needMerchant(user);
       const { order, item } = await merchantItem(params.id, user.storeId);
-      if (!(await repo.updateOrderItem(item.id, 'preparing', 'ready'))) throw new HttpError(409, NOT_PREPARING);
+      if (!(await repo.updateOrderItem(item.id, 'preparing', 'ready'))) throw new HttpError(409, ALREADY);
       await advanceQuote(order, 'preparing', markReady);
       return { ok: true, order: forMerchant((await repo.getOrder(order.id))!, user.storeId) };
     },
@@ -191,9 +190,18 @@ export function createShopApp(deps: Deps): App {
       // ① 없거나 남의 가게 줄
       const { order, item } = await merchantItem(params.id, user.storeId);
       const where = `주문 ${order.id} 줄 ${item.id} 금액 ${item.amount}`;
+      // 이미 준비 중이 아니면 더 볼 것 없이 409 (겹치는 요청은 아래 차지가 가른다)
+      if (item.prepStatus !== 'preparing') throw new HttpError(409, ALREADY);
+      // 실패할 수 있는 준비는 줄을 차지하기 전에 한다: 결제 줄 읽기, 토스 설정 확인(없으면 여기서 503)
+      const payment = await repo.getPayment(order.id);
+      if (!payment) {
+        console.error('[shop] 결제 없는 준비 중 줄이에요:', where);
+        throw new HttpError(500, SOLDOUT_UNDONE);
+      }
+      const cancel = toss.cancel;
       // ② 돈을 움직이기 전에 줄을 먼저 차지한다. 준비 완료나 다른 품절 요청과 겹치면 여기서 하나만 이긴다
       if (!(await repo.updateOrderItem(item.id, 'preparing', 'cancelled'))) throw new HttpError(409, ALREADY);
-      /** 토스 취소 전에 멈추면 줄을 준비 중으로 되돌린다. 되돌리지 못하면 로그를 남기고 500 */
+      /** 토스가 환불하기 전에 멈추면 줄을 준비 중으로 되돌린다. 되돌리지 못하면 로그를 남기고 500 */
       const undo = async (why: string): Promise<void> => {
         const reverted = await repo.updateOrderItem(item.id, 'cancelled', 'preparing').catch((e: unknown) => { why += ` / 되돌리기 오류: ${errText(e)}`; return false; });
         if (!reverted) {
@@ -201,14 +209,14 @@ export function createShopApp(deps: Deps): App {
           throw new HttpError(500, SOLDOUT_UNDONE);
         }
       };
-      const payment = await repo.getPayment(order.id);
-      if (!payment) {
-        await undo('결제 줄이 없어요');
-        console.error('[shop] 결제 없는 준비 중 줄이에요:', where);
-        throw new HttpError(500, SOLDOUT_UNDONE);
-      }
       // ③ 그 줄 금액만 부분 취소. 줄마다 멱등 키가 하나라 다시 보내도 토스는 한 번만 환불한다
-      const r = await toss.cancel({ paymentKey: payment.paymentKey, cancelAmount: item.amount, cancelReason: '품절', idempotencyKey: `soldout-${item.id}` });
+      let r: Awaited<ReturnType<typeof cancel>>;
+      try {
+        r = await cancel({ paymentKey: payment.paymentKey, cancelAmount: item.amount, cancelReason: '품절', idempotencyKey: `soldout-${item.id}` });
+      } catch (e) {
+        await undo(`토스 취소 오류 ${errText(e)}`);
+        throw e;   // 되돌렸으면 처음 오류를 그대로 답한다
+      }
       if (!r.ok) {
         await undo(`토스 취소 실패 ${r.code}`);
         throw new HttpError(502, r.message);
@@ -217,9 +225,9 @@ export function createShopApp(deps: Deps): App {
       try {
         await repo.addRefund(order.id, item.amount);
         await repo.updateProduct(item.productId, item.storeId, { inStock: false });
-        const after = await repo.getOrder(order.id);
-        if (after?.items.every(i => i.prepStatus === 'cancelled') && !(await repo.updateOrderStatus(order.id, 'paid', 'cancelled'))) {
-          console.error('[shop] 모든 줄이 취소됐는데 주문을 취소로 바꾸지 못했어요:', order.id);
+        // 주문 취소는 줄 상태가 아니라 돈으로 정한다: 전액 환불됐을 때만. 다른 줄이 차지만 하고 토스를 기다리는 중이면 아직 아니다
+        if ((await repo.getPayment(order.id))?.status === 'cancelled' && !(await repo.updateOrderStatus(order.id, 'paid', 'cancelled'))) {
+          console.error('[shop] 전액 환불됐는데 주문을 취소로 바꾸지 못했어요:', order.id);
         }
         await advanceQuote(order, 'preparing', markSoldOut);
       } catch (e) {

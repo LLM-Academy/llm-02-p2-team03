@@ -70646,7 +70646,6 @@ var ALREADY = "\uC774\uBBF8 \uCC98\uB9AC\uB41C \uC694\uCCAD\uC774\uC5D0\uC694";
 var ALREADY_PAID = "\uC774\uBBF8 \uACB0\uC81C\uB41C \uC8FC\uBB38\uC774\uC5D0\uC694";
 var NOT_PENDING = "\uC774\uBBF8 \uACB0\uC81C\uB410\uAC70\uB098 \uCDE8\uC18C\uB41C \uC8FC\uBB38\uC774\uC5D0\uC694";
 var AMOUNT_MISMATCH = "\uACB0\uC81C \uAE08\uC561\uC774 \uC8FC\uBB38\uACFC \uB2EC\uB77C\uC694";
-var NOT_PREPARING = "\uC900\uBE44 \uC911\uC778 \uC8FC\uBB38 \uC904\uC774 \uC544\uB2C8\uC5D0\uC694";
 var SAVE_FAILED = "\uACB0\uC81C\uB294 \uB410\uC9C0\uB9CC \uC800\uC7A5\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694. \uACB0\uC81C \uC644\uB8CC \uD654\uBA74\uC5D0\uC11C \uB2E4\uC2DC \uC2DC\uB3C4\uD574 \uC8FC\uC138\uC694";
 var SOLDOUT_UNDONE = "\uD488\uC808 \uCDE8\uC18C\uB97C \uB9C8\uCE58\uC9C0 \uBABB\uD588\uC5B4\uC694. \uAC00\uAC8C \uAE30\uB85D\uC744 \uD655\uC778\uD574 \uC8FC\uC138\uC694";
 var ORDER_CANCELLED = "\uC8FC\uBB38\uC774 \uC774\uBBF8 \uCDE8\uC18C\uB410\uC5B4\uC694";
@@ -70773,7 +70772,7 @@ function createShopApp(deps) {
     "POST /order-items/:id/ready": async ({ user, params }) => {
       needMerchant(user);
       const { order, item } = await merchantItem(params.id, user.storeId);
-      if (!await repo.updateOrderItem(item.id, "preparing", "ready")) throw new HttpError(409, NOT_PREPARING);
+      if (!await repo.updateOrderItem(item.id, "preparing", "ready")) throw new HttpError(409, ALREADY);
       await advanceQuote(order, "preparing", markReady);
       return { ok: true, order: forMerchant(await repo.getOrder(order.id), user.storeId) };
     },
@@ -70781,6 +70780,13 @@ function createShopApp(deps) {
       needMerchant(user);
       const { order, item } = await merchantItem(params.id, user.storeId);
       const where = `\uC8FC\uBB38 ${order.id} \uC904 ${item.id} \uAE08\uC561 ${item.amount}`;
+      if (item.prepStatus !== "preparing") throw new HttpError(409, ALREADY);
+      const payment = await repo.getPayment(order.id);
+      if (!payment) {
+        console.error("[shop] \uACB0\uC81C \uC5C6\uB294 \uC900\uBE44 \uC911 \uC904\uC774\uC5D0\uC694:", where);
+        throw new HttpError(500, SOLDOUT_UNDONE);
+      }
+      const cancel = toss.cancel;
       if (!await repo.updateOrderItem(item.id, "preparing", "cancelled")) throw new HttpError(409, ALREADY);
       const undo = async (why) => {
         const reverted = await repo.updateOrderItem(item.id, "cancelled", "preparing").catch((e) => {
@@ -70792,13 +70798,13 @@ function createShopApp(deps) {
           throw new HttpError(500, SOLDOUT_UNDONE);
         }
       };
-      const payment = await repo.getPayment(order.id);
-      if (!payment) {
-        await undo("\uACB0\uC81C \uC904\uC774 \uC5C6\uC5B4\uC694");
-        console.error("[shop] \uACB0\uC81C \uC5C6\uB294 \uC900\uBE44 \uC911 \uC904\uC774\uC5D0\uC694:", where);
-        throw new HttpError(500, SOLDOUT_UNDONE);
+      let r;
+      try {
+        r = await cancel({ paymentKey: payment.paymentKey, cancelAmount: item.amount, cancelReason: "\uD488\uC808", idempotencyKey: `soldout-${item.id}` });
+      } catch (e) {
+        await undo(`\uD1A0\uC2A4 \uCDE8\uC18C \uC624\uB958 ${errText(e)}`);
+        throw e;
       }
-      const r = await toss.cancel({ paymentKey: payment.paymentKey, cancelAmount: item.amount, cancelReason: "\uD488\uC808", idempotencyKey: `soldout-${item.id}` });
       if (!r.ok) {
         await undo(`\uD1A0\uC2A4 \uCDE8\uC18C \uC2E4\uD328 ${r.code}`);
         throw new HttpError(502, r.message);
@@ -70806,9 +70812,8 @@ function createShopApp(deps) {
       try {
         await repo.addRefund(order.id, item.amount);
         await repo.updateProduct(item.productId, item.storeId, { inStock: false });
-        const after = await repo.getOrder(order.id);
-        if (after?.items.every((i) => i.prepStatus === "cancelled") && !await repo.updateOrderStatus(order.id, "paid", "cancelled")) {
-          console.error("[shop] \uBAA8\uB4E0 \uC904\uC774 \uCDE8\uC18C\uB410\uB294\uB370 \uC8FC\uBB38\uC744 \uCDE8\uC18C\uB85C \uBC14\uAFB8\uC9C0 \uBABB\uD588\uC5B4\uC694:", order.id);
+        if ((await repo.getPayment(order.id))?.status === "cancelled" && !await repo.updateOrderStatus(order.id, "paid", "cancelled")) {
+          console.error("[shop] \uC804\uC561 \uD658\uBD88\uB410\uB294\uB370 \uC8FC\uBB38\uC744 \uCDE8\uC18C\uB85C \uBC14\uAFB8\uC9C0 \uBABB\uD588\uC5B4\uC694:", order.id);
         }
         await advanceQuote(order, "preparing", markSoldOut);
       } catch (e) {
