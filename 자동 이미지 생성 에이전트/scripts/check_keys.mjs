@@ -39,6 +39,8 @@ const results = await Promise.all([
 ]);
 
 for (const r of results) console.log(`${r.ok ? '✅' : '❌'} ${r.name} — ${r.note}`);
+// 값 대신 글자 수만 보여 준다 (계정 번호 32, Cloudflare 열쇠는 보통 40~53)
+console.log(`\n글자 수 · 계정 번호 ${env.CLOUDFLARE_ACCOUNT_ID?.length ?? 0} · Cloudflare 열쇠 ${env.CLOUDFLARE_API_TOKEN?.length ?? 0}`);
 const bad = results.filter((r) => !r.ok).length;
 console.log(bad ? `\n${bad}개가 안 돼요.` : '\n모두 맞아요.');
 process.exitCode = bad ? 1 : 0;
