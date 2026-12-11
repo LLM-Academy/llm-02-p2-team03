@@ -15,8 +15,8 @@ npm install
 npm run dev
 ```
 
-- 고객 화면: http://localhost:4310/
-- 상인 화면: http://localhost:4310/merchant
+- 손님 화면: http://localhost:4310/quote/
+- 상인 화면: http://localhost:4310/quote/merchant.html
 
 대화에는 LLM 자격이 필요해요. Claude와 Gemini 가운데 하나를 골라요.
 
@@ -57,7 +57,7 @@ src/calc/               필요량, 견적, 여러 원단 표시 규칙 (순수 �
 src/store/              상품 조회·원단 찾기
 src/quote/              견적 요청 상태 전이 (순수 함수)
 src/agent/              세션, LLM 도구 3개, 시스템 프롬프트, 도구 루프, Gemini 어댑터, LLM 고르기
-public/                 고객 화면, 상인 화면
+../웹사이트/quote/        손님 대화 화면, 상인 견적 화면 (정적 페이지)
 test/                   작업별 테스트
 eval/                   실제 API로 돌리는 확인
 ```

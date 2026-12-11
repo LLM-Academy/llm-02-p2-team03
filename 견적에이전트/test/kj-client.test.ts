@@ -218,3 +218,30 @@ test('api: /로 시작하는 한 사이트 경로가 아니면 토큰을 보내�
   }
   assert.equal(fetched, 0);
 });
+
+test('onChange: 구독 상태 글자를 onStatus로 넘기고, onStatus가 없어도 된다', () => {
+  const sb = fakeSupabase('t');
+  const subs: any[] = [];
+  const orig = sb.client.channel;
+  sb.client.channel = (name: string) => {
+    const ch: any = orig(name);
+    ch.subscribe = (fn: any) => { subs.push(fn); return ch; };
+    return ch;
+  };
+  const { KJ } = load({ config: FULL, supabase: sb });
+  const seen: string[] = [];
+  KJ.onChange('quote_requests', 'id=eq.a', () => {}, (s: string) => seen.push(s));
+  subs[0]('SUBSCRIBED');
+  subs[0]('CLOSED');
+  assert.deepEqual(seen, ['SUBSCRIBED', 'CLOSED']);
+  KJ.onChange('quote_requests', 'id=eq.b', () => {});
+  assert.doesNotThrow(() => subs[1]('SUBSCRIBED'));
+});
+
+test('api: 실패한 Error에 HTTP 상태(status)가 붙는다', async () => {
+  const { KJ } = load({
+    config: FULL, supabase: fakeSupabase('tok'),
+    fetch: async () => ({ ok: false, status: 404, json: async () => ({ error: '대화를 찾지 못했어요' }) }),
+  });
+  await assert.rejects(() => KJ.api('/api/quote/sessions/x'), (e: any) => e.status === 404 && e.message === '대화를 찾지 못했어요');
+});

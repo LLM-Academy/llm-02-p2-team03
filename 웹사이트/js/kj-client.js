@@ -102,6 +102,9 @@
 
   // ── 서버 호출 ──────────────────────────────────────────────
 
+  // 화면이 404·409 같은 경우를 나눠 다룰 수 있게 Error에 HTTP 상태를 붙여요.
+  function withStatus(err, status) { err.status = status; return err; }
+
   KJ.api = async function (path, body, method) {
     if (!sb) throw new Error(NEED_SETUP);
     if (KJ.safeNext(path) !== path) throw new Error('주소가 올바르지 않아요'); // 토큰이 다른 사이트로 가지 않게
@@ -124,20 +127,23 @@
     try { data = await res.json(); } catch (e) { data = null; }
     if (res.status === 401) {
       await KJ.requireLogin(true);
-      throw new Error((data && data.error) || NEED_LOGIN);
+      throw withStatus(new Error((data && data.error) || NEED_LOGIN), 401);
     }
-    if (!res.ok) throw new Error((data && data.error) || '요청에 실패했어요');
+    if (!res.ok) throw withStatus(new Error((data && data.error) || '요청에 실패했어요'), res.status);
     return data;
   };
 
   // ── 실시간 ─────────────────────────────────────────────────
 
   var channelSeq = 0;
-  KJ.onChange = function (table, filter, cb) {
+  // onStatus(선택)에는 구독 상태 글자('SUBSCRIBED', 'CLOSED', 'CHANNEL_ERROR', 'TIMED_OUT')가 와요.
+  KJ.onChange = function (table, filter, cb, onStatus) {
     if (!sb) return function () {};
     var spec = { event: '*', schema: 'public', table: table };
     if (filter) spec.filter = filter;
-    var ch = sb.channel('kj-' + table + '-' + (++channelSeq)).on('postgres_changes', spec, cb).subscribe();
+    var ch = sb.channel('kj-' + table + '-' + (++channelSeq)).on('postgres_changes', spec, cb).subscribe(function (status) {
+      if (typeof onStatus === 'function') onStatus(status);
+    });
     return function () { sb.removeChannel(ch); };
   };
 
