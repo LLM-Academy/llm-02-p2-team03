@@ -1,4 +1,6 @@
 import { HttpError, type Deps } from '../http/app.ts';
+import type { LlmClient } from '../agent/run.ts';
+import { createLlmClient } from '../agent/client.ts';
 import { createClient } from '@supabase/supabase-js';
 import { loadRules } from '../data.ts';
 import { supabaseRepo } from '../repo/supabase.ts';
@@ -18,7 +20,29 @@ export function notReady<T extends object>(): T {
   });
 }
 
-export function realDeps(env: NodeJS.ProcessEnv = process.env): Deps {
+export type LazyLlm = LlmClient & { ready(): Promise<void> };
+
+/**
+ * LLM 클라이언트를 처음 쓸 때 만든다. 열쇠가 없어도 health나 대화가 아닌 경로는 돈다.
+ * 만들지 못하면 ready()와 create()가 503을 던진다. 실패는 기억하지 않아 다음 요청에서 다시 해 본다.
+ */
+export function lazyLlm(make: () => Promise<LlmClient>): LazyLlm {
+  let made: Promise<LlmClient> | undefined;
+  const get = (): Promise<LlmClient> => {
+    made ??= make().catch((e: unknown) => {
+      made = undefined;
+      console.error('[llm] 클라이언트를 만들지 못했어요:', e instanceof Error ? e.message : e);
+      throw new HttpError(503, '서버 설정이 아직 끝나지 않았어요');
+    });
+    return made;
+  };
+  return {
+    async ready() { await get(); },
+    beta: { messages: { create: async params => (await get()).beta.messages.create(params) } },
+  };
+}
+
+export function realDeps(env: NodeJS.ProcessEnv = process.env): Deps & { llm: LazyLlm } {
   // SUPABASE_URL과 SUPABASE_SECRET_KEY가 둘 다 있으면 같은 클라이언트로 repo·auth를 만든다. 없으면 자리 표시.
   const url = env.SUPABASE_URL;
   const key = env.SUPABASE_SECRET_KEY;
@@ -28,7 +52,7 @@ export function realDeps(env: NodeJS.ProcessEnv = process.env): Deps {
   return {
     repo: sb ? supabaseRepo(sb) : notReady(),
     auth: sb ? supabaseAuth(sb) : notReady(),
-    llm: notReady(),
+    llm: lazyLlm(() => createLlmClient(env)),
     rules: loadRules(),
     now: () => new Date(),
   };
