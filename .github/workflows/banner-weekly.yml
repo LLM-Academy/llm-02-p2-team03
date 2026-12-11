@@ -12,6 +12,10 @@ on:
     # 한국 시간 매일 05:00 부터 2시간마다 23:00 까지 (UTC 20,22 시와 0~14 시 짝수)
     - cron: '0 20,22 * * *'
     - cron: '0 0,2,4,6,8,10,12,14 * * *'
+  # 시험용: agents 브랜치에서 이 파일을 고쳐 올리면 한 번 돈다 (main 에 합친 뒤에는 지워도 됨)
+  push:
+    branches: [agents]
+    paths: ['.github/workflows/banner-weekly.yml']
   workflow_dispatch:
     inputs:
       week:
