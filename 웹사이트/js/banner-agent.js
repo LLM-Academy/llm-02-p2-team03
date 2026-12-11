@@ -224,8 +224,11 @@ window.BannerAgent = (() => {
    * 배너와 원단을 읽는다. 쓸 만한 배너가 하나도 없으면 null (→ 기본 슬라이드)
    * @returns {Promise<null | {week, updatedAt, searchWord, slides, cards}>}
    */
+  // 큰 사진이 없어도(검수에서 떨어짐·무료 양 끝) 잡지형 디자인이 있는 칸은 디자인 사진·기본 사진으로 보여 준다
+  // (2026-12-11 점검: 큰 사진이 빠진 칸이 웹사이트에서 사라져, 승인한 미리보기와 달라졌음)
+  const hasDesign = (slot) => Boolean(window.BANNER_DESIGNS && window.BANNER_DESIGNS[slot]);
   const usableBanners = (current) => (current && Array.isArray(current.banners) ? current.banners : [])
-    .filter((b) => b && (b.image || b.images) && b.title);
+    .filter((b) => b && b.title && (b.image || b.images || hasDesign(b.slot)));
   const fabricItems = (data) => (Array.isArray(data) ? data : (data && Array.isArray(data.items) ? data.items : []));
 
   /**

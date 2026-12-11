@@ -11,8 +11,9 @@ import { SLOTS } from './calendar.mjs';
 
 /** PR #6 전까지 코드가 모든 큰 사진에 붙이던 장면. 주문서에 넣지 않고, '지난번 장면이니 피하라'고 알려 주는 데만 쓴다 */
 export const LEGACY_SCENE = 'cream-colored room with soft window light, props on a wooden table on the left, right half left empty';
-const MAX = 240; // 칸마다 지난 주문서는 이만큼만 (제미나이에 보내는 글이 너무 길지 않게)
-const clip = (s) => { const t = String(s ?? '').trim(); return t.length > MAX ? `${t.slice(0, MAX)}…` : t; };
+const MAX = 400; // 칸마다 지난 주문서는 이만큼만 (제미나이에 보내는 글이 너무 길지 않게)
+// 장소·빛·구도는 주문서 맨 끝에 적으므로, 길면 앞(소품)을 자르고 끝을 남긴다 (2026-12-11 점검: 앞을 남겨 장소·빛이 잘렸음)
+const clip = (s) => { const t = String(s ?? '').trim(); return t.length > MAX ? `…${t.slice(-MAX)}` : t; };
 const readIf = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } };
 
 /** plan.json 의 banners → { slot: { image, design[] } } */
@@ -50,9 +51,6 @@ export function describePrevious(previous) {
 }
 
 // ── 저번과 같은 장면인지 코드로 확인 (2026-12-11 점검: '저번과 다르게'를 제미나이에게만 맡겨 확인이 없었음) ──
-const STOP = new Set(('a an the and or with of on in at for to from by its their into onto over under near beside ' +
-  'small large big little soft warm light main items arranged half side softly blurred uncluttered text left right ' +
-  'fabric fabrics handmade folded').split(' '));
 /** 장소(어디서) */
 const PLACES = ['kitchen', 'table', 'desk', 'bed', 'sofa', 'couch', 'shelf', 'floor', 'rug', 'window', 'windowsill', 'studio', 'workshop',
   'garden', 'porch', 'balcony', 'bench', 'basket', 'chair', 'counter', 'room', 'nursery', 'mantel', 'fireplace', 'wall', 'crate', 'tray', 'drawer'];
@@ -65,17 +63,13 @@ const pick = (list, s) => new Set(words(s).map((w) => w.replace(/s$/, '')).filte
 const sameSet = (a, b) => a.size > 0 && a.size === b.size && [...a].every((x) => b.has(x));
 
 /**
- * 이번 주문서가 저번 것과 너무 비슷한지. 비슷하면 까닭(한국어), 아니면 null.
- * - 낱말이 60% 넘게 겹치면 (거의 같은 글)
- * - 장소 낱말과 빛 낱말이 저번과 똑같으면 (원단만 바뀌고 같은 장면)
+ * 이번 주문서가 저번 것과 같은 장면인지. 같으면 까닭(한국어), 아니면 null.
+ * 장소 낱말과 빛 낱말이 저번과 똑같을 때만 같은 장면으로 본다.
+ * 소품·원단 낱말은 보지 않는다: 크리스마스처럼 몇 회차 이어지는 주제는 소품이 겹치는 게 당연하다
+ * (2026-12-11 점검: 낱말 겹침으로 보니 장소·빛을 바꾼 좋은 주문서도 75% 겹침으로 걸렸음).
  */
 export function sceneTooSimilar(now, before) {
   if (!now || !before) return null;
-  const A = new Set(words(now).filter((w) => w.length > 2 && !STOP.has(w)));
-  const B = new Set(words(before).filter((w) => w.length > 2 && !STOP.has(w)));
-  const both = [...A].filter((w) => B.has(w)).length;
-  const overlap = A.size && B.size ? both / Math.min(A.size, B.size) : 0;
-  if (overlap > 0.6) return `낱말이 ${Math.round(overlap * 100)}% 겹쳐요`;
   const [pa, pb, la, lb] = [pick(PLACES, now), pick(PLACES, before), pick(LIGHTS, now), pick(LIGHTS, before)];
   if (sameSet(pa, pb) && sameSet(la, lb)) return `장소(${[...pa].join('·')})와 빛(${[...la].join('·')})이 똑같아요`;
   return null;

@@ -1224,7 +1224,14 @@ await tt('저번과 같은 장면: 낱말이 많이 겹치거나 장소·빛이 
   const { sceneTooSimilar, previousSceneErrors, LEGACY_SCENE } = await import('./scenes.mjs');
   const before = 'red tartan fabric, quilted tree ornaments, scissors, on a wooden kitchen table, warm candle light';
   assert.match(sceneTooSimilar('green velvet fabric, felt stars, thread, on a kitchen table, candle light glow', before), /장소/);
-  assert.match(sceneTooSimilar('red tartan fabric, quilted tree ornaments, scissors, wooden kitchen table, warm candle light, cozy', before), /겹쳐요/);
+  // 소품이 많이 겹쳐도 장소·빛을 바꿨으면 통과 (같은 주제가 몇 회차 이어져도 막히지 않게)
+  assert.equal(sceneTooSimilar('red tartan fabric, quilted tree ornaments, pine, dried orange slices, on a kitchen counter, evening lamp light', before), null);
+  // 지난 주문서가 길어도 끝(장소·빛)이 남아서 비교된다
+  const { scenesOf } = await import('./scenes.mjs');
+  const long = `${'red tartan fabric, quilted ornaments, pine branches, thread spools, '.repeat(8)}on a rustic wooden table by a frosty window, warm morning window light`;
+  const kept = scenesOf([{ slot: 'diy', imagePrompt: long }]).diy.image;
+  assert.ok(kept.length <= 401 && kept.endsWith('morning window light'));
+  assert.match(sceneTooSimilar('felt stars on a wooden table by the window, morning window light', kept), /장소/);
   assert.equal(sceneTooSimilar('green velvet fabric, felt stars, on a sunny windowsill, bright morning daylight', before), null);
   assert.equal(sceneTooSimilar('anything', null), null);
   const b = { slot: 'diy', imagePrompt: 'cushion on a table by the window in a cream room, soft window light', designPrompts: [] };
@@ -1236,6 +1243,28 @@ await tt('저번과 같은 장면: 낱말이 많이 겹치거나 장소·빛이 
   const errs = previousSceneErrors({ slot: 'diy', imagePrompt: 'felt garland in a garden, morning sunlight', designPrompts: ['pouch on a sofa, evening lamp glow'] }, prev);
   assert.equal(errs.length, 1);
   assert.match(errs[0], /웹사이트 사진 1번/);
+});
+
+await tt('사진 고르기: 미리보기가 1장만 내려받아지고 AI 가 같은 사진을 두 번 골라도 멈추지 않는다', async () => {
+  const { pickPhotos } = await import('./image.mjs');
+  const candidates = [{ id: 11, previewURL: 'p11', tags: 'fabric' }, { id: 22, previewURL: 'p22', tags: 'fabric' }];
+  const fetchFn = async (u) => (u === 'p11' ? new Response(new Uint8Array([1, 2, 3])) : new Response('', { status: 404 }));
+  const ai = { name: 'x', model: 'x', json: async () => JSON.stringify({ left: '11', right: '11', reason: '좋아요' }) };
+  const got = await pickPhotos({ ai, banner: { label: '시험', title: 't' }, candidates, fetchFn });
+  assert.equal(got.left, 11);
+  assert.equal(got.right, 22);
+  const none = async () => new Response('', { status: 404 });
+  await assert.rejects(pickPhotos({ ai, banner: { label: '시험', title: 't' }, candidates, fetchFn: none }), /하나도/);
+});
+
+await tt('사이트 기록 받기: 처음(404)은 넘어가고, 인터넷·서버 오류는 멈춘다 (기록이 지워진 채 올라가지 않게)', async () => {
+  const { pullSite } = await import('./site.mjs');
+  const fsx = await import('node:fs'); const os = await import('node:os'); const pathx = await import('node:path');
+  const outDir = fsx.mkdtempSync(pathx.join(os.tmpdir(), 'pull-'));
+  await pullSite({ siteUrl: 'https://x', outDir, fetchFn: async () => new Response('', { status: 404 }), log: () => {} });
+  await assert.rejects(pullSite({ siteUrl: 'https://x', outDir, fetchFn: async () => { throw new Error('network'); }, log: () => {} }), /멈춰요/);
+  await assert.rejects(pullSite({ siteUrl: 'https://x', outDir, fetchFn: async () => new Response('', { status: 503 }), log: () => {} }), /503/);
+  await assert.rejects(pullSite({ siteUrl: 'https://x', outDir, fetchFn: async () => new Response('<html>', { status: 200 }), log: () => {} }), /깨져/);
 });
 
 console.log(`\n${n}개 통과`);
