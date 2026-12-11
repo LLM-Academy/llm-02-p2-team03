@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DuplicateQuoteForSession, SessionConflict, type Repo } from '../src/repo/repo.ts';
+import { DuplicateQuoteForSession, PendingCartOrderExists, SessionConflict, type Repo } from '../src/repo/repo.ts';
 import type { Order, OrderItem, Payment, ProductRow } from '../src/types.ts';
 import type { QuoteRequest } from '../src/quote/transitions.ts';
 import { newSession, type Session } from '../src/agent/session.ts';
@@ -252,6 +252,22 @@ export function repoContract(name: string, make: () => Promise<ContractWorld & {
     assert.equal(await w.repo.getOrderByItem('INOPE00000000'), undefined);
   });
 
+  withWorld('결제 대기 장바구니 주문은 손님마다 하나다: 두 번째는 PendingCartOrderExists로 거절하고 아무것도 넣지 않는다', async w => {
+    const first = order('OCT0000000001');
+    await w.repo.insertOrder(first);
+    await assert.rejects(w.repo.insertOrder(order('OCT0000000002', [{ id: 'ICT0000000020' }])), (e: unknown) => e instanceof PendingCartOrderExists);
+    assert.equal(await w.repo.getOrder('OCT0000000002'), undefined);
+    assert.equal(await w.repo.getOrderByItem('ICT0000000020'), undefined);
+    // 견적 주문, 다른 손님, 결제 대기가 아닌 장바구니 주문은 상관없다
+    await w.repo.insertOrder(order('OCT0000000003', [{ id: 'ICT0000000030' }], { source: 'quote' }));
+    await w.repo.insertOrder(order('OCT0000000004', [{ id: 'ICT0000000040' }], { userId: ids.u2 }));
+    await w.repo.insertOrder(order('OCT0000000005', [{ id: 'ICT0000000050' }], { status: 'cancelled' }));
+    // 앞 주문을 취소한 뒤에는 새로 넣을 수 있다 (바꾸기 흐름)
+    assert.equal(await w.repo.updateOrderStatus(first.id, 'pending_payment', 'cancelled'), true);
+    await w.repo.insertOrder(order('OCT0000000006', [{ id: 'ICT0000000060' }]));
+    assert.equal((await w.repo.getOrder('OCT0000000006'))?.status, 'pending_payment');
+  });
+
   withWorld('주문 줄은 넣은 순서대로 돌려준다 (줄 번호 순이 아니다): getOrder, getOrderByItem, listOrders', async w => {
     // 줄 번호가 거꾸로인 세 줄 (장바구니 순서 = 넣은 순서)
     const o = order('OCT0000000001', [{ id: 'ICT0000000009' }, storeBItem(w, { id: 'ICT0000000005' }), { id: 'ICT0000000001', amount: 5000 }]);
@@ -266,7 +282,8 @@ export function repoContract(name: string, make: () => Promise<ContractWorld & {
 
   withWorld('listOrders: userId는 최근 것이 위, storeId는 그 가게 줄이 있는 주문만 그 가게 줄만 담아서(총액은 그대로)', async w => {
     const o1 = order('OCT0000000001', [{}], { createdAt: '2026-12-15T01:00:00.000Z' });
-    const o2 = order('OCT0000000002', [{}, storeBItem(w)], { createdAt: '2026-12-15T03:00:00.000Z' });
+    // 결제 대기 장바구니 주문은 손님마다 하나라서 o2는 결제된 주문으로 둔다
+    const o2 = order('OCT0000000002', [{}, storeBItem(w)], { createdAt: '2026-12-15T03:00:00.000Z', status: 'paid' });
     const o3 = order('OCT0000000003', [storeBItem(w)], { userId: ids.u2, createdAt: '2026-12-15T02:00:00.000Z' });
     for (const o of [o1, o2, o3]) await w.repo.insertOrder(o);
     assert.deepEqual((await w.repo.listOrders({ userId: ids.u1 })).map(o => o.id), [o2.id, o1.id]);
@@ -298,7 +315,7 @@ export function repoContract(name: string, make: () => Promise<ContractWorld & {
 
   withWorld('updateOrderItems는 그 주문에서 expect인 줄을 모두 바꾸고 다른 줄·주문은 그대로다', async w => {
     const o = order('OCT0000000001', [{}, storeBItem(w), { id: 'ICT0000000099', prepStatus: 'cancelled' }]);
-    const other = order('OCT0000000002', [{}]);
+    const other = order('OCT0000000002', [{}], { status: 'paid' });   // 결제 대기 장바구니 주문은 손님마다 하나
     await w.repo.insertOrder(o);
     await w.repo.insertOrder(other);
     await w.repo.updateOrderItems(o.id, 'pending', 'preparing');

@@ -1,4 +1,4 @@
--- 005: 주문 줄 순서(line_no)
+-- 005: 장바구니 주문 — 주문 줄 순서(line_no)와 "손님마다 결제 대기 장바구니 주문 하나"
 --
 -- 적용 방법: db/001~004를 적용한 뒤, Supabase 대시보드 > SQL Editor에 이 파일 내용을 붙여 넣고 Run 해요.
 -- 같은 파일을 다시 돌려도 안전해요(여러 번 실행 가능).
@@ -53,3 +53,12 @@ $$;
 -- create or replace는 권한을 그대로 두지만, 이 파일만 돌려도 맞도록 다시 적어요.
 revoke execute on function public.insert_order(jsonb, jsonb) from public, anon, authenticated;
 grant execute on function public.insert_order(jsonb, jsonb) to service_role;
+
+-- 손님마다 결제 대기(pending_payment) 장바구니 주문은 하나만 둘 수 있어요.
+-- 두 탭에서 동시에 "결제하기"를 눌러도 결제할 수 있는 장바구니 주문이 둘 생기지 않게 저장소에서 막아요.
+-- 서버(src/repo/supabase.ts)는 이 이름(orders_one_pending_cart)의 23505를 "결제가 진행 중이에요"(409)로 바꿔요.
+-- 앞 주문을 취소(cancelled)한 뒤 새 주문을 넣는 흐름은 앞 주문이 이 조건에서 빠진 뒤라 걸리지 않아요.
+-- 이미 같은 손님의 결제 대기 장바구니 주문이 둘 이상 있으면 인덱스를 만들지 못해요: 오래된 것을 cancelled로 바꾼 뒤 다시 돌려요.
+create unique index if not exists orders_one_pending_cart
+  on public.orders (user_id)
+  where source = 'cart' and status = 'pending_payment';

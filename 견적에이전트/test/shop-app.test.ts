@@ -901,12 +901,37 @@ test('결제하기를 다시 누르면 앞의 결제 대기 장바구니 주문�
   assert.deepEqual((await w.shop('GET', '/orders', 'm2')).json, []);
 });
 
-test('결제 줄이 있는 결제 대기 장바구니 주문이 있으면(승인 중) 409이고 아무것도 바꾸지 않는다', async () => {
+test('결제 줄이 있는 결제 대기 장바구니 주문이 있으면 그 결제를 먼저 마치고 409 "이미 결제된 주문이 있어요"', async () => {
   const w = setup();
   const first = await cartOrder(w);
-  await w.repo.insertPayment({ orderId: first.id, paymentKey: 'pk_x', amount: first.totalAmount, refundedAmount: 0, status: 'done', method: '카드', approvedAt: '', raw: {} });
+  await fillCart(w, [['P002', 1]]);
+  // 승인이 결제 줄만 넣고 멈춘 주문
+  await w.repo.insertPayment({ orderId: first.id, paymentKey: 'pk_x', amount: first.totalAmount, refundedAmount: 0, status: 'done', method: '카드', approvedAt: '2026-12-15T01:05:00.000Z', raw: {} });
   const r = await w.shop('POST', '/orders', 'c1');
+  assert.deepEqual([r.status, r.json.error], [409, '이미 결제된 주문이 있어요. 주문 내역을 확인해 주세요']);
+  const after = (await w.repo.getOrder(first.id))!;
+  assert.deepEqual([after.status, after.items.map(i => i.prepStatus)], ['paid', ['preparing', 'preparing']]);
+  assert.equal((await w.repo.listOrders({ userId: 'c1' })).length, 1, '새 주문은 없다');
+  assert.deepEqual(await cartIds(w), ['P002'], '결제된 상품만 장바구니에서 빠진다');
+  assert.equal(w.toss.calls.confirm.length, 0);
+});
+
+test('결제 줄이 있는 결제 대기 장바구니 주문을 마치지 못하면 409 "결제가 진행 중이에요"이고 새 주문을 만들지 않는다', async () => {
+  let failPaid = false;
+  const w = setup(r => ({
+    ...r,
+    updateOrderStatus: async (id, expect, next) => {
+      if (failPaid && next === 'paid') throw new Error('db down');
+      return r.updateOrderStatus(id, expect, next);
+    },
+  }));
+  const first = await cartOrder(w);
+  await w.repo.insertPayment({ orderId: first.id, paymentKey: 'pk_x', amount: first.totalAmount, refundedAmount: 0, status: 'done', method: '카드', approvedAt: '2026-12-15T01:05:00.000Z', raw: {} });
+  failPaid = true;
+  const { result: r, logs } = await quiet(() => w.shop('POST', '/orders', 'c1'));
   assert.deepEqual([r.status, r.json.error], [409, PAY_IN_PROGRESS]);
+  assert.equal(logs.length, 1, logs.join('\n'));
+  assert.ok(logs[0].includes(first.id), logs[0]);
   assert.equal((await w.repo.getOrder(first.id))?.status, 'pending_payment');
   assert.equal((await w.repo.listOrders({ userId: 'c1' })).length, 1);
 });
@@ -925,19 +950,40 @@ test('앞 주문을 취소하는 사이 그 주문이 결제되면(조건부 갱
   assert.deepEqual((await w.repo.listOrders({ userId: 'c1' })).map(o => o.id), [first.id]);
 });
 
-test('승인 때 다시 본다: 주문 뒤 상품이 숨겨지거나 품절이면 409(problems), 토스를 부르지 않고 주문을 취소하며 장바구니는 그대로다', async () => {
+test('승인 때 다시 본다: 결제 줄이 없고 주문 뒤 상품이 숨겨지거나 품절이면 409(problems), 토스를 부르지 않고 주문은 결제 대기 그대로, 로그 한 번', async () => {
   for (const [patch, problem] of [[{ status: 'hidden' as const }, '지금은 살 수 없어요'], [{ inStock: false }, '품절이에요']] as const) {
     const w = setup();
     const o = await cartOrder(w);
     await w.repo.updateProduct('P003', 'S02', patch);
-    const r = await w.shop('POST', '/payments/confirm', 'c1', confirmBody(o));
+    const { result: r, logs } = await quiet(() => w.shop('POST', '/payments/confirm', 'c1', confirmBody(o)));
     assert.equal(r.status, 409, JSON.stringify(r.json));
     assert.deepEqual(r.json, { error: CART_CHECK, problems: [{ productId: 'P003', problem }] });
     assert.equal(w.toss.calls.confirm.length, 0);
-    assert.equal((await w.repo.getOrder(o.id))?.status, 'cancelled');
+    assert.equal((await w.repo.getOrder(o.id))?.status, 'pending_payment', '주문을 취소하지 않는다');
     assert.equal(await w.repo.getPayment(o.id), undefined);
     assert.deepEqual(await cartIds(w), ['P001', 'P003']);
+    assert.equal(logs.length, 1, logs.join('\n'));
+    assert.ok(logs[0].includes('결제 전 확인에서 막힘') && logs[0].includes(o.id), logs[0]);
+    // 손님이 장바구니를 고치고 다시 결제하기를 누르면 그 주문을 바꾼다
+    await w.shop('DELETE', '/cart/P003', 'c1');
+    const again = await w.shop('POST', '/orders', 'c1');
+    assert.equal(again.status, 200, JSON.stringify(again.json));
+    assert.equal((await w.repo.getOrder(o.id))?.status, 'cancelled');
+    assert.deepEqual(again.json.items.map((i: any) => i.productId), ['P001']);
   }
+});
+
+test('승인 때 다시 보기는 결제 줄이 이미 있으면 건너뛴다: 상품이 그 사이 품절이어도 같은 키로 토스를 부르고 마친다', async () => {
+  const w = setup();
+  const o = await cartOrder(w);
+  // 앞선 승인이 결제 줄만 넣고 멈췄다
+  await w.repo.insertPayment({ orderId: o.id, paymentKey: 'pk_' + o.id, amount: o.totalAmount, refundedAmount: 0, status: 'done', method: '카드', approvedAt: '2026-12-15T01:05:00.000Z', raw: {} });
+  await w.repo.updateProduct('P003', 'S02', { inStock: false });
+  const r = await w.shop('POST', '/payments/confirm', 'c1', confirmBody(o));
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.deepEqual(w.toss.calls.confirm.map(c => c.idempotencyKey), [`confirm-${o.id}-pk_${o.id}`]);
+  const after = (await w.repo.getOrder(o.id))!;
+  assert.deepEqual([after.status, after.items.map(i => i.prepStatus)], ['paid', ['preparing', 'preparing']]);
 });
 
 test('주문 뒤 단가가 바뀌어도 승인은 주문에 저장된 금액으로 한다', async () => {
@@ -951,12 +997,26 @@ test('주문 뒤 단가가 바뀌어도 승인은 주문에 저장된 금액으�
   assert.equal(r.json.order.items[0].pricePerMa, 1000);
 });
 
-test('결제 뒤 장바구니 비우기가 실패해도 승인은 200이고 로그를 한 번 남긴다. 같은 키로 다시 승인하면 그때 비운다', async () => {
-  let failClear = true;
-  const w = setup(r => ({
-    ...r,
-    clearCart: async (u: string) => { if (failClear) throw new Error('db down'); return r.clearCart(u); },
-  }));
+test('결제 뒤에는 주문한 상품만 장바구니에서 빠진다: 주문 뒤에 담은 상품은 남는다', async () => {
+  const w = setup();
+  const o = await cartOrder(w);
+  await fillCart(w, [['P002', 1]]);
+  assert.equal((await w.shop('POST', '/payments/confirm', 'c1', confirmBody(o))).status, 200);
+  assert.deepEqual(await cartIds(w), ['P002']);
+});
+
+test('이미 마친 주문을 같은 키로 다시 승인해도(결제 완료 화면 새로고침) 다시 담은 장바구니는 그대로다', async () => {
+  const w = setup();
+  const o = await paidCart(w);
+  await fillCart(w, [['P001', 3], ['P002', 1]]);
+  const again = await w.shop('POST', '/payments/confirm', 'c1', confirmBody(o));
+  assert.equal(again.status, 200);
+  assert.deepEqual(await cartIds(w), ['P001', 'P002']);
+  assert.equal(w.toss.calls.confirm.length, 1);
+});
+
+test('결제 뒤 장바구니에서 빼기가 실패해도 승인은 200이고 로그를 한 번 남긴다', async () => {
+  const w = setup(r => ({ ...r, removeCartItem: async () => { throw new Error('db down'); } }));
   const o = await cartOrder(w);
   const { result: r, logs } = await quiet(() => w.shop('POST', '/payments/confirm', 'c1', confirmBody(o)));
   assert.equal(r.status, 200, JSON.stringify(r.json));
@@ -964,11 +1024,6 @@ test('결제 뒤 장바구니 비우기가 실패해도 승인은 200이고 로�
   assert.equal(logs.length, 1, logs.join('\n'));
   assert.ok(logs[0].includes(o.id) && logs[0].includes('db down'), logs[0]);
   assert.deepEqual(await cartIds(w), ['P001', 'P003']);
-  failClear = false;
-  const again = await w.shop('POST', '/payments/confirm', 'c1', confirmBody(o));
-  assert.equal(again.status, 200);
-  assert.deepEqual(await cartIds(w), []);
-  assert.equal(w.toss.calls.confirm.length, 1);
 });
 
 test('견적 주문의 승인은 장바구니를 건드리지 않는다', async () => {
@@ -976,4 +1031,52 @@ test('견적 주문의 승인은 장바구니를 건드리지 않는다', async 
   await fillCart(w, [['P002', 1]]);
   await paidQuote(w);
   assert.deepEqual(await cartIds(w), ['P002']);
+});
+
+test('결제 대기 장바구니 주문은 손님마다 하나: 동시에 두 번 주문하면(둘 다 앞 주문이 없다고 읽음) 하나만 생기고 다른 하나는 409', async () => {
+  let waiting: (() => void)[] = [];
+  const w = setup(r => ({
+    ...r,
+    listOrders: async f => {
+      const out = await r.listOrders(f);
+      if (f.userId === 'c1') {
+        // 두 요청이 모두 "앞 주문 없음"을 읽을 때까지 기다린다
+        await new Promise<void>(res => { waiting.push(res); if (waiting.length === 2) { waiting.forEach(x => x()); waiting = []; } });
+      }
+      return out;
+    },
+  }));
+  await fillCart(w, [['P001', 2]]);
+  const rs = await Promise.all([w.shop('POST', '/orders', 'c1'), w.shop('POST', '/orders', 'c1')]);
+  assert.deepEqual(rs.map(r => r.status).sort(), [200, 409]);
+  assert.equal(rs.find(r => r.status === 409)?.json.error, PAY_IN_PROGRESS);
+  const pending = (await w.repo.listOrders({})).filter(o => o.source === 'cart' && o.status === 'pending_payment');
+  assert.equal(pending.length, 1);
+});
+
+test('손님의 GET /orders에는 환불한 금액(refundedAmount)이 있고 상인 쪽에는 없다', async () => {
+  const w = setup();
+  const pending = await cartOrder(w);
+  const mine0 = await w.shop('GET', '/orders', 'c1');
+  assert.equal(mine0.json[0].refundedAmount, 0, '결제 전 주문은 0');
+  await w.shop('POST', '/payments/confirm', 'c1', confirmBody(pending));
+  const o = (await w.repo.getOrder(pending.id))!;
+  await w.shop('POST', `/order-items/${o.items[1].id}/soldout`, 'm2');
+  const mine = await w.shop('GET', '/orders', 'c1');
+  assert.deepEqual([mine.json[0].id, mine.json[0].refundedAmount, mine.json[0].totalAmount], [o.id, 4500, 6500]);
+  const m = await w.shop('GET', '/orders', 'm2');
+  assert.equal('refundedAmount' in m.json[0], false);
+});
+
+test('승인 때 다시 보기는 상품 목록을 한 번만 읽는다 (줄마다 getProduct를 부르지 않는다)', async () => {
+  let lists = 0, gets = 0;
+  const w = setup(r => ({
+    ...r,
+    listProducts: async o => { lists++; return r.listProducts(o); },
+    getProduct: async id => { gets++; return r.getProduct(id); },
+  }));
+  const o = await cartOrder(w);
+  lists = 0; gets = 0;
+  assert.equal((await w.shop('POST', '/payments/confirm', 'c1', confirmBody(o))).status, 200);
+  assert.deepEqual([lists, gets], [1, 0]);
 });

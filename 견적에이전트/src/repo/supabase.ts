@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Order, OrderItem, Payment, PrepStatus, ProductRow } from '../types.ts';
 import type { QuoteRequest, Status } from '../quote/transitions.ts';
 import type { Session } from '../agent/session.ts';
-import { DuplicateQuoteForSession, SessionConflict, type Repo } from './repo.ts';
+import { DuplicateQuoteForSession, PendingCartOrderExists, SessionConflict, type Repo } from './repo.ts';
 
 type DbRow = Record<string, unknown>;
 
@@ -111,7 +111,7 @@ export function sessionFromRow(r: DbRow): Session {
 
 /**
  * Order → { orders 줄, order_items 줄들 }. 빈 칸(quoteRequestId, readyIn)은 null로 보낸다.
- * 줄 순서(장바구니 순서)는 배열 자리로 line_no(0부터)에 저장한다(db/005_order_line_no.sql). 코드의 OrderItem에는 칸이 없다.
+ * 줄 순서(장바구니 순서)는 배열 자리로 line_no(0부터)에 저장한다(db/005_cart_orders.sql). 코드의 OrderItem에는 칸이 없다.
  */
 export function orderToRows(o: Order): { order: DbRow; items: DbRow[] } {
   return {
@@ -177,6 +177,8 @@ const QUOTE_SESSION_UNIQUE = 'quote_requests_session_id_key';
 /** PostgREST 필터 글자(쉼표, 점, 괄호 등)가 섞이면 or() 필터가 깨지므로 견적 번호 모양만 받는다 */
 /** db/003_orders.sql에서 이름을 붙인 "주문 하나에 결제 하나" 제약. 다른 unique(payment_key)와 가르는 데 쓴다 */
 const PAYMENT_ORDER_UNIQUE = 'payments_order_id_key';
+/** db/005에서 이름을 붙인 "손님마다 결제 대기 장바구니 주문 하나" 부분 유일 인덱스 */
+const PENDING_CART_UNIQUE = 'orders_one_pending_cart';
 const SAFE_QUOTE_ID = /^[A-Za-z0-9_-]+$/;
 
 function fail(what: string, e: { message: string }): never {
@@ -337,7 +339,12 @@ export function supabaseRepo(sb: SupabaseClient): Repo {
       // 주문과 줄을 함수 하나(한 거래)로 넣는다. 줄이 실패하면 주문도 들어가지 않는다.
       const { order, items } = orderToRows(o);
       const { error } = await sb.rpc('insert_order', { p_order: order, p_items: items });
-      if (error) fail('주문 저장 실패', error);
+      if (!error) return;
+      if (error.code === UNIQUE_VIOLATION) {
+        const e = error as { message: string; details?: string };
+        if (`${e.message} ${e.details ?? ''}`.includes(PENDING_CART_UNIQUE)) throw new PendingCartOrderExists(o.userId);
+      }
+      fail('주문 저장 실패', error);
     },
     getOrder,
     async getOrderByItem(itemId) {

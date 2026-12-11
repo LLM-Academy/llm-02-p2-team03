@@ -50742,6 +50742,12 @@ var DuplicateQuoteForSession = class extends Error {
     this.name = "DuplicateQuoteForSession";
   }
 };
+var PendingCartOrderExists = class extends Error {
+  constructor(userId) {
+    super("\uACB0\uC81C \uB300\uAE30 \uC7A5\uBC14\uAD6C\uB2C8 \uC8FC\uBB38\uC774 \uC774\uBBF8 \uC788\uC5B4\uC694: " + userId);
+    this.name = "PendingCartOrderExists";
+  }
+};
 
 // node_modules/zod/v4/classic/external.js
 var external_exports = {};
@@ -70642,13 +70648,15 @@ function randomId(prefix, length) {
   return id;
 }
 
+// src/calc/amount.ts
+function lineAmount(qtyMa, pricePerMa) {
+  return Math.round(Number((qtyMa * pricePerMa).toFixed(6)));
+}
+
 // src/shop/rules.ts
 var newOrderId = () => randomId("O", 12);
 var newItemId = () => randomId("I", 12);
 var positiveInt = (n) => Number.isInteger(n) && n > 0;
-function lineAmount(qtyMa, pricePerMa) {
-  return Math.round(Number((qtyMa * pricePerMa).toFixed(6)));
-}
 function orderFromCart(a) {
   const { user, lines, ids, now } = a;
   if (lines.length === 0) throw new Error("\uC7A5\uBC14\uAD6C\uB2C8\uAC00 \uBE44\uC5B4 \uC788\uC5B4\uC694");
@@ -70819,6 +70827,7 @@ var CART_EMPTY = "\uC7A5\uBC14\uAD6C\uB2C8\uAC00 \uBE44\uC5B4 \uC788\uC5B4\uC694
 var CART_CHECK = "\uC7A5\uBC14\uAD6C\uB2C8\uB97C \uB2E4\uC2DC \uD655\uC778\uD574 \uC8FC\uC138\uC694";
 var BAD_TOTAL = "\uACB0\uC81C\uD560 \uC218 \uC5C6\uB294 \uAE08\uC561\uC774\uC5D0\uC694";
 var PAY_IN_PROGRESS = "\uACB0\uC81C\uAC00 \uC9C4\uD589 \uC911\uC774\uC5D0\uC694. \uC7A0\uC2DC \uB4A4 \uB2E4\uC2DC \uD655\uC778\uD574 \uC8FC\uC138\uC694";
+var ALREADY_ORDERED = "\uC774\uBBF8 \uACB0\uC81C\uB41C \uC8FC\uBB38\uC774 \uC788\uC5B4\uC694. \uC8FC\uBB38 \uB0B4\uC5ED\uC744 \uD655\uC778\uD574 \uC8FC\uC138\uC694";
 var MIN_TOTAL = 100;
 var MAX_TOTAL = 5e7;
 var UNCERTAIN = /* @__PURE__ */ new Set(["NETWORK", "BAD_RESPONSE"]);
@@ -70877,21 +70886,24 @@ function createShopApp(deps) {
       if (won) return refundCancelledOrder(orderId, payment);
       throw new HttpError(409, ORDER_CANCELLED);
     }
+    const finishing = order.items.some((i) => i.prepStatus === "pending");
     await repo.updateOrderItems(orderId, "pending", "preparing");
     await advanceQuote(order, "awaiting_payment", markPaid);
-    if (order.source === "cart") {
-      await repo.clearCart(order.userId).catch((e) => {
-        console.error("[shop] \uACB0\uC81C\uB294 \uB410\uC9C0\uB9CC \uC7A5\uBC14\uAD6C\uB2C8\uB97C \uBE44\uC6B0\uC9C0 \uBABB\uD588\uC5B4\uC694:", orderId, errText(e));
-      });
+    if (order.source === "cart" && finishing) {
+      const ids = [...new Set(order.items.map((i) => i.productId))];
+      const failed = (await Promise.allSettled(ids.map((id) => repo.removeCartItem(order.userId, id)))).filter((x) => x.status === "rejected");
+      if (failed.length) {
+        console.error("[shop] \uACB0\uC81C\uB294 \uB410\uC9C0\uB9CC \uC8FC\uBB38\uD55C \uC0C1\uD488\uC744 \uC7A5\uBC14\uAD6C\uB2C8\uC5D0\uC11C \uBE7C\uC9C0 \uBABB\uD588\uC5B4\uC694:", orderId, errText(failed[0].reason));
+      }
     }
     return { ok: true, order: await repo.getOrder(orderId) };
   };
   const cartOrderProblems = async (o) => {
     const ids = [...new Set(o.items.map((i) => i.productId))];
-    const now = await Promise.all(ids.map((id) => repo.getProduct(id)));
+    const byId = new Map((await repo.listProducts({ includeHidden: true })).map((p) => [p.id, p]));
     const out = [];
-    ids.forEach((productId, i) => {
-      const p = now[i];
+    ids.forEach((productId) => {
+      const p = byId.get(productId);
       const problem = !p || p.status === "hidden" ? NOT_BUYABLE : !p.inStock ? SOLD_OUT : null;
       if (problem) out.push({ productId, problem });
     });
@@ -70913,7 +70925,16 @@ function createShopApp(deps) {
       const total = lines.reduce((s, l) => s + l.amount, 0);
       if (total < MIN_TOTAL || total > MAX_TOTAL || lines.some((l) => l.amount < 1)) throw new HttpError(400, BAD_TOTAL);
       const earlier = (await repo.listOrders({ userId: user.id })).filter((o) => o.source === "cart" && o.status === "pending_payment");
-      for (const o of earlier) if (await repo.getPayment(o.id)) throw new HttpError(409, PAY_IN_PROGRESS);
+      for (const o of earlier) {
+        const pay = await repo.getPayment(o.id);
+        if (!pay) continue;
+        try {
+          await settle2(o.id, pay, false);
+        } catch (e) {
+          console.error("[shop] \uACB0\uC81C \uC904\uC774 \uC788\uB294 \uACB0\uC81C \uB300\uAE30 \uC8FC\uBB38\uC744 \uB9C8\uCE58\uC9C0 \uBABB\uD588\uC5B4\uC694:", o.id, errText(e));
+        }
+        throw new HttpError(409, (await repo.getOrder(o.id))?.status === "paid" ? ALREADY_ORDERED : PAY_IN_PROGRESS);
+      }
       for (const o of earlier) {
         if (!await repo.updateOrderStatus(o.id, "pending_payment", "cancelled")) throw new HttpError(409, PAY_IN_PROGRESS);
       }
@@ -70923,7 +70944,12 @@ function createShopApp(deps) {
         ids: { order: newOrderId(), items: lines.map(() => newItemId()) },
         now: deps.now()
       });
-      await repo.insertOrder(order);
+      try {
+        await repo.insertOrder(order);
+      } catch (e) {
+        if (e instanceof PendingCartOrderExists) throw new HttpError(409, PAY_IN_PROGRESS);
+        throw e;
+      }
       return order;
     },
     "GET /orders": async ({ user }) => {
@@ -70931,7 +70957,9 @@ function createShopApp(deps) {
         needMerchant(user);
         return (await repo.listOrders({ storeId: user.storeId })).filter((o) => o.status !== "pending_payment" && o.items.some((i) => i.prepStatus !== "pending")).map((o) => forMerchant(o, user.storeId));
       }
-      return repo.listOrders({ userId: user.id });
+      const mine = await repo.listOrders({ userId: user.id });
+      const pays = await Promise.all(mine.map((o) => o.status === "pending_payment" ? void 0 : repo.getPayment(o.id)));
+      return mine.map((o, i) => ({ ...o, refundedAmount: pays[i]?.refundedAmount ?? 0 }));
     },
     "POST /orders/:id/cancel": async ({ user, params }) => {
       const order = await ownOrder(params.id, user);
@@ -70951,12 +70979,10 @@ function createShopApp(deps) {
       if (order.status !== "pending_payment") throw new HttpError(409, NOT_PENDING);
       if (b.amount !== order.totalAmount) throw new HttpError(400, AMOUNT_MISMATCH);
       if (order.source === "quote" && (await quoteOf(order))?.status !== "awaiting_payment") throw new HttpError(409, NOT_PENDING);
-      if (order.source === "cart") {
+      if (order.source === "cart" && !await repo.getPayment(order.id)) {
         const problems = await cartOrderProblems(order);
         if (problems.length) {
-          if (!await repo.updateOrderStatus(order.id, "pending_payment", "cancelled")) {
-            console.error("[shop] \uB2E4\uC2DC \uBCF4\uAE30\uC5D0 \uAC78\uB9B0 \uC7A5\uBC14\uAD6C\uB2C8 \uC8FC\uBB38\uC744 \uCDE8\uC18C\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694(\uB2E4\uB978 \uC694\uCCAD\uC774 \uBA3C\uC800 \uBC14\uAFC8):", order.id);
-          }
+          console.error("[shop] \uACB0\uC81C \uC804 \uD655\uC778\uC5D0\uC11C \uB9C9\uD798", order.id);
           throw new HttpError(409, CART_CHECK, { problems });
         }
       }
@@ -79759,6 +79785,7 @@ function paymentFromRow(r) {
 var UNIQUE_VIOLATION = "23505";
 var QUOTE_SESSION_UNIQUE = "quote_requests_session_id_key";
 var PAYMENT_ORDER_UNIQUE = "payments_order_id_key";
+var PENDING_CART_UNIQUE = "orders_one_pending_cart";
 var SAFE_QUOTE_ID = /^[A-Za-z0-9_-]+$/;
 function fail(what, e) {
   throw new Error(`${what}: ${e.message}`);
@@ -79904,7 +79931,12 @@ function supabaseRepo(sb) {
     async insertOrder(o) {
       const { order, items } = orderToRows(o);
       const { error: error62 } = await sb.rpc("insert_order", { p_order: order, p_items: items });
-      if (error62) fail("\uC8FC\uBB38 \uC800\uC7A5 \uC2E4\uD328", error62);
+      if (!error62) return;
+      if (error62.code === UNIQUE_VIOLATION) {
+        const e = error62;
+        if (`${e.message} ${e.details ?? ""}`.includes(PENDING_CART_UNIQUE)) throw new PendingCartOrderExists(o.userId);
+      }
+      fail("\uC8FC\uBB38 \uC800\uC7A5 \uC2E4\uD328", error62);
     },
     getOrder,
     async getOrderByItem(itemId) {

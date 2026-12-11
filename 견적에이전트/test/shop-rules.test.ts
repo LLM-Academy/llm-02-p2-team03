@@ -83,3 +83,8 @@ test('orderFromCart: 줄마다 지금 상품의 가게·이름·단가, 금액�
   assert.throws(() => orderFromCart({ ...base, lines: [{ product: a, qtyMa: 1 }], ids: { order: 'OAAAAAAAAAAAA', items: [] } }));
   assert.throws(() => orderFromCart({ ...base, lines: [{ product: { ...a, pricePerMa: 0 }, qtyMa: 1 }], ids: { order: 'OAAAAAAAAAAAA', items: ['IAAAAAAAAAAA1'] } }));
 });
+
+test('금액 계산은 src/calc에 있다: rules의 lineAmount는 calc의 것을 그대로 내보낸다', async () => {
+  const calc = await import('../src/calc/amount.ts');
+  assert.equal(calc.lineAmount, lineAmount);
+});

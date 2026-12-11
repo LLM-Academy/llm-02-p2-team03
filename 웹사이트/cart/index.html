@@ -26,9 +26,10 @@
     <a id="merchant-link" href="/quote/merchant.html">상인 화면으로 가기</a>
   </div>
 
-  <div id="tabs" class="c-tabs" role="tablist" aria-label="장바구니와 찜">
+  <div id="tabs" class="c-tabs" role="tablist" aria-label="장바구니, 찜, 주문 내역">
     <button type="button" id="tab-cart" role="tab" aria-selected="true" aria-controls="panel-cart">장바구니</button>
     <button type="button" id="tab-likes" role="tab" aria-selected="false" aria-controls="panel-likes" tabindex="-1">찜</button>
+    <button type="button" id="tab-orders" role="tab" aria-selected="false" aria-controls="panel-orders" tabindex="-1">주문 내역</button>
   </div>
 
   <section id="panel-cart" role="tabpanel" aria-labelledby="tab-cart">
@@ -43,6 +44,11 @@
   <section id="panel-likes" role="tabpanel" aria-labelledby="tab-likes" hidden>
     <p id="likes-empty" class="empty-list" hidden></p>
     <ul id="likes-list" class="c-list" aria-label="찜한 상품"></ul>
+  </section>
+
+  <section id="panel-orders" role="tabpanel" aria-labelledby="tab-orders" hidden>
+    <p id="orders-empty" class="empty-list" hidden></p>
+    <ul id="orders-list" class="c-list" aria-label="장바구니 주문 내역"></ul>
   </section>
 </main>
 

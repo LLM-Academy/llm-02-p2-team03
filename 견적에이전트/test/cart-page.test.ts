@@ -23,7 +23,8 @@ const STORES = [{ id: 'S1', name: '한결원단' }, { id: 'S2', name: '다온상
 const snake = (p: any) => ({ id: p.id, store_id: p.storeId, name: p.name, sell_unit_ma: p.sellUnitMa, min_ma: p.minMa, price_per_ma: p.pricePerMa, thumb_path: p.thumbPath ?? null, in_stock: p.inStock, status: p.status });
 
 type Call = { method: string; path: string; body?: any };
-function shop(o: { cart?: Record<string, number>; likes?: string[]; role?: string; fail?: (c: Call) => { status: number; message: string } | null; ready?: boolean; user?: any; order?: (view: any) => any } = {}) {
+function shop(o: { cart?: Record<string, number>; likes?: string[]; role?: string; fail?: (c: Call) => { status: number; message: string } | null; ready?: boolean; user?: any; order?: (view: any) => any; orders?: any[] } = {}) {
+  let orders = [...(o.orders ?? [])];
   const cart = new Map<string, number>(Object.entries(o.cart ?? {}));
   let likes = [...(o.likes ?? [])];
   const calls: Call[] = [];
@@ -53,6 +54,13 @@ function shop(o: { cart?: Record<string, number>; likes?: string[]; role?: strin
         if (call.method === 'PUT') { cart.set(m[1], body.qtyMa); return view(); }
         if (call.method === 'DELETE') { cart.delete(m[1]); return view(); }
       }
+      if (path === '/api/shop/orders' && call.method === 'GET') return orders.map(x => ({ ...x }));
+      m = /^\/api\/shop\/orders\/([^/]+)\/cancel$/.exec(path);
+      if (m && call.method === 'POST') {
+        const id = decodeURIComponent(m[1]);
+        orders = orders.map(x => (x.id === id ? { ...x, status: 'cancelled' } : x));
+        return { ok: true, order: orders.find(x => x.id === id) };
+      }
       if (path === '/api/shop/orders' && call.method === 'POST') {
         const v = view();
         return o.order ? o.order(v) : { id: 'OCART2345678', source: 'cart', status: 'pending_payment', totalAmount: v.total, items: v.items.map(i => ({ productName: i.product.name })) };
@@ -77,7 +85,7 @@ function shop(o: { cart?: Record<string, number>; likes?: string[]; role?: strin
       storage: { from: () => ({ getPublicUrl: (p: string) => ({ data: { publicUrl: 'https://cdn.test/thumbs/' + p } }) }) },
     },
   };
-  return { kj, calls, reads, cart, likes: () => likes };
+  return { kj, calls, reads, cart, likes: () => likes, orders: () => orders };
 }
 
 function boot(kj: any, search = '', hash = '') {
@@ -418,6 +426,7 @@ test('상인 계정: 안내와 상인 화면 링크만 보이고 탭은 숨긴�
   assert.equal(p.$('tabs').hidden, true);
   assert.equal(p.$('panel-cart').hidden, true);
   assert.equal(p.$('panel-likes').hidden, true);
+  assert.equal(p.$('panel-orders').hidden, true);
   assert.equal(puts(s.calls).length, 0);
 
   // 역할을 customer 로 알려 줬는데 서버가 403 이면 똑같이 처리한다
@@ -682,7 +691,7 @@ test('탭 키보드: 좌우·Home·End 로 옮기고 포커스도 따라가며, 
   const p = boot(shop().kj);
   await flush();
   const focused: string[] = [];
-  for (const n of ['cart', 'likes']) p.$('tab-' + n).focus = () => { focused.push(n); };
+  for (const n of ['cart', 'likes', 'orders']) p.$('tab-' + n).focus = () => { focused.push(n); };
   const key = (n: string, k: string) => { let prevented = false; p.$('tab-' + n).listeners.keydown[0]({ key: k, preventDefault() { prevented = true; } }); return prevented; };
   assert.equal(p.$('tab-likes').attrs.tabindex, '-1');
   assert.equal(key('cart', 'ArrowRight'), true);
@@ -694,12 +703,17 @@ test('탭 키보드: 좌우·Home·End 로 옮기고 포커스도 따라가며, 
   assert.equal(p.$('tab-cart').attrs['aria-selected'], 'true');
   assert.deepEqual(focused, ['likes', 'cart']);
   key('cart', 'End');
-  assert.equal(p.$('tab-likes').attrs['aria-selected'], 'true');
-  key('likes', 'Home');
+  assert.equal(p.$('tab-orders').attrs['aria-selected'], 'true');
+  key('orders', 'Home');
   assert.equal(p.$('tab-cart').attrs['aria-selected'], 'true');
-  key('cart', 'ArrowLeft');   // 처음에서 왼쪽은 끝으로 돈다
+  key('cart', 'ArrowLeft');   // 처음에서 왼쪽은 끝(주문 내역)으로 돈다
+  assert.equal(p.$('tab-orders').attrs['aria-selected'], 'true');
+  assert.equal(p.$('panel-orders').hidden, false);
+  key('orders', 'ArrowLeft');
   assert.equal(p.$('tab-likes').attrs['aria-selected'], 'true');
-  key('likes', 'ArrowRight'); // 끝에서 오른쪽은 처음으로 돈다
+  key('likes', 'ArrowRight');
+  assert.equal(p.$('tab-orders').attrs['aria-selected'], 'true');
+  key('orders', 'ArrowRight'); // 끝에서 오른쪽은 처음으로 돈다
   assert.equal(p.$('tab-cart').attrs['aria-selected'], 'true');
   assert.equal(key('cart', 'a'), false);
   assert.equal(p.$('tab-cart').attrs['aria-selected'], 'true');
@@ -724,6 +738,7 @@ test('설정이 비어 있으면 탭과 패널도 숨긴다', async () => {
   assert.equal(p.$('tabs').hidden, true);
   assert.equal(p.$('panel-cart').hidden, true);
   assert.equal(p.$('panel-likes').hidden, true);
+  assert.equal(p.$('panel-orders').hidden, true);
 });
 
 test('장바구니를 못 읽으면 ?add 를 처리하지 않고 주소도 그대로 두며 오류를 보인다', async () => {
@@ -777,4 +792,124 @@ test('상인 계정은 상품 읽기도 하지 않는다', async () => {
   boot(s.kj, '?add=P002', '#likes');
   await flush();
   assert.equal(s.reads.length, 0);
+});
+
+// ── 주문 내역 탭 ─────────────────────────────────────────────
+
+const item = (id: string, productId: string, prepStatus: string, amount: number, extra: any = {}) =>
+  ({ id, orderId: 'O', productId, storeId: 'S1', productName: '', qtyMa: 2, pricePerMa: amount / 2, amount, prepStatus, ...extra });
+const cartOrd = (id: string, status: string, createdAt: string, items: any[], extra: any = {}) =>
+  ({ id, userId: 'u1', source: 'cart', status, createdAt, totalAmount: items.reduce((s: number, i: any) => s + i.amount, 0), refundedAmount: 0, items, ...extra });
+
+const PAID = cartOrd('OPAID0000001', 'paid', '2026-12-14T03:00:00.000Z', [
+  item('I1', 'P001', 'preparing', 10000, { productName: '리넨 내추럴', qtyMa: 2 }),
+  item('I2', 'P002', 'cancelled', 3000, { productName: '', qtyMa: 1 }),
+], { refundedAmount: 3000 });
+const NEVER_PAID = cartOrd('ONEVER000001', 'cancelled', '2026-12-15T03:00:00.000Z', [item('I3', 'P001', 'pending', 10000)]);
+const ALL_REFUNDED = cartOrd('OREFUND00001', 'cancelled', '2026-12-13T03:00:00.000Z', [item('I4', 'P001', 'cancelled', 10000, { productName: '리넨 내추럴' })], { refundedAmount: 10000 });
+const READY = cartOrd('OREADY000001', 'paid', '2026-12-12T03:00:00.000Z', [item('I5', 'P009', 'ready', 4000)]);
+const QUOTE = { ...cartOrd('OQUOTE000001', 'paid', '2026-12-16T03:00:00.000Z', [item('I6', 'P001', 'preparing', 10000)]), source: 'quote' };
+const PEND_OLD = cartOrd('OPENDOLD0001', 'pending_payment', '2026-12-15T01:00:00.000Z', [item('I7', 'P001', 'pending', 10000)]);
+const PEND_NEW = cartOrd('OPENDNEW0001', 'pending_payment', '2026-12-15T05:00:00.000Z', [item('I8', 'P002', 'pending', 3000, { productName: '새틴 아이보리' })]);
+const dateKo = (iso: string) => new Date(iso).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' });
+
+test('orderHistory: 장바구니 주문만, 결제 안 된 취소는 빼고, 결제 대기는 가장 새것 하나만, 새것이 위', () => {
+  const { orderHistory } = lib();
+  const out = plain(orderHistory([READY, PAID, NEVER_PAID, ALL_REFUNDED, QUOTE, PEND_OLD, PEND_NEW], { P002: '새틴 아이보리' }));
+  assert.deepEqual(out.map((o: any) => o.id), ['OPENDNEW0001', 'OPAID0000001', 'OREFUND00001', 'OREADY000001']);
+  const [pend, paid, refunded, ready] = out;
+  assert.equal(pend.pending, true);
+  assert.equal(pend.statusText, '결제를 기다리고 있어요');
+  assert.equal(paid.pending, false);
+  assert.deepEqual([paid.total, paid.refunded], [13000, 3000]);
+  assert.deepEqual(paid.lines, [
+    { name: '리넨 내추럴', qtyMa: 2, amount: 10000, statusText: '준비 중' },
+    { name: '새틴 아이보리', qtyMa: 1, amount: 3000, statusText: '품절로 취소되어 환불됐어요' },
+  ]);
+  assert.equal(refunded.refunded, 10000);
+  assert.equal(ready.lines[0].statusText, '준비 완료');
+  assert.equal(ready.lines[0].name, 'P009', '저장된 이름도 읽은 이름도 없으면 상품 번호');
+  assert.equal(paid.dateText, dateKo(PAID.createdAt));
+  assert.deepEqual(plain(orderHistory([], {})), []);
+  assert.deepEqual(plain(orderHistory(null, {})), []);
+});
+
+const ordersTab = async (o: any = {}) => {
+  const s = shop({ cart: { P001: 2 }, ...o });
+  const p = boot(s.kj, '', '#orders');
+  await flush();
+  return { s, p, cards: () => findAll(p.$('orders-list'), e => e.tagName === 'LI' && !!e.attrs['data-order']) };
+};
+
+test('주문 내역 탭: #orders 로 열리고, 결제된 두 줄 주문은 날짜·합계·환불 금액과 줄마다 이름·마·금액·상태를 보인다', async () => {
+  const { s, p, cards } = await ordersTab({ orders: [PAID, NEVER_PAID] });
+  assert.equal(p.$('tab-orders').attrs['aria-selected'], 'true');
+  assert.equal(p.$('panel-orders').hidden, false);
+  assert.equal(p.$('panel-cart').hidden, true);
+  assert.equal(p.$('tab-orders').attrs.role, 'tab');
+  assert.equal(p.$('panel-orders').attrs.role, 'tabpanel');
+  assert.ok(s.calls.some(c => c.method === 'GET' && c.path === '/api/shop/orders'));
+  assert.equal(cards().length, 1, '결제 안 된 취소 주문은 보이지 않는다');
+  const t = textOf(cards()[0]);
+  for (const want of ['13,000원', '환불 3,000원', '리넨 내추럴', '2마', '10,000원', '준비 중', '3,000원', '품절로 취소되어 환불됐어요', dateKo(PAID.createdAt)]) {
+    assert.ok(t.includes(want), want + ' / ' + t);
+  }
+  // 저장된 이름이 없는 P002 는 상품 읽기로 이름을 채운다
+  assert.ok(t.includes('새틴 아이보리'), t);
+  assert.equal(p.$('orders-empty').hidden, true);
+  assert.equal(findAll(cards()[0], e => e.tagName === 'BUTTON').length, 0, '결제된 주문에는 취소 단추가 없다');
+});
+
+test('주문 내역 탭: 보일 주문이 없으면 "주문 내역이 없어요"', async () => {
+  const { p, cards } = await ordersTab({ orders: [NEVER_PAID, QUOTE] });
+  assert.equal(cards().length, 0);
+  assert.equal(p.$('orders-empty').hidden, false);
+  assert.equal(p.$('orders-empty').textContent, '주문 내역이 없어요');
+});
+
+test('주문 내역 탭: 결제 대기 주문은 가장 새것만 "결제를 기다리고 있어요"와 주문 취소 단추. 묻고 나서 취소하고 다시 읽는다', async () => {
+  const { s, p, cards } = await ordersTab({ orders: [PEND_OLD, PEND_NEW, PAID] });
+  assert.deepEqual(cards().map(c => c.attrs['data-order']), ['OPENDNEW0001', 'OPAID0000001']);
+  assert.ok(textOf(cards()[0]).includes('결제를 기다리고 있어요'));
+  const cancel = act(cards()[0], 'cancel-order', 'OPENDNEW0001');
+  assert.equal(textOf(cancel), '주문 취소');
+  const asked: string[] = [];
+  p.win.confirm = (q: string) => { asked.push(q); return false; };
+  await press(cancel);
+  assert.equal(asked.length, 1);
+  assert.ok(!s.calls.some(c => c.path.endsWith('/cancel')), '"아니요"면 아무것도 보내지 않는다');
+  p.win.confirm = () => true;
+  const before = s.calls.filter(c => c.method === 'GET' && c.path === '/api/shop/orders').length;
+  await press(act(cards()[0], 'cancel-order', 'OPENDNEW0001'));
+  assert.ok(s.calls.some(c => c.method === 'POST' && c.path === '/api/shop/orders/OPENDNEW0001/cancel'));
+  assert.equal(s.calls.filter(c => c.method === 'GET' && c.path === '/api/shop/orders').length, before + 1, '취소 뒤 다시 읽는다');
+  assert.deepEqual(cards().map(c => c.attrs['data-order']), ['OPENDOLD0001', 'OPAID0000001']);
+});
+
+test('주문 내역 탭: 취소가 거절되면 서버 문구를 보이고 다시 읽는다', async () => {
+  const { s, p } = await ordersTab({ orders: [PEND_NEW], fail: (c: Call) => c.path.endsWith('/cancel') ? { status: 409, message: '결제 대기 중인 주문이 아니에요' } : null });
+  p.win.confirm = () => true;
+  const n = s.calls.length;
+  await press(act(p.$('orders-list'), 'cancel-order', 'OPENDNEW0001'));
+  assert.equal(p.$('cart-alert').textContent, '결제 대기 중인 주문이 아니에요');
+  assert.ok(s.calls.slice(n).some(c => c.method === 'GET' && c.path === '/api/shop/orders'));
+});
+
+test('주문 내역 탭: 탭을 열 때마다 다시 읽고, 장바구니 탭만 열면 주문을 읽지 않는다', async () => {
+  const s = shop({ orders: [PAID] });
+  const p = boot(s.kj);
+  await flush();
+  const reads = () => s.calls.filter(c => c.method === 'GET' && c.path === '/api/shop/orders').length;
+  assert.equal(reads(), 0);
+  await press(p.$('tab-orders'));
+  assert.equal(reads(), 1);
+  assert.equal(p.replaced.at(-1), '/cart/#orders');
+  await press(p.$('tab-cart'));
+  await press(p.$('tab-orders'));
+  assert.equal(reads(), 2);
+});
+
+test('cart/index.html: 주문 내역 탭과 패널이 있다', () => {
+  assert.ok(CART_HTML.includes('id="tab-orders"') && CART_HTML.includes('id="panel-orders"'));
+  assert.ok(CART_HTML.includes('id="orders-list"') && CART_HTML.includes('id="orders-empty"'));
 });

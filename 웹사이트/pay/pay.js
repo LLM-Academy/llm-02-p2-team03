@@ -1,7 +1,7 @@
 /*
  * 결제 결과 화면 (pay/success.html, pay/fail.html) → 전역 KJPay
- * success.html 불러오는 순서: supabase-js → kj-config.js → kj-client.js → pay.js
- * fail.html 은 서버를 부르지 않아서 pay.js 만 불러와요.
+ * 두 화면 모두 불러오는 순서: supabase-js → kj-config.js → kj-client.js → pay.js
+ * 돌아갈 곳(장바구니 / 견적)은 주소가 아니라 서버의 주문(source)으로 정해요. 서버에서 주문을 찾지 못하면 기본값 /quote/ 예요.
  * 주소에서 온 글자는 모두 textContent 로만 화면에 넣어요 (마크업 해석 없음).
  * 어느 화면인지는 <body data-page="success|fail"> 로 알아요.
  */
@@ -53,6 +53,28 @@
     a.hidden = !text;
   }
 
+  // 서버의 내 주문 목록(GET /api/shop/orders)에서 이 주문의 source 를 찾아요. 못 찾거나 읽지 못하면 null.
+  async function sourceOf(KJ, orderId) {
+    if (!KJ || typeof orderId !== 'string' || !ORDER_ID.test(orderId)) return null;
+    try {
+      var list = await KJ.api('/api/shop/orders');
+      if (!Array.isArray(list)) return null;
+      for (var i = 0; i < list.length; i++) if (list[i] && list[i].id === orderId) return list[i].source || null;
+    } catch (e) { /* 못 찾으면 기본값으로 돌아가요 */ }
+    return null;
+  }
+
+  // 결제가 끝나지 않은 주문의 돌아갈 곳. 장바구니 주문이면 장바구니, 아니면(못 찾음 포함) 기본값 /quote/.
+  function setUnpaidBack(source) {
+    if (source === 'cart') {
+      $('backLink').setAttribute('href', '/cart/');
+      $('backLink').textContent = '장바구니로 돌아가기';
+      return true;
+    }
+    $('backLink').setAttribute('href', '/quote/');
+    return false;
+  }
+
   // 한 화면을 여는 동안 승인 요청은 한 번만 보내요 (이중 전송 막기).
   var sent = false;
 
@@ -90,8 +112,8 @@
       // 어디로 돌아갈지는 주소가 아니라 서버가 돌려준 주문(source)으로 정해요.
       if (r && r.order && r.order.source === 'cart') {
         $('resultText').textContent = '가게마다 사장님이 준비를 시작해요.';
-        $('backLink').setAttribute('href', '/cart/');
-        $('backLink').textContent = '장바구니로 돌아가기';
+        $('backLink').setAttribute('href', '/cart/#orders');
+        $('backLink').textContent = '주문 내역 보기';
         return;
       }
       $('resultText').textContent = '사장님이 준비를 시작해요. 진행 상황은 견적 화면에서 볼 수 있어요.';
@@ -102,20 +124,27 @@
       if (e && (e.status === 402 || e.status === 500 || e.status === 502 || e.status === 503)) {
         $('resultText').textContent = '잠시 뒤에 이 화면을 새로고침하면 다시 확인해요. 같은 결제가 두 번 되지는 않아요.';
       }
+      setUnpaidBack(await sourceOf(KJ, p.orderId));
     }
   }
 
-  function runFail() {
+  async function runFail() {
     var f = parseFailParams(location.search);
     showAlert(f.message || '결제를 마치지 못했어요');
     var c = $('failCode');
     c.textContent = f.code ? '오류 코드: ' + f.code : '';
     c.hidden = !f.code;
+    // 로그인돼 있을 때만 서버에 물어요 (실패 화면에서 로그인 화면으로 보내지 않아요)
+    var KJ = window.KJ, orderId = param(location.search, 'orderId'), source = null;
+    if (KJ && KJ.ready && orderId && ORDER_ID.test(orderId)) {
+      try { if (await KJ.user()) source = await sourceOf(KJ, orderId); } catch (e) { source = null; }
+    }
+    if (setUnpaidBack(source)) $('failHint').textContent = '돈은 빠져나가지 않았어요. 장바구니에서 다시 결제할 수 있어요.';
   }
 
   window.KJPay = { parsePayParams: parsePayParams, parseFailParams: parseFailParams };
 
   var page = document.body && document.body.getAttribute ? document.body.getAttribute('data-page') : null;
   if (page === 'success') runSuccess().catch(function (e) { showAlert(msgOf(e)); });
-  else if (page === 'fail') runFail();
+  else if (page === 'fail') runFail().catch(function () { /* 기본 링크(/quote/)가 남아요 */ });
 })();

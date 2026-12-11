@@ -1,7 +1,7 @@
 import type { Order, Payment, ProductRow } from '../types.ts';
 import type { QuoteRequest } from '../quote/transitions.ts';
 import type { Session } from '../agent/session.ts';
-import { DuplicateQuoteForSession, SessionConflict, type Repo } from './repo.ts';
+import { DuplicateQuoteForSession, PendingCartOrderExists, SessionConflict, type Repo } from './repo.ts';
 
 export function memoryRepo(seed: { products?: ProductRow[] } = {}, now: () => Date = () => new Date()): Repo & { searchLog(): { word: string; kind: 'material' | 'use'; at: string }[] } {
   const products = new Map<string, ProductRow>((seed.products ?? []).map(p => [p.id, structuredClone(p)]));
@@ -97,6 +97,9 @@ export function memoryRepo(seed: { products?: ProductRow[] } = {}, now: () => Da
         if (it.orderId !== o.id) throw new Error('줄의 orderId가 주문과 달라요: ' + it.id);
         if (orderOfItem(it.id) || o.items.filter(x => x.id === it.id).length > 1) throw new Error('이미 있는 주문 줄이에요: ' + it.id);
       }
+      // db/005의 부분 유일 인덱스(orders_one_pending_cart)와 같다: 결제 대기 장바구니 주문은 손님마다 하나
+      const pendingCart = (x: Order) => x.source === 'cart' && x.status === 'pending_payment';
+      if (pendingCart(o) && [...orders.values()].some(x => x.userId === o.userId && pendingCart(x))) throw new PendingCartOrderExists(o.userId);
       orders.set(o.id, structuredClone(o));
     },
     async getOrder(id) {

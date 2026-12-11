@@ -50742,6 +50742,12 @@ var DuplicateQuoteForSession = class extends Error {
     this.name = "DuplicateQuoteForSession";
   }
 };
+var PendingCartOrderExists = class extends Error {
+  constructor(userId) {
+    super("\uACB0\uC81C \uB300\uAE30 \uC7A5\uBC14\uAD6C\uB2C8 \uC8FC\uBB38\uC774 \uC774\uBBF8 \uC788\uC5B4\uC694: " + userId);
+    this.name = "PendingCartOrderExists";
+  }
+};
 
 // node_modules/zod/v4/classic/external.js
 var external_exports = {};
@@ -79376,6 +79382,7 @@ function paymentFromRow(r) {
 var UNIQUE_VIOLATION = "23505";
 var QUOTE_SESSION_UNIQUE = "quote_requests_session_id_key";
 var PAYMENT_ORDER_UNIQUE = "payments_order_id_key";
+var PENDING_CART_UNIQUE = "orders_one_pending_cart";
 var SAFE_QUOTE_ID = /^[A-Za-z0-9_-]+$/;
 function fail(what, e) {
   throw new Error(`${what}: ${e.message}`);
@@ -79521,7 +79528,12 @@ function supabaseRepo(sb) {
     async insertOrder(o) {
       const { order, items } = orderToRows(o);
       const { error: error62 } = await sb.rpc("insert_order", { p_order: order, p_items: items });
-      if (error62) fail("\uC8FC\uBB38 \uC800\uC7A5 \uC2E4\uD328", error62);
+      if (!error62) return;
+      if (error62.code === UNIQUE_VIOLATION) {
+        const e = error62;
+        if (`${e.message} ${e.details ?? ""}`.includes(PENDING_CART_UNIQUE)) throw new PendingCartOrderExists(o.userId);
+      }
+      fail("\uC8FC\uBB38 \uC800\uC7A5 \uC2E4\uD328", error62);
     },
     getOrder,
     async getOrderByItem(itemId) {

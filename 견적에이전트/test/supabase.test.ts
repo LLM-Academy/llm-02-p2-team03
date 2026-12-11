@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { DuplicateQuoteForSession, SessionConflict } from '../src/repo/repo.ts';
+import { DuplicateQuoteForSession, PendingCartOrderExists, SessionConflict } from '../src/repo/repo.ts';
 import { supabaseRepo, toRow, fromRow, quoteToRow, quoteFromRow, sessionToRow, sessionFromRow, orderToRows, orderFromRow, paymentToRow, paymentFromRow } from '../src/repo/supabase.ts';
 import { supabaseAuth } from '../src/auth/auth.ts';
 import { realDeps } from '../src/api/deps.ts';
@@ -466,6 +466,18 @@ test('insertOrder: insert_order 함수 한 번에 주문과 줄을 보낸다 (�
   const { order, items } = orderToRows(o);
   assert.deepEqual(calls[0].ops, [['rpc', [{ p_order: order, p_items: items }]]]);
   await assert.rejects(supabaseRepo(stubClient([{ data: null, error: { message: 'duplicate key', code: '23505' } }]).sb).insertOrder(o), /주문 저장 실패: duplicate key/);
+});
+
+test('insertOrder: 결제 대기 장바구니 주문 유일 인덱스(orders_one_pending_cart)의 23505만 PendingCartOrderExists', async () => {
+  const o = contractOrder('OAB234CD5678', [{}], { userId: 'U1' });
+  const inMessage = { message: 'duplicate key value violates unique constraint "orders_one_pending_cart"', code: '23505' };
+  await assert.rejects(supabaseRepo(stubClient([{ data: null, error: inMessage }]).sb).insertOrder(o), (e: unknown) => e instanceof PendingCartOrderExists);
+  const inDetails = { message: 'duplicate key', code: '23505', details: 'Key (user_id)=(U1) already exists. orders_one_pending_cart' } as any;
+  await assert.rejects(supabaseRepo(stubClient([{ data: null, error: inDetails }]).sb).insertOrder(o), (e: unknown) => e instanceof PendingCartOrderExists);
+  const pkey = { message: 'duplicate key value violates unique constraint "orders_pkey"', code: '23505' };
+  await assert.rejects(supabaseRepo(stubClient([{ data: null, error: pkey }]).sb).insertOrder(o), (e: unknown) => !(e instanceof PendingCartOrderExists) && /주문 저장 실패/.test(String(e)));
+  const other = { message: 'orders_one_pending_cart 아님', code: '23514' };
+  await assert.rejects(supabaseRepo(stubClient([{ data: null, error: other }]).sb).insertOrder(o), (e: unknown) => !(e instanceof PendingCartOrderExists));
 });
 
 test('getOrder: 주문과 줄을 한 번에 읽고(줄은 번호 순), 없으면 undefined, 오류는 던진다', async () => {

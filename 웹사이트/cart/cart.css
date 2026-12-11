@@ -25,6 +25,13 @@
 .c-foot #cart-pay { min-height: 48px; font-size: 16px; font-weight: 700; }
 .c-foot p { margin: 0; text-align: center; }
 
+/* 주문 내역 */
+.o-card { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.o-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.o-lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.o-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; overflow-wrap: anywhere; }
+.o-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+
 @media (min-width: 560px) {
   .c-line { grid-template-columns: 64px minmax(0, 1fr) auto; align-items: center; }
   .c-side { grid-column: auto; flex-direction: column; align-items: flex-end; justify-content: center; }

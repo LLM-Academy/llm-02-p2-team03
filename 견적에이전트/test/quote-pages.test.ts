@@ -780,7 +780,7 @@ test('결제 완료 화면: 주문에서 대화를 못 찾으면 /quote/ 로 돌
   assert.equal(p.$('backLink').attrs.href, '/quote/');
 });
 
-test('결제 완료 화면: 장바구니 주문이면(승인 응답의 source) 장바구니로 돌아가는 링크이고 견적을 읽지 않는다', async () => {
+test('결제 완료 화면: 장바구니 주문이면(승인 응답의 source) 주문 내역(/cart/#orders) 링크이고 견적을 읽지 않는다', async () => {
   const calls: string[] = [];
   const kj = {
     ready: true, requireLogin: async () => ({ id: 'u1' }),
@@ -795,8 +795,8 @@ test('결제 완료 화면: 장바구니 주문이면(승인 응답의 source) �
   await flush();
   assert.deepEqual(calls, ['/api/shop/payments/confirm']);
   assert.equal(p.$('resultTitle').textContent, '결제가 끝났어요');
-  assert.equal(p.$('backLink').attrs.href, '/cart/');
-  assert.equal(p.$('backLink').textContent, '장바구니로 돌아가기');
+  assert.equal(p.$('backLink').attrs.href, '/cart/#orders');
+  assert.equal(p.$('backLink').textContent, '주문 내역 보기');
   assert.ok(!p.$('resultText').textContent.includes('견적'), p.$('resultText').textContent);
 });
 
@@ -819,11 +819,13 @@ test('결제 완료 화면: 서버가 거절하면 그 문구를 보이고, 승�
   let confirms = 0;
   const kj = {
     ready: true, requireLogin: async () => ({ id: 'u1' }),
-    api: async () => { confirms++; throw Object.assign(new Error('결제 금액이 주문과 달라요'), { status: 400 }); },
+    api: async (path: string) => { if (path === '/api/shop/payments/confirm') confirms++; throw Object.assign(new Error('결제 금액이 주문과 달라요'), { status: 400 }); },
   };
   const p = payPageBoot('success', GOOD, kj);
   await flush();
   assert.equal(confirms, 1);
+  // 주문 목록도 못 읽으면 돌아갈 곳은 기본값(/quote/)이다
+  assert.equal(p.$('backLink').attrs.href, '/quote/');
   assert.equal(p.$('alert').textContent, '결제 금액이 주문과 달라요');
   assert.equal(p.$('alert').hidden, false);
   assert.notEqual(p.$('resultTitle').textContent, '결제가 끝났어요');
@@ -847,6 +849,62 @@ test('결제 완료 화면: 로그인 안 했으면 아무것도 보내지 않�
   const p = payPageBoot('success', GOOD, { ready: false, showSetupNotice: (el: unknown) => { notice = el; } });
   await flush();
   assert.equal(notice, p.$('setup'));
+});
+
+test('결제 완료 화면: 승인이 실패해도 서버의 주문 목록에서 그 주문이 장바구니 주문이면 장바구니로 돌아가는 링크', async () => {
+  const calls: string[] = [];
+  const kj = {
+    ready: true, requireLogin: async () => ({ id: 'u1' }),
+    api: async (path: string) => {
+      calls.push(path);
+      if (path === '/api/shop/payments/confirm') throw Object.assign(new Error('장바구니를 다시 확인해 주세요'), { status: 409 });
+      if (path === '/api/shop/orders') return [{ id: 'OZZZZZZZZZZZ', source: 'quote' }, { id: 'OAB2C3D4E5F6', source: 'cart' }];
+      throw new Error('부르면 안 돼요 ' + path);
+    },
+  };
+  const p = payPageBoot('success', GOOD, kj);
+  await flush();
+  assert.deepEqual(calls, ['/api/shop/payments/confirm', '/api/shop/orders']);
+  assert.equal(p.$('alert').textContent, '장바구니를 다시 확인해 주세요');
+  assert.equal(p.$('backLink').attrs.href, '/cart/');
+  assert.equal(p.$('backLink').textContent, '장바구니로 돌아가기');
+});
+
+test('결제 실패 화면: 로그인돼 있으면 주소의 orderId를 서버 주문 목록에서 찾아 장바구니 주문이면 장바구니로 돌려보낸다', async () => {
+  const calls: string[] = [];
+  const kj = {
+    ready: true, user: async () => ({ id: 'u1' }), requireLogin: async () => { throw new Error('로그인으로 보내면 안 돼요'); },
+    api: async (path: string) => { calls.push(path); if (path === '/api/shop/orders') return [{ id: 'OAB2C3D4E5F6', source: 'cart' }]; throw new Error('x'); },
+  };
+  const p = payPageBoot('fail', '?code=PAY_PROCESS_CANCELED&message=x&orderId=OAB2C3D4E5F6', kj);
+  await flush();
+  assert.deepEqual(calls, ['/api/shop/orders']);
+  assert.equal(p.$('backLink').attrs.href, '/cart/');
+  assert.equal(p.$('backLink').textContent, '장바구니로 돌아가기');
+  assert.ok(p.$('failHint').textContent.includes('장바구니'), p.$('failHint').textContent);
+});
+
+test('결제 실패 화면: 주문을 못 찾거나(목록에 없음·읽기 실패·로그인 안 함·주소에 orderId 없음) 견적 주문이면 /quote/ 그대로', async () => {
+  const cases: [string, any][] = [
+    ['?orderId=OAB2C3D4E5F6', { ready: true, user: async () => ({ id: 'u1' }), api: async () => [{ id: 'OOTHER000000', source: 'cart' }] }],
+    ['?orderId=OAB2C3D4E5F6', { ready: true, user: async () => ({ id: 'u1' }), api: async () => { throw new Error('down'); } }],
+    ['?orderId=OAB2C3D4E5F6', { ready: true, user: async () => null, api: async () => { throw new Error('부르면 안 돼요'); } }],
+    ['?code=X', { ready: true, user: async () => ({ id: 'u1' }), api: async () => { throw new Error('부르면 안 돼요'); } }],
+    ['?orderId=OAB2C3D4E5F6', { ready: true, user: async () => ({ id: 'u1' }), api: async () => [{ id: 'OAB2C3D4E5F6', source: 'quote' }] }],
+  ];
+  for (const [search, kj] of cases) {
+    const p = payPageBoot('fail', search, kj);
+    await flush();
+    assert.equal(p.$('backLink').attrs.href ?? '/quote/', '/quote/', search);
+    assert.notEqual(p.$('backLink').textContent, '장바구니로 돌아가기', search);
+  }
+});
+
+test('결제 실패 화면 HTML: 서버에 물을 수 있게 kj-client.js를 pay.js 앞에서 불러오고 안내 문단에 id가 있다', () => {
+  const html = readFileSync(new URL('../../웹사이트/pay/fail.html', import.meta.url), 'utf8');
+  const at = (src: string) => html.indexOf(`<script src="${src}"></script>`);
+  assert.ok(at('/js/kj-config.js') > 0 && at('/js/kj-config.js') < at('/js/kj-client.js') && at('/js/kj-client.js') < at('/pay/pay.js'));
+  assert.ok(html.includes('id="failHint"'));
 });
 
 test('결제 실패 화면: code와 message를 textContent로 보인다 (마크업으로 풀지 않는다)', () => {

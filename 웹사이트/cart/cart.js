@@ -1,11 +1,12 @@
 /*
- * 장바구니·찜 화면 (cart/index.html) → 전역 KJCart
+ * 장바구니·찜·주문 내역 화면 (cart/index.html) → 전역 KJCart
  * 불러오는 순서: supabase-js → kj-config.js → kj-client.js → quote/common.js → js/kj-pay.js → cart.js
  * 서버·상품에서 온 글자는 모두 textContent / DOM 만들기로만 넣어요 (마크업 해석 없음).
  * 장바구니와 찜은 서버가 진실이에요: 바꿀 때마다 서버가 돌려준 장바구니로 화면 전체를 다시 그려요.
  *
  * 결제하기: 서버가 장바구니로 주문을 만들고(POST /api/shop/orders), 그 주문의 금액·번호로 토스 결제창을 열어요.
- * 결제가 끝나면 서버가 장바구니를 비워요. 결제창을 닫으면 장바구니는 그대로예요.
+ * 결제가 끝나면 서버가 주문한 상품만 장바구니에서 빼요. 결제창을 닫으면 장바구니는 그대로예요.
+ * 주문 내역 탭(#orders): 장바구니 주문을 탭을 열 때마다 서버(GET /api/shop/orders)에서 다시 읽어요.
  * KJCart.hooks.onPay 에 다른 함수를 넣으면 그것을 불러요(없으면 "결제하기"가 꺼져요).
  */
 (function () {
@@ -21,6 +22,10 @@
   var SOLD_OUT_PROBLEM = '품절이에요';
   var BAD_ADD = '상품 주소가 올바르지 않아요';
   var ORDER_FAIL = '주문을 만들지 못했어요. 잠시 뒤에 다시 눌러 주세요';
+  var TABS = ['cart', 'likes', 'orders'];
+  var LINE_STATUS = { preparing: '준비 중', ready: '준비 완료', cancelled: '품절로 취소되어 환불됐어요' };
+  var WAITING = '결제를 기다리고 있어요';
+  var CANCEL_ASK = '결제를 기다리는 주문을 취소할까요?';
 
   // ── 순수 함수 (브라우저 없이 시험할 수 있어요) ──────────────────
 
@@ -85,6 +90,37 @@
     return null;
   }
 
+  function dateText(iso) {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    try { return d.toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' }); } catch (e) { return d.toISOString().slice(0, 10); }
+  }
+
+  // 주문 내역에 보일 장바구니 주문. names 는 상품 번호 → 이름(주문 줄에 이름이 없을 때만 써요).
+  // 결제되지 않고 취소된 주문(줄이 모두 pending)은 빼고, 결제 대기 주문은 가장 새것 하나만 남겨요. 새것이 위.
+  function orderHistory(orders, names) {
+    if (!Array.isArray(orders)) return [];
+    names = names || {};
+    var shown = orders.filter(function (o) {
+      if (!o || o.source !== 'cart' || !Array.isArray(o.items)) return false;
+      if (o.status === 'cancelled') return !o.items.every(function (i) { return i.prepStatus === 'pending'; });
+      return o.status === 'paid' || o.status === 'pending_payment';
+    }).sort(function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); });
+    var out = [], waiting = false;
+    shown.forEach(function (o) {
+      var pending = o.status === 'pending_payment';
+      if (pending) { if (waiting) return; waiting = true; }
+      out.push({
+        id: o.id, pending: pending, statusText: pending ? WAITING : '', dateText: dateText(o.createdAt),
+        total: Number(o.totalAmount) || 0, refunded: Number(o.refundedAmount) || 0,
+        lines: o.items.map(function (i) {
+          return { name: i.productName || names[i.productId] || String(i.productId), qtyMa: i.qtyMa, amount: i.amount, statusText: LINE_STATUS[i.prepStatus] || '' };
+        }),
+      });
+    });
+    return out;
+  }
+
   function formatWon(n) { return Number(n).toLocaleString('ko-KR') + '원'; }
   function formatQty(n) { return String(Math.round(Number(n) * 1e6) / 1e6) + '마'; }
 
@@ -107,6 +143,9 @@
   var busy = false;
   var merchant = false;
   var me = null;            // 로그인한 손님 (토스 customerKey로 써요)
+  var orderRows = [];       // orderHistory 결과
+  var ordersLoaded = false;
+  var productNames = {};    // 주문 줄에 이름이 없을 때 공개 읽기로 채운 이름
   var tab = 'cart';
 
   function $(id) { return document.getElementById(id); }
@@ -119,6 +158,7 @@
     $('tabs').hidden = true;
     $('panel-cart').hidden = true;
     $('panel-likes').hidden = true;
+    $('panel-orders').hidden = true;
   }
 
   // 서버 호출. 403은 상인 계정이라는 뜻이라 안내로 바꾸고, 호출한 쪽에는 handled 오류로 알려요.
@@ -236,25 +276,53 @@
     empty.hidden = !likesLoaded || likeIds.length > 0;
   }
 
+  function orderCard(o) {
+    return h('li', { class: 'o-card', 'data-order': o.id },
+      h('div', { class: 'o-head' },
+        h('span', { class: 'sub' }, o.dateText),
+        h('strong', { class: 'price num' }, '합계 ' + formatWon(o.total)),
+        o.refunded > 0 ? h('span', { class: 'c-problem num' }, '환불 ' + formatWon(o.refunded)) : null),
+      h('ul', { class: 'o-lines' }, o.lines.map(function (l) {
+        return h('li', { class: 'o-line' },
+          h('span', { class: 'c-name' }, l.name),
+          h('span', { class: 'sub num' }, formatQty(l.qtyMa)),
+          h('span', { class: 'num' }, formatWon(l.amount)),
+          l.statusText ? h('span', { class: l.statusText === LINE_STATUS.cancelled ? 'c-problem' : 'sub' }, l.statusText) : null);
+      })),
+      o.pending ? h('div', { class: 'o-foot' },
+        h('span', { class: 'sub' }, o.statusText),
+        btn('주문 취소', 'cancel-order', o.id, function () { cancelOrder(o.id); }, { ghost: true })) : null);
+  }
+
+  function renderOrders() {
+    $('orders-list').replaceChildren.apply($('orders-list'), orderRows.map(orderCard));
+    var empty = $('orders-empty');
+    empty.textContent = '주문 내역이 없어요';
+    empty.hidden = !ordersLoaded || orderRows.length > 0;
+  }
+
   function render() {
     if (merchant) return;
     renderCart();
     renderLikes();
+    renderOrders();
   }
 
   // ── 탭 ─────────────────────────────────────────────────────
 
   function setTab(name, updateUrl) {
-    tab = name === 'likes' ? 'likes' : 'cart';
-    ['cart', 'likes'].forEach(function (n) {
+    tab = TABS.indexOf(name) >= 0 ? name : 'cart';
+    TABS.forEach(function (n) {
       var on = n === tab;
       $('tab-' + n).setAttribute('aria-selected', on ? 'true' : 'false');
       $('tab-' + n).setAttribute('tabindex', on ? '0' : '-1');
       $('panel-' + n).hidden = !on;
     });
     if (updateUrl && typeof history !== 'undefined') {
-      history.replaceState(null, '', location.pathname + location.search + (tab === 'likes' ? '#likes' : ''));
+      history.replaceState(null, '', location.pathname + location.search + (tab === 'cart' ? '' : '#' + tab));
     }
+    // 주문 내역은 탭을 열 때마다 다시 읽어요 (처음 열 때는 init 이 로그인 뒤에 읽어요)
+    if (tab === 'orders' && me && !merchant) loadOrders();
   }
 
   // ── 바꾸기 ─────────────────────────────────────────────────
@@ -328,6 +396,41 @@
   }
   hooks.onPay = payCart;
 
+  // 주문 내역 읽기. 줄에 이름이 없으면 공개 읽기로 이름을 채우고, 못 읽으면 상품 번호를 보여요.
+  async function loadOrders() {
+    try {
+      var list = await api(SHOP + '/orders');
+      var need = [];
+      (Array.isArray(list) ? list : []).forEach(function (o) {
+        if (!o || o.source !== 'cart' || !Array.isArray(o.items)) return;
+        o.items.forEach(function (i) {
+          var id = i && i.productId;
+          if (!i.productName && typeof id === 'string' && ID_RE.test(id) && !(id in productNames) && need.indexOf(id) < 0) need.push(id);
+        });
+      });
+      if (need.length) {
+        try { (await readProducts(need)).forEach(function (p) { productNames[p.id] = p.name; }); } catch (e) { /* 번호로 보여요 */ }
+      }
+      orderRows = orderHistory(list, productNames);
+      ordersLoaded = true;
+    } catch (e) {
+      fail(e);
+    }
+    render();
+  }
+
+  // 결제 대기 주문 취소: 한 번 묻고, 서버에 보낸 뒤(거절돼도) 주문 내역을 다시 읽어요.
+  function cancelOrder(id) {
+    if (typeof window.confirm !== 'function' || !window.confirm(CANCEL_ASK)) return;
+    mutate(async function () {
+      try {
+        await api(SHOP + '/orders/' + encodeURIComponent(id) + '/cancel', {}, 'POST');
+      } finally {
+        await loadOrders();
+      }
+    }, false);
+  }
+
   async function loadLikes() {
     try {
       var r = await api(SHOP + '/likes');
@@ -372,9 +475,9 @@
       $('tabs').hidden = true;
       $('panel-cart').hidden = true;
       $('panel-likes').hidden = true;
+      $('panel-orders').hidden = true;
       return;
     }
-    var TABS = ['cart', 'likes'];
     TABS.forEach(function (n, i) {
       $('tab-' + n).addEventListener('click', function () { setTab(n, true); });
       // 화살표·Home·End 로 탭을 옮겨요 (선택된 탭만 Tab 키로 닿으니까 꼭 필요해요)
@@ -393,14 +496,14 @@
       if (!busy && canPay(view) && typeof hooks.onPay === 'function') hooks.onPay(view);
     });
     $('tabs').setAttribute('role', 'tablist');
-    ['cart', 'likes'].forEach(function (n) {
+    TABS.forEach(function (n) {
       $('tab-' + n).setAttribute('role', 'tab');
       $('tab-' + n).setAttribute('aria-controls', 'panel-' + n);
       $('panel-' + n).setAttribute('role', 'tabpanel');
       $('panel-' + n).setAttribute('aria-labelledby', 'tab-' + n);
     });
     $('cart-alert').setAttribute('aria-live', 'polite');
-    setTab(location.hash === '#likes' ? 'likes' : 'cart', false);
+    setTab(location.hash === '#likes' ? 'likes' : location.hash === '#orders' ? 'orders' : 'cart', false);
     me = await KJ.requireLogin();
     if (!me) return; // 로그인 화면으로 보내는 중이에요 (?add 는 돌아올 주소에 실려 가요)
     if (me.role === 'merchant') { showMerchant(); return; }
@@ -416,12 +519,13 @@
       if (!(await handleAdd(add))) clearAdd();
     }
     render();
+    if (tab === 'orders') await loadOrders();
     await loadLikes();
     render();
   }
 
   window.KJCart = {
-    stepQty: stepQty, canPay: canPay, parseAdd: parseAdd, safeImg: safeImg,
+    stepQty: stepQty, canPay: canPay, parseAdd: parseAdd, safeImg: safeImg, orderHistory: orderHistory,
     formatWon: formatWon, formatQty: formatQty,
     hooks: hooks,
     getView: function () { return view; },

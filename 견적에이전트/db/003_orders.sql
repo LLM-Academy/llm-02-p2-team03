@@ -26,7 +26,7 @@ create index if not exists orders_user_created_idx
 -- ───────── order_items: 주문 줄 (원단 하나에 한 줄) ─────────
 -- product_name, qty_ma, price_per_ma, amount는 주문 당시의 복사값이에요.
 -- prep_status에는 설계(5.3)에 없는 pending(결제 전)을 더했어요. 결제 전 줄이 상인에게 보이지 않게 하려는 것이에요.
--- 줄 번호 순서는 따로 저장하지 않아요. 읽을 때 줄 번호(id) 순으로 돌려줘요.
+-- 줄 순서는 db/005_cart_orders.sql이 더한 line_no 칸에 저장해요. 서버는 line_no, id 순으로 읽어요.
 
 create table if not exists public.order_items (
   id text primary key,
@@ -132,6 +132,8 @@ grant all on public.orders, public.order_items, public.payments to service_role;
 -- ───────── 서버 함수 ─────────
 -- 둘 다 service_role만 부를 수 있어요(security invoker라 호출한 쪽의 권한으로 돌고, 브라우저 열쇠는 부르지도 못해요).
 
+-- 주의: db/005_cart_orders.sql이 insert_order를 line_no까지 넣도록 다시 만들어요.
+--       005를 적용한 뒤에 이 파일(003)을 다시 돌렸다면, 반드시 005도 다시 돌려 주세요.
 -- insert_order: 주문과 줄을 한 번에 넣어요. 한 함수는 한 거래라서 줄 넣기가 실패하면 주문도 들어가지 않아요.
 -- p_order는 orders 칸 이름(소문자·밑줄)의 JSON 객체, p_items는 order_items 칸 이름의 JSON 배열이에요.
 create or replace function public.insert_order(p_order jsonb, p_items jsonb)

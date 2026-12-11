@@ -18,6 +18,14 @@ export class DuplicateQuoteForSession extends Error {
   }
 }
 
+/** 이 손님에게 결제 대기 장바구니 주문이 이미 있다 (손님마다 하나, db/005의 orders_one_pending_cart) */
+export class PendingCartOrderExists extends Error {
+  constructor(userId: string) {
+    super('결제 대기 장바구니 주문이 이미 있어요: ' + userId);
+    this.name = 'PendingCartOrderExists';
+  }
+}
+
 export interface Repo {
   listProducts(o?: { storeId?: string; includeHidden?: boolean }): Promise<ProductRow[]>;
   getProduct(id: string): Promise<ProductRow | undefined>;
@@ -51,7 +59,10 @@ export interface Repo {
   logSearch(rows: { word: string; kind: 'material' | 'use' }[], at: Date): Promise<void>;
 
   // ───────── 주문·결제 (Task 12) ─────────
-  /** 주문과 줄을 함께 넣는다. 같은 주문 id(또는 줄 id)가 이미 있으면 거절하고 아무것도 넣지 않는다 */
+  /**
+   * 주문과 줄을 함께 넣는다. 같은 주문 id(또는 줄 id)가 이미 있으면 거절하고 아무것도 넣지 않는다.
+   * 결제 대기(pending_payment) 장바구니 주문은 손님마다 하나다: 이미 있으면 PendingCartOrderExists로 거절한다.
+   */
   insertOrder(o: Order): Promise<void>;
   getOrder(id: string): Promise<Order | undefined>;
   /** 그 줄이 든 주문 전체(모든 줄 포함) */
