@@ -1,5 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ProductRow } from '../types.ts';
+import type { QuoteRequest, Status } from '../quote/transitions.ts';
+import type { Session } from '../agent/session.ts';
 import type { Repo } from './repo.ts';
 
 type DbRow = Record<string, unknown>;
@@ -34,8 +36,76 @@ export function fromRow(r: DbRow): ProductRow {
   return out as unknown as ProductRow;
 }
 
-// Task 10: 견적 표가 생기면 진짜 쿼리로 바꾼다
-const quotesLater = (): never => { throw new Error('견적·세션 저장은 Task 10에서 붙여요'); };
+// ───────── 견적 요청 ─────────
+
+/** 비어 있는(null) 칸은 빼서 undefined가 되게 한다 */
+const orUndef = <T>(v: T | null | undefined): T | undefined => (v === null ? undefined : v);
+/** DB가 돌려주는 시각('...+00:00')을 코드가 쓰는 ISO('...Z')로 맞춘다 */
+const iso = (v: unknown): string => new Date(v as string).toISOString();
+
+/** QuoteRequest → DB 줄. 빈 칸은 null로 보낸다(updateQuote가 줄 전체를 덮어쓰므로 비워져야 한다). */
+export function quoteToRow(q: QuoteRequest): DbRow {
+  return {
+    id: q.id, user_id: q.userId, store_id: q.storeId, product_id: q.productId, session_id: q.sessionId,
+    customer_name: q.customerName, product_name: q.productName, item_text: q.itemText, inputs: q.inputs,
+    need_ma: q.needMa, buy_ma: q.buyMa, price_per_ma: q.pricePerMa, amount: q.amount,
+    below_min: q.belowMin, direct: q.direct, status: q.status,
+    merchant_response: q.merchant ?? null, final: q.final ?? null, order_id: q.orderId ?? null,
+    requested_at: q.requestedAt,
+  };
+}
+
+export function quoteFromRow(r: DbRow): QuoteRequest {
+  const q: QuoteRequest = {
+    id: r.id as string, productId: r.product_id as string, productName: r.product_name as string,
+    customerName: r.customer_name as string, userId: r.user_id as string, storeId: r.store_id as string,
+    sessionId: r.session_id as string, itemText: r.item_text as string, inputs: r.inputs as QuoteRequest['inputs'],
+    needMa: Number(r.need_ma), buyMa: Number(r.buy_ma), pricePerMa: Number(r.price_per_ma), amount: Number(r.amount),
+    belowMin: r.below_min as boolean, direct: r.direct as boolean,
+    status: r.status as Status, requestedAt: iso(r.requested_at),
+  };
+  const orderId = orUndef(r.order_id as string | null);
+  const merchant = orUndef(r.merchant_response as QuoteRequest['merchant'] | null);
+  const final = orUndef(r.final as QuoteRequest['final'] | null);
+  if (orderId !== undefined) q.orderId = orderId;
+  if (merchant !== undefined) q.merchant = merchant;
+  if (final !== undefined) q.final = final;
+  return q;
+}
+
+// ───────── 대화 세션 ─────────
+
+type SessionState = Pick<Session, 'selectedProductIds' | 'askedOnce' | 'excluded'>
+  & Partial<Pick<Session, 'itemText' | 'conditions' | 'pendingInputs' | 'confirmedInputs'>>;
+
+/** 찾고 정렬하는 칸(id, user_id, title, quote_request_id, updated_at)은 따로, 나머지는 state JSON에 둔다 */
+export function sessionToRow(s: Session): DbRow {
+  const state: SessionState = { selectedProductIds: s.selectedProductIds, askedOnce: s.askedOnce, excluded: s.excluded };
+  if (s.itemText !== undefined) state.itemText = s.itemText;
+  if (s.conditions !== undefined) state.conditions = s.conditions;
+  if (s.pendingInputs !== undefined) state.pendingInputs = s.pendingInputs;
+  if (s.confirmedInputs !== undefined) state.confirmedInputs = s.confirmedInputs;
+  return {
+    id: s.id, user_id: s.userId, title: s.title, quote_request_id: s.quoteRequestId ?? null,
+    updated_at: s.updatedAt, state, messages: s.messages,
+  };
+}
+
+export function sessionFromRow(r: DbRow): Session {
+  const st = (r.state ?? {}) as Partial<SessionState>;
+  const s: Session = {
+    id: r.id as string, userId: r.user_id as string, title: r.title as string, updatedAt: iso(r.updated_at),
+    selectedProductIds: st.selectedProductIds ?? [], askedOnce: st.askedOnce ?? false, excluded: st.excluded ?? {},
+    messages: (r.messages ?? []) as Session['messages'],
+  };
+  const quoteRequestId = orUndef(r.quote_request_id as string | null);
+  if (quoteRequestId !== undefined) s.quoteRequestId = quoteRequestId;
+  for (const k of ['itemText', 'conditions', 'pendingInputs', 'confirmedInputs'] as const) {
+    const v = orUndef(st[k] as unknown);
+    if (v !== undefined) (s as unknown as Record<string, unknown>)[k] = v;
+  }
+  return s;
+}
 
 const UNIQUE_VIOLATION = '23505';
 
@@ -99,13 +169,66 @@ export function supabaseRepo(sb: SupabaseClient): Repo {
       if (error) fail('썸네일 올리기 주소 만들기 실패', error);
       return { uploadUrl: data!.signedUrl, token: data!.token };
     },
-    async insertQuote() { return quotesLater(); },      // Task 10
-    async getQuote() { return quotesLater(); },         // Task 10
-    async listQuotes() { return quotesLater(); },       // Task 10
-    async updateQuote() { return quotesLater(); },      // Task 10
-    async getSession() { return quotesLater(); },       // Task 10
-    async saveSession() { return quotesLater(); },      // Task 10
-    async listSessions() { return quotesLater(); },     // Task 10
-    async logSearch() { return quotesLater(); },        // Task 10
+    async insertQuote(q) {
+      // 같은 id가 이미 있으면(23505) 그대로 던진다. 앱이 새 id로 다시 시도한다.
+      const { error } = await sb.from('quote_requests').insert(quoteToRow(q));
+      if (error) fail('견적 요청 저장 실패', error);
+    },
+    async getQuote(id) {
+      const { data, error } = await sb.from('quote_requests').select('*').eq('id', id).maybeSingle();
+      if (error) fail('견적 요청 읽기 실패', error);
+      return data ? quoteFromRow(data as DbRow) : undefined;
+    },
+    async listQuotes(f) {
+      let q = sb.from('quote_requests').select('*');
+      if (f.userId !== undefined) q = q.eq('user_id', f.userId);
+      if (f.storeId !== undefined) q = q.eq('store_id', f.storeId);
+      const { data, error } = await q.order('requested_at', { ascending: false }).order('id', { ascending: false });
+      if (error) fail('견적 요청 목록 읽기 실패', error);
+      return ((data ?? []) as DbRow[]).map(quoteFromRow);
+    },
+    async updateQuote(id, expect, next) {
+      if (next.id !== id) throw new Error('next.id가 id와 달라요');
+      const { data, error } = await sb.from('quote_requests').update(quoteToRow(next)).eq('id', id).eq('status', expect).select('id');
+      if (error) fail('견적 요청 수정 실패', error);
+      return (data ?? []).length === 1;
+    },
+    async getSession(id) {
+      const { data, error } = await sb.from('chat_sessions').select('*').eq('id', id).maybeSingle();
+      if (error) fail('대화 읽기 실패', error);
+      return data ? sessionFromRow(data as DbRow) : undefined;
+    },
+    async saveSession(s) {
+      const { id: _id, user_id: _user, ...fields } = sessionToRow(s);
+      // 내 줄만 고친다(주인은 바뀌지 않는다). blind upsert는 쓰지 않는다.
+      const update = async (): Promise<boolean> => {
+        const { data, error } = await sb.from('chat_sessions').update(fields).eq('id', s.id).eq('user_id', s.userId).select('id');
+        if (error) fail('대화 저장 실패', error);
+        return (data ?? []).length > 0;
+      };
+      if (await update()) return;
+      const { error } = await sb.from('chat_sessions').insert(sessionToRow(s));
+      if (!error) return;
+      if (error.code !== UNIQUE_VIOLATION) fail('대화 저장 실패', error);
+      // 같은 회원이 동시에 처음 저장해 겹쳤을 수 있다. 한 번 더 고쳐 보고, 그래도 없으면 다른 회원의 id다.
+      if (await update()) return;
+      throw new Error('다른 회원의 대화는 덮어쓸 수 없어요: ' + s.id);
+    },
+    async listSessions(userId) {
+      const { data, error } = await sb.from('chat_sessions').select('id,title,updated_at,quote_request_id')
+        .eq('user_id', userId).neq('title', '')
+        .order('updated_at', { ascending: false }).order('id', { ascending: false });
+      if (error) fail('대화 목록 읽기 실패', error);
+      return ((data ?? []) as DbRow[]).map(r => ({
+        id: r.id as string, title: r.title as string, updatedAt: iso(r.updated_at),
+        ...(r.quote_request_id ? { quoteRequestId: r.quote_request_id as string } : {}),
+      }));
+    },
+    async logSearch(rows, at) {
+      if (rows.length === 0) return;
+      const when = at.toISOString();
+      const { error } = await sb.from('search_logs').insert(rows.map(r => ({ word: r.word, kind: r.kind, searched_at: when })));
+      if (error) fail('검색 기록 저장 실패', error);
+    },
   };
 }

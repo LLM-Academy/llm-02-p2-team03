@@ -79932,9 +79932,96 @@ function fromRow(r) {
   if (out.uses === void 0) out.uses = [];
   return out;
 }
-var quotesLater = () => {
-  throw new Error("\uACAC\uC801\xB7\uC138\uC158 \uC800\uC7A5\uC740 Task 10\uC5D0\uC11C \uBD99\uC5EC\uC694");
-};
+var orUndef = (v) => v === null ? void 0 : v;
+var iso = (v) => new Date(v).toISOString();
+function quoteToRow(q) {
+  return {
+    id: q.id,
+    user_id: q.userId,
+    store_id: q.storeId,
+    product_id: q.productId,
+    session_id: q.sessionId,
+    customer_name: q.customerName,
+    product_name: q.productName,
+    item_text: q.itemText,
+    inputs: q.inputs,
+    need_ma: q.needMa,
+    buy_ma: q.buyMa,
+    price_per_ma: q.pricePerMa,
+    amount: q.amount,
+    below_min: q.belowMin,
+    direct: q.direct,
+    status: q.status,
+    merchant_response: q.merchant ?? null,
+    final: q.final ?? null,
+    order_id: q.orderId ?? null,
+    requested_at: q.requestedAt
+  };
+}
+function quoteFromRow(r) {
+  const q = {
+    id: r.id,
+    productId: r.product_id,
+    productName: r.product_name,
+    customerName: r.customer_name,
+    userId: r.user_id,
+    storeId: r.store_id,
+    sessionId: r.session_id,
+    itemText: r.item_text,
+    inputs: r.inputs,
+    needMa: Number(r.need_ma),
+    buyMa: Number(r.buy_ma),
+    pricePerMa: Number(r.price_per_ma),
+    amount: Number(r.amount),
+    belowMin: r.below_min,
+    direct: r.direct,
+    status: r.status,
+    requestedAt: iso(r.requested_at)
+  };
+  const orderId = orUndef(r.order_id);
+  const merchant = orUndef(r.merchant_response);
+  const final = orUndef(r.final);
+  if (orderId !== void 0) q.orderId = orderId;
+  if (merchant !== void 0) q.merchant = merchant;
+  if (final !== void 0) q.final = final;
+  return q;
+}
+function sessionToRow(s) {
+  const state = { selectedProductIds: s.selectedProductIds, askedOnce: s.askedOnce, excluded: s.excluded };
+  if (s.itemText !== void 0) state.itemText = s.itemText;
+  if (s.conditions !== void 0) state.conditions = s.conditions;
+  if (s.pendingInputs !== void 0) state.pendingInputs = s.pendingInputs;
+  if (s.confirmedInputs !== void 0) state.confirmedInputs = s.confirmedInputs;
+  return {
+    id: s.id,
+    user_id: s.userId,
+    title: s.title,
+    quote_request_id: s.quoteRequestId ?? null,
+    updated_at: s.updatedAt,
+    state,
+    messages: s.messages
+  };
+}
+function sessionFromRow(r) {
+  const st = r.state ?? {};
+  const s = {
+    id: r.id,
+    userId: r.user_id,
+    title: r.title,
+    updatedAt: iso(r.updated_at),
+    selectedProductIds: st.selectedProductIds ?? [],
+    askedOnce: st.askedOnce ?? false,
+    excluded: st.excluded ?? {},
+    messages: r.messages ?? []
+  };
+  const quoteRequestId = orUndef(r.quote_request_id);
+  if (quoteRequestId !== void 0) s.quoteRequestId = quoteRequestId;
+  for (const k of ["itemText", "conditions", "pendingInputs", "confirmedInputs"]) {
+    const v = orUndef(st[k]);
+    if (v !== void 0) s[k] = v;
+  }
+  return s;
+}
 var UNIQUE_VIOLATION = "23505";
 function fail2(what, e) {
   throw new Error(`${what}: ${e.message}`);
@@ -79995,38 +80082,64 @@ function supabaseRepo(sb) {
       if (error62) fail2("\uC378\uB124\uC77C \uC62C\uB9AC\uAE30 \uC8FC\uC18C \uB9CC\uB4E4\uAE30 \uC2E4\uD328", error62);
       return { uploadUrl: data.signedUrl, token: data.token };
     },
-    async insertQuote() {
-      return quotesLater();
+    async insertQuote(q) {
+      const { error: error62 } = await sb.from("quote_requests").insert(quoteToRow(q));
+      if (error62) fail2("\uACAC\uC801 \uC694\uCCAD \uC800\uC7A5 \uC2E4\uD328", error62);
     },
-    // Task 10
-    async getQuote() {
-      return quotesLater();
+    async getQuote(id) {
+      const { data, error: error62 } = await sb.from("quote_requests").select("*").eq("id", id).maybeSingle();
+      if (error62) fail2("\uACAC\uC801 \uC694\uCCAD \uC77D\uAE30 \uC2E4\uD328", error62);
+      return data ? quoteFromRow(data) : void 0;
     },
-    // Task 10
-    async listQuotes() {
-      return quotesLater();
+    async listQuotes(f) {
+      let q = sb.from("quote_requests").select("*");
+      if (f.userId !== void 0) q = q.eq("user_id", f.userId);
+      if (f.storeId !== void 0) q = q.eq("store_id", f.storeId);
+      const { data, error: error62 } = await q.order("requested_at", { ascending: false }).order("id", { ascending: false });
+      if (error62) fail2("\uACAC\uC801 \uC694\uCCAD \uBAA9\uB85D \uC77D\uAE30 \uC2E4\uD328", error62);
+      return (data ?? []).map(quoteFromRow);
     },
-    // Task 10
-    async updateQuote() {
-      return quotesLater();
+    async updateQuote(id, expect, next) {
+      if (next.id !== id) throw new Error("next.id\uAC00 id\uC640 \uB2EC\uB77C\uC694");
+      const { data, error: error62 } = await sb.from("quote_requests").update(quoteToRow(next)).eq("id", id).eq("status", expect).select("id");
+      if (error62) fail2("\uACAC\uC801 \uC694\uCCAD \uC218\uC815 \uC2E4\uD328", error62);
+      return (data ?? []).length === 1;
     },
-    // Task 10
-    async getSession() {
-      return quotesLater();
+    async getSession(id) {
+      const { data, error: error62 } = await sb.from("chat_sessions").select("*").eq("id", id).maybeSingle();
+      if (error62) fail2("\uB300\uD654 \uC77D\uAE30 \uC2E4\uD328", error62);
+      return data ? sessionFromRow(data) : void 0;
     },
-    // Task 10
-    async saveSession() {
-      return quotesLater();
+    async saveSession(s) {
+      const { id: _id, user_id: _user, ...fields } = sessionToRow(s);
+      const update = async () => {
+        const { data, error: error63 } = await sb.from("chat_sessions").update(fields).eq("id", s.id).eq("user_id", s.userId).select("id");
+        if (error63) fail2("\uB300\uD654 \uC800\uC7A5 \uC2E4\uD328", error63);
+        return (data ?? []).length > 0;
+      };
+      if (await update()) return;
+      const { error: error62 } = await sb.from("chat_sessions").insert(sessionToRow(s));
+      if (!error62) return;
+      if (error62.code !== UNIQUE_VIOLATION) fail2("\uB300\uD654 \uC800\uC7A5 \uC2E4\uD328", error62);
+      if (await update()) return;
+      throw new Error("\uB2E4\uB978 \uD68C\uC6D0\uC758 \uB300\uD654\uB294 \uB36E\uC5B4\uC4F8 \uC218 \uC5C6\uC5B4\uC694: " + s.id);
     },
-    // Task 10
-    async listSessions() {
-      return quotesLater();
+    async listSessions(userId) {
+      const { data, error: error62 } = await sb.from("chat_sessions").select("id,title,updated_at,quote_request_id").eq("user_id", userId).neq("title", "").order("updated_at", { ascending: false }).order("id", { ascending: false });
+      if (error62) fail2("\uB300\uD654 \uBAA9\uB85D \uC77D\uAE30 \uC2E4\uD328", error62);
+      return (data ?? []).map((r) => ({
+        id: r.id,
+        title: r.title,
+        updatedAt: iso(r.updated_at),
+        ...r.quote_request_id ? { quoteRequestId: r.quote_request_id } : {}
+      }));
     },
-    // Task 10
-    async logSearch() {
-      return quotesLater();
+    async logSearch(rows, at) {
+      if (rows.length === 0) return;
+      const when = at.toISOString();
+      const { error: error62 } = await sb.from("search_logs").insert(rows.map((r) => ({ word: r.word, kind: r.kind, searched_at: when })));
+      if (error62) fail2("\uAC80\uC0C9 \uAE30\uB85D \uC800\uC7A5 \uC2E4\uD328", error62);
     }
-    // Task 10
   };
 }
 

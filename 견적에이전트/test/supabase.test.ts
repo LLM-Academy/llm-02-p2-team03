@@ -1,14 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { supabaseRepo, toRow, fromRow } from '../src/repo/supabase.ts';
+import { supabaseRepo, toRow, fromRow, quoteToRow, quoteFromRow, sessionToRow, sessionFromRow } from '../src/repo/supabase.ts';
 import { supabaseAuth } from '../src/auth/auth.ts';
 import { realDeps } from '../src/api/deps.ts';
-import { contractRow } from './repo.contract.ts';
+import { contractRow, contractQuote } from './repo.contract.ts';
+import { newSession, type Session } from '../src/agent/session.ts';
+import type { QuoteRequest } from '../src/quote/transitions.ts';
 
 type Result = { data: unknown; error: { message: string; code?: string } | null };
 
-/** select/eq/order/insert/update/maybeSingle/single만 흉내 내는 손으로 쓴 가짜. 부른 순서를 calls에 남긴다. */
+/** select/eq/neq/order/insert/update/maybeSingle/single만 흉내 내는 손으로 쓴 가짜. 부른 순서를 calls에 남긴다. */
 function stubClient(results: Result[]) {
   const calls: { table: string; ops: [string, unknown[]][] }[] = [];
   const sb = {
@@ -16,7 +18,7 @@ function stubClient(results: Result[]) {
       const rec = { table, ops: [] as [string, unknown[]][] };
       calls.push(rec);
       const q: Record<string, unknown> = {};
-      for (const m of ['select', 'eq', 'order', 'insert', 'update']) {
+      for (const m of ['select', 'eq', 'neq', 'order', 'insert', 'update']) {
         q[m] = (...a: unknown[]) => { rec.ops.push([m, a]); return q; };
       }
       const finish = async () => results.shift() ?? { data: null, error: { message: '결과 없음' } };
@@ -158,4 +160,189 @@ test('realDeps: SUPABASE_URL과 SUPABASE_SECRET_KEY가 둘 다 있을 때만 Sup
     assert.throws(() => d.repo.listProducts, /서버 설정/);
     assert.throws(() => d.auth.verify, /서버 설정/);
   }
+});
+
+// ───────── 견적·세션·검색 기록 (Task 10) ─────────
+
+const opsOf = (call: { ops: [string, unknown[]][] }) => call.ops.map(([m, a]) => [m, ...a.map(x => JSON.stringify(x))].join(':'));
+
+const fullQuote = (): QuoteRequest => contractQuote('QAB234', {
+  orderId: 'O1', merchant: { kind: 'counter', buyMa: 3, pricePerMa: 4500, reason: '재고 부족', memo: '내일', readyIn: '2일' },
+  final: { buyMa: 3, pricePerMa: 4500, amount: 13500, readyIn: '2일' }, status: 'countered', direct: true, belowMin: true,
+  inputs: { type: 'curtain', item: '커튼', windowWidthCm: 150, windowHeightCm: 200, pleat: '풍성' },
+});
+
+test('quoteToRow/quoteFromRow: 모두 채워도, 최소한이어도 왕복하면 같다 (빈 칸은 null이 아니라 undefined)', () => {
+  const full = fullQuote();
+  assert.deepEqual(quoteFromRow(quoteToRow(full)), full);
+  const min = contractQuote('QMIN234');
+  const row = quoteToRow(min);
+  assert.equal(row.order_id, null);               // 갱신할 때 비워지도록 null을 보낸다
+  assert.equal(row.merchant_response, null);
+  assert.equal(row.final, null);
+  const back = quoteFromRow(row);
+  assert.deepEqual(back, min);
+  for (const k of ['orderId', 'merchant', 'final']) assert.equal(k in back, false);
+});
+test('quoteToRow: DB 칸은 소문자와 밑줄이다', () => {
+  const r = quoteToRow(fullQuote());
+  assert.equal(r.price_per_ma, 5000);
+  assert.equal(r.merchant_response !== null, true);
+  assert.equal(r.requested_at, '2026-12-15T01:00:00.000Z');
+  assert.equal('pricePerMa' in r, false);
+});
+test('quoteFromRow: DB가 돌려주는 시각(+00:00)도 ISO(Z)로 맞춘다', () => {
+  const row = { ...quoteToRow(contractQuote('Q1')), requested_at: '2026-12-15T01:00:00+00:00' };
+  assert.equal(quoteFromRow(row).requestedAt, '2026-12-15T01:00:00.000Z');
+});
+
+const fullSession = (): Session => ({
+  ...newSession('11111111-1111-4111-8111-111111111111', 'u1', new Date('2026-12-11T00:00:00Z')),
+  title: '아기 원피스', quoteRequestId: 'QAB234', itemText: '아기 원피스', selectedProductIds: ['P001', 'P002'], askedOnce: true,
+  conditions: { materials: ['면'] } as Session['conditions'],
+  excluded: { P003: '품절' },
+  pendingInputs: { type: 'clothes', item: '아기 원피스' },
+  confirmedInputs: { type: 'clothes', item: '아기 원피스', size: 90, count: 1 },
+  messages: [{ role: 'user', content: '안녕' }, { role: 'assistant', content: [{ type: 'text', text: 'x' }] }],
+});
+
+test('sessionToRow/sessionFromRow: 모두 채워도, 최소한이어도 왕복하면 같다', () => {
+  const full = fullSession();
+  assert.deepEqual(sessionFromRow(sessionToRow(full)), full);
+  const min = newSession('22222222-2222-4222-8222-222222222222', 'u1', new Date('2026-12-11T00:00:00Z'));
+  const row = sessionToRow(min);
+  assert.equal(row.quote_request_id, null);
+  const back = sessionFromRow(row);
+  assert.deepEqual(back, min);
+  for (const k of ['quoteRequestId', 'itemText', 'conditions', 'pendingInputs', 'confirmedInputs']) assert.equal(k in back, false);
+});
+test('sessionToRow: 찾고 정렬하는 칸은 따로, 나머지는 state와 messages JSON에 둔다', () => {
+  const r = sessionToRow(fullSession());
+  assert.equal(r.user_id, 'u1');
+  assert.equal(r.title, '아기 원피스');
+  assert.equal(r.quote_request_id, 'QAB234');
+  assert.equal(r.updated_at, '2026-12-11T00:00:00.000Z');
+  assert.deepEqual(Object.keys(r.state as object).sort(), ['askedOnce', 'conditions', 'confirmedInputs', 'excluded', 'itemText', 'pendingInputs', 'selectedProductIds']);
+  assert.equal((r.messages as unknown[]).length, 2);
+});
+
+test('insertQuote: quote_requests에 넣고, 중복(23505)을 포함한 모든 오류는 던진다', async () => {
+  const q = contractQuote('Q1');
+  const ok = stubClient([{ data: null, error: null }]);
+  await supabaseRepo(ok.sb).insertQuote(q);
+  assert.equal(ok.calls[0].table, 'quote_requests');
+  assert.deepEqual(ok.calls[0].ops[0], ['insert', [quoteToRow(q)]]);
+  await assert.rejects(supabaseRepo(stubClient([{ data: null, error: { message: 'dup', code: '23505' } }]).sb).insertQuote(q), /dup/);
+  await assert.rejects(supabaseRepo(stubClient([{ data: null, error: { message: '망가짐' } }]).sb).insertQuote(q), /망가짐/);
+});
+test('getQuote: id로 한 줄 읽고, 없으면 undefined, 오류는 던진다', async () => {
+  const q = fullQuote();
+  const hit = stubClient([{ data: quoteToRow(q), error: null }]);
+  assert.deepEqual(await supabaseRepo(hit.sb).getQuote(q.id), q);
+  assert.deepEqual(opsOf(hit.calls[0]), ['select:"*"', `eq:"id":"${q.id}"`]);
+  assert.equal(await supabaseRepo(stubClient([{ data: null, error: null }]).sb).getQuote('Q404'), undefined);
+  await assert.rejects(supabaseRepo(stubClient([{ data: null, error: { message: '망가짐' } }]).sb).getQuote('Q1'), /망가짐/);
+});
+test('listQuotes: undefined가 아닌 필터만 걸고, 요청 시각 내림차순 다음 id 내림차순으로 정렬한다', async () => {
+  const none = stubClient([{ data: [], error: null }]);
+  await supabaseRepo(none.sb).listQuotes({});
+  assert.deepEqual(opsOf(none.calls[0]), ['select:"*"', 'order:"requested_at":{"ascending":false}', 'order:"id":{"ascending":false}']);
+  const both = stubClient([{ data: [quoteToRow(contractQuote('Q1'))], error: null }]);
+  const out = await supabaseRepo(both.sb).listQuotes({ userId: 'u1', storeId: 'S01' });
+  assert.deepEqual(out.map(q => q.id), ['Q1']);
+  assert.deepEqual(opsOf(both.calls[0]).slice(0, 3), ['select:"*"', 'eq:"user_id":"u1"', 'eq:"store_id":"S01"']);
+  const one = stubClient([{ data: [], error: null }]);
+  await supabaseRepo(one.sb).listQuotes({ userId: undefined, storeId: 'S02' });
+  assert.deepEqual(opsOf(one.calls[0]).filter(o => o.startsWith('eq')), ['eq:"store_id":"S02"']);
+  await assert.rejects(supabaseRepo(stubClient([{ data: null, error: { message: '망가짐' } }]).sb).listQuotes({}), /망가짐/);
+});
+test('updateQuote: id와 지금 상태로 거르고, 바뀐 줄이 정확히 하나일 때만 true', async () => {
+  const next = contractQuote('Q1', { status: 'awaiting_payment' });
+  const hit = stubClient([{ data: [{ id: 'Q1' }], error: null }]);
+  assert.equal(await supabaseRepo(hit.sb).updateQuote('Q1', 'requested', next), true);
+  assert.deepEqual(hit.calls[0].ops, [
+    ['update', [quoteToRow(next)]], ['eq', ['id', 'Q1']], ['eq', ['status', 'requested']], ['select', ['id']],
+  ]);
+  assert.equal(await supabaseRepo(stubClient([{ data: [], error: null }]).sb).updateQuote('Q1', 'requested', next), false);
+  assert.equal(await supabaseRepo(stubClient([{ data: null, error: null }]).sb).updateQuote('Q1', 'requested', next), false);
+  await assert.rejects(supabaseRepo(stubClient([{ data: null, error: { message: '망가짐' } }]).sb).updateQuote('Q1', 'requested', next), /망가짐/);
+});
+test('updateQuote: next.id가 id와 다르면 DB를 부르기 전에 던진다', async () => {
+  const { sb, calls } = stubClient([]);
+  await assert.rejects(supabaseRepo(sb).updateQuote('Q1', 'requested', contractQuote('Q2')), /next\.id/);
+  assert.equal(calls.length, 0);
+});
+
+test('getSession: id로만 읽고(주인 확인은 앱), 없으면 undefined', async () => {
+  const s = fullSession();
+  const hit = stubClient([{ data: { ...sessionToRow(s), created_at: 'x' }, error: null }]);
+  assert.deepEqual(await supabaseRepo(hit.sb).getSession(s.id), s);
+  assert.deepEqual(opsOf(hit.calls[0]), ['select:"*"', `eq:"id":"${s.id}"`]);
+  assert.equal(await supabaseRepo(stubClient([{ data: null, error: null }]).sb).getSession(s.id), undefined);
+  await assert.rejects(supabaseRepo(stubClient([{ data: null, error: { message: '망가짐' } }]).sb).getSession(s.id), /망가짐/);
+});
+test('saveSession: 내 줄이 있으면 user_id는 건드리지 않고 고친다 (insert 없음)', async () => {
+  const s = fullSession();
+  const { sb, calls } = stubClient([{ data: [{ id: s.id }], error: null }]);
+  await supabaseRepo(sb).saveSession(s);
+  assert.equal(calls.length, 1);
+  const { id: _i, user_id: _u, ...rest } = sessionToRow(s);
+  assert.deepEqual(calls[0].ops, [['update', [rest]], ['eq', ['id', s.id]], ['eq', ['user_id', 'u1']], ['select', ['id']]]);
+});
+test('saveSession: 줄이 없으면 insert한다', async () => {
+  const s = fullSession();
+  const { sb, calls } = stubClient([{ data: [], error: null }, { data: null, error: null }]);
+  await supabaseRepo(sb).saveSession(s);
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls[1].ops, [['insert', [sessionToRow(s)]]]);
+});
+test('saveSession: 다른 회원의 id면 던진다 (insert 중복 뒤 내 줄이 여전히 없을 때)', async () => {
+  const s = fullSession();
+  const dup = { data: null, error: { message: 'dup', code: '23505' } };
+  const { sb, calls } = stubClient([{ data: [], error: null }, dup, { data: [], error: null }]);
+  await assert.rejects(supabaseRepo(sb).saveSession(s), /다른 회원/);
+  assert.equal(calls.length, 3);
+});
+test('saveSession: 같은 회원이 동시에 처음 저장해 insert가 겹치면 한 번 더 고쳐서 끝낸다', async () => {
+  const s = fullSession();
+  const dup = { data: null, error: { message: 'dup', code: '23505' } };
+  const { sb } = stubClient([{ data: [], error: null }, dup, { data: [{ id: s.id }], error: null }]);
+  await supabaseRepo(sb).saveSession(s);
+});
+test('saveSession: 중복이 아닌 오류는 그대로 던진다', async () => {
+  const s = fullSession();
+  await assert.rejects(supabaseRepo(stubClient([{ data: null, error: { message: '망가짐' } }]).sb).saveSession(s), /망가짐/);
+  await assert.rejects(supabaseRepo(stubClient([{ data: [], error: null }, { data: null, error: { message: '권한 없음', code: '42501' } }]).sb).saveSession(s), /권한 없음/);
+});
+
+test('listSessions: 내 것 중 제목이 있는 것만, updated_at 내림차순 다음 id 내림차순, 네 칸만', async () => {
+  const { sb, calls } = stubClient([{ data: [
+    { id: 'b', title: '최근', updated_at: '2026-12-11T03:00:00+00:00', quote_request_id: 'Q1' },
+    { id: 'a', title: '오래된', updated_at: '2026-12-11T01:00:00+00:00', quote_request_id: null },
+  ], error: null }]);
+  assert.deepEqual(await supabaseRepo(sb).listSessions('u1'), [
+    { id: 'b', title: '최근', updatedAt: '2026-12-11T03:00:00.000Z', quoteRequestId: 'Q1' },
+    { id: 'a', title: '오래된', updatedAt: '2026-12-11T01:00:00.000Z' },
+  ]);
+  assert.equal(calls[0].table, 'chat_sessions');
+  assert.deepEqual(opsOf(calls[0]), [
+    'select:"id,title,updated_at,quote_request_id"', 'eq:"user_id":"u1"', 'neq:"title":""',
+    'order:"updated_at":{"ascending":false}', 'order:"id":{"ascending":false}',
+  ]);
+  await assert.rejects(supabaseRepo(stubClient([{ data: null, error: { message: '망가짐' } }]).sb).listSessions('u1'), /망가짐/);
+});
+
+test('logSearch: 빈 목록이면 요청을 보내지 않고, 아니면 단어·종류·시각만 한 번에 넣는다', async () => {
+  const empty = stubClient([]);
+  await supabaseRepo(empty.sb).logSearch([], new Date('2026-12-11T00:00:00Z'));
+  assert.equal(empty.calls.length, 0);
+  const { sb, calls } = stubClient([{ data: null, error: null }]);
+  await supabaseRepo(sb).logSearch([{ word: '면', kind: 'material' }, { word: '아기 옷', kind: 'use' }], new Date('2026-12-11T00:00:00Z'));
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].table, 'search_logs');
+  assert.deepEqual(calls[0].ops, [['insert', [[
+    { word: '면', kind: 'material', searched_at: '2026-12-11T00:00:00.000Z' },
+    { word: '아기 옷', kind: 'use', searched_at: '2026-12-11T00:00:00.000Z' },
+  ]]]]);
+  await assert.rejects(supabaseRepo(stubClient([{ data: null, error: { message: '망가짐' } }]).sb).logSearch([{ word: '면', kind: 'material' }], new Date()), /망가짐/);
 });

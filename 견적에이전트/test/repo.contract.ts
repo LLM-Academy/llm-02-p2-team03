@@ -46,7 +46,27 @@ const contractSession = (id: string, o: Partial<Session> = {}): Session => ({
   ...newSession(id, 'U1', new Date('2026-12-11T00:00:00Z')), ...o,
 });
 
-export function repoContract(name: string, make: () => Promise<ContractWorld & { done?: () => Promise<void> }>): void {
+/**
+ * 견적·세션 계약 테스트가 쓰는 id. 메모리 판은 기본값을 그대로 쓰고,
+ * 실제 DB(uuid·외래 키 칸)는 repo.db.ts가 진짜 id로 바꿔서 넘긴다.
+ */
+export interface ContractIds {
+  u1: string; u2: string; u9: string;           // 회원 둘과, 견적이 없는 회원
+  storeA: string; storeB: string;               // 견적 가게 둘 (listQuotes의 S01·S02)
+  product: string;                              // 견적이 가리키는 상품
+  session: string;                              // 견적이 가리키는 대화 (saveSession 시험에도 쓴다)
+  sessions: { a: string; b: string; c: string; d: string };
+  missingSession: string;                       // 없는 대화 id
+}
+export const defaultIds: ContractIds = {
+  u1: 'U1', u2: 'U2', u9: 'U9', storeA: 'S01', storeB: 'S02', product: 'P001', session: 'sess1',
+  sessions: { a: 'a', b: 'b', c: 'c', d: 'd' }, missingSession: 'nope',
+};
+
+export function repoContract(name: string, make: () => Promise<ContractWorld & { done?: () => Promise<void> }>, ids: ContractIds = defaultIds): void {
+  const quote = (id: string, o: Partial<QuoteRequest> = {}) =>
+    contractQuote(id, { userId: ids.u1, storeId: ids.storeA, productId: ids.product, sessionId: ids.session, ...o });
+  const session = (id: string, o: Partial<Session> = {}) => contractSession(id, { userId: ids.u1, ...o });
   const withWorld = (title: string, fn: (w: ContractWorld) => Promise<void>) =>
     test(`${name}: ${title}`, async () => {
       const w = await make();
@@ -92,69 +112,69 @@ export function repoContract(name: string, make: () => Promise<ContractWorld & {
   });
 
   withWorld('insertQuote 뒤 getQuote는 같은 값을 돌려주고, 없는 id는 undefined', async w => {
-    const q = contractQuote('Q1', { merchant: { kind: 'accept', readyIn: '내일' } });
+    const q = quote('Q1', { merchant: { kind: 'accept', readyIn: '내일' } });
     await w.repo.insertQuote(q);
     assert.deepEqual(await w.repo.getQuote('Q1'), q);
     assert.equal(await w.repo.getQuote('Q404'), undefined);
   });
 
   withWorld('같은 id로 insertQuote하면 거절된다', async w => {
-    await w.repo.insertQuote(contractQuote('Q1'));
-    await assert.rejects(w.repo.insertQuote(contractQuote('Q1', { buyMa: 5 })));
+    await w.repo.insertQuote(quote('Q1'));
+    await assert.rejects(w.repo.insertQuote(quote('Q1', { buyMa: 5 })));
     assert.equal((await w.repo.getQuote('Q1'))?.buyMa, 2);
   });
 
   withWorld('updateQuote는 상태가 다르면 false이고 값이 그대로다', async w => {
-    await w.repo.insertQuote(contractQuote('Q1'));
+    await w.repo.insertQuote(quote('Q1'));
     const before = await w.repo.getQuote('Q1');
-    assert.equal(await w.repo.updateQuote('Q1', 'preparing', contractQuote('Q1', { status: 'ready' })), false);
+    assert.equal(await w.repo.updateQuote('Q1', 'preparing', quote('Q1', { status: 'ready' })), false);
     assert.deepEqual(await w.repo.getQuote('Q1'), before);
-    assert.equal(await w.repo.updateQuote('Q404', 'requested', contractQuote('Q404', { status: 'ready' })), false);
-    assert.equal(await w.repo.updateQuote('Q1', 'requested', contractQuote('Q1', { status: 'awaiting_payment' })), true);
+    assert.equal(await w.repo.updateQuote('Q404', 'requested', quote('Q404', { status: 'ready' })), false);
+    assert.equal(await w.repo.updateQuote('Q1', 'requested', quote('Q1', { status: 'awaiting_payment' })), true);
     assert.equal((await w.repo.getQuote('Q1'))?.status, 'awaiting_payment');
   });
 
   withWorld('같은 expect로 동시에 updateQuote하면 하나만 true다', async w => {
-    await w.repo.insertQuote(contractQuote('Q1'));
+    await w.repo.insertQuote(quote('Q1'));
     const rs = await Promise.all([
-      w.repo.updateQuote('Q1', 'requested', contractQuote('Q1', { status: 'cancelled' })),
-      w.repo.updateQuote('Q1', 'requested', contractQuote('Q1', { status: 'awaiting_payment' })),
+      w.repo.updateQuote('Q1', 'requested', quote('Q1', { status: 'cancelled' })),
+      w.repo.updateQuote('Q1', 'requested', quote('Q1', { status: 'awaiting_payment' })),
     ]);
     assert.equal(rs.filter(Boolean).length, 1);
   });
 
   withWorld('listQuotes는 userId나 storeId로 거르고 최근 것이 위다', async w => {
-    await w.repo.insertQuote(contractQuote('Q1', { userId: 'U1', storeId: 'S01', requestedAt: '2026-12-15T01:00:00.000Z' }));
-    await w.repo.insertQuote(contractQuote('Q2', { userId: 'U2', storeId: 'S01', requestedAt: '2026-12-15T03:00:00.000Z' }));
-    await w.repo.insertQuote(contractQuote('Q3', { userId: 'U1', storeId: 'S02', requestedAt: '2026-12-15T02:00:00.000Z' }));
-    const ids = async (f: { userId?: string; storeId?: string }) => (await w.repo.listQuotes(f)).map(q => q.id);
-    assert.deepEqual(await ids({}), ['Q2', 'Q3', 'Q1']);
-    assert.deepEqual(await ids({ userId: 'U1' }), ['Q3', 'Q1']);
-    assert.deepEqual(await ids({ storeId: 'S01' }), ['Q2', 'Q1']);
-    assert.deepEqual(await ids({ userId: 'U1', storeId: 'S01' }), ['Q1']);
-    assert.deepEqual(await ids({ userId: 'U9' }), []);
+    await w.repo.insertQuote(quote('Q1', { userId: ids.u1, storeId: ids.storeA, requestedAt: '2026-12-15T01:00:00.000Z' }));
+    await w.repo.insertQuote(quote('Q2', { userId: ids.u2, storeId: ids.storeA, requestedAt: '2026-12-15T03:00:00.000Z' }));
+    await w.repo.insertQuote(quote('Q3', { userId: ids.u1, storeId: ids.storeB, requestedAt: '2026-12-15T02:00:00.000Z' }));
+    const listed = async (f: { userId?: string; storeId?: string }) => (await w.repo.listQuotes(f)).map(q => q.id);
+    assert.deepEqual(await listed({}), ['Q2', 'Q3', 'Q1']);
+    assert.deepEqual(await listed({ userId: ids.u1 }), ['Q3', 'Q1']);
+    assert.deepEqual(await listed({ storeId: ids.storeA }), ['Q2', 'Q1']);
+    assert.deepEqual(await listed({ userId: ids.u1, storeId: ids.storeA }), ['Q1']);
+    assert.deepEqual(await listed({ userId: ids.u9 }), []);
   });
 
   withWorld('saveSession은 같은 id면 덮어쓰고 userId는 바뀌지 않는다', async w => {
-    await w.repo.saveSession(contractSession('sess1', { title: '처음' }));
-    await w.repo.saveSession(contractSession('sess1', { title: '나중', messages: [{ role: 'user', content: '안녕' }] }));
-    const got = await w.repo.getSession('sess1');
+    await w.repo.saveSession(session(ids.session, { title: '처음' }));
+    await w.repo.saveSession(session(ids.session, { title: '나중', messages: [{ role: 'user', content: '안녕' }] }));
+    const got = await w.repo.getSession(ids.session);
     assert.equal(got?.title, '나중');
-    assert.equal(got?.userId, 'U1');
+    assert.equal(got?.userId, ids.u1);
     assert.deepEqual(got?.messages, [{ role: 'user', content: '안녕' }]);
-    await assert.rejects(w.repo.saveSession(contractSession('sess1', { userId: 'U2', title: '가로채기' })));
-    assert.equal((await w.repo.getSession('sess1'))?.userId, 'U1');
-    assert.equal(await w.repo.getSession('nope'), undefined);
+    await assert.rejects(w.repo.saveSession(session(ids.session, { userId: ids.u2, title: '가로채기' })));
+    assert.equal((await w.repo.getSession(ids.session))?.userId, ids.u1);
+    assert.equal(await w.repo.getSession(ids.missingSession), undefined);
   });
 
   withWorld('listSessions는 제목이 빈 세션을 빼고 최근 것부터 준다', async w => {
-    await w.repo.saveSession(contractSession('a', { title: '오래된', updatedAt: '2026-12-11T01:00:00.000Z' }));
-    await w.repo.saveSession(contractSession('b', { title: '최근', updatedAt: '2026-12-11T03:00:00.000Z', quoteRequestId: 'Q1' }));
-    await w.repo.saveSession(contractSession('c', { title: '', updatedAt: '2026-12-11T04:00:00.000Z' }));
-    await w.repo.saveSession(contractSession('d', { title: '남의 것', userId: 'U2', updatedAt: '2026-12-11T05:00:00.000Z' }));
-    assert.deepEqual(await w.repo.listSessions('U1'), [
-      { id: 'b', title: '최근', updatedAt: '2026-12-11T03:00:00.000Z', quoteRequestId: 'Q1' },
-      { id: 'a', title: '오래된', updatedAt: '2026-12-11T01:00:00.000Z' },
+    await w.repo.saveSession(session(ids.sessions.a, { title: '오래된', updatedAt: '2026-12-11T01:00:00.000Z' }));
+    await w.repo.saveSession(session(ids.sessions.b, { title: '최근', updatedAt: '2026-12-11T03:00:00.000Z', quoteRequestId: 'Q1' }));
+    await w.repo.saveSession(session(ids.sessions.c, { title: '', updatedAt: '2026-12-11T04:00:00.000Z' }));
+    await w.repo.saveSession(session(ids.sessions.d, { title: '남의 것', userId: ids.u2, updatedAt: '2026-12-11T05:00:00.000Z' }));
+    assert.deepEqual(await w.repo.listSessions(ids.u1), [
+      { id: ids.sessions.b, title: '최근', updatedAt: '2026-12-11T03:00:00.000Z', quoteRequestId: 'Q1' },
+      { id: ids.sessions.a, title: '오래된', updatedAt: '2026-12-11T01:00:00.000Z' },
     ]);
   });
 }
