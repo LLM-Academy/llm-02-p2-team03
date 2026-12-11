@@ -312,6 +312,45 @@ test('승인 뒤 줄 바꾸기가 한 번 실패하면 500, 다시 승인하면 
   assert.equal(w.toss.calls.confirm.length, 1);
 });
 
+test('승인 결과를 알 수 없으면(NETWORK·BAD_RESPONSE) 402이고 주문 번호와 코드를 로그에 남긴다', async () => {
+  for (const code of ['NETWORK', 'BAD_RESPONSE']) {
+    const w = setup();
+    const { order } = await acceptedQuote(w);
+    w.toss.results.confirm.push({ ok: false, code, message: '결제 서버에 연결하지 못했어요' });
+    const { result: r, logs } = await quiet(() => w.shop('POST', '/payments/confirm', 'c1', confirmBody(order)));
+    assert.equal(r.status, 402);
+    assert.equal(logs.length, 1);
+    assert.ok(logs[0].includes('승인 결과를 알 수 없어요') && logs[0].includes(order.id) && logs[0].includes(code), logs[0]);
+  }
+  // 카드 거절처럼 결과가 분명한 실패는 로그를 남기지 않는다
+  const w = setup();
+  const { order } = await acceptedQuote(w);
+  w.toss.results.confirm.push({ ok: false, code: 'REJECT_CARD_PAYMENT', message: '거절' });
+  const { logs } = await quiet(() => w.shop('POST', '/payments/confirm', 'c1', confirmBody(order)));
+  assert.deepEqual(logs, []);
+});
+
+test('승인 뒤 insertPayment가 던지면 500이고 로그에는 paymentKey 끝 6자만 남긴다', async () => {
+  const w = setup(r => ({ ...r, insertPayment: async () => { throw new Error('db down'); } }));
+  const { order } = await acceptedQuote(w);
+  const key = 'pk_secretpart_ABC123';
+  const { result: r, logs } = await quiet(() => w.shop('POST', '/payments/confirm', 'c1', confirmBody(order, { paymentKey: key })));
+  assert.equal(r.status, 500);
+  assert.equal(logs.length, 1, logs.join('\n'));
+  assert.ok(logs[0].includes(order.id) && logs[0].includes('ABC123'), logs[0]);
+  assert.ok(!logs[0].includes('secretpart'), logs[0]);
+  assert.equal((await w.repo.getOrder(order.id))?.status, 'pending_payment');
+});
+
+test('paymentKey는 영문·숫자·-·_ 1~200자만 받는다 (400, 토스를 부르지 않는다)', async () => {
+  const w = setup();
+  const { order } = await acceptedQuote(w);
+  for (const paymentKey of ['..', 'pk/../x', 'pk\nx', 'pk x', 'a'.repeat(201)]) {
+    assert.equal((await w.shop('POST', '/payments/confirm', 'c1', confirmBody(order, { paymentKey }))).status, 400, JSON.stringify(paymentKey));
+  }
+  assert.equal(w.toss.calls.confirm.length, 0);
+});
+
 // ───────── 결제 전 취소 ─────────
 
 test('결제 전 취소하면 주문과 견적이 cancelled가 된다', async () => {
@@ -436,28 +475,82 @@ test('결제 전 줄은 품절 취소할 수 없다 (409, 토스를 부르지 �
   assert.equal(w.toss.calls.cancel.length, 0);
 });
 
-test('품절 취소가 동시에 두 번이면 늦은 쪽은 409이고 환불을 두 번 기록하지 않는다', async () => {
-  const w = setup(r => ({
-    ...r,
-    // 토스 취소 뒤 줄을 바꾸기 직전에 다른 요청이 먼저 바꿨다
-    updateOrderItem: async (id, expect, next) => {
-      if (next === 'cancelled') await r.updateOrderItem(id, expect, next);
-      return r.updateOrderItem(id, expect, next);
-    },
-  }));
+test('품절 취소가 동시에 두 번이면 토스는 한 번만 부르고 환불도 한 번만 기록한다', async () => {
+  const w = setup();
   const o = await paidCartOrder(w);
-  const r = await w.shop('POST', `/order-items/${o.items[0].id}/soldout`, 'm1');
-  assert.deepEqual([r.status, r.json.error], [409, '이미 처리된 요청이에요']);
-  assert.equal((await w.repo.getPayment(o.id))?.refundedAmount, 0);
-  assert.equal(w.toss.calls.cancel[0].idempotencyKey, `soldout-${o.items[0].id}`, '같은 멱등 키라 토스는 한 번만 환불한다');
+  const path = `/order-items/${o.items[0].id}/soldout`;
+  const rs = await Promise.all([w.shop('POST', path, 'm1'), w.shop('POST', path, 'm1')]);
+  assert.deepEqual(rs.map(r => r.status).sort(), [200, 409]);
+  assert.equal(rs.find(r => r.status === 409)?.json.error, '이미 처리된 요청이에요');
+  assert.equal(w.toss.calls.cancel.length, 1);
+  assert.equal((await w.repo.getPayment(o.id))?.refundedAmount, 10000);
 });
 
-test('품절 취소 뒤 단계가 실패하면 500이고 로그를 남기며 이미 한 단계는 남는다', async () => {
+test('품절 취소의 토스 취소가 도는 사이 준비 완료를 누르면 준비 완료가 409이고 환불은 한 번 기록된다', async () => {
+  const w = setup();
+  const { q, order } = await paidQuote(w);
+  const it = order.items[0];
+  const cancel = w.toss.cancel;
+  let ready: Res | undefined;
+  w.toss.cancel = async a => {
+    ready = await w.shop('POST', `/order-items/${it.id}/ready`, 'm1');   // 토스 응답을 기다리는 사이
+    return cancel(a);
+  };
+  const r = await w.shop('POST', `/order-items/${it.id}/soldout`, 'm1');
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.equal(ready?.status, 409);
+  assert.equal(w.toss.calls.cancel.length, 1);
+  assert.deepEqual((await w.repo.getOrder(order.id))?.items.map(i => i.prepStatus), ['cancelled']);
+  assert.equal((await w.repo.getPayment(order.id))?.refundedAmount, it.amount);
+  assert.equal((await w.repo.getQuote(q.id))?.status, 'rejected');
+});
+
+test('준비 완료가 먼저면 품절 취소는 409이고 토스를 부르지 않는다', async () => {
+  const w = setup();
+  const { q, order } = await paidQuote(w);
+  const it = order.items[0];
+  assert.equal((await w.shop('POST', `/order-items/${it.id}/ready`, 'm1')).status, 200);
+  const r = await w.shop('POST', `/order-items/${it.id}/soldout`, 'm1');
+  assert.deepEqual([r.status, r.json.error], [409, '이미 처리된 요청이에요']);
+  assert.equal(w.toss.calls.cancel.length, 0);
+  assert.deepEqual((await w.repo.getOrder(order.id))?.items.map(i => i.prepStatus), ['ready']);
+  assert.equal((await w.repo.getPayment(order.id))?.refundedAmount, 0);
+  assert.equal((await w.repo.getQuote(q.id))?.status, 'ready');
+  assert.equal((await w.repo.getProduct('P001'))?.inStock, true);
+});
+
+test('토스 취소가 실패하고 줄 되돌리기마저 실패하면 500이고 로그를 한 번 남긴다', async () => {
+  const w = setup(r => ({
+    ...r,
+    updateOrderItem: async (id, expect, next) => (expect === 'cancelled' ? false : r.updateOrderItem(id, expect, next)),
+  }));
+  const o = await paidCartOrder(w);
+  w.toss.results.cancel.push({ ok: false, code: 'NETWORK', message: '결제 서버에 연결하지 못했어요' });
+  const { result: r, logs } = await quiet(() => w.shop('POST', `/order-items/${o.items[0].id}/soldout`, 'm1'));
+  assert.deepEqual([r.status, r.json.error], [500, '품절 취소를 마치지 못했어요. 가게 기록을 확인해 주세요']);
+  assert.equal(logs.length, 1, logs.join('\n'));
+  assert.ok(logs[0].includes(o.items[0].id) && logs[0].includes(o.id) && logs[0].includes('10000'), logs[0]);
+  assert.equal((await w.repo.getPayment(o.id))?.refundedAmount, 0);
+});
+
+test('결제 줄이 없는 준비 중 줄은 품절 취소를 되돌리고 500', async () => {
+  const w = setup();
+  const o = contractOrder('ONOPAY0000001', [{ productId: 'P001', storeId: 'S01', prepStatus: 'preparing' }], { userId: 'c1', status: 'paid' });
+  await w.repo.insertOrder(o);
+  const { result: r, logs } = await quiet(() => w.shop('POST', `/order-items/${o.items[0].id}/soldout`, 'm1'));
+  assert.equal(r.status, 500);
+  assert.equal(logs.length, 1);
+  assert.equal(w.toss.calls.cancel.length, 0);
+  assert.deepEqual((await w.repo.getOrder(o.id))?.items.map(i => i.prepStatus), ['preparing']);
+});
+
+test('품절 취소 뒤 단계가 실패하면 500(다시 누르라고 하지 않는다)이고 주문·줄·금액을 로그에 남긴다', async () => {
   const w = setup(r => ({ ...r, updateProduct: async () => { throw new Error('db down'); } }));
   const o = await paidCartOrder(w);
   const { result: r, logs } = await quiet(() => w.shop('POST', `/order-items/${o.items[0].id}/soldout`, 'm1'));
-  assert.equal(r.status, 500);
-  assert.ok(logs.some(l => l.includes('db down')));
+  assert.deepEqual([r.status, r.json.error], [500, '환불은 됐지만 기록을 마치지 못했어요. 가게 기록을 확인해 주세요']);
+  assert.equal(logs.length, 1);
+  assert.ok(['db down', o.id, o.items[0].id, '10000'].every(x => logs[0].includes(x)), logs[0]);
   assert.deepEqual((await w.repo.getOrder(o.id))?.items.map(i => i.prepStatus), ['cancelled', 'preparing']);
   assert.equal((await w.repo.getPayment(o.id))?.refundedAmount, 10000);
   assert.equal((await w.repo.getProduct('P001'))?.inStock, true);

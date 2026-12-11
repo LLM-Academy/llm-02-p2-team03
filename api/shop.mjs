@@ -70633,7 +70633,7 @@ function nodeHandler(app, prefix) {
 // src/apps/shop.ts
 var bodies = {
   confirm: external_exports.object({
-    paymentKey: external_exports.string().min(1).max(200),
+    paymentKey: external_exports.string().regex(/^[A-Za-z0-9_-]{1,200}$/),
     orderId: external_exports.string().regex(/^[A-Za-z0-9_-]{6,64}$/),
     // 토스의 orderId 규칙
     amount: external_exports.number().int().positive()
@@ -70647,10 +70647,14 @@ var ALREADY_PAID = "\uC774\uBBF8 \uACB0\uC81C\uB41C \uC8FC\uBB38\uC774\uC5D0\uC6
 var NOT_PENDING = "\uC774\uBBF8 \uACB0\uC81C\uB410\uAC70\uB098 \uCDE8\uC18C\uB41C \uC8FC\uBB38\uC774\uC5D0\uC694";
 var AMOUNT_MISMATCH = "\uACB0\uC81C \uAE08\uC561\uC774 \uC8FC\uBB38\uACFC \uB2EC\uB77C\uC694";
 var NOT_PREPARING = "\uC900\uBE44 \uC911\uC778 \uC8FC\uBB38 \uC904\uC774 \uC544\uB2C8\uC5D0\uC694";
+var SAVE_FAILED = "\uACB0\uC81C\uB294 \uB410\uC9C0\uB9CC \uC800\uC7A5\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694. \uACB0\uC81C \uC644\uB8CC \uD654\uBA74\uC5D0\uC11C \uB2E4\uC2DC \uC2DC\uB3C4\uD574 \uC8FC\uC138\uC694";
+var SOLDOUT_UNDONE = "\uD488\uC808 \uCDE8\uC18C\uB97C \uB9C8\uCE58\uC9C0 \uBABB\uD588\uC5B4\uC694. \uAC00\uAC8C \uAE30\uB85D\uC744 \uD655\uC778\uD574 \uC8FC\uC138\uC694";
 var ORDER_CANCELLED = "\uC8FC\uBB38\uC774 \uC774\uBBF8 \uCDE8\uC18C\uB410\uC5B4\uC694";
 var CANCELLED_REFUNDED = "\uC8FC\uBB38\uC774 \uC774\uBBF8 \uCDE8\uC18C\uB410\uC5B4\uC694. \uACB0\uC81C\uB294 \uCDE8\uC18C\uD588\uC5B4\uC694";
 var PAID_BUT_STUCK = "\uACB0\uC81C\uB294 \uB410\uC9C0\uB9CC \uC8FC\uBB38\uC744 \uB9C8\uCE58\uC9C0 \uBABB\uD588\uC5B4\uC694. \uAC00\uAC8C\uC5D0 \uBB38\uC758\uD574 \uC8FC\uC138\uC694";
-var SOLDOUT_STUCK = "\uD658\uBD88\uC740 \uB410\uC9C0\uB9CC \uB9C8\uBB34\uB9AC\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694. \uB2E4\uC2DC \uD655\uC778\uD574 \uC8FC\uC138\uC694";
+var SOLDOUT_STUCK = "\uD658\uBD88\uC740 \uB410\uC9C0\uB9CC \uAE30\uB85D\uC744 \uB9C8\uCE58\uC9C0 \uBABB\uD588\uC5B4\uC694. \uAC00\uAC8C \uAE30\uB85D\uC744 \uD655\uC778\uD574 \uC8FC\uC138\uC694";
+var UNCERTAIN = /* @__PURE__ */ new Set(["NETWORK", "BAD_RESPONSE"]);
+var keyTail = (k) => "\u2026" + k.slice(-6);
 var errText = (e) => e instanceof Error ? e.message : String(e);
 function forMerchant(o, storeId) {
   return {
@@ -70737,7 +70741,10 @@ function createShopApp(deps) {
       if (b.amount !== order.totalAmount) throw new HttpError(400, AMOUNT_MISMATCH);
       if (order.source === "quote" && (await quoteOf(order))?.status !== "awaiting_payment") throw new HttpError(409, NOT_PENDING);
       const r = await toss.confirm({ paymentKey: b.paymentKey, orderId: order.id, amount: order.totalAmount, idempotencyKey: `confirm-${order.id}-${b.paymentKey}` });
-      if (!r.ok) throw new HttpError(402, r.message);
+      if (!r.ok) {
+        if (UNCERTAIN.has(r.code)) console.error("[shop] \uC2B9\uC778 \uACB0\uACFC\uB97C \uC54C \uC218 \uC5C6\uC5B4\uC694", order.id, r.code);
+        throw new HttpError(402, r.message);
+      }
       const payment = {
         orderId: order.id,
         paymentKey: b.paymentKey,
@@ -70748,7 +70755,14 @@ function createShopApp(deps) {
         approvedAt: r.approvedAt,
         raw: r.raw
       };
-      if (await repo.insertPayment(payment)) return settle2(order.id, payment, true);
+      let inserted;
+      try {
+        inserted = await repo.insertPayment(payment);
+      } catch (e) {
+        console.error("[shop] \uC2B9\uC778\uB41C \uACB0\uC81C\uB97C \uC800\uC7A5\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694:", order.id, keyTail(b.paymentKey), errText(e));
+        throw new HttpError(500, SAVE_FAILED);
+      }
+      if (inserted) return settle2(order.id, payment, true);
       const saved = await repo.getPayment(order.id);
       if (saved?.paymentKey !== b.paymentKey) {
         console.error("[shop] \uC2B9\uC778\uB41C \uACB0\uC81C\uC640 \uC800\uC7A5\uB41C \uACB0\uC81C\uC758 \uD0A4\uAC00 \uB2EC\uB77C\uC694. \uD655\uC778\uC774 \uD544\uC694\uD574\uC694:", order.id);
@@ -70766,12 +70780,29 @@ function createShopApp(deps) {
     "POST /order-items/:id/soldout": async ({ user, params }) => {
       needMerchant(user);
       const { order, item } = await merchantItem(params.id, user.storeId);
-      if (item.prepStatus !== "preparing") throw new HttpError(409, NOT_PREPARING);
-      const payment = await repo.getPayment(order.id);
-      if (!payment) throw new Error("\uACB0\uC81C \uC5C6\uB294 \uC900\uBE44 \uC911 \uC904\uC774\uC5D0\uC694: " + item.id);
-      const r = await toss.cancel({ paymentKey: payment.paymentKey, cancelAmount: item.amount, cancelReason: "\uD488\uC808", idempotencyKey: `soldout-${item.id}` });
-      if (!r.ok) throw new HttpError(502, r.message);
+      const where = `\uC8FC\uBB38 ${order.id} \uC904 ${item.id} \uAE08\uC561 ${item.amount}`;
       if (!await repo.updateOrderItem(item.id, "preparing", "cancelled")) throw new HttpError(409, ALREADY);
+      const undo = async (why) => {
+        const reverted = await repo.updateOrderItem(item.id, "cancelled", "preparing").catch((e) => {
+          why += ` / \uB418\uB3CC\uB9AC\uAE30 \uC624\uB958: ${errText(e)}`;
+          return false;
+        });
+        if (!reverted) {
+          console.error("[shop] \uD488\uC808 \uCDE8\uC18C\uB97C \uB418\uB3CC\uB9AC\uC9C0 \uBABB\uD588\uC5B4\uC694. \uC904\uC740 \uCDE8\uC18C, \uD658\uBD88\uC740 \uC548 \uB410\uC5B4\uC694:", where, why);
+          throw new HttpError(500, SOLDOUT_UNDONE);
+        }
+      };
+      const payment = await repo.getPayment(order.id);
+      if (!payment) {
+        await undo("\uACB0\uC81C \uC904\uC774 \uC5C6\uC5B4\uC694");
+        console.error("[shop] \uACB0\uC81C \uC5C6\uB294 \uC900\uBE44 \uC911 \uC904\uC774\uC5D0\uC694:", where);
+        throw new HttpError(500, SOLDOUT_UNDONE);
+      }
+      const r = await toss.cancel({ paymentKey: payment.paymentKey, cancelAmount: item.amount, cancelReason: "\uD488\uC808", idempotencyKey: `soldout-${item.id}` });
+      if (!r.ok) {
+        await undo(`\uD1A0\uC2A4 \uCDE8\uC18C \uC2E4\uD328 ${r.code}`);
+        throw new HttpError(502, r.message);
+      }
       try {
         await repo.addRefund(order.id, item.amount);
         await repo.updateProduct(item.productId, item.storeId, { inStock: false });
@@ -70781,7 +70812,7 @@ function createShopApp(deps) {
         }
         await advanceQuote(order, "preparing", markSoldOut);
       } catch (e) {
-        console.error("[shop] \uD488\uC808 \uD658\uBD88\uC740 \uB410\uC9C0\uB9CC \uB9C8\uBB34\uB9AC\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694:", item.id, errText(e));
+        console.error("[shop] \uD488\uC808 \uD658\uBD88\uC740 \uB410\uC9C0\uB9CC \uAE30\uB85D\uC744 \uB9C8\uCE58\uC9C0 \uBABB\uD588\uC5B4\uC694:", where, errText(e));
         throw new HttpError(500, SOLDOUT_STUCK);
       }
       return { ok: true, order: forMerchant(await repo.getOrder(order.id), user.storeId) };
@@ -79727,7 +79758,7 @@ var NETWORK = { ok: false, code: "NETWORK", message: "\uACB0\uC81C \uC11C\uBC84\
 var BAD_RESPONSE = { ok: false, code: "BAD_RESPONSE", message: "\uACB0\uC81C \uC11C\uBC84 \uC751\uB2F5\uC744 \uC77D\uC9C0 \uBABB\uD588\uC5B4\uC694" };
 function createToss(a) {
   if (!a.secretKey) throw new Error("\uD1A0\uC2A4 \uBE44\uBC00 \uC5F4\uC1E0\uAC00 \uC5C6\uC5B4\uC694");
-  if (a.secretKey.startsWith("live_")) throw new Error("\uD1A0\uC2A4 \uC2E4\uC81C \uACB0\uC81C \uC5F4\uC1E0(live_)\uB294 \uC4F0\uC9C0 \uC54A\uC544\uC694. \uD14C\uC2A4\uD2B8 \uC5F4\uC1E0\uB97C \uB123\uC5B4 \uC8FC\uC138\uC694");
+  if (!a.secretKey.startsWith("test_")) throw new Error("\uD1A0\uC2A4 \uD14C\uC2A4\uD2B8 \uC5F4\uC1E0(test_\uB85C \uC2DC\uC791)\uB9CC \uC4F8 \uC218 \uC788\uC5B4\uC694");
   const authorization = "Basic " + Buffer.from(a.secretKey + ":").toString("base64");
   const doFetch = a.fetch ?? fetch;
   const post2 = async (url2, body, idempotencyKey) => {

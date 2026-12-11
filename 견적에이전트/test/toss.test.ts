@@ -64,13 +64,14 @@ test('createToss: 네트워크 오류는 NETWORK, JSON이 아닌 응답은 BAD_R
   assert.deepEqual(r, { ok: false, code: 'HTTP_500', message: '결제 서버에서 문제가 생겼어요' });
 });
 
-test('createToss: 빈 열쇠와 live_ 열쇠는 만들 때 거절하고, 오류에 열쇠를 담지 않는다', () => {
-  assert.throws(() => createToss({ secretKey: '' }), /열쇠/);
-  assert.throws(() => createToss({ secretKey: 'live_sk_secret123' }), (e: unknown) => e instanceof Error && !e.message.includes('secret123'));
+test('createToss: test_로 시작하는 열쇠만 받는다 (빈 열쇠·live_·그 밖은 만들 때 거절하고, 오류에 열쇠를 담지 않는다)', () => {
+  for (const key of ['', 'live_sk_secret123', 'sk_secret123', ' test_sk_secret123', 'TEST_sk_secret123']) {
+    assert.throws(() => createToss({ secretKey: key }), (e: unknown) => e instanceof Error && !e.message.includes('secret123'), JSON.stringify(key));
+  }
   assert.doesNotThrow(() => createToss({ secretKey: 'test_sk_abc' }));
 });
 
-test('realDeps.toss: 열쇠가 없거나 live_ 열쇠면 쓰는 순간 503', async () => {
+test('realDeps.toss: 열쇠가 없거나 test_ 열쇠가 아니면 쓰는 순간 503', async () => {
   const is503 = (e: unknown) => e instanceof HttpError && e.status === 503;
   assert.throws(() => realDeps({}).toss.confirm, is503);
   const orig = console.error;
@@ -78,6 +79,7 @@ test('realDeps.toss: 열쇠가 없거나 live_ 열쇠면 쓰는 순간 503', asy
   console.error = (...a: unknown[]) => { logged.push(a.join(' ')); };
   try {
     assert.throws(() => realDeps({ TOSS_SECRET_KEY: 'live_sk_secret123' }).toss.cancel, is503);
+    assert.throws(() => realDeps({ TOSS_SECRET_KEY: 'sk_secret123' }).toss.confirm, is503);
   } finally { console.error = orig; }
   assert.ok(logged.length > 0 && logged.every(l => !l.includes('secret123')), '로그에 열쇠가 없다');
   assert.equal(typeof realDeps({ TOSS_SECRET_KEY: 'test_sk_abc' }).toss.confirm, 'function');

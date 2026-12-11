@@ -43,7 +43,7 @@ export function lazyLlm(make: () => Promise<LlmClient>): LazyLlm {
   };
 }
 
-/** 토스 비밀 열쇠가 없거나 쓸 수 없는 열쇠(live_)면 자리 표시(쓰면 503). 열쇠 값은 로그에 남기지 않는다 */
+/** 토스 비밀 열쇠가 없거나 테스트 열쇠(test_)가 아니면 자리 표시(쓰면 503). 열쇠 값은 로그에 남기지 않는다 */
 function realToss(secretKey: string | undefined): Toss {
   if (!secretKey) return notReady();
   try {

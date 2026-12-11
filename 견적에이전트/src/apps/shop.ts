@@ -5,7 +5,7 @@ import { cancelUnpaid, markPaid, markReady, markSoldOut, type QuoteRequest, type
 
 const bodies = {
   confirm: z.object({
-    paymentKey: z.string().min(1).max(200),
+    paymentKey: z.string().regex(/^[A-Za-z0-9_-]{1,200}$/),
     orderId: z.string().regex(/^[A-Za-z0-9_-]{6,64}$/),   // 토스의 orderId 규칙
     amount: z.number().int().positive(),                    // 원 단위 정수. 비교에만 쓴다
   }),
@@ -18,10 +18,16 @@ const ALREADY_PAID = '이미 결제된 주문이에요';
 const NOT_PENDING = '이미 결제됐거나 취소된 주문이에요';
 const AMOUNT_MISMATCH = '결제 금액이 주문과 달라요';
 const NOT_PREPARING = '준비 중인 주문 줄이 아니에요';
+const SAVE_FAILED = '결제는 됐지만 저장하지 못했어요. 결제 완료 화면에서 다시 시도해 주세요';
+const SOLDOUT_UNDONE = '품절 취소를 마치지 못했어요. 가게 기록을 확인해 주세요';
 const ORDER_CANCELLED = '주문이 이미 취소됐어요';
 const CANCELLED_REFUNDED = '주문이 이미 취소됐어요. 결제는 취소했어요';
 const PAID_BUT_STUCK = '결제는 됐지만 주문을 마치지 못했어요. 가게에 문의해 주세요';
-const SOLDOUT_STUCK = '환불은 됐지만 마무리하지 못했어요. 다시 확인해 주세요';
+const SOLDOUT_STUCK = '환불은 됐지만 기록을 마치지 못했어요. 가게 기록을 확인해 주세요';
+/** 승인했는지 알 수 없는 실패(돈이 움직였을 수 있다) */
+const UNCERTAIN = new Set(['NETWORK', 'BAD_RESPONSE']);
+/** 로그에는 paymentKey의 끝 6자만 */
+const keyTail = (k: string) => '…' + k.slice(-6);
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -145,13 +151,24 @@ export function createShopApp(deps: Deps): App {
       if (order.source === 'quote' && (await quoteOf(order))?.status !== 'awaiting_payment') throw new HttpError(409, NOT_PENDING);
       // ⑤ 토스 승인. 멱등 키에 paymentKey를 넣어, 같은 결제의 재시도는 토스가 처음 결과를 주고 새 결제창의 결제는 새로 승인한다
       const r = await toss.confirm({ paymentKey: b.paymentKey, orderId: order.id, amount: order.totalAmount, idempotencyKey: `confirm-${order.id}-${b.paymentKey}` });
-      if (!r.ok) throw new HttpError(402, r.message);
+      if (!r.ok) {
+        if (UNCERTAIN.has(r.code)) console.error('[shop] 승인 결과를 알 수 없어요', order.id, r.code);
+        throw new HttpError(402, r.message);
+      }
       // ⑥ 여기부터는 돈이 움직였다
       const payment: Payment = {
         orderId: order.id, paymentKey: b.paymentKey, amount: order.totalAmount, refundedAmount: 0, status: 'done',
         method: r.method, approvedAt: r.approvedAt, raw: r.raw,
       };
-      if (await repo.insertPayment(payment)) return settle(order.id, payment, true);
+      let inserted: boolean;
+      try {
+        inserted = await repo.insertPayment(payment);
+      } catch (e) {
+        // 같은 paymentKey로 다시 승인하면 토스가 같은 결과를 주고 이어서 저장한다
+        console.error('[shop] 승인된 결제를 저장하지 못했어요:', order.id, keyTail(b.paymentKey), errText(e));
+        throw new HttpError(500, SAVE_FAILED);
+      }
+      if (inserted) return settle(order.id, payment, true);
       // 동시에 들어온 승인이 먼저 결제 줄을 넣었다. 아무것도 취소하지 않고 ②처럼 답한다
       const saved = await repo.getPayment(order.id);
       if (saved?.paymentKey !== b.paymentKey) {
@@ -173,15 +190,30 @@ export function createShopApp(deps: Deps): App {
       needMerchant(user);
       // ① 없거나 남의 가게 줄
       const { order, item } = await merchantItem(params.id, user.storeId);
-      // ② 준비 중이 아님
-      if (item.prepStatus !== 'preparing') throw new HttpError(409, NOT_PREPARING);
-      const payment = await repo.getPayment(order.id);
-      if (!payment) throw new Error('결제 없는 준비 중 줄이에요: ' + item.id);
-      // ③ 그 줄 금액만 부분 취소. 줄마다 멱등 키가 하나라 두 번 눌러도 토스는 한 번만 환불한다
-      const r = await toss.cancel({ paymentKey: payment.paymentKey, cancelAmount: item.amount, cancelReason: '품절', idempotencyKey: `soldout-${item.id}` });
-      if (!r.ok) throw new HttpError(502, r.message);
-      // ④ 줄을 먼저 취소한다. false면 다른 요청이 이미 했다: 환불을 다시 기록하지 않는다
+      const where = `주문 ${order.id} 줄 ${item.id} 금액 ${item.amount}`;
+      // ② 돈을 움직이기 전에 줄을 먼저 차지한다. 준비 완료나 다른 품절 요청과 겹치면 여기서 하나만 이긴다
       if (!(await repo.updateOrderItem(item.id, 'preparing', 'cancelled'))) throw new HttpError(409, ALREADY);
+      /** 토스 취소 전에 멈추면 줄을 준비 중으로 되돌린다. 되돌리지 못하면 로그를 남기고 500 */
+      const undo = async (why: string): Promise<void> => {
+        const reverted = await repo.updateOrderItem(item.id, 'cancelled', 'preparing').catch((e: unknown) => { why += ` / 되돌리기 오류: ${errText(e)}`; return false; });
+        if (!reverted) {
+          console.error('[shop] 품절 취소를 되돌리지 못했어요. 줄은 취소, 환불은 안 됐어요:', where, why);
+          throw new HttpError(500, SOLDOUT_UNDONE);
+        }
+      };
+      const payment = await repo.getPayment(order.id);
+      if (!payment) {
+        await undo('결제 줄이 없어요');
+        console.error('[shop] 결제 없는 준비 중 줄이에요:', where);
+        throw new HttpError(500, SOLDOUT_UNDONE);
+      }
+      // ③ 그 줄 금액만 부분 취소. 줄마다 멱등 키가 하나라 다시 보내도 토스는 한 번만 환불한다
+      const r = await toss.cancel({ paymentKey: payment.paymentKey, cancelAmount: item.amount, cancelReason: '품절', idempotencyKey: `soldout-${item.id}` });
+      if (!r.ok) {
+        await undo(`토스 취소 실패 ${r.code}`);
+        throw new HttpError(502, r.message);
+      }
+      // ④ 돈은 돌려줬다. 기록 단계가 실패하면 다시 눌러도 고칠 수 없으니 로그를 남기고 500
       try {
         await repo.addRefund(order.id, item.amount);
         await repo.updateProduct(item.productId, item.storeId, { inStock: false });
@@ -191,7 +223,7 @@ export function createShopApp(deps: Deps): App {
         }
         await advanceQuote(order, 'preparing', markSoldOut);
       } catch (e) {
-        console.error('[shop] 품절 환불은 됐지만 마무리하지 못했어요:', item.id, errText(e));
+        console.error('[shop] 품절 환불은 됐지만 기록을 마치지 못했어요:', where, errText(e));
         throw new HttpError(500, SOLDOUT_STUCK);
       }
       return { ok: true, order: forMerchant((await repo.getOrder(order.id))!, user.storeId) };

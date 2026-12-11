@@ -79598,7 +79598,7 @@ var NETWORK = { ok: false, code: "NETWORK", message: "\uACB0\uC81C \uC11C\uBC84\
 var BAD_RESPONSE = { ok: false, code: "BAD_RESPONSE", message: "\uACB0\uC81C \uC11C\uBC84 \uC751\uB2F5\uC744 \uC77D\uC9C0 \uBABB\uD588\uC5B4\uC694" };
 function createToss(a) {
   if (!a.secretKey) throw new Error("\uD1A0\uC2A4 \uBE44\uBC00 \uC5F4\uC1E0\uAC00 \uC5C6\uC5B4\uC694");
-  if (a.secretKey.startsWith("live_")) throw new Error("\uD1A0\uC2A4 \uC2E4\uC81C \uACB0\uC81C \uC5F4\uC1E0(live_)\uB294 \uC4F0\uC9C0 \uC54A\uC544\uC694. \uD14C\uC2A4\uD2B8 \uC5F4\uC1E0\uB97C \uB123\uC5B4 \uC8FC\uC138\uC694");
+  if (!a.secretKey.startsWith("test_")) throw new Error("\uD1A0\uC2A4 \uD14C\uC2A4\uD2B8 \uC5F4\uC1E0(test_\uB85C \uC2DC\uC791)\uB9CC \uC4F8 \uC218 \uC788\uC5B4\uC694");
   const authorization = "Basic " + Buffer.from(a.secretKey + ":").toString("base64");
   const doFetch = a.fetch ?? fetch;
   const post2 = async (url2, body, idempotencyKey) => {

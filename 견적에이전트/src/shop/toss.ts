@@ -17,11 +17,12 @@ const BAD_RESPONSE = { ok: false as const, code: 'BAD_RESPONSE', message: '결�
 type Body = Record<string, unknown>;
 
 /**
- * 비밀 열쇠가 비었거나 live_로 시작하면(실제 결제 열쇠) 만들 때 던진다. 오류와 로그에 열쇠를 담지 않는다.
+ * 테스트 열쇠(test_로 시작)만 받는다. 빈 열쇠, 실제 결제 열쇠(live_), 그 밖의 값은 만들 때 던진다.
+ * 오류와 로그에 열쇠를 담지 않는다.
  */
 export function createToss(a: { secretKey: string; fetch?: typeof fetch }): Toss {
   if (!a.secretKey) throw new Error('토스 비밀 열쇠가 없어요');
-  if (a.secretKey.startsWith('live_')) throw new Error('토스 실제 결제 열쇠(live_)는 쓰지 않아요. 테스트 열쇠를 넣어 주세요');
+  if (!a.secretKey.startsWith('test_')) throw new Error('토스 테스트 열쇠(test_로 시작)만 쓸 수 있어요');
   const authorization = 'Basic ' + Buffer.from(a.secretKey + ':').toString('base64');
   const doFetch = a.fetch ?? fetch;
 
