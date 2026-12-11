@@ -164,7 +164,8 @@ export function newArrivals(week, fabrics, days = NEW_DAYS, min = 3) {
  * 그때는 '새로 들어온'이라고 하지 않고 '최근에 들어온'으로 말한다 (2026-12-11 점검: 옛 원단을 새 원단처럼 보여 줌).
  */
 export function newArrivalsInfo(week, fabrics, days = NEW_DAYS, min = 3) {
-  const until = addDays(week, 6);
+  // 이 회차 마지막 날까지 들어온 원단만 (3일마다로 바꾼 뒤 남아 있던 '일주일(+6일)' 기준을 고침, 2026-12-11)
+  const until = addDays(week, CYCLE_DAYS - 1);
   const ok = fabrics.filter((f) => f.addedAt && f.addedAt <= until && !f.soldOut && !f.hidden);
   const recent = ok.filter((f) => f.addedAt >= addDays(week, -days));
   if (recent.length >= min) return { items: recent, stale: false };

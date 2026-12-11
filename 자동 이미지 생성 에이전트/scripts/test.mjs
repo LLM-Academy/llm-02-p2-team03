@@ -8,7 +8,7 @@ import { makeClaude } from './providers/claude.mjs';
 import { makeGemini } from './providers/gemini.mjs';
 import { summarizeTrends } from './trend.mjs';
 import { renderPage, designPhotosHtml } from './render.mjs';
-import { pickSearchWord, recentSearchWords } from './search_rank.mjs';
+import { pickSearchWord, recentSearchWords, sameFabric, seasonWord } from './search_rank.mjs';
 import { runWeekly } from './run_weekly.mjs';
 import { makeImageSource, makePixabayCandidates, searchTerms, isFabricPhoto, sideQueries, sidePrompts, drawBanners, explainImageError } from './image.mjs';
 import os from 'node:os';
@@ -168,7 +168,8 @@ t('⑦ 새로 들어온 원단: 4주 안에 들어온 원단만, 품절·숨김�
     { id: 'a', addedAt: '2026-12-01', materials: ['누빔'] },
     { id: 'b', addedAt: '2026-10-01', materials: ['린넨'] },
     { id: 'c', addedAt: '2026-12-10', materials: ['울'], soldOut: true },
-    { id: 'd', addedAt: '2026-12-26', materials: ['기모'] },
+    { id: 'd', addedAt: '2026-12-23', materials: ['기모'] },
+    { id: 'e', addedAt: '2026-12-24', materials: ['벨벳'] }, // 다음 회차(12/24~)에 들어올 원단: 이번 회차에는 안 셈
   ];
   assert.deepEqual(newArrivals('2026-12-21', fabrics, 28, 2).map((f) => f.id), ['a', 'd']);
   assert.deepEqual(newArrivals('2026-12-21', fabrics).map((f) => f.id), ['d', 'a', 'b']); // 적으면 최근에 들어온 순으로 채움
@@ -1326,6 +1327,16 @@ await tt('제미나이: 생각 줄이기(low)를 보내고, 끊기거나 늦으�
   const g = fakeFetch([gem('{"a":1}')]);
   await ask(makeGemini({ key: 'k', fetchFn: g, thinking: null }));
   assert.equal(g.calls[0].body.generationConfig.thinkingConfig, undefined);
+});
+
+t('⑥칸: 비슷한 원단 이름도 겹치는 것으로 본다 (기모 ↔ 체크 기모)', () => {
+  assert.equal(sameFabric('기모', '체크 기모'), true);
+  assert.equal(sameFabric('삼중 누빔', '누빔'), true);
+  assert.equal(sameFabric('면', '면 20수'), false); // 한 글자는 같을 때만
+  assert.equal(sameFabric('면 20수', '면 40수'), false);
+  assert.equal(seasonWord({ materials: ['기모', '플리스'] }, ['체크 기모']), '플리스');
+  const rows = [{ word: '누빔', counts: [1, 9] }, { word: '벨벳', counts: [1, 5] }];
+  assert.equal(pickSearchWord(rows, ['삼중 누빔']), '벨벳');
 });
 
 console.log(`\n${n}개 통과`);

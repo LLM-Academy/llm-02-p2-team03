@@ -10,7 +10,13 @@ const PORT = Number(process.env.PORT) || 4173;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
 
 http.createServer((req, res) => {
-  const url = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  let url;
+  try { url = decodeURIComponent(new URL(req.url, 'http://x').pathname); }
+  catch { // '%' 가 잘못 들어간 주소: 서버가 꺼지지 않게 400 으로 답한다 (2026-12-11 점검)
+    res.writeHead(400, { 'content-type': 'text/plain; charset=utf-8' });
+    res.end('주소가 잘못됐어요.');
+    return;
+  }
   if (url === '/current') { // 지금 걸려 있는 배너로 바로 가기 (out/current.json)
     const cur = path.join(OUT, 'current.json');
     const page = fs.existsSync(cur) ? JSON.parse(fs.readFileSync(cur, 'utf8')).page : null;

@@ -9,6 +9,18 @@ import { seasonFor } from './calendar.mjs';
 export const DEFAULT_SEARCH_WORD = '누빔';
 
 /**
+ * 두 원단 이름이 겹치는지: 같거나, 한쪽이 다른 쪽을 품으면('기모'와 '체크 기모', '누빔'과 '삼중 누빔') 겹친다.
+ * 한 글자 이름('면')은 너무 많이 걸려서 같을 때만. (2026-12-11 점검: 이름이 완전히 같을 때만 잡았음)
+ */
+export function sameFabric(a, b) {
+  if (!a || !b) return false;
+  if (a === b) return true;
+  const [short, long] = a.length <= b.length ? [a, b] : [b, a];
+  return [...short].length >= 2 && long.includes(short);
+}
+export const clashes = (word, list = []) => list.some((w) => sameFabric(word, w));
+
+/**
  * 이 계절에 맞지 않는 단어인지: 다른 계절 표에만 있고 이번 계절 표에는 없는 소재·무늬 (여름의 누빔, 겨울의 린넨).
  * 어느 계절 표에도 없는 단어(벨벳 등)는 계절을 타지 않는 것으로 본다. (2026-12-11 점검: 여름에도 누빔이 뽑힘)
  */
@@ -20,11 +32,11 @@ export function outOfSeason(word, season, seasons = []) {
 
 /** rows: [{ word, counts: [주별 검색 수, 오래된 주 → 최근 주] }]. season·seasons 를 주면 철 지난 단어는 뺀다 */
 export function pickSearchWord(rows, recentlyUsed = [], { season = null, seasons = [] } = {}) {
-  const used = new Set(recentlyUsed);
+  const used = (w) => clashes(w, recentlyUsed);
   const fits = rows.filter((r) => !outOfSeason(r.word, season, seasons));
-  const pool = fits.some((r) => !used.has(r.word)) ? fits : rows; // 다 철 지났으면 그냥 전체에서
+  const pool = fits.some((r) => !used(r.word)) ? fits : rows; // 다 철 지났으면 그냥 전체에서
   const ranked = pool
-    .filter((r) => !used.has(r.word) && r.counts.length >= 2)
+    .filter((r) => !used(r.word) && r.counts.length >= 2)
     .map((r) => {
       const last = r.counts.at(-1);
       const before = r.counts[Math.max(0, r.counts.length - 5)]; // 4주 전
@@ -44,7 +56,7 @@ export function seasonWord(season, recentlyUsed = [], round = 0) {
   if (!list.length) return DEFAULT_SEARCH_WORD;
   const start = ((round % list.length) + list.length) % list.length;
   const turned = [...list.slice(start), ...list.slice(0, start)];
-  return turned.find((w) => !recentlyUsed.includes(w)) ?? turned[0];
+  return turned.find((w) => !clashes(w, recentlyUsed)) ?? turned[0];
 }
 
 /** 검색 자료의 마지막 주가 이번 회차보다 이만큼 넘게 오래되면 믿지 않는다 */
