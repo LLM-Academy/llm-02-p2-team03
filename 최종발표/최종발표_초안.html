@@ -197,6 +197,40 @@
   .cmp td, .cmp th { padding: 6px 8px; }
   .cmp-note { display: flex; gap: 8px; margin-top: 0.12in; }
   .cmp-note div { flex: 1; background: var(--section); border-radius: 10px; padding: 9px 12px; font-size: 10.5pt; line-height: 1.45; }
+
+  /* 페르소나·여정 */
+  .pcol { flex: 1; display: flex; flex-direction: column; gap: 0.14in; min-height: 0; }
+  .persona { flex: 1; border-radius: 14px; padding: 0.16in 0.2in; background: var(--section); border-left: 5px solid var(--navy); display: flex; flex-direction: column; gap: 6px; }
+  .persona.br { border-left-color: var(--brown); }
+  .ph { display: flex; gap: 10px; align-items: center; }
+  .ph b { display: block; font-size: 13pt; }
+  .ph small { color: var(--sub); font-size: 9.5pt; }
+  .av { width: 0.46in; height: 0.46in; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; font-family: var(--serif); font-size: 16pt; background: var(--navy); flex: none; }
+  .persona.br .av { background: var(--brown); }
+  .persona p { margin: 0; font-size: 11pt; line-height: 1.5; }
+  .pq { font-family: var(--serif); font-size: 12.5pt; letter-spacing: -0.5px; color: var(--navy); }
+  .persona.br .pq { color: var(--brown); }
+  .pp { margin: 0; padding-left: 16px; font-size: 10pt; color: var(--sub); line-height: 1.55; }
+  .pu .chip { background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; color: var(--ink); font-weight: 600; }
+  .pu { margin-top: auto; font-size: 9.5pt; color: var(--sub); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .jhead { display: flex; justify-content: space-between; align-items: flex-end; }
+  .lg { display: flex; gap: 14px; font-size: 9.5pt; color: var(--sub); }
+  .lg i { display: inline-block; width: 22px; height: 0; vertical-align: middle; margin-right: 5px; }
+  .lg i.ln { border-top: 3px solid #9AA1A9; } .lg i.la { border-top: 3px dashed var(--brown); }
+  .jrow { flex: 1; display: flex; gap: 10px; align-items: center; min-height: 0; border-top: 1px solid var(--line); padding-top: 6px; margin-top: 6px; }
+  .jl { width: 1.45in; flex: none; }
+  .jl b { font-family: var(--serif); font-size: 14pt; letter-spacing: -1px; display: block; }
+  .jl small { font-size: 9.5pt; color: var(--sub); line-height: 1.45; display: block; margin-top: 3px; }
+  .jchart { flex: 1; height: 100%; max-height: 2.05in; }
+  .jchart .g { stroke: #EEF0F2; } .jchart .z { stroke: #C9CED4; stroke-dasharray: 3 3; }
+  .jchart .ax { font-size: 10px; fill: #9AA1A9; text-anchor: end; }
+  .jchart .hot { fill: var(--brown-soft); }
+  .jchart .ln { fill: none; stroke: #9AA1A9; stroke-width: 2.5; }
+  .jchart .la { fill: none; stroke: var(--brown); stroke-width: 2.5; stroke-dasharray: 6 4; }
+  .jchart .dn { fill: #fff; stroke: #5C646D; stroke-width: 2; }
+  .jchart .da { fill: var(--brown); }
+  .jchart .st { font-size: 11px; fill: var(--sub); text-anchor: middle; }
+  .jchart .st.w { fill: var(--brown); font-weight: 700; }
 </style>
 </head>
 <body>
@@ -389,6 +423,38 @@
   <div class="pg">7</div>
 </div>
 
+<!-- 8. 페르소나와 여정 -->
+<div class="slide">
+  <div class="top"><div><div class="kicker">06 · 페르소나와 여정</div><h1>박 사장은 올릴 시간이, 수진은 살 방법이 없다</h1></div><div class="meta">VOC·인터뷰로 만든 가상 인물</div></div>
+  <div class="cols">
+    <div class="pcol">
+      <div class="persona nv">
+        <div class="ph"><span class="av">박</span><div><b>상인 · 박 사장</b><small>60대 초반 · 서문시장 원단 가게 · 가족 사업 승계</small></div></div>
+        <p>30년 단골로 버텨 왔지만 새 손님이 안 들어온다. 인스타·쇼핑몰은 만들었지만 멈췄다.</p>
+        <div class="pq">"홍보가 제일 힘들어요."</div>
+        <ul class="pp"><li>광고비 부담, 가게 보면서 꾸준히 올릴 시간이 없음</li><li>원단 느낌을 사진으로 전하기 어려움</li><li>새 손님은 소개로만 옴</li></ul>
+        <div class="pu">쓰는 기능 <span class="chip">① 상품 등록</span><span class="chip">견적 응답</span></div>
+      </div>
+      <div class="persona br">
+        <div class="ph"><span class="av">수</span><div><b>손님 · 수진</b><small>30대 초반 · 4살 아이 부모 · 재봉틀 1년차</small></div></div>
+        <p>아기 옷을 직접 만들고 싶은데 원단 이름도, 필요한 양도, 파는 곳도 모른다.</p>
+        <div class="pq">"1마만 달라고 해도 통으로만 판대요."</div>
+        <ul class="pp"><li>어디서 파는지 모름 · 영업일 정보가 틀려 헛걸음 (VOC 2위)</li><li>게시물에 가격이 없어 댓글로 물음 (VOC 3위)</li><li>품절·소량 불가로 가도 못 삼 (VOC 4위)</li></ul>
+        <div class="pu">쓰는 기능 <span class="chip">② 주문 도우미와 견적</span><span class="chip">진행 상태</span></div>
+      </div>
+      <div class="src">근거: 통계(점포주 평균 60.2세) · 커튼 상인 인터뷰 1명 · VOC · 보도 · 고객 1차 인터뷰는 없음</div>
+    </div>
+    <div class="card w" style="flex:1.5">
+      <div class="jhead"><div><div class="ck">JOURNEY MAP</div><h2>가장 아픈 곳을 먼저 올린다</h2></div>
+        <div class="lg"><span><i class="ln"></i>지금</span><span><i class="la"></i>MVP 뒤 (기대)</span></div></div>
+      <div class="jrow"><div class="jl"><b>수진</b><small>④ 사기 −2 → +1<br>필요한 양·소량 가능 여부를 사기 전에 확인</small></div><svg viewBox="-6 0 630 178" class="jchart"><line x1="32" x2="589" y1="18" y2="18" class="g"/><text x="24" y="22" class="ax">+2</text><line x1="32" x2="589" y1="44" y2="44" class="g"/><text x="24" y="48" class="ax">+1</text><line x1="32" x2="589" y1="70" y2="70" class="z"/><text x="24" y="74" class="ax">0</text><line x1="32" x2="589" y1="96" y2="96" class="g"/><text x="24" y="100" class="ax">-1</text><line x1="32" x2="589" y1="122" y2="122" class="g"/><text x="24" y="126" class="ax">-2</text><rect x="408.75" y="6" width="68" height="128" rx="8" class="hot"/><polyline points="46,18 178,44 310,44 443,44 575,44" class="la"/><polyline points="46,18 178,96 310,96 443,122 575,70" class="ln"/><circle cx="46" cy="18" r="4.5" class="da"/><circle cx="178" cy="44" r="4.5" class="da"/><circle cx="310" cy="44" r="4.5" class="da"/><circle cx="443" cy="44" r="4.5" class="da"/><circle cx="575" cy="44" r="4.5" class="da"/><circle cx="46" cy="18" r="5" class="dn"/><circle cx="178" cy="96" r="5" class="dn"/><circle cx="310" cy="96" r="5" class="dn"/><circle cx="443" cy="122" r="5" class="dn"/><circle cx="575" cy="70" r="5" class="dn"/><text x="46" y="170" class="st">① 알게 됨</text><text x="178" y="170" class="st">② 찾기</text><text x="310" y="170" class="st">③ 고르기</text><text x="443" y="170" class="st w">④ 사기</text><text x="575" y="170" class="st">⑤ 받은 뒤</text></svg></div>
+      <div class="jrow"><div class="jl"><b>박 사장</b><small>② 올리기·홍보 −2 → +1<br>찍고 말하면 상품 정보·포스터</small></div><svg viewBox="-6 0 630 178" class="jchart"><line x1="32" x2="589" y1="18" y2="18" class="g"/><text x="24" y="22" class="ax">+2</text><line x1="32" x2="589" y1="44" y2="44" class="g"/><text x="24" y="48" class="ax">+1</text><line x1="32" x2="589" y1="70" y2="70" class="z"/><text x="24" y="74" class="ax">0</text><line x1="32" x2="589" y1="96" y2="96" class="g"/><text x="24" y="100" class="ax">-1</text><line x1="32" x2="589" y1="122" y2="122" class="g"/><text x="24" y="126" class="ax">-2</text><rect x="117.80000000000001" y="6" width="68" height="128" rx="8" class="hot"/><polyline points="46,70 152,44 258,44 363,70 469,44 575,44" class="la"/><polyline points="46,70 152,122 258,96 363,70 469,96 575,96" class="ln"/><circle cx="46" cy="70" r="4.5" class="da"/><circle cx="152" cy="44" r="4.5" class="da"/><circle cx="258" cy="44" r="4.5" class="da"/><circle cx="363" cy="70" r="4.5" class="da"/><circle cx="469" cy="44" r="4.5" class="da"/><circle cx="575" cy="44" r="4.5" class="da"/><circle cx="46" cy="70" r="5" class="dn"/><circle cx="152" cy="122" r="5" class="dn"/><circle cx="258" cy="96" r="5" class="dn"/><circle cx="363" cy="70" r="5" class="dn"/><circle cx="469" cy="96" r="5" class="dn"/><circle cx="575" cy="96" r="5" class="dn"/><text x="46" y="170" class="st">① 준비</text><text x="152" y="170" class="st w">② 올리기·홍보</text><text x="258" y="170" class="st">③ 문의 응대</text><text x="363" y="170" class="st">④ 견적·주문</text><text x="469" y="170" class="st">⑤ 준비·전달</text><text x="575" y="170" class="st">⑥ 다시 찾기</text></svg></div>
+      <div class="foot">감정 점수 +2 ~ −2는 VOC 강도와 인터뷰를 보고 팀이 매긴 값 · MVP 뒤 점수는 <b>기대값</b>이라 12/17 검증에서 확인 · 상인 ③~⑤ 단계에는 추정이 섞임</div>
+    </div>
+  </div>
+  <div class="pg">8</div>
+</div>
+
 <!-- 8. 사용자 흐름 -->
 <div class="slide">
   <div class="top"><div><div class="kicker">06 · 서비스 흐름</div><h1>상인은 찍고 말하고, 손님은 만들 것을 말한다</h1></div><div class="meta">MVP 핵심 흐름 하나가 처음부터 끝까지</div></div>
@@ -406,7 +472,7 @@
     <div class="step c"><span class="n">진행 상태</span><b class="h">요청 → 확인 → 준비 완료</b>준비 예상일이 화면에 보임</div>
   </div>
   <div class="foot">시나리오의 원단·가게·숫자는 모두 시연용 가상 데이터 · 수령 방법(배송, 찾아가기)은 이번 범위 밖</div>
-  <div class="pg">8</div>
+  <div class="pg">9</div>
 </div>
 
 <!-- 9. 아키텍처 -->
@@ -435,7 +501,7 @@
       <div class="bx"><b>사진·영상 저장</b><small>원단 영상 · 대표 사진 · 포스터</small></div>
       <div class="bx"><b>지키는 것</b><small>개인정보 미기록 · 한 화면엔 한 가게 금액만</small></div></div></div>
   </div>
-  <div class="pg">9</div>
+  <div class="pg">10</div>
 </div>
 
 <!-- 10. Agent 01 -->
@@ -474,7 +540,7 @@
     </div>
     <div class="todo" style="flex:0.8">화면 캡처<br>(촬영 → 정보 확인 → 포스터)<br><small>화면 시안에서 캡처해 넣기</small></div>
   </div>
-  <div class="pg">10</div>
+  <div class="pg">11</div>
 </div>
 
 <!-- 11. Agent 02 -->
@@ -515,7 +581,7 @@
       <div class="foot">해결: VOC 2위(헛걸음) · 3위(가격) · 4위(소량·제작 대기)</div>
     </div>
   </div>
-  <div class="pg">11</div>
+  <div class="pg">12</div>
 </div>
 
 <!-- 12. Agent 03 -->
@@ -552,7 +618,7 @@
     </div>
     <div class="todo" style="flex:0.75">생성한 배너 예시<br><small>이미지 생성 후 넣기</small></div>
   </div>
-  <div class="pg">12</div>
+  <div class="pg">13</div>
 </div>
 
 <!-- 13. 시연 -->
@@ -580,7 +646,7 @@
     </div>
   </div>
   <div class="foot">시연 영상 링크 · QR <span class="t" style="min-width:2in">구현 후 채움 (12/16)</span></div>
-  <div class="pg">13</div>
+  <div class="pg">14</div>
 </div>
 
 <!-- 14. 기대효과 -->
@@ -599,7 +665,7 @@
     <div class="ef"><div class="who">상인</div><ul><li>적은 시간으로 계속 올리는 온라인 접점</li><li>광고비 없이 매주 바뀌는 홍보</li><li>반복 문의("소량 돼요?") 감소</li></ul></div>
     <div class="ef"><div class="who">서문시장 · 지역</div><ul><li>지원에서 빠졌던 섬유 상가의 온라인 접점</li><li>새로 생긴 20~30대 손님을 시장으로</li><li><span class="t" style="min-width:2.2in">검증 결과로 채움</span></li></ul></div>
   </div>
-  <div class="pg">14</div>
+  <div class="pg">15</div>
 </div>
 
 <!-- 15. 한계와 확장 -->
@@ -630,7 +696,7 @@
       <div class="core" style="font-size:12.5pt;margin-top:0.12in"><span class="k">ONE LINE</span>상인은 <b>찍고 말하면</b> 올라가고, 손님은 <b>만들고 싶은 것을 말하면</b> 필요한 양으로 견적을 받는다.</div>
     </div>
   </div>
-  <div class="pg">15</div>
+  <div class="pg">16</div>
 </div>
 
 </body>
