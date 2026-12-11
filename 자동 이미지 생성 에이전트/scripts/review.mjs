@@ -1,0 +1,178 @@
+// 6단계: 사진 검수 (기획서 '에이전트 작동 흐름' 6번, 2026-12-11 사용자 요청으로 추가).
+// AI(제미나이 무료)가 배너 사진을 직접 보고 글씨·사람(손·얼굴)·계절·실제 가게처럼 보이는지·주문서와 맞는지 본다.
+//   배너 큰 사진: 한 번 떨어지면 사람 없는 원단 장면으로 다시 그려 한 번 더 본다. 두 번 떨어지면 사진 없이 글만(기본 배너).
+//   웹사이트 디자인 사진(photos): 떨어지면 그 자리를 비운다 → 웹사이트가 넣어 둔 기본 사진을 쓴다(다시 그리지 않음, 무료 양 아끼기).
+//   AI 를 못 부르는 날은 검수를 건너뛰고 그 사실을 기록한다(지금까지처럼 올라감). 회차는 멈추지 않는다.
+// 결과는 plan.json 의 banner.review 에 남는다(9단계 기록).
+// 실행: `npm run review -- 2026-12-21`
+import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { ROOT, loadEnv, periodStart, todayKst } from './lib.mjs';
+import { makeAi, askJson, explainError } from './ai.mjs';
+import { makeImageSource, explainImageError } from './image.mjs';
+
+export const PROBLEMS = ['글씨', '사람', '계절', '실제 가게', '주문서와 다름', '이상한 모양'];
+const NOTE_MAX = 60;
+
+const REVIEW_SYSTEM = `너는 원단 쇼핑몰 배너 사진을 올리기 전에 보는 검수자다. 사진마다 아래를 본다.
+- 글씨: 글자·숫자·로고·간판·상표가 보이면 안 된다(원단 무늬처럼 읽히지 않는 모양은 괜찮다).
+- 사람: 사람·얼굴·손·팔·발이 보이면 안 된다.
+- 계절: 배너 주제의 계절과 어긋나는 소품(예: 한겨울 배너에 수박·바다)이 없어야 한다.
+- 실제 가게: 실제 가게 간판, 시장 풍경, 특정 브랜드처럼 보이면 안 된다.
+- 주문서와 다름: 사진 주문서의 주인공(원단·만든 물건)이 사진에 보여야 한다.
+- 이상한 모양: 녹아내린 물건, 손가락 같은 덩어리, 깨진 그림처럼 AI 그림 티가 크게 나면 안 된다.
+조금 아쉬운 정도는 통과(ok: true)다. 손님이 보면 이상하다고 느낄 것만 떨어뜨린다.
+note 는 해요체 한 줄(60자 이하)로 떨어뜨린 까닭이나 통과 이유를 쓴다.`;
+
+/** 검수할 사진들: 배너 큰 사진(main: image 또는 left·right) + 디자인 사진(photos.a…) */
+export function photosOf(b) {
+  const list = [];
+  if (b.image) list.push({ key: 'main', rel: b.image });
+  if (b.images) { list.push({ key: 'left', rel: b.images.left }); list.push({ key: 'right', rel: b.images.right }); }
+  for (const [k, rel] of Object.entries(b.photos ?? {})) list.push({ key: `photo-${k}`, rel });
+  return list;
+}
+
+/** 배너 한 장의 사진들을 한 번에 보여 주고 사진마다 판정을 받는다 */
+export async function reviewPhotos({ ai, banner, photos, dir, readFile = fs.readFileSync }) {
+  const images = photos.map((p) => ({ mimeType: 'image/jpeg', data: readFile(path.join(dir, p.rel)).toString('base64') }));
+  const keys = photos.map((p) => p.key);
+  const schema = {
+    type: 'object',
+    properties: {
+      photos: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            key: { type: 'string', enum: keys },
+            ok: { type: 'boolean' },
+            problems: { type: 'array', items: { type: 'string', enum: PROBLEMS } },
+            note: { type: 'string' },
+          },
+          required: ['key', 'ok', 'problems', 'note'],
+          additionalProperties: false,
+        },
+      },
+    },
+    required: ['photos'],
+    additionalProperties: false,
+  };
+  const d = await askJson({
+    ai,
+    system: REVIEW_SYSTEM,
+    images,
+    prompt: `배너: [${banner.eyebrow ?? ''}] ${banner.title ?? ''} — ${(banner.desc ?? []).join(' ')}\n주제: ${banner.label ?? banner.slot} · ${banner.theme ?? ''}\n사진 주문서: ${banner.imagePrompt ?? ''}\n\n사진은 위에 순서대로 ${photos.length}장 있어요. 순서대로 key 는 ${keys.join(', ')} 예요.\n사진마다 하나씩 판정해 주세요.`,
+    schema,
+    validate: (x) => [
+      ...keys.filter((k) => !x.photos.some((p) => p.key === k)).map((k) => `${k} 판정이 빠졌어요`),
+      ...x.photos.filter((p) => [...p.note].length > NOTE_MAX).map((p) => `${p.key} note 가 ${NOTE_MAX}자를 넘어요`),
+      ...x.photos.filter((p) => !p.ok && !p.problems.length).map((p) => `${p.key} 를 떨어뜨렸으면 problems 를 하나 이상 골라 주세요`),
+    ],
+  });
+  return Object.fromEntries(keys.map((k) => {
+    const p = d.photos.find((x) => x.key === k);
+    return [k, { ok: Boolean(p.ok), problems: p.ok ? [] : p.problems, note: p.note.trim() }];
+  }));
+}
+
+// 다시 그릴 때: 사람·글씨가 끼어들 틈이 없는 원단 장면으로
+export const saferSubject = (subject) => `${String(subject ?? '').trim().replace(/\.\s*$/, '')}. Only folded fabrics and handmade fabric objects on the table, absolutely no people, no hands, no faces, no text, no signs.`;
+
+function dropMain(b, log) {
+  delete b.image; delete b.images; b.imageCredits = {}; b.imageSource = 'none'; delete b.imageReason;
+  log(`  → ${b.label ?? b.slot}: 사진이 검수를 두 번 통과하지 못해 사진 없이 글만 있는 기본 배너로 바꿔요`);
+}
+
+/**
+ * 이번 회차 배너 사진을 모두 검수한다. banner.review = { status, checkedAt, rounds, photos:{ key:{ok,problems,note} } }
+ * redrawWide({ subject, textSide }) -> Buffer : 큰 사진 다시 그리기(없으면 다시 그리지 않고 바로 글만으로)
+ */
+export async function reviewBanners({ ai, banners, dir, redrawWide = null, log = () => {}, now = () => new Date(), readFile, writeFile = fs.writeFileSync }) {
+  const tally = { pass: 0, fixed: 0, dropped: 0, skipped: 0 };
+  for (const b of banners) {
+    const photos = photosOf(b);
+    if (!photos.length) continue;
+    const review = { status: 'pass', checkedAt: now().toISOString(), rounds: 1, photos: {} };
+    b.review = review;
+    let verdict;
+    try {
+      log(`${b.label ?? b.slot} 사진 ${photos.length}장 검수 중...`);
+      verdict = await reviewPhotos({ ai, banner: b, photos, dir, readFile });
+    } catch (err) {
+      review.status = 'skipped';
+      review.note = `검수를 못 했어요: ${explainError(err).split('\n')[0]}`;
+      tally.skipped++;
+      log(`  ⚠ ${review.note} (사진은 그대로 써요)`);
+      continue;
+    }
+    review.photos = verdict;
+    // 디자인 사진: 떨어진 자리는 비운다(웹사이트 기본 사진)
+    for (const [k, v] of Object.entries(verdict)) {
+      if (!k.startsWith('photo-') || v.ok) continue;
+      delete b.photos[k.slice(6)];
+      log(`  ✗ 디자인 사진 ${k.slice(6)}: ${v.problems.join('·')} — ${v.note} → 웹사이트 기본 사진으로`);
+    }
+    if (b.photos && !Object.keys(b.photos).length) delete b.photos;
+    // 큰 사진: 한 번 떨어지면 다시 그려 한 번 더, 또 떨어지면 글만
+    const mainKeys = Object.keys(verdict).filter((k) => !k.startsWith('photo-'));
+    const mainBad = mainKeys.filter((k) => !verdict[k].ok);
+    if (!mainBad.length) {
+      const anyBad = Object.values(verdict).some((v) => !v.ok);
+      review.status = anyBad ? 'fixed' : 'pass';
+      tally[anyBad ? 'fixed' : 'pass']++;
+      if (!anyBad) log('  ✓ 통과');
+      continue;
+    }
+    for (const k of mainBad) log(`  ✗ ${k}: ${verdict[k].problems.join('·')} — ${verdict[k].note}`);
+    const canRedraw = redrawWide && b.image && b.imageSource === 'cloudflare';
+    if (!canRedraw) { dropMain(b, log); review.status = 'dropped'; tally.dropped++; continue; }
+    try {
+      log('  사람 없는 원단 장면으로 다시 그려요...');
+      writeFile(path.join(dir, b.image), await redrawWide({ subject: saferSubject(b.imagePrompt), textSide: b.textSide ?? 'right' }));
+      review.rounds = 2;
+      const again = await reviewPhotos({ ai, banner: b, photos: [{ key: 'main', rel: b.image }], dir, readFile });
+      review.photos.main = again.main;
+      if (again.main.ok) { review.status = 'fixed'; tally.fixed++; log('  ✓ 다시 그린 사진 통과'); continue; }
+      log(`  ✗ 다시 그린 사진도: ${again.main.problems.join('·')} — ${again.main.note}`);
+    } catch (err) {
+      log(`  ⚠ 다시 그리기·검수를 못 했어요: ${(err.provider ? explainImageError(err) : explainError(err)).split('\n')[0]}`);
+    }
+    dropMain(b, log);
+    review.status = 'dropped';
+    tally.dropped++;
+  }
+  return tally;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const week = periodStart(process.argv.slice(2).find((a) => !a.startsWith('--')) ?? todayKst());
+  const dir = path.join(ROOT, 'out', week);
+  const planFile = path.join(dir, 'plan.json');
+  // 검수가 안 돼도 회차는 계속 (exit 0). 단, plan.json 이 없으면 앞 단계가 잘못된 것이라 멈춘다.
+  if (!fs.existsSync(planFile)) {
+    console.error(`out/${week}/plan.json 이 없어요.`);
+    process.exitCode = 1;
+  } else {
+    loadEnv();
+    const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
+    let ai = null;
+    try { ai = makeAi({ log: (m) => console.log(`  ⚠ ${m}`) }); } catch (err) { console.log(`⚠ AI 를 못 불러서 사진 검수를 건너뛰어요: ${err.message}`); }
+    if (ai) {
+      let redrawWide = null;
+      try {
+        const imageAi = makeImageSource();
+        if (imageAi.name === 'cloudflare' && imageAi.wide) {
+          imageAi.retryLog = (m) => console.log(m);
+          redrawWide = async (o) => (await imageAi.drawWide(o)).buffer;
+        }
+      } catch { redrawWide = null; }
+      console.log(`${week} 회차 사진 검수 (${ai.name})`);
+      const t = await reviewBanners({ ai, banners: plan.banners ?? [], dir, redrawWide, log: (m) => console.log(`  ${m}`) });
+      plan.reviewedAt = new Date().toISOString();
+      fs.writeFileSync(planFile, `${JSON.stringify(plan, null, 2)}\n`);
+      console.log(`검수 끝: 통과 ${t.pass} · 고쳐서 통과 ${t.fixed} · 글만으로 ${t.dropped}${t.skipped ? ` · 못 함 ${t.skipped}` : ''}`);
+    }
+  }
+}

@@ -766,7 +766,7 @@ t('한 번에 돌리기: 모든 단계가 되면 current.json 을 바꾸고, 중
   const ran = [];
   const ok = runWeekly({ week: '2026-12-21', searchWord: '누빔', outDir: out, log: () => {}, run: (file, args) => { ran.push([file, ...args].join(' ')); return true; }, now: () => new Date('2026-12-21T05:00:00+09:00') });
   assert.equal(ok.ok, true);
-  assert.deepEqual(ran, ['plan.mjs 2026-12-21 누빔', 'image.mjs 2026-12-21', 'design_photos.mjs 2026-12-21', 'render.mjs 2026-12-21']); // 공휴일 파일은 이미 있음
+  assert.deepEqual(ran, ['plan.mjs 2026-12-21 누빔', 'image.mjs 2026-12-21', 'design_photos.mjs 2026-12-21', 'review.mjs 2026-12-21', 'render.mjs 2026-12-21']); // 공휴일 파일은 이미 있음
   const cur = JSON.parse(fsx.readFileSync(pathx.join(out, 'current.json'), 'utf8'));
   assert.equal(cur.page, '2026-12-21/banners.html');
 
@@ -974,6 +974,54 @@ await tt('웹사이트 디자인 사진: 칸마다 자리 수만큼 그리고, �
   assert.equal(limited.limited, true); assert.equal(tries, 1);
   assert.ok(isDailyLimit('AiError: daily free allocation') && !isDailyLimit('잠깐 막힘'));
   fsx.rmSync(dir, { recursive: true, force: true });
+});
+
+await tt('사진 검수: 통과·다시 그려 통과·두 번 떨어지면 글만·디자인 사진은 비우기·AI 가 안 되면 건너뜀', async () => {
+  const { reviewBanners, photosOf, saferSubject } = await import('./review.mjs');
+  const dir = '/fake';
+  const readFile = () => Buffer.from('jpg');
+  // 묻기 도구 흉내: 부를 때마다 준비한 판정을 차례로 돌려준다
+  const fakeAi = (answers) => ({ name: 'fake', calls: 0, async json({ images }) { const a = answers[this.calls++]; if (a instanceof Error) throw a; assert.ok(images.length > 0); return JSON.stringify({ photos: a }); } });
+  const ok = (key) => ({ key, ok: true, problems: [], note: '괜찮아요' });
+  const bad = (key, p = '사람') => ({ key, ok: false, problems: [p], note: '손이 보여요' });
+  const mk = (extra = {}) => ({ slot: 'diy', label: 'DIY', title: '방석', imagePrompt: 'quilted cushion.', image: 'images/diy.jpg', imageSource: 'cloudflare', ...extra });
+
+  // 1) 모두 통과
+  let b = mk({ photos: { a: 'images/design/diy-a.jpg' } });
+  assert.deepEqual(photosOf(b).map((p) => p.key), ['main', 'photo-a']);
+  let t = await reviewBanners({ ai: fakeAi([[ok('main'), ok('photo-a')]]), banners: [b], dir, readFile });
+  assert.equal(b.review.status, 'pass'); assert.equal(t.pass, 1); assert.equal(b.image, 'images/diy.jpg');
+
+  // 2) 큰 사진이 떨어짐 → 다시 그림 → 통과
+  b = mk(); const drawn = [];
+  t = await reviewBanners({ ai: fakeAi([[bad('main')], [ok('main')]]), banners: [b], dir, readFile, writeFile: (f) => drawn.push(f), redrawWide: async ({ subject }) => { assert.match(subject, /no people/); return Buffer.from('new'); } });
+  assert.equal(b.review.status, 'fixed'); assert.equal(b.review.rounds, 2); assert.equal(drawn.length, 1); assert.equal(b.image, 'images/diy.jpg');
+
+  // 3) 두 번 떨어짐 → 사진 없이 글만
+  b = mk();
+  await reviewBanners({ ai: fakeAi([[bad('main', '글씨')], [bad('main', '글씨')]]), banners: [b], dir, readFile, writeFile: () => {}, redrawWide: async () => Buffer.from('x') });
+  assert.equal(b.review.status, 'dropped'); assert.equal(b.image, undefined); assert.equal(b.imageSource, 'none');
+
+  // 4) Pixabay 사진은 다시 그릴 수 없어 바로 글만
+  b = mk({ imageSource: 'pixabay' });
+  await reviewBanners({ ai: fakeAi([[bad('main')]]), banners: [b], dir, readFile, redrawWide: async () => { throw new Error('부르면 안 됨'); } });
+  assert.equal(b.review.status, 'dropped');
+
+  // 5) 디자인 사진만 떨어짐 → 그 자리만 비움(웹사이트 기본 사진), 큰 사진은 그대로
+  b = mk({ photos: { a: 'images/design/diy-a.jpg', b: 'images/design/diy-b.jpg' } });
+  await reviewBanners({ ai: fakeAi([[ok('main'), bad('photo-a', '이상한 모양'), ok('photo-b')]]), banners: [b], dir, readFile });
+  assert.deepEqual(b.photos, { b: 'images/design/diy-b.jpg' }); assert.equal(b.review.status, 'fixed'); assert.equal(b.image, 'images/diy.jpg');
+
+  // 6) AI 가 안 되는 날 → 건너뛰고 기록, 사진은 그대로
+  b = mk();
+  t = await reviewBanners({ ai: fakeAi([new Error('429 무료 양 끝')]), banners: [b], dir, readFile });
+  assert.equal(b.review.status, 'skipped'); assert.equal(t.skipped, 1); assert.equal(b.image, 'images/diy.jpg');
+
+  // 사진이 없는 칸(기리는 날 글만 등)은 검수하지 않는다
+  const none = { slot: 'holiday', imageSource: 'none' };
+  await reviewBanners({ ai: fakeAi([]), banners: [none], dir, readFile });
+  assert.equal(none.review, undefined);
+  assert.ok(saferSubject('a red blanket.').startsWith('a red blanket. Only folded fabrics'));
 });
 
 console.log(`\n${n}개 통과`);
