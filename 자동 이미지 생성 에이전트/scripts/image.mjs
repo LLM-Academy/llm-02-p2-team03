@@ -21,7 +21,8 @@ export const WIDE_SIZE = { width: 1600, height: 512 };
 
 /**
  * 넓은 배너 사진 주문서: AI(제미나이)가 칸마다 쓴 사진 묘사를 그대로 보낸다.
- * 2026-12-11 사용자: 크림색 방·창가 빛·왼쪽 탁자·오른쪽 글 자리 비우기·글씨/사람/손/로고 금지는 정한 적 없는 조건 → 코드가 덧붙이지 않는다.
+ * 2026-12-11 사용자: 코드가 붙이던 고정 장면은 정한 적 없는 조건이라 지웠다. 장면은 제미나이가 칸마다 가장 잘 어울리게,
+ * 저번 회차 사진과 다르게 정한다(scenes.mjs). 코드는 아무것도 덧붙이지 않는다.
  */
 export function widePrompt(subject) {
   return `Wide photograph for a fabric shop website banner. ${String(subject).trim()}`;
