@@ -40,6 +40,8 @@ export function bannerData(plan, week) {
     textSide: b.textSide ?? 'right',
     image: b.image ? `${week}/${b.image}` : null,
     images: b.images ? { left: `${week}/${b.images.left}`, right: `${week}/${b.images.right}` } : null,
+    // 웹사이트 배너 디자인용 사진 세트 { a, b, c } (칸마다 장 수가 다름). 없으면 웹사이트 기본 사진
+    photos: b.photos ? Object.fromEntries(Object.entries(b.photos).map(([k, v]) => [k, `${week}/${v}`])) : null,
     memorial: Boolean(b.memorial),
     credits: b.imageCredits ?? {},
     aiLabel: aiLabel(b), // 웹사이트에서도 꼭 보여 줄 'AI 생성' 표시
@@ -56,13 +58,14 @@ export function buildSite({ week, outDir = path.join(ROOT, 'out'), siteDir = pat
   const plan = JSON.parse(fs.readFileSync(path.join(src, 'plan.json'), 'utf8'));
   fs.rmSync(siteDir, { recursive: true, force: true });
   const dst = path.join(siteDir, week);
-  fs.mkdirSync(path.join(dst, 'images'), { recursive: true });
+  fs.mkdirSync(path.join(dst, 'images', 'design'), { recursive: true });
   fs.copyFileSync(path.join(src, 'banners.html'), path.join(dst, 'banners.html'));
   // 페이지가 실제로 쓰는 사진만
   const used = new Set();
   for (const b of plan.banners ?? []) {
     if (b.image) used.add(b.image);
     if (b.images) { used.add(b.images.left); used.add(b.images.right); }
+    for (const rel of Object.values(b.photos ?? {})) used.add(rel);
   }
   for (const rel of used) {
     const from = path.join(src, rel);
