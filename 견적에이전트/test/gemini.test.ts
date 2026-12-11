@@ -148,3 +148,8 @@ test('제공자 고르기', async () => {
   assert.equal(g.provider, 'gemini');
   assert.equal((await createLlmClient({ ANTHROPIC_API_KEY: 'x' })).provider, 'claude');
 });
+test('geminiModels 기본값은 공유 배열이 아니라 복사본이다', () => {
+  const m = geminiModels({});
+  assert.deepEqual(m, DEFAULT_GEMINI_MODELS);
+  assert.notEqual(m, DEFAULT_GEMINI_MODELS);
+});

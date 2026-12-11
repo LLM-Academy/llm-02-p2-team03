@@ -9,7 +9,7 @@ type Env = Record<string, string | undefined>;
 export function geminiModels(env: Env): string[] {
   const list = (env.GEMINI_MODELS ?? '').split(',').map(s => s.trim()).filter(Boolean);
   if (list.length > 0) return list;
-  return env.GEMINI_MODEL?.trim() ? [env.GEMINI_MODEL.trim()] : DEFAULT_GEMINI_MODELS;
+  return env.GEMINI_MODEL?.trim() ? [env.GEMINI_MODEL.trim()] : [...DEFAULT_GEMINI_MODELS];
 }
 
 export async function createLlmClient(env: Env = process.env): Promise<LlmClient & { provider: Provider; model: string }> {

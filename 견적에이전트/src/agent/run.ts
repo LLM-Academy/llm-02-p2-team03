@@ -26,7 +26,7 @@ const baseParams = (model?: string) => ({
 
 /** 저장하기 전에 text·tool_use·tool_result만 남긴다 (thinking 같은 다른 블록은 버린다) */
 const keepBlocks = (content: any[]): ChatBlock[] =>
-  content.filter(b => b?.type === 'text' || b?.type === 'tool_use' || b?.type === 'tool_result');
+  content.filter(b => b?.type === 'text' || b?.type === 'tool_use' || b?.type === 'tool_result') as ChatBlock[];
 
 const textOf = (content: any[]): string =>
   content.filter(b => b?.type === 'text').map(b => b.text as string).join('').trim();
@@ -37,9 +37,12 @@ export async function runTurn(a: {
 }): Promise<TurnResult> {
   const { session } = a;
   const startLength = session.messages.length;
-  // 실패한 턴의 메시지는 되돌려서 다음 턴이 깨진 기록 위에서 시작하지 않게 한다
+  const { messages: _m, ...snapshot } = structuredClone({ ...session, messages: [] });
+  // 실패한 턴은 메시지뿐 아니라 도구가 바꾼 다른 칸(conditions, itemText …)도 되돌린다
   const failTurn = (failed: NonNullable<TurnResult['failed']>): TurnResult => {
     session.messages.length = startLength;
+    for (const k of Object.keys(session)) if (k !== 'messages') delete (session as any)[k];
+    Object.assign(session, snapshot);
     return { text: FAIL_TEXT, cards: [], searches: [], failed };
   };
 
@@ -60,7 +63,9 @@ export async function runTurn(a: {
     // 잘린 응답의 도구 입력은 믿을 수 없으므로 실행하지 않는다
     if (response.stop_reason === 'max_tokens' || response.stop_reason === 'model_context_window_exceeded') return failTurn('api_error');
 
-    session.messages.push({ role: 'assistant', content: keepBlocks(response.content) });
+    const kept = keepBlocks(response.content);
+    if (kept.length === 0) return failTurn('api_error');   // 남는 블록이 없는 응답은 저장하지 않는다
+    session.messages.push({ role: 'assistant', content: kept });
     const toolUses = response.content.filter(b => b?.type === 'tool_use');
     if (toolUses.length === 0) return { text: textOf(response.content), cards: ctx.cards, searches: ctx.searches };
 

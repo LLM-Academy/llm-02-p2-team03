@@ -70787,7 +70787,7 @@ function createGeminiClient(a) {
 function geminiModels(env) {
   const list = (env.GEMINI_MODELS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
   if (list.length > 0) return list;
-  return env.GEMINI_MODEL?.trim() ? [env.GEMINI_MODEL.trim()] : DEFAULT_GEMINI_MODELS;
+  return env.GEMINI_MODEL?.trim() ? [env.GEMINI_MODEL.trim()] : [...DEFAULT_GEMINI_MODELS];
 }
 async function createLlmClient(env = process.env) {
   const provider = (env.LLM_PROVIDER || "claude").toLowerCase();

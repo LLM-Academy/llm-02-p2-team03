@@ -3,8 +3,9 @@ import type { FabricConditions } from '../store/products.ts';
 
 /** 저장할 수 있는 대화 블록. SDK 타입과 따로 둔다 */
 export type ChatBlock =
-  | { type: 'text'; text: string }
-  | { type: 'tool_use'; id: string; name: string; input: unknown }
+  // _part: 제공자(Gemini)가 돌려받아야 하는 원래 조각. 우리 코드는 내용을 모르고 그대로 저장만 한다
+  | { type: 'text'; text: string; _part?: unknown }
+  | { type: 'tool_use'; id: string; name: string; input: unknown; _part?: unknown }
   | { type: 'tool_result'; tool_use_id: string; content: string; is_error?: boolean };
 export interface ChatMessage { role: 'user' | 'assistant'; content: string | ChatBlock[] }
 

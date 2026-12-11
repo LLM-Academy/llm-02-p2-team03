@@ -70878,7 +70878,7 @@ var findFabrics = {
     if (item2) ctx.session.itemText = item2;
     const words = [
       ...cond.use ? [{ word: cond.use, kind: "use" }] : [],
-      ...(cond.materials ?? []).map((word) => ({ word, kind: "material" }))
+      ...(cond.materials ?? []).filter((m) => MATERIALS.includes(m.trim())).map((word) => ({ word, kind: "material" }))
     ];
     for (const w of words) {
       const word = w.word.trim();
@@ -71085,8 +71085,11 @@ var textOf = (content) => content.filter((b) => b?.type === "text").map((b) => b
 async function runTurn(a) {
   const { session } = a;
   const startLength = session.messages.length;
+  const { messages: _m, ...snapshot } = structuredClone({ ...session, messages: [] });
   const failTurn = (failed) => {
     session.messages.length = startLength;
+    for (const k of Object.keys(session)) if (k !== "messages") delete session[k];
+    Object.assign(session, snapshot);
     return { text: FAIL_TEXT2, cards: [], searches: [], failed };
   };
   const ctx = { session, products: a.products, rules: a.rules, cards: [], searches: [] };
@@ -71103,7 +71106,9 @@ async function runTurn(a) {
     }
     if (response.stop_reason === "refusal") return failTurn("refusal");
     if (response.stop_reason === "max_tokens" || response.stop_reason === "model_context_window_exceeded") return failTurn("api_error");
-    session.messages.push({ role: "assistant", content: keepBlocks(response.content) });
+    const kept = keepBlocks(response.content);
+    if (kept.length === 0) return failTurn("api_error");
+    session.messages.push({ role: "assistant", content: kept });
     const toolUses = response.content.filter((b) => b?.type === "tool_use");
     if (toolUses.length === 0) return { text: textOf(response.content), cards: ctx.cards, searches: ctx.searches };
     const results = toolUses.map((use) => {
@@ -71485,7 +71490,7 @@ function createGeminiClient(a) {
 function geminiModels(env) {
   const list = (env.GEMINI_MODELS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
   if (list.length > 0) return list;
-  return env.GEMINI_MODEL?.trim() ? [env.GEMINI_MODEL.trim()] : DEFAULT_GEMINI_MODELS;
+  return env.GEMINI_MODEL?.trim() ? [env.GEMINI_MODEL.trim()] : [...DEFAULT_GEMINI_MODELS];
 }
 async function createLlmClient(env = process.env) {
   const provider = (env.LLM_PROVIDER || "claude").toLowerCase();

@@ -139,3 +139,8 @@ test('find_fabrics는 searches에 단어를 넣고 recommend 직접 호출은 �
   recommend(other, { use: '아기 옷' });
   assert.deepEqual(other.searches, []);
 });
+test('searches에는 등록된 소재만 남기고 고객 문장 조각은 버린다', () => {
+  const ctx = mkCtx();
+  run('find_fabrics', { materials: ['면', '김철수 010-1234'] }, ctx);
+  assert.deepEqual(ctx.searches, [{ word: '면', kind: 'material' }]);
+});

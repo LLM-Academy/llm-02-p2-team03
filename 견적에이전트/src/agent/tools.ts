@@ -3,7 +3,7 @@ import type { Inputs, Product, Rules } from '../types.ts';
 import { calcRequirement } from '../calc/requirement.ts';
 import { calcQuote, CM_PER_MA, type Quote } from '../calc/quote.ts';
 import { buildQuoteView, type QuoteView } from '../calc/view.ts';
-import { USES, MAX_RECOMMEND, type FabricConditions, type FabricMatch, type ProductStore } from '../store/products.ts';
+import { USES, MATERIALS, MAX_RECOMMEND, type FabricConditions, type FabricMatch, type ProductStore } from '../store/products.ts';
 import type { Session } from './session.ts';
 
 export type Card =
@@ -95,10 +95,10 @@ const findFabrics: ToolDef = {
     const notice = item && !supportedItems(ctx.rules).includes(item)
       ? `${NO_RULE_TEXT}. 원단을 고른 뒤 필요한 양을 마나 cm로 알려 주시면 견적을 낼 수 있어요.` : undefined;
     if (item) ctx.session.itemText = item;
-    // 검색 기록은 검증된 조건 단어만 남긴다. 같은 턴의 같은 단어는 한 번만
+    // 검색 기록은 등록된 용도·소재 단어만 남긴다(모델이 고객 문장 조각을 넣어도 기록하지 않는다). 같은 턴의 같은 단어는 한 번만
     const words: SearchWord[] = [
       ...(cond.use ? [{ word: cond.use, kind: 'use' as const }] : []),
-      ...(cond.materials ?? []).map(word => ({ word, kind: 'material' as const })),
+      ...(cond.materials ?? []).filter(m => (MATERIALS as readonly string[]).includes(m.trim())).map(word => ({ word, kind: 'material' as const })),
     ];
     for (const w of words) {
       const word = w.word.trim();

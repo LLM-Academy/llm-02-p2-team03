@@ -125,3 +125,36 @@ test('모르는 블록은 저장하지 않는다', async () => {
   await runTurn({ client: c, session, userText: 'x', products, rules });
   assert.deepEqual(session.messages.at(-1), { role: 'assistant', content: [{ type: 'text', text: '네' }] });
 });
+test('실패한 턴은 conditions·itemText 같은 세션 칸도 되돌린다', async () => {
+  const loop = { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 't', name: 'find_fabrics', input: { use: '커튼', item: '창문 커튼' } }] };
+  const c = fake([loop, { stop_reason: 'refusal', content: [] }]);
+  const session = newSession('s', 'U1', NOW);
+  session.itemText = '파우치';
+  session.conditions = { use: '아기 옷' } as any;
+  const r = await runTurn({ client: c, session, userText: 'x', products, rules });
+  assert.equal(r.failed, 'refusal');
+  assert.equal(session.itemText, '파우치');
+  assert.deepEqual(session.conditions, { use: '아기 옷' });
+  assert.equal(session.messages.length, 0);
+  const fresh = newSession('s2', 'U1', NOW);
+  await runTurn({ client: fake([loop, { stop_reason: 'refusal', content: [] }]), session: fresh, userText: 'x', products, rules });
+  assert.equal('conditions' in fresh && fresh.conditions !== undefined, false);
+  assert.equal(fresh.itemText, undefined);
+});
+test('provider용 _part는 저장되고 다음 요청에도 실린다', async () => {
+  const part = { functionCall: { name: 'find_fabrics', args: { use: '아기 옷' } }, thoughtSignature: 'SIG' };
+  const c = fake([
+    { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 't1', name: 'find_fabrics', input: { use: '아기 옷' }, _part: part }] },
+    { stop_reason: 'end_turn', content: [{ type: 'text', text: '끝' }] },
+  ]);
+  const session = newSession('s', 'U1', NOW);
+  await runTurn({ client: c, session, userText: 'x', products, rules });
+  assert.deepEqual((session.messages[1].content as any[])[0]._part, part);
+  assert.deepEqual(c.calls[1].messages[1].content[0]._part, part);
+});
+test('남는 블록이 없는 응답은 실패한 턴이다', async () => {
+  const c = fake([{ stop_reason: 'end_turn', content: [{ type: 'thinking', thinking: '..', signature: 's' }] }]);
+  const session = newSession('s', 'U1', NOW);
+  const r = await runTurn({ client: c, session, userText: 'x', products, rules });
+  assert.deepEqual([r.failed, r.text, session.messages.length], ['api_error', FAIL_TEXT, 0]);
+});
