@@ -10,7 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { ROOT, loadEnv, weekStart, todayKst } from './lib.mjs';
+import { ROOT, loadEnv, periodStart, todayKst } from './lib.mjs';
 import { makeAi, askJson, explainError } from './ai.mjs';
 
 // 2026-12-11: 사용자 예시처럼 '넓은 사진 한 장 + 사진 위 글'로 바꾸며 flux-2-klein-4b 로 (넓은 크기 가능, 한 장 약 100 뉴런).
@@ -144,6 +144,12 @@ const PICK_PHOTO_SYSTEM = `너는 원단 가게 홈페이지 배너의 사진 �
 - 사람 얼굴·몸, 글자·상표·로고, 음식, 자동차, 넥타이·완성된 옷 매장 사진은 고르지 않는다.
 - 이유는 해요체 한 줄(40자 이하).`;
 
+/** 사진을 끝내 못 구한 칸: 사진 없이 크림색 바탕 배너로 (지난 배너에 머물지 않게) */
+function noPhoto(b, log) {
+  delete b.image; delete b.images; b.imageCredits = {}; b.imageSource = 'none'; delete b.imageReason;
+  log(`  → ${b.label}: 사진 없이 글만 있는 배너로 만들어요`);
+}
+
 /** AI 가 후보 사진을 직접 보고 왼쪽·오른쪽을 고른다. 돌려주는 것: { left, right, reason } (후보 id) */
 export async function pickPhotos({ ai, banner, candidates, fetchFn = fetch }) {
   if (candidates.length < 2) throw new Error(`${banner.label}: 고를 사진 후보가 2장보다 적어요`);
@@ -206,7 +212,19 @@ export function makePexels({ key, fetchFn = fetch } = {}) {
 }
 
 /** Cloudflare Workers AI 로 새로 그리기 */
-export function makeCloudflare({ account, token, model = CF_DEFAULT_MODEL, fetchFn = fetch } = {}) {
+/** 잠깐 막힌 것(429 바쁨, 5xx 서버 오류, 연결 끊김, 그림 없음)은 다시 해 본다. 열쇠·권한·주문서 문제(400·401·403)는 바로 포기 */
+export const isRetryable = (err) => !(err instanceof ImageError) || !err.httpStatus || err.httpStatus === 429 || err.httpStatus >= 500 || err.httpStatus === 200;
+export async function withRetry(fn, { waits = [5000, 20000, 60000], sleep = (ms) => new Promise((r) => setTimeout(r, ms)), log = () => {} } = {}) {
+  for (let i = 0; ; i++) {
+    try { return await fn(); } catch (err) {
+      if (i >= waits.length || !isRetryable(err)) throw err;
+      log(`  … Cloudflare 가 잠깐 안 돼서 ${Math.round(waits[i] / 1000)}초 뒤 다시 (${i + 2}번째)`);
+      await sleep(waits[i]);
+    }
+  }
+}
+
+export function makeCloudflare({ account, token, model = CF_DEFAULT_MODEL, fetchFn = fetch, retry = {} } = {}) {
   if (!account || !token) throw new Error('.env 에 CLOUDFLARE_ACCOUNT_ID 와 CLOUDFLARE_API_TOKEN 을 넣어 주세요.');
   const scrub = (s) => String(s).split(token).join('***');
   return {
@@ -215,6 +233,9 @@ export function makeCloudflare({ account, token, model = CF_DEFAULT_MODEL, fetch
     wide: !model.includes('flux-1-schnell'),
     /** 넓은 사진 한 장 (flux-2 는 multipart 로 보낸다) */
     async drawWide({ subject, textSide = 'right' }) {
+      return withRetry(() => this.drawWideOnce({ subject, textSide }), { log: this.retryLog, ...retry });
+    },
+    async drawWideOnce({ subject, textSide = 'right' }) {
       const form = new FormData();
       form.append('prompt', widePrompt(subject, textSide));
       form.append('width', String(WIDE_SIZE.width));
@@ -249,12 +270,12 @@ export function makeCloudflare({ account, token, model = CF_DEFAULT_MODEL, fetch
 }
 
 /** .env 를 보고 사진 가져오는 곳을 고른다 */
-export function makeImageSource({ env = process.env, fetchFn = fetch } = {}) {
+export function makeImageSource({ env = process.env, fetchFn = fetch, retry = {} } = {}) {
   const chosen = (env.IMAGE_PROVIDER ?? '').trim().toLowerCase()
     || (env.CLOUDFLARE_API_TOKEN && env.CLOUDFLARE_ACCOUNT_ID ? 'cloudflare' : env.PIXABAY_API_KEY ? 'pixabay' : env.PEXELS_API_KEY ? 'pexels' : '');
   if (chosen === 'pixabay') return makePixabay({ key: env.PIXABAY_API_KEY, fetchFn });
   if (chosen === 'pexels') return makePexels({ key: env.PEXELS_API_KEY, fetchFn });
-  if (chosen === 'cloudflare') return makeCloudflare({ account: env.CLOUDFLARE_ACCOUNT_ID, token: env.CLOUDFLARE_API_TOKEN, model: env.CF_IMAGE_MODEL || undefined, fetchFn });
+  if (chosen === 'cloudflare') return makeCloudflare({ account: env.CLOUDFLARE_ACCOUNT_ID, token: env.CLOUDFLARE_API_TOKEN, model: env.CF_IMAGE_MODEL || undefined, fetchFn, retry });
   if (!chosen) throw new Error('사진 열쇠가 없어요. .env 의 PIXABAY_API_KEY= 뒤에 Pixabay 열쇠를 넣어 주세요.');
   throw new Error(`IMAGE_PROVIDER 는 pixabay, pexels, cloudflare 중 하나 여야 해요 (지금: ${chosen})`);
 }
@@ -272,6 +293,7 @@ export function explainImageError(err) {
  * 이미 있는 사진은 건너뛴다(force 면 다시). 사진 주문서가 없는 칸은 비워 둔다.
  */
 export async function drawBanners({ imageAi, banners, dir, force = false, log = () => {}, ai = null, candidates = null, fetchFn = fetch }) {
+  if (imageAi.name === 'cloudflare') imageAi.retryLog = log;
   fs.mkdirSync(path.join(dir, 'images'), { recursive: true });
   const usedIds = new Set(banners.flatMap((b) => ['left', 'right'].map((s) => b.imageCredits?.[s]?.id)).filter(Boolean));
   for (const [i, b] of banners.entries()) {
@@ -295,9 +317,9 @@ export async function drawBanners({ imageAi, banners, dir, force = false, log = 
         delete b.imageReason;
         continue;
       } catch (err) {
-        if (!(ai && candidates)) throw err;
-        log(`  ⚠ Cloudflare 가 안 돼서 Pixabay 로 바꿔요: ${explainImageError(err).split('\n')[0]}`);
+        log(`  ⚠ Cloudflare 가 끝내 안 돼서 차선책(Pixabay)으로 바꿔요: ${explainImageError(err).split('\n')[0]}`);
         fellBack = true;
+        if (!candidates) { noPhoto(b, log); continue; }
       }
     }
     // (정사각형 모델일 때) Cloudflare 로 왼쪽·오른쪽 두 장. 실패하면 Pixabay 고르기로
@@ -322,23 +344,39 @@ export async function drawBanners({ imageAi, banners, dir, force = false, log = 
     }
     if (imageAi.name === 'cloudflare' && !imageAi.wide && !missing) { b.images = { ...rels }; continue; }
     // AI 가 직접 보고 고르기 (사진 찾는 곳이 후보를 줄 수 있고, 묻기 도구가 있을 때)
-    if (ai && candidates && (missing || fellBack)) {
-      log(`${b.label} 사진 후보 모으는 중...`);
-      const cands = await candidates({ subject: b.imagePrompt.trim(), exclude: usedIds });
-      log(`${b.label} 후보 ${cands.length}장을 AI 가 보고 고르는 중...`);
-      const choice = await pickPhotos({ ai, banner: b, candidates: cands, fetchFn });
+    if (candidates && (missing || fellBack)) {
+      let cands;
+      try {
+        log(`${b.label} 사진 후보 모으는 중...`);
+        cands = await candidates({ subject: b.imagePrompt.trim(), exclude: usedIds });
+        if (cands.length < 2) throw new Error('후보가 2장보다 적어요');
+      } catch (err) {
+        log(`  ⚠ Pixabay 도 안 돼요: ${explainImageError(err).split('\n')[0]}`);
+        noPhoto(b, log);
+        continue;
+      }
+      let choice;
+      try {
+        if (!ai) throw new Error('고를 AI 없음');
+        log(`${b.label} 후보 ${cands.length}장을 AI 가 보고 고르는 중...`);
+        choice = await pickPhotos({ ai, banner: b, candidates: cands, fetchFn });
+      } catch (err) { // AI 가 못 고르면 검색 순서대로 (원단 사진만 남긴 후보라 크게 어긋나지 않음)
+        log(`  ⚠ AI 가 사진을 못 골라서 검색 순서대로 써요 (${String(err.message ?? err).split('\n')[0]})`);
+        choice = { left: cands[0].id, right: cands[1].id, reason: '검색 순서대로 고름' };
+      }
       b.images = {};
       delete b.image;
       b.imageCredits = {};
       for (const side of ['left', 'right']) {
         const c = cands.find((x) => x.id === choice[side]);
-        const img = await fetchFn(c.imageURL);
-        if (!img.ok) throw new ImageError({ httpStatus: img.status, message: '사진을 내려받지 못했어요', provider: 'pixabay' });
+        const img = await fetchFn(c.imageURL).catch(() => ({ ok: false, status: 0 }));
+        if (!img.ok) { log(`  ⚠ 사진을 내려받지 못했어요 (${img.status})`); break; }
         fs.writeFileSync(path.join(dir, rels[side]), Buffer.from(await img.arrayBuffer()));
         b.images[side] = rels[side];
         b.imageCredits[side] = { ...c.credit, id: c.id };
         usedIds.add(c.id);
       }
+      if (!b.images.left || !b.images.right) { noPhoto(b, log); continue; }
       b.imageReason = choice.reason;
       b.imageSource = 'pixabay';
       log(`  → ${choice.reason}`);
@@ -362,7 +400,7 @@ export async function drawBanners({ imageAi, banners, dir, force = false, log = 
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const week = weekStart(process.argv[2] ?? todayKst());
+  const week = periodStart(process.argv[2] ?? todayKst());
   const force = process.argv.includes('--force');
   const dir = path.join(ROOT, 'out', week);
   const planFile = path.join(dir, 'plan.json');
@@ -377,7 +415,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     let ai = null;
     let candidates = null;
     if ((imageAi.name === 'pixabay' || imageAi.name === 'cloudflare') && process.env.PIXABAY_API_KEY) {
-      try { ai = makeAi({ log: (m) => console.log(`  ⚠ ${m}`) }); candidates = makePixabayCandidates({ key: process.env.PIXABAY_API_KEY }); } catch { ai = null; }
+      try { candidates = makePixabayCandidates({ key: process.env.PIXABAY_API_KEY }); } catch { candidates = null; }
+      try { ai = makeAi({ log: (m) => console.log(`  ⚠ ${m}`) }); } catch { ai = null; } // AI 가 없어도 후보 순서대로 고른다
     }
     console.log(`${week} 주 사진 넣기 · ${imageAi.name === 'cloudflare' ? `Cloudflare 그리기 (안 되면 Pixabay${ai ? `+${ai.name} 고르기` : ''})` : `${imageAi.model}${ai ? ` · 고르기 ${ai.name} ${ai.model}` : ''}`}`);
     await drawBanners({ imageAi, banners: plan.banners, dir, force, ai, candidates, log: (m) => console.log(`  ${m}`) });

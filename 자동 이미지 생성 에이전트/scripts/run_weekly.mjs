@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import { ROOT, weekStart, todayKst } from './lib.mjs';
+import { ROOT, periodStart, todayKst } from './lib.mjs';
 import { searchWordFor } from './search_rank.mjs';
 import { pullSite, buildSite } from './site.mjs';
 
@@ -47,15 +47,12 @@ export function runWeekly({ week, searchWord = searchWordFor(week), run = runNod
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   // 날짜를 안 주면: 오늘(한국 시간) 다음 월요일 주. 월요일 새벽에 돌면 그날이 든 주.
   const arg = process.argv.slice(2).find((a) => !a.startsWith('--'));
-  let week = weekStart(arg ?? todayKst());
-  if (!arg) {
-    const today = todayKst();
-    if (week !== today) { const d = new Date(`${week}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + 7); week = d.toISOString().slice(0, 10); }
-  }
+  // 날짜를 안 주면 오늘이 든 회차(3일 단위). 매일 새벽에 불려도 이미 만든 회차는 건너뛴다.
+  const week = periodStart(arg ?? todayKst());
   // 웹(GitHub Actions)에서 돌 때: SITE_URL 이 있으면 올려 둔 사이트에서 지난 정보를 먼저 받는다
   const siteUrl = process.env.SITE_URL?.trim();
   if (siteUrl) { console.log('올려 둔 사이트에서 지난 정보 받기'); await pullSite({ siteUrl }); }
-  // 자동 실행은 월요일에 2시간마다 다시 불린다(제미나이 무료 양이 모자랄 때 대비). 이미 만든 주는 건너뛴다.
+  // 자동 실행은 매일 새벽부터 2시간마다 불린다(새 회차 첫날 + 제미나이 무료 양이 모자랄 때 대비). 이미 만든 회차는 건너뛴다.
   const cur = path.join(ROOT, 'out', 'current.json');
   if (!arg && fs.existsSync(cur) && JSON.parse(fs.readFileSync(cur, 'utf8')).week === week) {
     console.log(`${week} 주 배너는 이미 만들었어요. 건너뜀`);

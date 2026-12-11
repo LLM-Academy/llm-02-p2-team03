@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { ROOT, readJson, weekStart, todayKst } from './lib.mjs';
+import { ROOT, readJson, periodStart, todayKst } from './lib.mjs';
 
 const MARKS = ['①', '②', '③', '④', '⑤', '⑥', '⑦'];
 const DEFAULT_POINT = '#6B4A33';
@@ -104,6 +104,7 @@ function photoHtml(b) {
     return `<div class="photo"><img class="pic l" src="${esc(b.images.left)}" alt=""><img class="pic r" src="${esc(b.images.right)}" alt=""></div>`;
   }
   if (b.image) return `<div class="photo"><img src="${esc(b.image)}" alt=""></div>`;
+  if (b.imageSource === 'none') return '<div class="photo"></div>'; // 사진을 끝내 못 구한 칸: 크림 바탕에 글만
   return `<div class="photo empty"><div class="side l"><span>사진 자리</span></div><div class="side r"><span>그림 AI 연결 뒤 채워져요</span></div></div>`;
 }
 
@@ -113,7 +114,7 @@ function photoHtml(b) {
  * 문구는 늘 제미나이가 쓰고, 사진은 Cloudflare 면 AI 가 그린 것, Pixabay 면 사람이 찍은 사진.
  */
 export function aiLabel(b) {
-  const aiImage = b.imageSource !== 'pixabay' && b.imageSource !== 'pexels';
+  const aiImage = !['pixabay', 'pexels', 'none'].includes(b.imageSource);
   return aiImage
     ? { text: 'AI 생성', title: '이 배너의 사진과 문구는 AI로 만들었어요' }
     : { text: 'AI 생성 문구', title: '이 배너의 문구는 AI로 만들었어요 (사진은 사진 사이트 제공)' };
@@ -265,7 +266,7 @@ addEventListener('resize', fit); fit();
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const week = weekStart(process.argv[2] ?? todayKst());
+  const week = periodStart(process.argv[2] ?? todayKst());
   const planFile = path.join(ROOT, 'out', week, 'plan.json');
   if (!fs.existsSync(planFile)) {
     console.error(`out/${week}/plan.json 이 없어요. 먼저 npm run plan -- ${week} 를 해 주세요.`);

@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { ROOT, readJson, addDays, daysBetween, weekStart, monthDay, inMonthDayRange, todayKst } from './lib.mjs';
+import { ROOT, readJson, addDays, daysBetween, periodStart, monthDay, inMonthDayRange, todayKst, CYCLE_DAYS, CYCLE_ANCHOR } from './lib.mjs';
 
 /** 배너 7칸 (2026-12-11 사용자 요청: 행사·계절·DIY·아기 엄마·패션 트렌드·손님 검색 + 작성자가 더한 '새로 들어온 원단'). 순서와 id 는 바꾸지 않는다. */
 export const SLOTS = [
@@ -136,13 +136,13 @@ export function pickEventTheme(week, holidays, rules) {
 export function pickDiyTheme(week, season, diyRules) {
   // 그 주에 쓸 수 있는 만들기(기간이 있는 것은 그 기간만) 중 주마다 하나씩 돌린다. 지난주와 같으면 다음 것
   const allowed = (w) => (diyRules.projects[season.name] ?? []).filter((p) => !p.from || inMonthDayRange(monthDay(w), p.from, p.to));
-  const n = (w) => Math.floor(daysBetween('2026-01-05', w) / 7);
+  const n = (w) => Math.floor(daysBetween(CYCLE_ANCHOR, w) / CYCLE_DAYS);
   const at = (w, k = 0) => { const l = allowed(w); return l.length ? l[(((n(w) + k) % l.length) + l.length) % l.length] : null; };
-  // 정해진 첫 주(2026-01-05)부터 차례로 정해 와서, 바로 전 주와 겹치지 않게 (어느 주에 물어도 같은 답)
+  // 정해진 첫 회차(CYCLE_ANCHOR)부터 차례로 정해 와서, 바로 전 회차와 겹치지 않게 (어느 회차에 물어도 같은 답)
   let prev = null;
   let p = null;
-  for (let back = Math.max(0, n(week)); back >= 0; back--) {
-    const w = addDays(week, -7 * back);
+  for (let back = Math.max(0, Math.min(n(week), 400)); back >= 0; back--) {
+    const w = addDays(week, -CYCLE_DAYS * back);
     let cur = at(w);
     if (cur && prev && cur.id === prev.id && allowed(w).length > 1) cur = at(w, 1);
     prev = cur;
@@ -177,12 +177,12 @@ export function pickNewTheme(week, fabrics, season) {
 
 /**
  * ①~④ 칸 주제. ⑤ 트렌드와 ⑥ 검색은 데이터가 있어야 해서 4·6단계에서 정한다.
- * @param {string} date 실행 날짜. 그 주 월요일로 맞춘다.
+ * @param {string} date 회차 첫날 (CLI 가 periodStart 로 맞춰서 준다)
  * @param {{date:string,name:string}[]} holidays 그 해와 다음 해 공휴일
  * @param {{season:object,events:object,school:object}} rules loadRules() 결과
  */
 export function pickCalendarThemes(date, holidays, rules) {
-  const week = weekStart(date);
+  const week = date;
   const s = seasonFor(week, rules.season);
   return {
     week,
@@ -217,7 +217,7 @@ function describe(theme) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const date = process.argv[2] ?? todayKst();
-  const week = weekStart(date);
+  const week = periodStart(date);
   const { items, missing } = loadHolidays(week);
   if (missing.length) {
     console.log(`※ rules/holidays_${missing.join('.json, rules/holidays_')}.json 이 없어 양력으로 날짜가 정해진 행사만 봅니다. (2단계에서 받습니다)\n`);

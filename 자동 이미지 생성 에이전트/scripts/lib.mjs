@@ -49,6 +49,19 @@ export function weekStart(date) {
   return addDays(date, -((dayOfWeek + 6) % 7));
 }
 
+/**
+ * 배너를 바꾸는 주기 (2026-12-11 사용자 요청: 일주일에 한 번 → 3일에 한 번).
+ * 첫 회차는 자동 실행을 처음 켜는 2026-12-14(월). 이후 3일마다 새 회차.
+ */
+export const CYCLE_DAYS = 3;
+export const CYCLE_ANCHOR = '2026-12-14';
+
+/** 그 날짜가 든 회차의 첫날 (out/ 폴더 이름, 배너 주제 기준일) */
+export function periodStart(date) {
+  const d = daysBetween(CYCLE_ANCHOR, date);
+  return addDays(CYCLE_ANCHOR, Math.floor(d / CYCLE_DAYS) * CYCLE_DAYS);
+}
+
 /** 'MM-DD' */
 export const monthDay = (date) => (toTime(date), date.slice(5));
 

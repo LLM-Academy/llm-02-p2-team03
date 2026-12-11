@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { ROOT, readJson, loadEnv, weekStart, todayKst } from './lib.mjs';
+import { ROOT, readJson, loadEnv, periodStart, todayKst } from './lib.mjs';
 import { searchWordFor } from './search_rank.mjs';
 import { SLOTS, seasonFor, loadRules, loadHolidays, pickCalendarThemes, pickNewTheme } from './calendar.mjs';
 import { askJson, makeAi, explainError } from './ai.mjs';
@@ -162,6 +162,72 @@ function describeSlots(slotThemes, season, trends) {
   }).join('\n');
 }
 
+// ── AI 가 안 될 때 규칙으로 쓰는 문구 (2026-12-11 사용자 요청: 실패해도 지난 배너에 머물지 않게) ──
+const EN = {
+  기모: 'brushed fleece fabric', 플리스: 'polar fleece fabric', 누빔: 'quilted cotton fabric', 뽀글이: 'cream sherpa boucle fabric',
+  울: 'wool fabric', '체크 기모': 'red and green brushed plaid flannel', 펠트: 'felt sheets', 플란넬: 'soft flannel fabric',
+  극세사: 'minky microfiber fabric', 면: 'cotton fabric', '면 20수': 'cotton fabric', 린넨: 'natural linen fabric', 거즈: 'double gauze fabric',
+  '얇은 니트': 'light knit fabric', 니트: 'knit fabric', '오가닉 면': 'organic cotton fabric', 코듀로이: 'corduroy fabric', 데님: 'denim fabric',
+  새틴: 'satin fabric', 시폰: 'chiffon fabric', 벨벳: 'velvet fabric', 레이스: 'lace fabric', 방수: 'waterproof fabric', 캔버스: 'canvas fabric',
+};
+const EVENT_EN = {
+  christmas: 'handmade fabric christmas ornaments, small pine branches, red ribbon', seollal: 'korean new year fabric pouches, bojagi wrapping cloth, small knots',
+  chuseok: 'bojagi wrapped gift boxes, autumn persimmons', halloween: 'felt pumpkin and ghost ornaments, autumn leaves',
+  'childrens-day': 'handmade fabric toys, small fabric flowers', graduation: 'fabric wrapped flower bouquet, ribbon', 'school-start': 'handmade fabric pencil case and school bag',
+};
+const enFabrics = (list) => (list ?? []).slice(0, 3).map((k) => EN[k] ?? 'folded fabric').join(', ');
+const THICK = { 얇음: '가벼운', '얇음~중간': '산뜻한', 중간: '적당한 두께의', '중간~두꺼움': '포근한', 두꺼움: '도톰한' };
+const BABY_ADJ = { 봄: '산뜻한', 여름: '시원한', 장마: '보송한', 가을: '부드러운', 겨울: '포근한' };
+/** 이름들을 ', ' 로 잇되 n 자를 넘기 전까지만 (낱말을 자르지 않게) */
+const fitJoin = (list, n) => list.map((x) => String(x).trim()).filter(Boolean).reduce((acc, x) => { const next = acc ? `${acc}, ${x}` : x; return [...next].length <= n ? next : acc; }, '');
+const cut = (str, n) => { const a = [...String(str)]; return a.length > n ? a.slice(0, n).join('') : String(str); };
+
+/** AI 없이 규칙표만으로 배너 한 장 (검사를 통과하도록 짧게) */
+export function ruleBanner(slot, theme, season, { searchWord } = {}) {
+  const f = (theme.fabrics ?? []).filter(Boolean);
+  const two = f.slice(0, 2).join('·') || season.materials.slice(0, 2).join('·');
+  const query = {
+    materials: (f.length ? f : season.materials).slice(0, 3),
+    thickness: theme.thickness ?? season.thickness ?? '',
+    colors: theme.colors ?? season.colors ?? [], patterns: [], uses: [], avoid: [],
+  };
+  const short = String(theme.theme ?? '').split('·')[0];
+  const base = { slot, theme: theme.theme ?? '', titleFont: 'sans', fabricQuery: query };
+  const props = 'thread spools, small scissors, measuring tape';
+  if (slot === 'holiday' && theme.memorial) {
+    return { ...base, eyebrow: '함께 기억하는 날', title: cut(theme.theme, 12), titleFont: 'serif', desc: ['그날의 마음을', '오늘 다시 새겨요'], pointColor: '#3A3A3A',
+      imagePrompt: 'a single white magnolia flower in a small vase, plain cream linen cloth, soft calm light, minimal',
+      fabricQuery: { materials: [], thickness: '', colors: [], patterns: [], uses: [], avoid: [] } };
+  }
+  const T = {
+    holiday: { eyebrow: theme.early ? cut(`미리 준비하는 ${short}`, 16) : cut(`다가오는 ${short}`, 16), title: cut(`${short} 준비`, 12),
+      desc: [cut(`${two} 원단으로`, 20), cut(`${short} 소품을 만들어요`, 20)], pointColor: '#9B1C2E',
+      imagePrompt: `${enFabrics(f)}, ${EVENT_EN[theme.eventId] ?? EVENT_EN[theme.id] ?? 'festive handmade fabric decorations'}, ${props}.` },
+    season: { eyebrow: cut(`${season.name}에 딱 좋은`, 16), title: cut(`${season.name} 원단 모음`, 12),
+      desc: [cut(f.slice(0, 3).join('·') || two, 20), cut(`${THICK[query.thickness] ?? '좋은'} 원단으로 준비해요`, 20)], pointColor: '#6B4A33',
+      imagePrompt: `stacked folded ${enFabrics(f)}, a fabric roll, ${props}, seasonal ${season.name === '겨울' ? 'pinecones' : 'dried flowers'}.` },
+    diy: { eyebrow: '이번엔 이거 만들어 봐요', title: cut(short, 12), desc: [cut(`${two} 원단으로`, 20), '집에서 쉽게 만들어요'], pointColor: '#2F4A3A',
+      imagePrompt: `a finished handmade ${theme.projectId ?? 'fabric item'} made of ${enFabrics(f)}, its fabric pieces and pattern paper, ${props}.` },
+    baby: { eyebrow: '우리 아기 살에 닿는', title: cut(`${BABY_ADJ[season.name] ?? '부드러운'} 아기 원단`, 12),
+      desc: [cut(`${two} 원단으로`, 20), '안심하고 만드는 아기 용품'], pointColor: '#3E5C76',
+      imagePrompt: `soft ${enFabrics(f)} in pastel colors, a handmade baby blanket, small fabric bunny toy, wooden rattle, ${props}.` },
+    trend: { eyebrow: '이번 시즌 눈여겨볼', title: cut(`${season.name} 감성 컬러`, 12),
+      desc: [cut(`${(query.colors ?? []).slice(0, 2).join('·') || '차분한'} 색 원단으로`, 20), '멋스럽게 완성해요'], pointColor: '#24324A',
+      imagePrompt: `folded fashion fabrics in ${(query.colors ?? []).length ? 'seasonal colors' : 'calm colors'}, ${enFabrics(f.length ? f : season.materials)}, a handmade fabric tote bag, ${props}.` },
+    search: { eyebrow: '손님들이 자주 찾는', title: cut(`${searchWord ?? short} 원단`, 12),
+      desc: [cut(`${searchWord ?? short} 원단을`, 20), '여러 가게에서 한눈에'], pointColor: '#7A3E2E',
+      imagePrompt: `stacked ${enFabrics([searchWord])}, a fabric swatch book, ${props}.` },
+    new: { eyebrow: '새로 들어왔어요', title: '이번에 온 원단', desc: [fitJoin(Array.isArray(theme.scene) ? theme.scene : String(theme.scene ?? '').split(','), 20) || cut(two, 20), '새 원단을 먼저 만나요'], pointColor: '#5A3D6B',
+      imagePrompt: `brand new folded ${enFabrics(f)}, fabric rolls with paper tags without text, ${props}.` },
+  }[slot];
+  return { ...base, ...T };
+}
+
+/** 모든 칸을 규칙으로 */
+export function ruleBanners(slotThemes, season, opts = {}) {
+  return SLOTS.map(({ slot }) => ruleBanner(slot, slotThemes[slot], season, opts));
+}
+
 /**
  * 6칸 배너 초안. 규칙 검사에 걸린 칸이 있으면 문제를 알려 주고 한 번 다시 쓰게 해서,
  * 걸린 칸만 다시 쓴 것으로 바꾼다. 그래도 걸리면 errors 를 남긴다(6단계에서 기본 배너로 바꿈).
@@ -189,15 +255,28 @@ export async function planBanners({ ai, week, themes, trends, searchWord, rules,
     return [b.slot, { ...b, errors }];
   }));
 
-  const first = check((await askJson({ ai, system: PLAN_SYSTEM, prompt, schema: PLAN_SCHEMA, validate: structure })).banners);
+  let first;
+  try {
+    first = check((await askJson({ ai, system: PLAN_SYSTEM, prompt, schema: PLAN_SCHEMA, validate: structure })).banners);
+  } catch (err) {
+    // AI 가 안 되는 날(무료 양 끝 등): 규칙표 문구로 새 배너를 만든다. 지난 배너에 머물지 않는다.
+    console.log(`   ⚠ AI 로 배너 글을 못 써서 규칙표 문구로 만들어요 (${String(err.message ?? err).split('\n')[0]})`);
+    first = check(ruleBanners(slotThemes, season, { searchWord }).map((b) => ({ ...b, ruleCopy: true })));
+  }
   let chosen = first;
   const problems = Object.values(first).flatMap((b) => b.errors);
-  if (problems.length) {
-    const second = check((await askJson({
+  if (problems.length && !Object.values(first).some((b) => b.ruleCopy)) {
+    let retry;
+    try { retry = await askJson({
       ai, system: PLAN_SYSTEM, schema: PLAN_SCHEMA, validate: structure,
       prompt: `${prompt}\n\n[지난 답의 문제]\n${problems.join('\n')}\n문제가 있는 칸을 고쳐 ${SLOTS.length}칸 모두 다시 써 주세요.`,
-    })).banners);
-    chosen = Object.fromEntries(SLOTS.map(({ slot }) => [slot, first[slot].errors.length ? second[slot] : first[slot]]));
+    }); } catch { retry = null; }
+    const second = retry ? check(retry.banners) : {};
+    chosen = Object.fromEntries(SLOTS.map(({ slot }) => [slot, first[slot].errors.length ? (second[slot] ?? first[slot]) : first[slot]]));
+  }
+  // 그래도 규칙에 걸린 칸은 규칙표 문구로 바꾼다
+  for (const { slot } of SLOTS) {
+    if (chosen[slot]?.errors?.length) chosen[slot] = { ...check([ruleBanner(slot, slotThemes[slot], season, { searchWord })])[slot], ruleCopy: true };
   }
   return SLOTS.map(({ slot }) => ({
     ...chosen[slot],
@@ -210,7 +289,7 @@ export async function planBanners({ ai, week, themes, trends, searchWord, rules,
 
 // ── 명령줄: 트렌드 → 배너 6장 → '더보기' 원단, out/<주>/plan.json 에 저장 ──
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const week = weekStart(process.argv[2] ?? todayKst());
+  const week = periodStart(process.argv[2] ?? todayKst());
   const searchWord = process.argv[3] ?? searchWordFor(week); // ⑥칸: 지난 4주 검색이 가장 많이 는 단어 (search_rank.mjs)
   try {
     loadEnv();

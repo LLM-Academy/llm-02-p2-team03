@@ -3,7 +3,7 @@
 // 데이터: data/search_counts.json (시연용 가상 데이터)
 import fs from 'node:fs';
 import path from 'node:path';
-import { ROOT, readJson } from './lib.mjs';
+import { ROOT, readJson, CYCLE_DAYS } from './lib.mjs';
 
 export const DEFAULT_SEARCH_WORD = '누빔';
 
@@ -24,7 +24,7 @@ export function pickSearchWord(rows, recentlyUsed = []) {
 /** 이번 주 바로 전 2주 동안 ⑥칸에 쓴 단어 (out/<주>/plan.json 에서) */
 export function recentSearchWords(week, outDir = path.join(ROOT, 'out')) {
   const words = [];
-  for (const back of [7, 14]) {
+  for (const back of [CYCLE_DAYS, 2 * CYCLE_DAYS]) {
     const d = new Date(`${week}T00:00:00Z`);
     d.setUTCDate(d.getUTCDate() - back);
     const file = path.join(outDir, d.toISOString().slice(0, 10), 'plan.json');
@@ -36,7 +36,7 @@ export function recentSearchWords(week, outDir = path.join(ROOT, 'out')) {
   // 웹에서 돌 때는 지난 주 폴더가 없으니, 올려 둔 사이트에서 받은 history.json 을 본다
   const hist = path.join(outDir, 'history.json');
   if (fs.existsSync(hist)) {
-    for (const back of [7, 14]) {
+    for (const back of [CYCLE_DAYS, 2 * CYCLE_DAYS]) {
       const d = new Date(`${week}T00:00:00Z`);
       d.setUTCDate(d.getUTCDate() - back);
       const h = JSON.parse(fs.readFileSync(hist, 'utf8')).find((x) => x.week === d.toISOString().slice(0, 10));

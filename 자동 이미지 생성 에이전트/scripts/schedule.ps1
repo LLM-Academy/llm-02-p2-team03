@@ -13,7 +13,7 @@ if ($Remove) {
 }
 $cmd = Join-Path $PSScriptRoot 'weekly.cmd'
 $action = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument "/c `"$cmd`""
-$trigger = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Monday -At 5:00am
+$trigger = New-ScheduledTaskTrigger -Daily -At 5:00am  # 3일 회차: 매일 깨어나 새 회차일 때만 만든다
 # 제미나이 무료 양이 모자라 실패하면 2시간마다 다시 (월요일 하루, 이미 만든 주는 run_weekly 가 건너뜀)
 $trigger.Repetition = (New-ScheduledTaskTrigger -Once -At 5:00am -RepetitionInterval (New-TimeSpan -Hours 2) -RepetitionDuration (New-TimeSpan -Hours 18)).Repetition
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Hours 1)

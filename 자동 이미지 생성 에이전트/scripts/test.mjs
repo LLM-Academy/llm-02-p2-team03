@@ -1,6 +1,6 @@
 // 네트워크 없는 검사. 실행: 배너에이전트 폴더에서 `npm test`
 import assert from 'node:assert/strict';
-import { weekStart, addDays, daysBetween, readJson } from './lib.mjs';
+import { weekStart, periodStart, addDays, daysBetween, readJson } from './lib.mjs';
 import { pickCalendarThemes, newArrivals, pickNewTheme, loadRules, loadHolidays } from './calendar.mjs';
 import { scoreFabric, shortlist, finalizeRecommendations, fallbackReason, queryFromTheme } from './recommend.mjs';
 import { askJson, makeAi, explainError } from './ai.mjs';
@@ -58,10 +58,15 @@ t('2026-12-21 주: 크리스마스 4일 남음 (기획서 예시 주)', () => {
   assert.ok(r.baby.fabrics.includes('누빔'));
 });
 
-t('수요일에 실행해도 그 주 월요일 묶음이 나온다', () => {
-  const r = pick('2026-12-23', H(['2026-12-25', '기독탄신일']));
-  assert.equal(r.week, '2026-12-21');
-  assert.equal(r.holiday.daysLeft, 4);
+t('3일 회차: 회차 중간 날짜도 그 회차 첫날로 맞춘다 (첫 회차 2026-12-14)', () => {
+  assert.equal(periodStart('2026-12-14'), '2026-12-14');
+  assert.equal(periodStart('2026-12-16'), '2026-12-14');
+  assert.equal(periodStart('2026-12-17'), '2026-12-17');
+  assert.equal(periodStart('2026-12-24'), '2026-12-23');
+  assert.equal(periodStart('2026-12-13'), '2026-12-11'); // 첫 회차 전 날짜도 3일 단위
+  const r = pick(periodStart('2026-12-24'), H(['2026-12-25', '기독탄신일']));
+  assert.equal(r.week, '2026-12-23');
+  assert.equal(r.holiday.daysLeft, 2);
 });
 
 t('공휴일 파일이 없어도 날짜가 정해진 행사는 잡는다', () => {
@@ -150,11 +155,11 @@ t('③ DIY 칸: 크리스마스 오너먼트는 12/25 까지만, 1월엔 설 보
   assert.ok(['2027-01-04', '2027-01-11', '2027-01-18'].some((d) => pick(d).diy.projectId === 'bojagi'));
 });
 
-t('③ DIY 칸: 계절 만들기 거리가 주마다 바뀐다', () => {
-  const w = ['2026-12-07', '2026-12-14', '2026-12-21', '2026-12-28'].map((d) => pick(d).diy);
+t('③ DIY 칸: 계절 만들기 거리가 회차(3일)마다 바뀐다', () => {
+  const w = ['2026-12-14', '2026-12-17', '2026-12-20', '2026-12-23'].map((d) => pick(d).diy);
   assert.equal(w[0].label, 'DIY 추천');
   assert.equal(new Set(w.slice(0, 3).map((x) => x.projectId)).size, 3);
-  assert.notEqual(w[3].projectId, w[2].projectId); // 연이은 주는 다른 만들기
+  assert.notEqual(w[3].projectId, w[2].projectId); // 연이은 회차는 다른 만들기
   assert.equal(pick('2027-07-05').diy.season, '여름');
 });
 
@@ -700,7 +705,7 @@ await tt('사진 순서: Cloudflare 먼저 그리고, 안 되는 칸만 Pixabay 
     ] }) };
     return { ok: true, status: 200, arrayBuffer: async () => Buffer.from(url) };
   };
-  const imageAi = makeImageSource({ env, fetchFn });
+  const imageAi = makeImageSource({ env, fetchFn, retry: { sleep: async () => {} } }); // 다시 하기는 기다리지 않고
   const ai = { name: 'fake', model: 'm', json: async () => JSON.stringify({ left: '1', right: '1', reason: '어울려요' }) }; // 같은 사진을 두 번 골라도 멈추지 않음
   const dir = fsx.mkdtempSync(pathx.join(os.tmpdir(), 'banner-test-'));
   const banners = [
@@ -717,11 +722,13 @@ await tt('사진 순서: Cloudflare 먼저 그리고, 안 되는 칸만 Pixabay 
   assert.equal(banners[1].image, undefined);
   assert.equal(fsx.readFileSync(pathx.join(dir, 'images/season-left.jpg')).toString(), 'L1');
   assert.equal(fsx.readFileSync(pathx.join(dir, 'images/season-right.jpg')).toString(), 'L2');
-  assert.ok(logs.some((m) => /Pixabay 로 바꿔요/.test(m)));
+  assert.ok(logs.some((m) => /차선책\(Pixabay\)으로 바꿔요/.test(m)));
+  assert.equal(logs.filter((m) => /초 뒤 다시/.test(m)).length, 3); // 429 는 세 번 더 해 보고 넘어감
+  assert.equal(cfCalls, 5);
   fsx.rmSync(dir, { recursive: true, force: true });
 });
 
-t('⑥칸 단어: 4주 동안 가장 많이 는 단어, 지난 2주에 쓴 단어는 뺀다', () => {
+t('⑥칸 단어: 4주 동안 가장 많이 는 단어, 지난 두 회차에 쓴 단어는 뺀다', () => {
   const rows = [
     { word: '누빔', counts: [40, 52, 66, 81, 95] },
     { word: '뽀글이', counts: [30, 42, 58, 70, 79] },
@@ -731,11 +738,11 @@ t('⑥칸 단어: 4주 동안 가장 많이 는 단어, 지난 2주에 쓴 단�
   assert.equal(pickSearchWord(rows, ['누빔']), '뽀글이');
   assert.equal(pickSearchWord([], []), '누빔'); // 데이터가 없으면 기본 단어
   const out = fsx.mkdtempSync(pathx.join(os.tmpdir(), 'banner-out-'));
-  for (const [w, word] of [['2026-12-14', '누빔'], ['2026-12-07', '기모'], ['2026-11-30', '체크']]) {
+  for (const [w, word] of [['2026-12-20', '누빔'], ['2026-12-17', '기모'], ['2026-12-14', '체크']]) {
     fsx.mkdirSync(pathx.join(out, w));
     fsx.writeFileSync(pathx.join(out, w, 'plan.json'), JSON.stringify({ searchWord: word }));
   }
-  assert.deepEqual(recentSearchWords('2026-12-21', out), ['누빔', '기모']); // 3주 전은 다시 써도 됨
+  assert.deepEqual(recentSearchWords('2026-12-23', out), ['누빔', '기모']); // 세 회차 전은 다시 써도 됨
   fsx.rmSync(out, { recursive: true, force: true });
 });
 
@@ -812,7 +819,7 @@ await tt('웹 올리기: 이번 주 페이지·쓰는 사진·배너 자료만 �
   fsx.writeFileSync(pathx.join(wk, 'plan.json'), JSON.stringify({ searchWord: '기모', banners: [{ slot: 'holiday', title: '새해', image: 'images/holiday.jpg', showMore: true, recommendations: [{ fabricId: 'f1', reason: 'r', score: 3 }] }] }));
   // 사이트에서 받은 기록 (fetch 흉내)
   const fetchFn = async (url) => url.includes('history.json')
-    ? { ok: true, json: async () => [{ week: '2026-12-28', searchWord: '누빔' }, { week: '2026-12-21', searchWord: '뽀글이' }] }
+    ? { ok: true, json: async () => [{ week: '2027-01-01', searchWord: '누빔' }, { week: '2026-12-29', searchWord: '뽀글이' }] }
     : { ok: false, status: 404 };
   await pullSite({ siteUrl: 'https://x.pages.dev/', outDir, fetchFn, log: () => {} });
   assert.deepEqual(recentSearchWords('2027-01-04', outDir), ['누빔', '뽀글이']);
@@ -828,6 +835,44 @@ await tt('웹 올리기: 이번 주 페이지·쓰는 사진·배너 자료만 �
   const hist = JSON.parse(fsx.readFileSync(pathx.join(siteDir, 'history.json'), 'utf8'));
   assert.deepEqual(hist.map((h) => h.searchWord), ['기모', '누빔', '뽀글이']);
   fsx.rmSync(tmp, { recursive: true, force: true });
+});
+
+await tt('AI 가 안 되는 날: 규칙표 문구로 7칸을 새로 만들고, 일 년 내내 검사를 통과한다', async () => {
+  const failing = { name: 'fake', json: async () => { throw new Error('429 무료 양 끝'); } };
+  const trends = { colors: [], materials: [], patterns: [], summary: '', sources: [], fallback: true };
+  const { items: fabrics } = readJson('data/fabrics.json');
+  const log = console.log; console.log = () => {};
+  try {
+    for (let d = '2026-12-14'; d < '2027-12-14'; d = addDays(d, 9)) {
+      const hol = loadHolidays(d).items;
+      const themes = pickCalendarThemes(d, hol, rules);
+      const drafts = await planBanners({ ai: failing, week: d, themes, trends, searchWord: '누빔', rules, fabrics });
+      assert.equal(drafts.length, 7, d);
+      for (const b of drafts) {
+        assert.ok(b.ruleCopy, `${d} ${b.slot} 규칙 문구`);
+        assert.deepEqual(b.errors, [], `${d} ${b.slot}: ${b.errors.join(' / ')}`);
+        assert.ok(b.imagePrompt && !/[가-힣]/.test(b.imagePrompt), `${d} ${b.slot} 사진 주문서는 영어로: ${b.imagePrompt}`);
+      }
+    }
+  } finally { console.log = log; }
+});
+
+await tt('사진 차선책: AI 가 못 고르면 검색 순서대로, Pixabay 도 안 되면 사진 없이 글만', async () => {
+  const fsx = await import('node:fs'); const pathx = await import('node:path');
+  const { drawBanners } = await import('./image.mjs');
+  const dir = fsx.mkdtempSync(pathx.join(os.tmpdir(), 'banner-fb-'));
+  fsx.mkdirSync(pathx.join(dir, 'images'));
+  const down = { name: 'cloudflare', wide: true, drawWide: async () => { throw new Error('연결 끊김'); } };
+  const okFetch = async (url) => ({ ok: true, status: 200, arrayBuffer: async () => Buffer.from(String(url)) });
+  const cands = async () => [{ id: 7, imageURL: 'L7', previewURL: 'p7', credit: { source: 'Pixabay' } }, { id: 8, imageURL: 'L8', previewURL: 'p8', credit: { source: 'Pixabay' } }];
+  const badAi = { name: 'fake', json: async () => { throw new Error('429'); } };
+  const [a] = await drawBanners({ imageAi: down, banners: [{ slot: 'diy', label: 'DIY', imagePrompt: 'felt.' }], dir, ai: badAi, candidates: cands, fetchFn: okFetch });
+  assert.equal(a.imageSource, 'pixabay');
+  assert.deepEqual([a.imageCredits.left.id, a.imageCredits.right.id], [7, 8]);
+  const [b] = await drawBanners({ imageAi: down, banners: [{ slot: 'baby', label: '아기', imagePrompt: 'gauze.' }], dir, ai: badAi, candidates: async () => { throw new Error('pixabay down'); }, fetchFn: okFetch });
+  assert.equal(b.imageSource, 'none');
+  assert.equal(b.image, undefined); assert.equal(b.images, undefined);
+  fsx.rmSync(dir, { recursive: true, force: true });
 });
 
 console.log(`\n${n}개 통과`);

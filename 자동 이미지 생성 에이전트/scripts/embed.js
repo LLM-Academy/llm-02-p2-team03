@@ -31,6 +31,7 @@
     '.slide.left::before{background:linear-gradient(90deg,rgba(248,243,234,.82) 0%,rgba(248,243,234,.55) 32%,rgba(248,243,234,0) 58%)}',
     '.copy{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:.9cqw;padding:0 7% 1.5cqw 55%;color:#3a2e26}',
     '.slide.left .copy{padding:0 55% 1.5cqw 7%}',
+    '.slide.nophoto::before{display:none}.slide.nophoto .copy{align-items:center;text-align:center;padding:0 15% 1.5cqw}',
     '.eyebrow{font-size:1.5cqw;font-weight:600;color:#6b5a4c}',
     '.title{margin:0;font-size:4.4cqw;line-height:1.15;font-weight:800;color:var(--point);word-break:keep-all}',
     '.title.serif{font-family:"Noto Serif KR",serif}',
@@ -58,7 +59,7 @@
       : b.images ? '<img src="' + esc(BASE + b.images.left) + '" alt=""' + lazy + '>' : '';
     var more = (b.recommendations || []).length
       ? '<a class="more" href="' + esc(moreHref(el, b, page)) + '">원단 더보기 →</a>' : '';
-    return '<section class="slide' + (b.textSide === 'left' ? ' left' : '') + '" style="--point:' + color(b.pointColor) + '" aria-roledescription="slide" aria-label="' + esc(b.label) + '">'
+    return '<section class="slide' + (b.textSide === 'left' ? ' left' : '') + (img ? '' : ' nophoto') + '" style="--point:' + color(b.pointColor) + '" aria-roledescription="slide" aria-label="' + esc(b.label) + '">'
       + img + '<div class="copy"><span class="eyebrow">' + esc(b.eyebrow) + '</span>'
       + '<h2 class="title' + (b.titleFont === 'serif' ? ' serif' : '') + '">' + esc(b.title) + '</h2>'
       + '<span class="desc">' + esc([].concat(b.desc || []).join('\n')) + '</span>' + more + '</div>'
@@ -67,7 +68,7 @@
   }
 
   function mount(el, data) {
-    var banners = (data.banners || []).filter(function (b) { return b.image || b.images; });
+    var banners = data.banners || []; // 사진을 못 구한 칸도 글만으로 보여 준다
     if (!banners.length) return;
     var root = el.attachShadow ? el.attachShadow({ mode: 'open' }) : el;
     root.innerHTML = '<style>' + CSS + '</style><div class="wrap" role="region" aria-roledescription="carousel" aria-label="이번 주 배너">'

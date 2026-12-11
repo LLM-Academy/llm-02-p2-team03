@@ -4,7 +4,7 @@
 import { pathToFileURL } from 'node:url';
 import { askJson, makeAi, explainError } from './ai.mjs';
 import { seasonFor, loadRules } from './calendar.mjs';
-import { loadEnv, weekStart, todayKst } from './lib.mjs';
+import { loadEnv, periodStart, todayKst } from './lib.mjs';
 
 const three = { type: 'array', items: { type: 'string' } };
 export const TREND_SCHEMA = {
@@ -57,7 +57,7 @@ ${found.text}`,
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const week = weekStart(process.argv[2] ?? todayKst());
+  const week = periodStart(process.argv[2] ?? todayKst());
   try {
     loadEnv();
     const ai = makeAi({ log: (m) => console.log(`⚠ ${m}`) });
