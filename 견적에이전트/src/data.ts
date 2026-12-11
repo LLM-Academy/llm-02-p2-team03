@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
+import rulesJson from '../data/rules.json' with { type: 'json' };
 import type { Product, Rules } from './types.ts';
 
 const productSchema = z.object({
@@ -36,5 +37,5 @@ export function loadProducts(): Product[] {
 }
 
 export function loadRules(): Rules {
-  return rulesSchema.parse(read('rules.json'));
+  return rulesSchema.parse(rulesJson);
 }

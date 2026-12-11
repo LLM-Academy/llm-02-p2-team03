@@ -1,6 +1,8 @@
 import type { z } from 'zod';
 import type { Auth } from '../auth/auth.ts';
-import type { User } from '../types.ts';
+import type { Rules, User } from '../types.ts';
+import type { Repo } from '../repo/repo.ts';
+import type { LlmClient } from '../agent/run.ts';
 import { QuoteError } from '../store/quotes.ts';
 
 export interface Req { method: string; path: string; body: unknown; token?: string }
@@ -73,4 +75,13 @@ export function parse<T>(schema: z.ZodType<T>, body: unknown): T {
   const r = schema.safeParse(body);
   if (!r.success) throw new HttpError(400, '요청 내용을 다시 확인해 주세요: ' + r.error.issues.map(i => i.path.join('.')).join(', '));
   return r.data;
+}
+
+/** 앱이 쓰는 바깥 재료를 한 묶음으로 넘긴다. toss는 Task 12에서 더한다. */
+export interface Deps {
+  repo: Repo;
+  auth: Auth;
+  llm: LlmClient;
+  rules: Rules;
+  now: () => Date;
 }

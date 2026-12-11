@@ -5,7 +5,9 @@
   "scripts": {
     "test": "node --test \"test/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
-    "dev": "node --env-file-if-exists=.env src/server.ts",
+    "dev": "node --env-file-if-exists=.env src/dev.ts",
+    "dev:old": "node --env-file-if-exists=.env src/server.ts",
+    "build:api": "esbuild src/api/quote.ts src/api/products.ts src/api/shop.ts --bundle --platform=node --format=esm --target=node22 --outdir=../api --out-extension:.js=.mjs --log-level=warning",
     "eval": "node --env-file-if-exists=.env eval/run.ts"
   },
   "dependencies": {
@@ -14,6 +16,7 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
+    "esbuild": "^0.28.2",
     "typescript": "^7.0.2"
   }
 }
