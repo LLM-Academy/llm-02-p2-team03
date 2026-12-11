@@ -79,7 +79,7 @@ export function buildSite({ week, outDir = path.join(ROOT, 'out'), siteDir = pat
 <header style="padding:16px 24px;font-weight:800;font-size:20px">큰장이음 (웹사이트 예시)</header>
 <div id="keunjang-banner" style="margin:0 24px"></div>
 <script src="embed.js" defer></script>
-<main style="padding:24px;color:#555;line-height:1.7">위 배너는 웹사이트에 아래 두 줄만 넣으면 뜹니다. 매주 월요일 새벽에 저절로 바뀝니다.<pre style="background:#f4f1ec;padding:12px;border-radius:8px;overflow:auto">&lt;div id="keunjang-banner"&gt;&lt;/div&gt;
+<main style="padding:24px;color:#555;line-height:1.7">위 배너는 웹사이트에 아래 두 줄만 넣으면 뜹니다. 3일마다 새벽에 저절로 바뀝니다.<pre style="background:#f4f1ec;padding:12px;border-radius:8px;overflow:auto">&lt;div id="keunjang-banner"&gt;&lt;/div&gt;
 &lt;script src="https://keunjang-banner.pages.dev/embed.js" defer&gt;&lt;/script&gt;</pre></main></body></html>
 `);
   // 웹사이트가 다른 주소에서 current.json 을 가져갈 수 있게
