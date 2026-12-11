@@ -12,7 +12,7 @@ import { ROOT, loadEnv, periodStart, todayKst } from './lib.mjs';
 import { makeAi, askJson, explainError } from './ai.mjs';
 import { makeImageSource, explainImageError } from './image.mjs';
 
-export const PROBLEMS = ['글씨', '사람', '계절', '실제 가게', '주문서와 다름', '이상한 모양'];
+export const PROBLEMS = ['글씨', '사람', '계절', '실제 가게', '주문서와 다름', '이상한 모양', '글 자리 가림'];
 const NOTE_MAX = 60;
 
 const REVIEW_SYSTEM = `너는 원단 쇼핑몰 배너 사진을 올리기 전에 보는 검수자다. 사진마다 아래를 본다.
@@ -22,6 +22,7 @@ const REVIEW_SYSTEM = `너는 원단 쇼핑몰 배너 사진을 올리기 전에
 - 실제 가게: 실제 가게 간판, 시장 풍경, 특정 브랜드처럼 보이면 안 된다.
 - 주문서와 다름: 사진 주문서의 주인공(원단·만든 물건)이 사진에 보여야 한다.
 - 이상한 모양: 녹아내린 물건, 손가락 같은 덩어리, 깨진 그림처럼 AI 그림 티가 크게 나면 안 된다.
+- 글 자리 가림(key 가 main 인 넓은 사진만): 사진 오른쪽 45%에는 글이 올라간다. 주인공 원단·완성품이 대부분 오른쪽에 있어 글에 가려지면 떨어뜨린다. 오른쪽에 흐린 배경이나 작은 소품만 있으면 괜찮다.
 조금 아쉬운 정도는 통과(ok: true)다. 손님이 보면 이상하다고 느낄 것만 떨어뜨린다.
 note 는 해요체 한 줄(60자 이하)로 떨어뜨린 까닭이나 통과 이유를 쓴다.`;
 
@@ -78,7 +79,7 @@ export async function reviewPhotos({ ai, banner, photos, dir, readFile = fs.read
 }
 
 // 다시 그릴 때: 사람·글씨가 끼어들 틈이 없는 원단 장면으로
-export const saferSubject = (subject) => `${String(subject ?? '').trim().replace(/\.\s*$/, '')}. Only folded fabrics and handmade fabric objects, absolutely no people, no hands, no faces, no text, no signs.`;
+export const saferSubject = (subject) => `${String(subject ?? '').trim().replace(/\.\s*$/, '')}. Only folded fabrics and handmade fabric objects, absolutely no people, no hands, no faces, no text, no signs. All main items on the left half, the right half empty and softly blurred.`;
 
 function dropMain(b, log) {
   delete b.image; delete b.images; b.imageCredits = {}; b.imageSource = 'none'; delete b.imageReason;
