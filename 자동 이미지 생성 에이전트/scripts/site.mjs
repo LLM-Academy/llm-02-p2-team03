@@ -43,7 +43,10 @@ export function bannerData(plan, week) {
     memorial: Boolean(b.memorial),
     credits: b.imageCredits ?? {},
     aiLabel: aiLabel(b), // 웹사이트에서도 꼭 보여 줄 'AI 생성' 표시
-    recommendations: b.showMore ? (b.recommendations ?? []).map((r) => ({ fabricId: r.fabricId, reason: r.reason })) : [],
+    // '더보기' = 관련 원단 전부. 웹사이트는 related 조건으로 '지금' 재고를 찾아 보여 준다(품절은 바로 빠짐).
+    // relatedIds 는 배너를 만든 순간의 목록(시연용 미리보기 참고용).
+    related: b.showMore && b.related ? { materials: b.related.materials, uses: b.related.uses, newOnly: Boolean(b.related.newOnly) } : null,
+    relatedIds: b.showMore ? (b.relatedIds ?? []) : [],
   }));
 }
 

@@ -130,3 +130,36 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     if (needsHelper) console.log(`\n맞는 원단이 적어요 → 화면에서 '비슷한 원단 더 찾기'를 보여줍니다.`);
   }
 }
+
+// ── '더보기' = 관련 원단 전부 (2026-12-11 사용자 결정: 점수로 고르는 추천은 하지 않음) ──
+/** 배너의 원단 조건 중 '관련'을 정하는 것: 소재 또는 용도가 하나라도 같으면 관련 원단 */
+export function relatedQuery(banner) {
+  const q = banner.fabricQuery ?? {};
+  return {
+    materials: [...new Set(q.materials ?? [])],
+    uses: [...new Set(q.uses ?? [])],
+    avoid: q.avoid ?? [],
+    newOnly: banner.slot === 'new',
+  };
+}
+
+/**
+ * 관련 원단 전부. 품절·숨김·피할 것은 뺀다.
+ * 순서는 점수 없이 가게를 돌아가며(A·B·C·A·B·C…), 가게 순서는 회차(round)마다 한 칸씩 밀어서 같은 가게가 늘 앞에 오지 않게 한다.
+ */
+export function relatedFabrics(fabrics, rq, { round = 0, newIds = [] } = {}) {
+  const hit = (list, values) => list.some((q) => (values ?? []).some((v) => same(q, v)));
+  const ok = fabrics.filter((f) => !f.soldOut && !f.hidden && !avoided(f, rq.avoid)
+    && (rq.newOnly ? newIds.includes(f.id) : hit(rq.materials, f.materials) || hit(rq.uses, f.uses)));
+  const byStore = new Map();
+  for (const f of [...ok].sort((a, b) => a.id.localeCompare(b.id))) {
+    if (!byStore.has(f.store)) byStore.set(f.store, []);
+    byStore.get(f.store).push(f);
+  }
+  const stores = [...byStore.keys()].sort((a, b) => a.localeCompare(b));
+  const shift = stores.length ? ((round % stores.length) + stores.length) % stores.length : 0;
+  const order = [...stores.slice(shift), ...stores.slice(0, shift)].map((s) => byStore.get(s));
+  const out = [];
+  for (let i = 0; order.some((list) => list[i]); i++) for (const list of order) if (list[i]) out.push(list[i]);
+  return out;
+}

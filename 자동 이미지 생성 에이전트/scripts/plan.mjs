@@ -3,13 +3,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { ROOT, readJson, loadEnv, periodStart, todayKst } from './lib.mjs';
+import { ROOT, readJson, loadEnv, periodStart, todayKst, daysBetween, CYCLE_ANCHOR, CYCLE_DAYS } from './lib.mjs';
 import { searchWordFor } from './search_rank.mjs';
 import { SLOTS, seasonFor, loadRules, loadHolidays, pickCalendarThemes, pickNewTheme } from './calendar.mjs';
 import { askJson, makeAi, explainError } from './ai.mjs';
-import { same, shortlist, finalizeRecommendations } from './recommend.mjs';
+import { same, relatedQuery, relatedFabrics } from './recommend.mjs';
 import { summarizeTrends } from './trend.mjs';
-import { pickRecommendations } from './pick.mjs';
 
 // ── 규칙 검사 (AI 없음) ───────────────────────────────
 const LIMITS = { eyebrow: 16, title: 12, desc: 20 };
@@ -304,20 +303,14 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.log(`2/3 배너 ${SLOTS.length}장 쓰는 중...`);
     const { items: fabrics } = readJson('data/fabrics.json');
     const drafts = await planBanners({ ai, week, themes, trends, searchWord, rules, fabrics });
-    console.log(`3/3 '더보기' 원단 고르는 중...`);
+    console.log(`3/3 '더보기' 관련 원단 모으는 중...`);
+    const round = Math.floor(daysBetween(CYCLE_ANCHOR, week) / CYCLE_DAYS);
     for (const d of drafts) {
-      if (!d.showMore || d.errors.length) { d.recommendations = []; continue; }
-      const pool = d.slot === 'new' ? fabrics.filter((f) => (d.newIds ?? []).includes(f.id)) : fabrics; // ⑦ 칸은 새로 들어온 원단에서만
-      const candidates = shortlist(pool, d.fabricQuery, d.slot === 'new' ? { minScore: 0 } : undefined);
-      let picks = [];
-      try {
-        picks = await pickRecommendations({ ai, banner: d, candidates });
-      } catch (err) { // AI 무료 양이 끝나도 배너는 살린다: 규칙 점수 순으로 채움
-        console.log(`   ⚠ ${d.label}: AI 원단 고르기 실패 → 규칙 점수 순으로 채워요 (${explainError(err).split('\n')[0]})`);
-      }
-      const { items, needsHelper } = finalizeRecommendations(picks, candidates);
-      d.recommendations = items;
-      d.needsHelper = needsHelper;
+      if (!d.showMore || d.errors.length) { d.related = null; d.relatedIds = []; continue; }
+      // 점수로 고르지 않고, 소재나 용도가 맞는 원단을 전부 (⑦ 칸은 새로 들어온 원단 전부)
+      d.related = relatedQuery(d);
+      d.relatedIds = relatedFabrics(fabrics, d.related, { round, newIds: d.newIds ?? [] }).map((f) => f.id);
+      d.needsHelper = d.relatedIds.length < 3;
     }
     const dir = path.join(ROOT, 'out', week);
     fs.mkdirSync(dir, { recursive: true });
@@ -328,7 +321,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     drafts.forEach((d, i) => {
       console.log(`${marks[i]} ${d.label} · ${d.theme}${d.errors.length ? '  ⚠ 검사 걸림' : ''}`);
       console.log(`   [${d.eyebrow}] ${d.title} (${d.titleFont === 'serif' ? '명조' : '고딕'}, ${d.pointColor})\n   ${d.desc.filter(Boolean).join(' / ')}`);
-      if (d.recommendations.length) console.log(`   더보기 원단 ${d.recommendations.length}개`);
+      if (d.relatedIds?.length) console.log(`   더보기 관련 원단 ${d.relatedIds.length}개`);
       d.errors.forEach((e) => console.log(`   ⚠ ${e}`));
     });
     console.log(`\n저장: out/${week}/plan.json · 트렌드 출처 ${trends.sources.length}개 · 실제로 쓴 모델 ${ai.model}`);

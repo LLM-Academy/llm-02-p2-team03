@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { weekStart, periodStart, addDays, daysBetween, readJson, cleanEnv } from './lib.mjs';
 import { pickCalendarThemes, newArrivals, pickNewTheme, loadRules, loadHolidays } from './calendar.mjs';
-import { scoreFabric, shortlist, finalizeRecommendations, fallbackReason, queryFromTheme } from './recommend.mjs';
+import { scoreFabric, shortlist, finalizeRecommendations, fallbackReason, queryFromTheme, relatedQuery, relatedFabrics } from './recommend.mjs';
 import { askJson, makeAi, explainError } from './ai.mjs';
 import { makeClaude } from './providers/claude.mjs';
 import { makeGemini } from './providers/gemini.mjs';
@@ -302,6 +302,20 @@ t('맞는 원단이 3개보다 적으면 빈 화면 대신 needsHelper', () => {
   assert.equal(got.needsHelper, true);
 });
 
+t('더보기 = 관련 원단 전부: 소재나 용도가 맞으면 다, 품절·숨김은 빼고, 가게를 돌아가며 회차마다 순서를 민다', () => {
+  const fs2 = [
+    F('A1', 'A', { materials: ['누빔'] }), F('A2', 'A', { materials: ['면'], uses: ['방석'] }), F('A3', 'A', { materials: ['린넨'] }),
+    F('B1', 'B', { materials: ['누빔'], soldOut: true }), F('B2', 'B', { materials: ['기모'] }),
+    F('C1', 'C', { materials: ['누빔'], hidden: true }), F('C2', 'C', { uses: ['방석'] }),
+  ];
+  const rq = relatedQuery({ slot: 'diy', fabricQuery: { materials: ['누빔', '기모'], uses: ['방석'], colors: ['크림'] } });
+  assert.deepEqual(rq, { materials: ['누빔', '기모'], uses: ['방석'], avoid: [], newOnly: false });
+  assert.deepEqual(relatedFabrics(fs2, rq, { round: 0 }).map((f) => f.id), ['A1', 'B2', 'C2', 'A2']);
+  assert.deepEqual(relatedFabrics(fs2, rq, { round: 1 }).map((f) => f.id), ['B2', 'C2', 'A1', 'A2']);
+  const nq = relatedQuery({ slot: 'new', fabricQuery: { materials: ['누빔'] } });
+  assert.deepEqual(relatedFabrics(fs2, nq, { newIds: ['A3', 'B1'] }).map((f) => f.id), ['A3']); // 새 원단이어도 품절이면 뺀다
+});
+
 t('추천 이유의 조사: 누빔과 / 거즈와', () => {
   assert.equal(fallbackReason([{ field: 'materials', value: '거즈' }]), '소재가 이 배너의 거즈와 같아요');
   assert.equal(fallbackReason([{ field: 'uses', value: '속싸개' }]), '속싸개 만들기에 좋아요');
@@ -547,7 +561,7 @@ await tt('제미나이: 기본 모델이 계속 바쁘면 예비 모델로 바�
 t('배너 그리기: AI 글은 HTML 로 바꿔 넣고, 가운데 정렬 배너·넘겨 보기·더보기 버튼을 그린다', () => {
   const { items: fabrics } = readJson('data/fabrics.json');
   const f = fabrics[0];
-  const base = { ...goodBaby, label: '아기 엄마', memorial: false, showMore: true, errors: [], recommendations: [{ fabricId: f.id, reason: '포근해요', score: 4 }] };
+  const base = { ...goodBaby, label: '아기 엄마', memorial: false, showMore: true, errors: [], related: { materials: ['누빔'], uses: ['방석'], newOnly: false }, relatedIds: [f.id] };
   const html = renderPage({ week: '2026-12-21', ai: 'gemini test', trends: { fallback: true }, banners: [
     { ...base, slot: 'baby', title: '<script>alert(1)</script>' },
     { ...base, slot: 'holiday', memorial: true, showMore: false, titleFont: 'serif', pointColor: 'red; background:url(x)' },
@@ -571,7 +585,8 @@ t('배너 그리기: AI 글은 HTML 로 바꿔 넣고, 가운데 정렬 배너·
   assert.match(html, /<img class="pic l" src="images\/school-left.jpg"/);
   assert.match(html, /<img class="pic r" src="images\/school-right.jpg"/);
   assert.match(html, /사진 자리/);
-  assert.ok(html.includes(f.name) && html.includes('포근해요'));
+  assert.ok(html.includes(f.name));
+  assert.match(html, /소재\(누빔\) 또는 용도\(방석\)가 맞는 원단 전부/);
   assert.match(html, /계절 기본값/);
   assert.ok(!/가격|할인/.test(html));
 });
@@ -858,7 +873,7 @@ await tt('웹 올리기: 이번 주 페이지·쓰는 사진·배너 자료만 �
   fsx.writeFileSync(pathx.join(wk, 'compare.html'), 'refs');
   fsx.writeFileSync(pathx.join(wk, 'images/holiday.jpg'), 'img');
   fsx.writeFileSync(pathx.join(wk, 'images/holiday-left.jpg'), 'old');
-  fsx.writeFileSync(pathx.join(wk, 'plan.json'), JSON.stringify({ searchWord: '기모', banners: [{ slot: 'holiday', title: '새해', image: 'images/holiday.jpg', showMore: true, recommendations: [{ fabricId: 'f1', reason: 'r', score: 3 }] }] }));
+  fsx.writeFileSync(pathx.join(wk, 'plan.json'), JSON.stringify({ searchWord: '기모', banners: [{ slot: 'holiday', title: '새해', image: 'images/holiday.jpg', showMore: true, related: { materials: ['면'], uses: [], newOnly: false }, relatedIds: ['f1'] }] }));
   // 사이트에서 받은 기록 (fetch 흉내)
   const fetchFn = async (url) => url.includes('history.json')
     ? { ok: true, json: async () => [{ week: '2027-01-01', searchWord: '누빔' }, { week: '2026-12-29', searchWord: '뽀글이' }] }
@@ -871,7 +886,8 @@ await tt('웹 올리기: 이번 주 페이지·쓰는 사진·배너 자료만 �
   assert.deepEqual(ls(pathx.join(siteDir, '2027-01-04/images')), ['holiday.jpg']);
   const cur = JSON.parse(fsx.readFileSync(pathx.join(siteDir, 'current.json'), 'utf8'));
   assert.equal(cur.banners[0].image, '2027-01-04/images/holiday.jpg');
-  assert.deepEqual(cur.banners[0].recommendations, [{ fabricId: 'f1', reason: 'r' }]);
+  assert.deepEqual(cur.banners[0].related, { materials: ['면'], uses: [], newOnly: false });
+  assert.deepEqual(cur.banners[0].relatedIds, ['f1']);
   assert.ok(fsx.existsSync(pathx.join(siteDir, 'embed.js'))); // 웹사이트에 붙이는 스크립트
   assert.equal(cur.banners[0].aiLabel.text, 'AI 생성');
   const hist = JSON.parse(fsx.readFileSync(pathx.join(siteDir, 'history.json'), 'utf8'));

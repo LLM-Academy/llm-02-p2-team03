@@ -123,7 +123,7 @@ export function aiLabel(b) {
 export function bannerHtml(b) {
   const desc = (b.desc ?? []).filter(Boolean).map(esc).join('<br>');
   const font = b.titleFont === 'serif' ? 'serif' : 'sans';
-  const more = b.showMore && b.recommendations?.length ? `<a class="more" href="#more-${esc(b.slot)}">원단 더보기 →</a>` : '';
+  const more = b.showMore && b.relatedIds?.length ? `<a class="more" href="#more-${esc(b.slot)}">원단 더보기 →</a>` : '';
   // 넓은 사진 한 장(wide): 사진 위에 글을 얹는다. 글은 사진의 빈 쪽(textSide, 기본 오른쪽)에 (2026-12-11 사용자 요청)
   const wide = b.image && !b.images ? ` wide text-${b.textSide === 'left' ? 'left' : 'right'}` : '';
   return `<div class="bwrap"><section class="banner${wide}${b.memorial ? ' memorial' : ''}" style="--point:${safeColor(b.pointColor)}">
@@ -139,14 +139,16 @@ export function bannerHtml(b) {
 }
 
 function recsHtml(b, fabricsById) {
-  if (!b.showMore || !b.recommendations?.length) return '';
-  const cards = b.recommendations.map((r) => {
-    const f = fabricsById.get(r.fabricId);
+  if (!b.showMore || !b.relatedIds?.length) return '';
+  const cards = b.relatedIds.map((id) => {
+    const f = fabricsById.get(id);
     if (!f) return '';
-    return `<li><b>${esc(f.name)}</b><span class="where">${esc(f.store)} · ${esc(f.floor)} · 폭 ${esc(f.widthCm)}cm</span><p class="why">${esc(r.reason)}</p></li>`;
+    return `<li><b>${esc(f.name)}</b><span class="where">${esc(f.store)} · ${esc(f.floor)} · 폭 ${esc(f.widthCm)}cm</span></li>`;
   }).join('');
-  const helper = b.needsHelper ? '<p class="helper">맞는 원단이 적어요. 가게 도우미에게 물어보기 버튼을 같이 보여 줘요.</p>' : '';
-  return `<details class="recs" id="more-${esc(b.slot)}"><summary>'원단 더보기'를 누르면 나오는 원단 ${b.recommendations.length}개</summary><ul>${cards}</ul>${helper}</details>`;
+  const rq = b.related ?? {};
+  const rule = rq.newOnly ? '새로 들어온 원단 전부' : `소재(${(rq.materials ?? []).join('·') || '-'}) 또는 용도(${(rq.uses ?? []).join('·') || '-'})가 맞는 원단 전부`;
+  const helper = b.needsHelper ? '<p class="helper">관련 원단이 적어요. 가게 도우미에게 물어보기 버튼을 같이 보여 줘요.</p>' : '';
+  return `<details class="recs" id="more-${esc(b.slot)}"><summary>'원단 더보기'를 누르면 나오는 관련 원단 ${b.relatedIds.length}개 · ${esc(rule)} · 품절은 빼고 가게를 돌아가며</summary><ul>${cards}</ul>${helper}</details>`;
 }
 
 /** 사진 출처(Pixabay·Pexels API 규칙: 어디서 온 사진인지 보여 준다) */

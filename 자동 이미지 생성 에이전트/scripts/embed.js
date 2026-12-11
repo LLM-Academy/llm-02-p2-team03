@@ -6,8 +6,12 @@
  *   <script src="https://keunjang-banner.pages.dev/embed.js" defer></script>
  *
  * 고를 수 있는 것 (div 에 붙이는 속성):
- *   data-more-url="/fabrics?ids={ids}&slot={slot}"  '원단 더보기'를 누르면 갈 주소. {ids} 자리에 추천 원단 번호들이 들어간다.
- *                                                  비우면 배너 사이트의 미리보기 페이지로 간다.
+ *   data-more-url="/fabrics?materials={materials}&uses={uses}&new={new}&slot={slot}"
+ *       '원단 더보기'를 누르면 갈 주소. 웹사이트의 원단 목록 페이지가 이 조건으로 '지금' 원단을 찾아서 전부 보여 준다.
+ *       {materials} 소재들(쉼표), {uses} 용도들(쉼표): 둘 중 하나라도 맞으면 관련 원단
+ *       {new} 새로 들어온 원단 칸이면 1, {slot} 칸 이름, {ids} 배너를 만든 순간의 관련 원단 번호(참고용)
+ *       품절: 목록 페이지가 열릴 때 재고를 보므로, 상인이 품절을 누르면 그 순간부터 빠진다.
+ *       비우면 배너 사이트의 미리보기 페이지로 간다.
  *   data-interval="6000"                           몇 ms 마다 다음 배너로 넘길지 (0 이면 자동 넘김 없음)
  */
 (function () {
@@ -48,8 +52,9 @@
 
   function moreHref(el, b, page) {
     var tpl = el.getAttribute('data-more-url');
-    var ids = (b.recommendations || []).map(function (r) { return r.fabricId; }).join(',');
-    if (tpl) return tpl.replace('{ids}', encodeURIComponent(ids)).replace('{slot}', encodeURIComponent(b.slot));
+    var rq = b.related || {};
+    var put = { ids: (b.relatedIds || []).join(','), materials: (rq.materials || []).join(','), uses: (rq.uses || []).join(','), 'new': rq.newOnly ? '1' : '', slot: b.slot };
+    if (tpl) return tpl.replace(/\{(ids|materials|uses|new|slot)\}/g, function (_, k) { return encodeURIComponent(put[k]); });
     return BASE + page + '#more-' + b.slot;
   }
 
@@ -57,7 +62,7 @@
     var lazy = first ? '' : ' loading="lazy"';
     var img = b.image ? '<img src="' + esc(BASE + b.image) + '" alt=""' + lazy + '>'
       : b.images ? '<img src="' + esc(BASE + b.images.left) + '" alt=""' + lazy + '>' : '';
-    var more = (b.recommendations || []).length
+    var more = b.related
       ? '<a class="more" href="' + esc(moreHref(el, b, page)) + '">원단 더보기 →</a>' : '';
     return '<section class="slide' + (b.textSide === 'left' ? ' left' : '') + (img ? '' : ' nophoto') + '" style="--point:' + color(b.pointColor) + '" aria-roledescription="slide" aria-label="' + esc(b.label) + '">'
       + img + '<div class="copy"><span class="eyebrow">' + esc(b.eyebrow) + '</span>'
