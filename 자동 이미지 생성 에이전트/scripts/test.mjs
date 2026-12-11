@@ -766,7 +766,7 @@ t('한 번에 돌리기: 모든 단계가 되면 current.json 을 바꾸고, 중
   const ran = [];
   const ok = runWeekly({ week: '2026-12-21', searchWord: '누빔', outDir: out, log: () => {}, run: (file, args) => { ran.push([file, ...args].join(' ')); return true; }, now: () => new Date('2026-12-21T05:00:00+09:00') });
   assert.equal(ok.ok, true);
-  assert.deepEqual(ran, ['plan.mjs 2026-12-21 누빔', 'image.mjs 2026-12-21', 'render.mjs 2026-12-21']); // 공휴일 파일은 이미 있음
+  assert.deepEqual(ran, ['plan.mjs 2026-12-21 누빔', 'image.mjs 2026-12-21', 'design_photos.mjs 2026-12-21', 'render.mjs 2026-12-21']); // 공휴일 파일은 이미 있음
   const cur = JSON.parse(fsx.readFileSync(pathx.join(out, 'current.json'), 'utf8'));
   assert.equal(cur.page, '2026-12-21/banners.html');
 
@@ -873,7 +873,9 @@ await tt('웹 올리기: 이번 주 페이지·쓰는 사진·배너 자료만 �
   fsx.writeFileSync(pathx.join(wk, 'compare.html'), 'refs');
   fsx.writeFileSync(pathx.join(wk, 'images/holiday.jpg'), 'img');
   fsx.writeFileSync(pathx.join(wk, 'images/holiday-left.jpg'), 'old');
-  fsx.writeFileSync(pathx.join(wk, 'plan.json'), JSON.stringify({ searchWord: '기모', banners: [{ slot: 'holiday', title: '새해', image: 'images/holiday.jpg', showMore: true, related: { materials: ['면'], uses: [], newOnly: false }, relatedIds: ['f1'] }] }));
+  fsx.mkdirSync(pathx.join(wk, 'images/design'), { recursive: true });
+  fsx.writeFileSync(pathx.join(wk, 'images/design/holiday-a.jpg'), 'set');
+  fsx.writeFileSync(pathx.join(wk, 'plan.json'), JSON.stringify({ searchWord: '기모', banners: [{ slot: 'holiday', title: '새해', image: 'images/holiday.jpg', photos: { a: 'images/design/holiday-a.jpg' }, showMore: true, related: { materials: ['면'], uses: [], newOnly: false }, relatedIds: ['f1'] }] }));
   // 사이트에서 받은 기록 (fetch 흉내)
   const fetchFn = async (url) => url.includes('history.json')
     ? { ok: true, json: async () => [{ week: '2027-01-01', searchWord: '누빔' }, { week: '2026-12-29', searchWord: '뽀글이' }] }
@@ -883,9 +885,11 @@ await tt('웹 올리기: 이번 주 페이지·쓰는 사진·배너 자료만 �
   buildSite({ week: '2027-01-04', outDir, siteDir, now: () => new Date('2027-01-04T00:00:00Z') });
   const ls = (d) => fsx.readdirSync(d).sort();
   assert.deepEqual(ls(pathx.join(siteDir, '2027-01-04')), ['banners.html', 'images']);
-  assert.deepEqual(ls(pathx.join(siteDir, '2027-01-04/images')), ['holiday.jpg']);
+  assert.deepEqual(ls(pathx.join(siteDir, '2027-01-04/images')), ['design', 'holiday.jpg']);
+  assert.deepEqual(ls(pathx.join(siteDir, '2027-01-04/images/design')), ['holiday-a.jpg']);
   const cur = JSON.parse(fsx.readFileSync(pathx.join(siteDir, 'current.json'), 'utf8'));
   assert.equal(cur.banners[0].image, '2027-01-04/images/holiday.jpg');
+  assert.deepEqual(cur.banners[0].photos, { a: '2027-01-04/images/design/holiday-a.jpg' });
   assert.deepEqual(cur.banners[0].related, { materials: ['면'], uses: [], newOnly: false });
   assert.deepEqual(cur.banners[0].relatedIds, ['f1']);
   assert.ok(fsx.existsSync(pathx.join(siteDir, 'embed.js'))); // 웹사이트에 붙이는 스크립트
@@ -937,6 +941,39 @@ t('열쇠 앞뒤 줄바꿈·빈칸은 지운다 (GitHub Secrets 붙여 넣기)',
   const env = { PIXABAY_API_KEY: 'abc\r\n', CLOUDFLARE_ACCOUNT_ID: '  id1\n\n ', SITE_URL: 'https://x \n', OTHER: ' keep ' };
   cleanEnv(env);
   assert.deepEqual(env, { PIXABAY_API_KEY: 'abc', CLOUDFLARE_ACCOUNT_ID: 'id1', SITE_URL: 'https://x', OTHER: ' keep ' });
+});
+
+await tt('웹사이트 디자인 사진: 칸마다 자리 수만큼 그리고, 한 장이 실패해도 나머지는 남긴다', async () => {
+  const { drawDesignPhotos, designPrompts, PHOTO_SETS } = await import('./design_photos.mjs');
+  const fsx = await import('node:fs'); const pathx = await import('node:path'); const osx = await import('node:os');
+  const dir = fsx.mkdtempSync(pathx.join(osx.tmpdir(), 'design-'));
+  const banners = [
+    { slot: 'season', label: '계절', imagePrompt: 'folded cream fleece fabric, sky blue minky blanket, wooden spoon, pine cones.' },
+    { slot: 'new', label: '새', imagePrompt: 'ivory cotton fabric, mint quilted cotton fabric.' },
+    { slot: 'holiday', label: '기리는 날', memorial: true, imagePrompt: 'a single white magnolia flower in a small vase' },
+  ];
+  const shots = designPrompts(banners[0]);
+  assert.equal(shots.length, PHOTO_SETS.season.length);
+  assert.ok(shots.every((p) => /No text/.test(p.prompt) && p.width && p.height));
+  assert.ok(shots[1].prompt.includes('folded cream fleece fabric')); // 원단 쪽을 골라 씀
+  assert.ok(designPrompts(banners[2]).every((p) => p.prompt.includes('magnolia') && !/sewing|fabric shop, natural/.test(p.prompt.split('Photorealistic')[0])));
+  let calls = 0;
+  const draw = async ({ width }) => { calls++; if (calls === 2) throw new Error('잠깐 막힘'); return Buffer.from(`img${width}`); };
+  const r = await drawDesignPhotos({ draw, banners, dir });
+  assert.equal(r.failed, 1);
+  assert.deepEqual(Object.keys(banners[0].photos).sort(), ['a', 'c']); // b 는 실패 → 웹사이트 기본 사진
+  assert.deepEqual(banners[1].photos, { a: 'images/design/new-a.jpg' });
+  assert.ok(fsx.existsSync(pathx.join(dir, 'images/design/season-c.jpg')));
+  // 다시 돌리면 있는 사진은 건너뛴다
+  const before = calls; await drawDesignPhotos({ draw: async () => Buffer.from('x'), banners: [banners[1]], dir });
+  assert.equal(calls, before);
+  // 하루 무료 양이 끝나면 다시 시도하지 않고 바로 멈춘다
+  const { isDailyLimit } = await import('./design_photos.mjs');
+  let tries = 0;
+  const limited = await drawDesignPhotos({ draw: async () => { tries++; throw new Error('you have used up your daily free allocation of 10,000 neurons (code 4006)'); }, banners: [{ slot: 'baby', imagePrompt: 'pink gauze fabric' }], dir });
+  assert.equal(limited.limited, true); assert.equal(tries, 1);
+  assert.ok(isDailyLimit('AiError: daily free allocation') && !isDailyLimit('잠깐 막힘'));
+  fsx.rmSync(dir, { recursive: true, force: true });
 });
 
 console.log(`\n${n}개 통과`);
