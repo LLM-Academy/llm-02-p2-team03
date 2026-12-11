@@ -70514,9 +70514,12 @@ function cancelUnpaid(r) {
 // src/http/app.ts
 var HttpError = class extends Error {
   status;
-  constructor(status, message) {
+  /** 오류 응답에 error와 함께 실어 보낼 칸(예: 장바구니 주문의 problems). error는 덮지 못한다 */
+  extra;
+  constructor(status, message, extra) {
     super(message);
     this.status = status;
+    if (extra) this.extra = extra;
   }
 };
 var READ_ONLY = "\uACAC\uC801\uC744 \uC694\uCCAD\uD55C \uB300\uD654\uB294 \uC774\uC5B4 \uC4F8 \uC218 \uC5C6\uC5B4\uC694";
@@ -70558,7 +70561,7 @@ function route(auth, routes, opts = {}) {
       const result = await found.handler({ req, user, params });
       return { status: 200, json: result };
     } catch (e) {
-      if (e instanceof HttpError) return { status: e.status, json: { error: e.message } };
+      if (e instanceof HttpError) return { status: e.status, json: { ...e.extra, error: e.message } };
       if (e instanceof QuoteError) return { status: quoteStatus[e.code], json: { error: e.message } };
       if (e instanceof SessionConflict || e instanceof DuplicateQuoteForSession) return { status: 409, json: { error: READ_ONLY } };
       console.error("[app]", e);
@@ -70630,7 +70633,51 @@ function nodeHandler(app, prefix) {
   };
 }
 
+// src/ids.ts
+import { randomInt } from "node:crypto";
+var ID_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+function randomId(prefix, length) {
+  let id = prefix;
+  for (let i = 0; i < length; i++) id += ID_CHARS[randomInt(ID_CHARS.length)];
+  return id;
+}
+
 // src/shop/rules.ts
+var newOrderId = () => randomId("O", 12);
+var newItemId = () => randomId("I", 12);
+var positiveInt = (n) => Number.isInteger(n) && n > 0;
+function lineAmount(qtyMa, pricePerMa) {
+  return Math.round(Number((qtyMa * pricePerMa).toFixed(6)));
+}
+function orderFromCart(a) {
+  const { user, lines, ids, now } = a;
+  if (lines.length === 0) throw new Error("\uC7A5\uBC14\uAD6C\uB2C8\uAC00 \uBE44\uC5B4 \uC788\uC5B4\uC694");
+  if (ids.items.length !== lines.length) throw new Error("\uC8FC\uBB38 \uC904 \uBC88\uD638 \uC218\uAC00 \uC904 \uC218\uC640 \uB2EC\uB77C\uC694");
+  const items = lines.map(({ product: p, qtyMa }, i) => {
+    const amount = lineAmount(qtyMa, p.pricePerMa);
+    if (!positiveInt(amount)) throw new Error(`\uC904 \uAE08\uC561\uC774 \uC591\uC758 \uC815\uC218\uAC00 \uC544\uB2C8\uC5D0\uC694: ${p.id} ${amount}`);
+    return {
+      id: ids.items[i],
+      orderId: ids.order,
+      productId: p.id,
+      storeId: p.storeId,
+      productName: p.name,
+      qtyMa,
+      pricePerMa: p.pricePerMa,
+      amount,
+      prepStatus: "pending"
+    };
+  });
+  return {
+    id: ids.order,
+    userId: user.id,
+    source: "cart",
+    totalAmount: items.reduce((s, it) => s + it.amount, 0),
+    status: "pending_payment",
+    createdAt: now.toISOString(),
+    items
+  };
+}
 var show = (n) => String(Math.round(n * 1e6) / 1e6);
 function decimals(n) {
   for (let d = 0; d <= 6; d++) if (Math.abs(n * 10 ** d - Math.round(n * 10 ** d)) < 1e-9) return d;
@@ -70647,6 +70694,11 @@ function qtyProblem(p, qtyMa) {
   }
   return null;
 }
+function normalizeQty(p, qtyMa) {
+  if (!(p.sellUnitMa > 0)) return qtyMa;
+  const scale = 10 ** decimals(p.sellUnitMa);
+  return Math.round(qtyMa * scale) / scale;
+}
 
 // src/apps/shop-cart.ts
 var CART_LIMIT = 50;
@@ -70654,37 +70706,45 @@ var LIKES_LIMIT = 200;
 var NOT_BUYABLE = "\uC9C0\uAE08\uC740 \uC0B4 \uC218 \uC5C6\uC5B4\uC694";
 var SOLD_OUT = "\uD488\uC808\uC774\uC5D0\uC694";
 var NOT_FOUND = "\uC0C1\uD488\uC744 \uCC3E\uC9C0 \uBABB\uD588\uC5B4\uC694";
+var PRODUCT_ID = /^[A-Za-z0-9_-]{1,64}$/;
 var qtyBody = external_exports.object({ qtyMa: external_exports.number() });
 function needCustomer(user) {
   if (user.role !== "customer") throw new HttpError(403, "\uC190\uB2D8 \uACC4\uC815\uC73C\uB85C \uC774\uC6A9\uD574 \uC8FC\uC138\uC694");
 }
+var HIDDEN_KEYS = ["id", "storeId", "name", "sellUnitMa", "minMa", "pricePerMa", "thumbPath", "inStock", "status"];
 function publicProduct(p) {
   if (p.status !== "hidden") return p;
-  const { pattern: _a4, touch: _b, sheer: _c, stretch: _d, blend: _e, fireproof: _f, wash: _g, yarn: _h, intro: _i, tags: _j, sources: _k, ...rest } = p;
-  return rest;
+  const out = {};
+  for (const k of HIDDEN_KEYS) if (p[k] !== void 0) out[k] = p[k];
+  return out;
+}
+var lineProblem = (p, qtyMa) => p.status === "hidden" ? NOT_BUYABLE : !p.inStock ? SOLD_OUT : qtyProblem(p, qtyMa);
+async function cartLines(repo, userId) {
+  const [rows, all] = await Promise.all([repo.listCart(userId), repo.listProducts({ includeHidden: true })]);
+  const byId = new Map(all.map((p) => [p.id, p]));
+  const out = [];
+  for (const row of rows) {
+    const p = byId.get(row.productId);
+    if (!p) {
+      await repo.removeCartItem(userId, row.productId).catch((e) => {
+        console.error("[shop] \uC5C6\uC5B4\uC9C4 \uC0C1\uD488\uC758 \uC7A5\uBC14\uAD6C\uB2C8 \uC904\uC744 \uC9C0\uC6B0\uC9C0 \uBABB\uD588\uC5B4\uC694:", row.productId, e instanceof Error ? e.message : e);
+      });
+      continue;
+    }
+    out.push({ product: p, qtyMa: row.qtyMa, amount: lineAmount(row.qtyMa, p.pricePerMa), problem: lineProblem(p, row.qtyMa) });
+  }
+  return out;
 }
 function cartRoutes(deps) {
   const { repo } = deps;
-  const productMap = async () => new Map((await repo.listProducts({ includeHidden: true })).map((p) => [p.id, p]));
   const cartView = async (userId) => {
-    const [rows, byId] = await Promise.all([repo.listCart(userId), productMap()]);
-    const items = [];
-    for (const row of rows) {
-      const p = byId.get(row.productId);
-      if (!p) {
-        await repo.removeCartItem(userId, row.productId).catch((e) => {
-          console.error("[shop] \uC5C6\uC5B4\uC9C4 \uC0C1\uD488\uC758 \uC7A5\uBC14\uAD6C\uB2C8 \uC904\uC744 \uC9C0\uC6B0\uC9C0 \uBABB\uD588\uC5B4\uC694:", row.productId, e instanceof Error ? e.message : e);
-        });
-        continue;
-      }
-      const problem = p.status === "hidden" ? NOT_BUYABLE : !p.inStock ? SOLD_OUT : qtyProblem(p, row.qtyMa);
-      items.push({ product: publicProduct(p), qtyMa: row.qtyMa, amount: Math.round(row.qtyMa * p.pricePerMa), problem });
-    }
+    const items = (await cartLines(repo, userId)).map((l) => ({ ...l, product: publicProduct(l.product) }));
     return { items, total: items.reduce((s, i) => s + (i.problem === null ? i.amount : 0), 0) };
   };
   const likesView = async (userId) => {
-    const [ids, byId] = await Promise.all([repo.listLikes(userId), productMap()]);
-    return { productIds: ids.filter((id) => byId.has(id)) };
+    const [ids, all] = await Promise.all([repo.listLikes(userId), repo.listProducts({ includeHidden: true })]);
+    const known = new Set(all.map((p) => p.id));
+    return { productIds: ids.filter((id) => known.has(id)) };
   };
   return {
     "GET /cart": async ({ user }) => {
@@ -70694,19 +70754,19 @@ function cartRoutes(deps) {
     "PUT /cart/:productId": async ({ req, user, params }) => {
       needCustomer(user);
       const { qtyMa } = parse3(qtyBody, req.body);
-      const p = await repo.getProduct(params.productId);
+      const p = PRODUCT_ID.test(params.productId) ? await repo.getProduct(params.productId) : void 0;
       if (!p || p.status === "hidden") throw new HttpError(409, NOT_BUYABLE);
       if (!p.inStock) throw new HttpError(409, SOLD_OUT);
       const problem = qtyProblem(p, qtyMa);
       if (problem) throw new HttpError(400, problem);
       const cart = await repo.listCart(user.id);
       if (cart.length >= CART_LIMIT && !cart.some((r) => r.productId === p.id)) throw new HttpError(400, `\uC7A5\uBC14\uAD6C\uB2C8\uC5D0\uB294 ${CART_LIMIT}\uAC1C\uAE4C\uC9C0 \uB2F4\uC744 \uC218 \uC788\uC5B4\uC694`);
-      await repo.setCartItem(user.id, p.id, qtyMa);
+      await repo.setCartItem(user.id, p.id, normalizeQty(p, qtyMa));
       return cartView(user.id);
     },
     "DELETE /cart/:productId": async ({ user, params }) => {
       needCustomer(user);
-      await repo.removeCartItem(user.id, params.productId);
+      if (PRODUCT_ID.test(params.productId)) await repo.removeCartItem(user.id, params.productId);
       return cartView(user.id);
     },
     "GET /likes": async ({ user }) => {
@@ -70715,7 +70775,7 @@ function cartRoutes(deps) {
     },
     "PUT /likes/:productId": async ({ user, params }) => {
       needCustomer(user);
-      const p = await repo.getProduct(params.productId);
+      const p = PRODUCT_ID.test(params.productId) ? await repo.getProduct(params.productId) : void 0;
       if (!p || p.status === "hidden") throw new HttpError(404, NOT_FOUND);
       const liked = await repo.listLikes(user.id);
       if (!liked.includes(p.id)) {
@@ -70724,10 +70784,10 @@ function cartRoutes(deps) {
       }
       return likesView(user.id);
     },
-    // 숨긴 상품이어도, 이미 없어진 상품이어도 풀 수 있다
+    // 숨긴 상품이어도, 이미 없어진 상품이어도 풀 수 있다. 모양이 틀린 번호는 아무것도 하지 않는다
     "DELETE /likes/:productId": async ({ user, params }) => {
       needCustomer(user);
-      await repo.setLike(user.id, params.productId, false);
+      if (PRODUCT_ID.test(params.productId)) await repo.setLike(user.id, params.productId, false);
       return likesView(user.id);
     }
   };
@@ -70755,6 +70815,12 @@ var ORDER_CANCELLED = "\uC8FC\uBB38\uC774 \uC774\uBBF8 \uCDE8\uC18C\uB410\uC5B4\
 var CANCELLED_REFUNDED = "\uC8FC\uBB38\uC774 \uC774\uBBF8 \uCDE8\uC18C\uB410\uC5B4\uC694. \uACB0\uC81C\uB294 \uCDE8\uC18C\uD588\uC5B4\uC694";
 var PAID_BUT_STUCK = "\uACB0\uC81C\uB294 \uB410\uC9C0\uB9CC \uC8FC\uBB38\uC744 \uB9C8\uCE58\uC9C0 \uBABB\uD588\uC5B4\uC694. \uAC00\uAC8C\uC5D0 \uBB38\uC758\uD574 \uC8FC\uC138\uC694";
 var SOLDOUT_STUCK = "\uD658\uBD88\uC740 \uB410\uC9C0\uB9CC \uAE30\uB85D\uC744 \uB9C8\uCE58\uC9C0 \uBABB\uD588\uC5B4\uC694. \uAC00\uAC8C \uAE30\uB85D\uC744 \uD655\uC778\uD574 \uC8FC\uC138\uC694";
+var CART_EMPTY = "\uC7A5\uBC14\uAD6C\uB2C8\uAC00 \uBE44\uC5B4 \uC788\uC5B4\uC694";
+var CART_CHECK = "\uC7A5\uBC14\uAD6C\uB2C8\uB97C \uB2E4\uC2DC \uD655\uC778\uD574 \uC8FC\uC138\uC694";
+var BAD_TOTAL = "\uACB0\uC81C\uD560 \uC218 \uC5C6\uB294 \uAE08\uC561\uC774\uC5D0\uC694";
+var PAY_IN_PROGRESS = "\uACB0\uC81C\uAC00 \uC9C4\uD589 \uC911\uC774\uC5D0\uC694. \uC7A0\uC2DC \uB4A4 \uB2E4\uC2DC \uD655\uC778\uD574 \uC8FC\uC138\uC694";
+var MIN_TOTAL = 100;
+var MAX_TOTAL = 5e7;
 var UNCERTAIN = /* @__PURE__ */ new Set(["NETWORK", "BAD_RESPONSE"]);
 var keyTail = (k) => "\u2026" + k.slice(-6);
 var errText = (e) => e instanceof Error ? e.message : String(e);
@@ -70813,11 +70879,53 @@ function createShopApp(deps) {
     }
     await repo.updateOrderItems(orderId, "pending", "preparing");
     await advanceQuote(order, "awaiting_payment", markPaid);
+    if (order.source === "cart") {
+      await repo.clearCart(order.userId).catch((e) => {
+        console.error("[shop] \uACB0\uC81C\uB294 \uB410\uC9C0\uB9CC \uC7A5\uBC14\uAD6C\uB2C8\uB97C \uBE44\uC6B0\uC9C0 \uBABB\uD588\uC5B4\uC694:", orderId, errText(e));
+      });
+    }
     return { ok: true, order: await repo.getOrder(orderId) };
+  };
+  const cartOrderProblems = async (o) => {
+    const ids = [...new Set(o.items.map((i) => i.productId))];
+    const now = await Promise.all(ids.map((id) => repo.getProduct(id)));
+    const out = [];
+    ids.forEach((productId, i) => {
+      const p = now[i];
+      const problem = !p || p.status === "hidden" ? NOT_BUYABLE : !p.inStock ? SOLD_OUT : null;
+      if (problem) out.push({ productId, problem });
+    });
+    return out;
   };
   return route(deps.auth, {
     "GET /health": () => ({ ok: true, app: "shop" }),
     ...cartRoutes(deps),
+    /**
+     * 장바구니 전체로 결제 대기 주문을 만든다. 본문은 보지 않는다(금액·수량·상품은 서버의 장바구니와 상품만 쓴다).
+     * 결제 줄이 없는 결제 대기 장바구니 주문이 이미 있으면(결제하기를 다시 눌렀다) 먼저 취소한다.
+     */
+    "POST /orders": async ({ user }) => {
+      needCustomer(user);
+      const lines = await cartLines(repo, user.id);
+      if (lines.length === 0) throw new HttpError(400, CART_EMPTY);
+      const problems = lines.filter((l) => l.problem !== null).map((l) => ({ productId: l.product.id, problem: l.problem }));
+      if (problems.length) throw new HttpError(409, CART_CHECK, { problems });
+      const total = lines.reduce((s, l) => s + l.amount, 0);
+      if (total < MIN_TOTAL || total > MAX_TOTAL || lines.some((l) => l.amount < 1)) throw new HttpError(400, BAD_TOTAL);
+      const earlier = (await repo.listOrders({ userId: user.id })).filter((o) => o.source === "cart" && o.status === "pending_payment");
+      for (const o of earlier) if (await repo.getPayment(o.id)) throw new HttpError(409, PAY_IN_PROGRESS);
+      for (const o of earlier) {
+        if (!await repo.updateOrderStatus(o.id, "pending_payment", "cancelled")) throw new HttpError(409, PAY_IN_PROGRESS);
+      }
+      const order = orderFromCart({
+        user,
+        lines: lines.map((l) => ({ product: l.product, qtyMa: l.qtyMa })),
+        ids: { order: newOrderId(), items: lines.map(() => newItemId()) },
+        now: deps.now()
+      });
+      await repo.insertOrder(order);
+      return order;
+    },
     "GET /orders": async ({ user }) => {
       if (user.role === "merchant") {
         needMerchant(user);
@@ -70843,6 +70951,15 @@ function createShopApp(deps) {
       if (order.status !== "pending_payment") throw new HttpError(409, NOT_PENDING);
       if (b.amount !== order.totalAmount) throw new HttpError(400, AMOUNT_MISMATCH);
       if (order.source === "quote" && (await quoteOf(order))?.status !== "awaiting_payment") throw new HttpError(409, NOT_PENDING);
+      if (order.source === "cart") {
+        const problems = await cartOrderProblems(order);
+        if (problems.length) {
+          if (!await repo.updateOrderStatus(order.id, "pending_payment", "cancelled")) {
+            console.error("[shop] \uB2E4\uC2DC \uBCF4\uAE30\uC5D0 \uAC78\uB9B0 \uC7A5\uBC14\uAD6C\uB2C8 \uC8FC\uBB38\uC744 \uCDE8\uC18C\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694(\uB2E4\uB978 \uC694\uCCAD\uC774 \uBA3C\uC800 \uBC14\uAFC8):", order.id);
+          }
+          throw new HttpError(409, CART_CHECK, { problems });
+        }
+      }
       const r = await toss.confirm({ paymentKey: b.paymentKey, orderId: order.id, amount: order.totalAmount, idempotencyKey: `confirm-${order.id}-${b.paymentKey}` });
       if (!r.ok) {
         if (UNCERTAIN.has(r.code)) console.error("[shop] \uC2B9\uC778 \uACB0\uACFC\uB97C \uC54C \uC218 \uC5C6\uC5B4\uC694", order.id, r.code);
@@ -79568,7 +79685,7 @@ function orderToRows(o) {
       status: o.status,
       created_at: o.createdAt
     },
-    items: o.items.map((it) => ({
+    items: o.items.map((it, i) => ({
       id: it.id,
       order_id: it.orderId,
       product_id: it.productId,
@@ -79578,7 +79695,8 @@ function orderToRows(o) {
       price_per_ma: it.pricePerMa,
       amount: it.amount,
       prep_status: it.prepStatus,
-      ready_in: it.readyIn ?? null
+      ready_in: it.readyIn ?? null,
+      line_no: i
     }))
   };
 }
@@ -79599,7 +79717,8 @@ function orderItemFromRow(r) {
   return it;
 }
 function orderFromRow(r) {
-  const items = (r.order_items ?? []).map(orderItemFromRow).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  const lineNo = (x) => Number(x.line_no ?? 0);
+  const items = [...r.order_items ?? []].sort((a, b) => lineNo(a) - lineNo(b) || (a.id === b.id ? 0 : a.id < b.id ? -1 : 1)).map(orderItemFromRow);
   const o = {
     id: r.id,
     userId: r.user_id,
@@ -79656,7 +79775,7 @@ function supabaseRepo(sb) {
     return "P" + String(max + 1).padStart(3, "0");
   };
   const getOrder = async (id) => {
-    const { data, error: error62 } = await sb.from("orders").select("*, order_items(*)").eq("id", id).order("id", { referencedTable: "order_items" }).maybeSingle();
+    const { data, error: error62 } = await sb.from("orders").select("*, order_items(*)").eq("id", id).order("line_no", { referencedTable: "order_items" }).order("id", { referencedTable: "order_items" }).maybeSingle();
     if (error62) fail("\uC8FC\uBB38 \uC77D\uAE30 \uC2E4\uD328", error62);
     return data ? orderFromRow(data) : void 0;
   };
@@ -79798,7 +79917,7 @@ function supabaseRepo(sb) {
       let q = sb.from("orders").select(f.storeId !== void 0 ? "*, order_items!inner(*)" : "*, order_items(*)");
       if (f.userId !== void 0) q = q.eq("user_id", f.userId);
       if (f.storeId !== void 0) q = q.eq("order_items.store_id", f.storeId);
-      const { data, error: error62 } = await q.order("created_at", { ascending: false }).order("id", { ascending: false }).order("id", { referencedTable: "order_items" });
+      const { data, error: error62 } = await q.order("created_at", { ascending: false }).order("id", { ascending: false }).order("line_no", { referencedTable: "order_items" }).order("id", { referencedTable: "order_items" });
       if (error62) fail("\uC8FC\uBB38 \uBAA9\uB85D \uC77D\uAE30 \uC2E4\uD328", error62);
       return (data ?? []).map((r) => {
         const o = orderFromRow(r);

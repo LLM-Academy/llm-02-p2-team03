@@ -10,6 +10,9 @@ const COMMON = read('common.js');
 const CUSTOMER = read('customer.js');
 const MERCHANT = read('merchant.js');
 const PAY = readFileSync(new URL('../../웹사이트/pay/pay.js', import.meta.url), 'utf8');
+const KJPAY = readFileSync(new URL('../../웹사이트/js/kj-pay.js', import.meta.url), 'utf8');
+const QUOTE_HTML = read('index.html');
+const MERCHANT_HTML = read('merchant.html');
 
 const UUID = '3f2b8c1e-9d4a-4b6f-8a7e-1c2d3e4f5a6b';
 const NEW_UUID = '0a1b2c3d-4e5f-4a6b-9c7d-8e9f0a1b2c3d';
@@ -26,6 +29,7 @@ function boot(page: 'customer' | 'merchant', kj: KJStub, search = '') {
     crypto: { randomUUID: () => NEW_UUID },
   });
   vm.runInContext(COMMON, ctx);
+  if (page === 'customer') vm.runInContext(KJPAY, ctx);
   vm.runInContext(page === 'customer' ? CUSTOMER : MERCHANT, ctx);
   return { els, replaced, win, document, $: (id: string) => document.getElementById(id) };
 }
@@ -600,6 +604,28 @@ test('상인: 결제된 주문은 준비 중인 줄에만 버튼이 있고, 결�
   assert.equal(p.$('emptyOrders').hidden, true);
 });
 
+test('상인: 결제된 주문 카드에 출처(견적 주문 / 장바구니 주문)를 보이고, 장바구니 주문 줄에도 같은 버튼이 있다', async () => {
+  const { p } = orderPage({ orders: () => [
+    mOrder([mItem('I1', 'preparing')]),
+    mOrder([mItem('I2', 'preparing', { productName: '면' }), mItem('I3', 'ready', { productName: '실크' })], { id: 'OCART2345678', source: 'cart', quoteRequestId: undefined }),
+  ] });
+  await flush();
+  const cards = findAll(p.$('orderList'), e => e.tagName === 'ARTICLE');
+  assert.equal(cards.length, 2);
+  assert.ok(textOf(cards[0]).includes('견적 주문') && !textOf(cards[0]).includes('장바구니 주문'), textOf(cards[0]));
+  assert.ok(textOf(cards[1]).includes('장바구니 주문') && !textOf(cards[1]).includes('견적 주문'), textOf(cards[1]));
+  assert.ok(textOf(cards[1]).includes('주문 OCART2345678') && !textOf(cards[1]).includes('견적 Q'));
+  assert.equal(findAll(cards[1], e => e.tagName === 'BUTTON' && textOf(e) === '준비 완료').length, 1);
+  assert.equal(findAll(cards[1], e => e.tagName === 'BUTTON' && textOf(e) === '품절로 취소').length, 1);
+});
+
+test('견적 화면 HTML: kj-pay.js를 common.js 뒤, customer.js 앞에서 불러온다', () => {
+  const at = (src: string) => QUOTE_HTML.indexOf('src="' + src + '"');
+  assert.ok(at('/quote/common.js') > 0 && at('/quote/common.js') < at('/js/kj-pay.js') && at('/js/kj-pay.js') < at('/quote/customer.js'));
+  assert.ok(!CUSTOMER.includes('js.tosspayments.com'), '결제창 불러오기는 kj-pay.js 한 곳에만 있다');
+  assert.ok(MERCHANT_HTML.includes('결제된 주문'));
+});
+
 test('상인: 준비 완료 버튼은 /api/shop/order-items/:id/ready 로 보내고, 누르는 동안 버튼을 막고, 끝나면 목록을 다시 읽는다', async () => {
   let release!: () => void;
   const hold = new Promise<void>(r => { release = r; });
@@ -744,7 +770,7 @@ test('결제 완료 화면: 주문에서 대화를 못 찾으면 /quote/ 로 돌
   const kj = {
     ready: true, requireLogin: async () => ({ id: 'u1' }),
     api: async (path: string) => {
-      if (path === '/api/shop/payments/confirm') return { ok: true, order: { id: 'OAB2C3D4E5F6', source: 'cart', status: 'paid' } };
+      if (path === '/api/shop/payments/confirm') return { ok: true, order: { id: 'OAB2C3D4E5F6', source: 'quote', status: 'paid' } };
       throw new Error('부르면 안 돼요 ' + path);
     },
   };
@@ -752,6 +778,41 @@ test('결제 완료 화면: 주문에서 대화를 못 찾으면 /quote/ 로 돌
   await flush();
   assert.equal(p.$('resultTitle').textContent, '결제가 끝났어요');
   assert.equal(p.$('backLink').attrs.href, '/quote/');
+});
+
+test('결제 완료 화면: 장바구니 주문이면(승인 응답의 source) 장바구니로 돌아가는 링크이고 견적을 읽지 않는다', async () => {
+  const calls: string[] = [];
+  const kj = {
+    ready: true, requireLogin: async () => ({ id: 'u1' }),
+    api: async (path: string) => {
+      calls.push(path);
+      if (path === '/api/shop/payments/confirm') return { ok: true, order: { id: 'OAB2C3D4E5F6', source: 'cart', quoteRequestId: 'QAB2C3D', status: 'paid' } };
+      throw new Error('부르면 안 돼요 ' + path);
+    },
+  };
+  // 주소에 무엇이 있어도 응답으로 정한다
+  const p = payPageBoot('success', GOOD + '&source=quote', kj);
+  await flush();
+  assert.deepEqual(calls, ['/api/shop/payments/confirm']);
+  assert.equal(p.$('resultTitle').textContent, '결제가 끝났어요');
+  assert.equal(p.$('backLink').attrs.href, '/cart/');
+  assert.equal(p.$('backLink').textContent, '장바구니로 돌아가기');
+  assert.ok(!p.$('resultText').textContent.includes('견적'), p.$('resultText').textContent);
+});
+
+test('결제 완료 화면: 견적 주문이면 링크 글자는 견적 화면 그대로다', async () => {
+  const kj = {
+    ready: true, requireLogin: async () => ({ id: 'u1' }),
+    api: async (path: string) => {
+      if (path === '/api/shop/payments/confirm') return { ok: true, order: { id: 'OAB2C3D4E5F6', source: 'quote', quoteRequestId: 'QAB2C3D', status: 'paid' } };
+      if (path === '/api/quote/quotes/QAB2C3D') return { id: 'QAB2C3D', sessionId: UUID };
+      throw new Error('예상 못한 호출 ' + path);
+    },
+  };
+  const p = payPageBoot('success', GOOD, kj);
+  await flush();
+  assert.equal(p.$('backLink').attrs.href, '/quote/?s=' + UUID);
+  assert.notEqual(p.$('backLink').textContent, '장바구니로 돌아가기');
 });
 
 test('결제 완료 화면: 서버가 거절하면 그 문구를 보이고, 승인은 한 번만 보낸다', async () => {
@@ -802,7 +863,7 @@ test('화면 코드는 innerHTML 등 마크업 해석을 쓰지 않는다 (견�
   const dir = new URL('../../웹사이트/pay/', import.meta.url);
   const payFiles = readdirSync(dir).filter(f => f.endsWith('.js')).map(f => ['pay/' + f, readFileSync(new URL(f, dir), 'utf8')]);
   assert.ok(payFiles.length >= 1, 'pay/*.js를 찾았다');
-  for (const [name, src] of [['common.js', COMMON], ['customer.js', CUSTOMER], ['merchant.js', MERCHANT], ...payFiles]) {
+  for (const [name, src] of [['common.js', COMMON], ['customer.js', CUSTOMER], ['merchant.js', MERCHANT], ['js/kj-pay.js', KJPAY], ...payFiles]) {
     assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write/.test(src), name);
   }
 });

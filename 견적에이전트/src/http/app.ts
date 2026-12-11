@@ -12,9 +12,12 @@ export type App = (req: Req) => Promise<Res>;
 
 export class HttpError extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  /** 오류 응답에 error와 함께 실어 보낼 칸(예: 장바구니 주문의 problems). error는 덮지 못한다 */
+  extra?: Record<string, unknown>;
+  constructor(status: number, message: string, extra?: Record<string, unknown>) {
     super(message);
     this.status = status;
+    if (extra) this.extra = extra;
   }
 }
 
@@ -62,7 +65,7 @@ export function route(auth: Auth, routes: Record<string, Handler>, opts: { publi
       const result = await found.handler({ req, user: user as User, params });
       return { status: 200, json: result };
     } catch (e) {
-      if (e instanceof HttpError) return { status: e.status, json: { error: e.message } };
+      if (e instanceof HttpError) return { status: e.status, json: { ...e.extra, error: e.message } };
       if (e instanceof QuoteError) return { status: quoteStatus[e.code], json: { error: e.message } };
       // 저장 계층이 막은 동시 쓰기: 견적을 요청한 대화를 다시 열거나 두 번째 견적을 내려 했다
       if (e instanceof SessionConflict || e instanceof DuplicateQuoteForSession) return { status: 409, json: { error: READ_ONLY } };

@@ -109,16 +109,20 @@ export function sessionFromRow(r: DbRow): Session {
 
 // ───────── 주문·결제 ─────────
 
-/** Order → { orders 줄, order_items 줄들 }. 빈 칸(quoteRequestId, readyIn)은 null로 보낸다. */
+/**
+ * Order → { orders 줄, order_items 줄들 }. 빈 칸(quoteRequestId, readyIn)은 null로 보낸다.
+ * 줄 순서(장바구니 순서)는 배열 자리로 line_no(0부터)에 저장한다(db/005_order_line_no.sql). 코드의 OrderItem에는 칸이 없다.
+ */
 export function orderToRows(o: Order): { order: DbRow; items: DbRow[] } {
   return {
     order: {
       id: o.id, user_id: o.userId, source: o.source, quote_request_id: o.quoteRequestId ?? null,
       total_amount: o.totalAmount, status: o.status, created_at: o.createdAt,
     },
-    items: o.items.map(it => ({
+    items: o.items.map((it, i) => ({
       id: it.id, order_id: it.orderId, product_id: it.productId, store_id: it.storeId, product_name: it.productName,
       qty_ma: it.qtyMa, price_per_ma: it.pricePerMa, amount: it.amount, prep_status: it.prepStatus, ready_in: it.readyIn ?? null,
+      line_no: i,
     })),
   };
 }
@@ -134,9 +138,15 @@ export function orderItemFromRow(r: DbRow): OrderItem {
   return it;
 }
 
-/** orders 줄에 order_items 배열을 붙여 읽은 것(select('*, order_items(*)')) → Order. 줄은 번호(id) 순으로 돌려준다. */
+/**
+ * orders 줄에 order_items 배열을 붙여 읽은 것(select('*, order_items(*)')) → Order.
+ * 줄은 line_no 순(넣은 순서), 같으면 번호(id) 순으로 돌려준다. line_no가 없는 옛 줄은 0으로 본다.
+ */
 export function orderFromRow(r: DbRow): Order {
-  const items = ((r.order_items ?? []) as DbRow[]).map(orderItemFromRow).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const lineNo = (x: DbRow): number => Number(x.line_no ?? 0);
+  const items = [...((r.order_items ?? []) as DbRow[])]
+    .sort((a, b) => lineNo(a) - lineNo(b) || (a.id === b.id ? 0 : (a.id as string) < (b.id as string) ? -1 : 1))
+    .map(orderItemFromRow);
   const o: Order = {
     id: r.id as string, userId: r.user_id as string, source: r.source as Order['source'],
     totalAmount: Number(r.total_amount), status: r.status as Order['status'], createdAt: iso(r.created_at), items,
@@ -188,7 +198,7 @@ export function supabaseRepo(sb: SupabaseClient): Repo {
 
   const getOrder = async (id: string): Promise<Order | undefined> => {
     const { data, error } = await sb.from('orders').select('*, order_items(*)').eq('id', id)
-      .order('id', { referencedTable: 'order_items' }).maybeSingle();
+      .order('line_no', { referencedTable: 'order_items' }).order('id', { referencedTable: 'order_items' }).maybeSingle();
     if (error) fail('주문 읽기 실패', error);
     return data ? orderFromRow(data as DbRow) : undefined;
   };
@@ -342,7 +352,7 @@ export function supabaseRepo(sb: SupabaseClient): Repo {
       if (f.userId !== undefined) q = q.eq('user_id', f.userId);
       if (f.storeId !== undefined) q = q.eq('order_items.store_id', f.storeId);
       const { data, error } = await q.order('created_at', { ascending: false }).order('id', { ascending: false })
-        .order('id', { referencedTable: 'order_items' });
+        .order('line_no', { referencedTable: 'order_items' }).order('id', { referencedTable: 'order_items' });
       if (error) fail('주문 목록 읽기 실패', error);
       return ((data ?? []) as DbRow[]).map(r => {
         const o = orderFromRow(r);

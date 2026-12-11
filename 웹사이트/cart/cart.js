@@ -1,10 +1,12 @@
 /*
  * 장바구니·찜 화면 (cart/index.html) → 전역 KJCart
- * 불러오는 순서: supabase-js → kj-config.js → kj-client.js → quote/common.js → cart.js
+ * 불러오는 순서: supabase-js → kj-config.js → kj-client.js → quote/common.js → js/kj-pay.js → cart.js
  * 서버·상품에서 온 글자는 모두 textContent / DOM 만들기로만 넣어요 (마크업 해석 없음).
  * 장바구니와 찜은 서버가 진실이에요: 바꿀 때마다 서버가 돌려준 장바구니로 화면 전체를 다시 그려요.
  *
- * 결제 연결(Task 16): KJCart.hooks.onPay = function (view) { ... } 를 넣으면 "결제하기"가 켜져요.
+ * 결제하기: 서버가 장바구니로 주문을 만들고(POST /api/shop/orders), 그 주문의 금액·번호로 토스 결제창을 열어요.
+ * 결제가 끝나면 서버가 장바구니를 비워요. 결제창을 닫으면 장바구니는 그대로예요.
+ * KJCart.hooks.onPay 에 다른 함수를 넣으면 그것을 불러요(없으면 "결제하기"가 꺼져요).
  */
 (function () {
   'use strict';
@@ -18,7 +20,7 @@
   var HIDDEN_PROBLEM = '지금은 살 수 없어요';
   var SOLD_OUT_PROBLEM = '품절이에요';
   var BAD_ADD = '상품 주소가 올바르지 않아요';
-  var PAY_HINT = '결제는 곧 연결돼요';
+  var ORDER_FAIL = '주문을 만들지 못했어요. 잠시 뒤에 다시 눌러 주세요';
 
   // ── 순수 함수 (브라우저 없이 시험할 수 있어요) ──────────────────
 
@@ -92,6 +94,7 @@
   var storeNames = {};
   var busy = false;
   var merchant = false;
+  var me = null;            // 로그인한 손님 (토스 customerKey로 써요)
   var tab = 'cart';
 
   function $(id) { return document.getElementById(id); }
@@ -188,11 +191,7 @@
     empty.textContent = '장바구니가 비어 있어요';
     empty.hidden = !view || items.length > 0;
     $('cart-total').textContent = formatWon(view ? view.total : 0);
-    var wired = typeof hooks.onPay === 'function';
-    $('cart-pay').disabled = busy || !wired || !canPay(view);
-    var hint = $('cart-pay-hint');
-    hint.textContent = PAY_HINT;
-    hint.hidden = wired;
+    $('cart-pay').disabled = busy || typeof hooks.onPay !== 'function' || !canPay(view);
   }
 
   function likeLine(id) {
@@ -301,6 +300,22 @@
     }, false);
   }
 
+  // 결제하기: 서버가 지금 장바구니로 주문을 만들고(본문 없음), 그 주문의 금액·번호로 결제창을 열어요.
+  // 장바구니에 문제가 생겼으면(409) 서버 문구를 보이고 장바구니를 다시 읽어요. 결제창을 닫아도 장바구니는 그대로예요.
+  function payCart() {
+    var chk = Q.tossKeyCheck((window.KJ_CONFIG || {}).tossClientKey);
+    if (!chk.ok) { setAlert(chk.message); return Promise.resolve(); }
+    return mutate(async function () {
+      var order = await api(SHOP + '/orders', {}, 'POST');
+      if (!order || typeof order.id !== 'string' || !Number.isSafeInteger(order.totalAmount) || order.totalAmount <= 0) throw new Error(ORDER_FAIL);
+      await window.KJToss.open({
+        key: chk.key, customerKey: me && me.id,
+        amount: order.totalAmount, orderId: order.id, orderName: window.KJToss.cartOrderName(order.items),
+      });
+    }, true);
+  }
+  hooks.onPay = payCart;
+
   async function loadLikes() {
     try {
       var r = await api(SHOP + '/likes');
@@ -357,7 +372,7 @@
     });
     $('cart-alert').setAttribute('aria-live', 'polite');
     setTab(location.hash === '#likes' ? 'likes' : 'cart', false);
-    var me = await KJ.requireLogin();
+    me = await KJ.requireLogin();
     if (!me) return; // 로그인 화면으로 보내는 중이에요 (?add 는 돌아올 주소에 실려 가요)
     if (me.role === 'merchant') { showMerchant(); return; }
     var add = parseAdd(location.search);

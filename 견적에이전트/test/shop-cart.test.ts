@@ -305,3 +305,76 @@ test('찜은 200개까지: 201번째는 400이고, 이미 찜한 것을 다시 �
   await call('DELETE', '/likes/P001', 'c1');
   assert.equal((await call('PUT', '/likes/P002', 'c1')).status, 200);
 });
+
+// ───────── Task 16에서 마무리한 것 ─────────
+
+test('상품 번호 모양(영문·숫자·-·_ 1~64자)이 아니면 없는 상품과 같은 답이고 저장소를 부르지 않는다', async () => {
+  const touched: string[] = [];
+  const { call, repo } = setup(r => ({
+    ...r,
+    getProduct: async id => { touched.push('get:' + id); return r.getProduct(id); },
+    removeCartItem: async (u, id) => { touched.push('remove:' + id); return r.removeCartItem(u, id); },
+    setLike: async (u, id, on) => { touched.push('like:' + id); return r.setLike(u, id, on); },
+  }));
+  await repo.setCartItem('c1', 'P001', 1);
+  for (const bad of ['a.b', 'x'.repeat(65), '한글', 'a%2Fb', 'P001%20']) {
+    const put = await call('PUT', `/cart/${bad}`, 'c1', { qtyMa: 1 });
+    assert.deepEqual([put.status, put.json.error], [409, NOT_BUYABLE], bad);
+    const like = await call('PUT', `/likes/${bad}`, 'c1');
+    assert.deepEqual([like.status, like.json.error], [404, '상품을 찾지 못했어요'], bad);
+    const del = await call('DELETE', `/cart/${bad}`, 'c1');
+    assert.deepEqual([del.status, ids(del)], [200, ['P001']], bad);
+    const unlike = await call('DELETE', `/likes/${bad}`, 'c1');
+    assert.deepEqual([unlike.status, unlike.json.productIds], [200, []], bad);
+  }
+  assert.deepEqual(touched, []);
+  assert.equal((await call('PUT', '/cart/' + 'P'.repeat(64), 'c1', { qtyMa: 1 })).json.error, NOT_BUYABLE, '64자는 모양이 맞고 없는 상품이다');
+  assert.deepEqual(touched, ['get:' + 'P'.repeat(64)]);
+});
+
+test('수량은 판매 단위 격자에 맞춰 저장한다 (부동소수점 꼬리를 남기지 않는다)', async () => {
+  const { call, repo } = setup();
+  const r = await call('PUT', '/cart/P004', 'c1', { qtyMa: 1.5000000000001 });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.items[0].qtyMa, 1.5);
+  assert.deepEqual(await repo.listCart('c1'), [{ productId: 'P004', qtyMa: 1.5 }]);
+  await repo.updateProduct('P004', 'S02', { sellUnitMa: 0.1, minMa: 0.1 });
+  await call('PUT', '/cart/P004', 'c1', { qtyMa: 0.1 + 0.2 });
+  assert.deepEqual(await repo.listCart('c1'), [{ productId: 'P004', qtyMa: 0.3 }]);
+});
+
+test('숨긴 상품 줄의 product는 정한 칸만 남긴다 (허용 목록)', async () => {
+  const { call, repo } = setup();
+  await repo.updateProduct('P006', 'S01', { thumbPath: 'S01/h.png', pattern: '체크', isDemo: true });
+  await repo.setCartItem('c1', 'P006', 1);
+  const hid = (await call('GET', '/cart', 'c1')).json.items[0].product;
+  assert.deepEqual(hid, { id: 'P006', storeId: 'S01', name: 'P006', sellUnitMa: 1, minMa: 1, pricePerMa: 1000, thumbPath: 'S01/h.png', inStock: true, status: 'hidden' });
+  await repo.updateProduct('P006', 'S01', { thumbPath: undefined });
+  const noThumb = (await call('GET', '/cart', 'c1')).json.items[0].product;
+  assert.equal('thumbPath' in noThumb, false);
+});
+
+test('nodeHandler를 거쳐 PUT(본문 있음)과 DELETE(본문 없음)가 된다', async () => {
+  const { createServer } = await import('node:http');
+  const { nodeHandler } = await import('../src/http/node.ts');
+  const repo = memoryRepo({ products });
+  const app = createShopApp(testDeps({ repo, auth: fakeAuth(users) }));
+  const server = createServer(nodeHandler(app, '/api/shop'));
+  await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
+  try {
+    const base = `http://127.0.0.1:${(server.address() as { port: number }).port}/api/shop`;
+    const auth = { authorization: 'Bearer c1' };
+    const put = await fetch(base + '/cart/P001', { method: 'PUT', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ qtyMa: 2 }) });
+    assert.equal(put.status, 200);
+    assert.deepEqual(((await put.json()) as any).items.map((i: any) => [i.product.id, i.qtyMa]), [['P001', 2]]);
+    const del = await fetch(base + '/cart/P001', { method: 'DELETE', headers: auth });
+    assert.equal(del.status, 200);
+    assert.deepEqual(await del.json(), { items: [], total: 0 });
+    const like = await fetch(base + '/likes/P002', { method: 'PUT', headers: auth });
+    assert.deepEqual([like.status, await like.json()], [200, { productIds: ['P002'] }]);
+    const unlike = await fetch(base + '/likes/P002', { method: 'DELETE', headers: auth });
+    assert.deepEqual([unlike.status, await unlike.json()], [200, { productIds: [] }]);
+  } finally {
+    server.close();
+  }
+});

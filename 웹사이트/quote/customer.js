@@ -1,6 +1,6 @@
 /*
  * 손님 대화 화면 (quote/index.html)
- * 불러오는 순서: supabase-js → kj-config.js → kj-client.js → common.js → customer.js
+ * 불러오는 순서: supabase-js → kj-config.js → kj-client.js → common.js → js/kj-pay.js → customer.js
  * 서버에서 온 글자는 모두 textContent / DOM 만들기로만 넣어요.
  */
 (function () {
@@ -15,8 +15,6 @@
   var CONFIRM_MARK = '[고객 확인 완료]'; // 서버가 넣는 안내 글이라 지난 글 다시 그리기에서는 감춰요
   var REFRESH_LIST = { '/chat': 1, '/confirm': 1, '/quotes': 1 };
   var SHOP = '/api/shop';
-  var TOSS_SDK = 'https://js.tosspayments.com/v2/standard';
-  var SDK_FAIL = '결제창을 불러오지 못했어요. 잠시 뒤에 다시 눌러 주세요';
 
   var LABEL = { size: '사이즈(키)', count: '개수', widthCm: '완성 가로(cm)', heightCm: '완성 세로(cm)', windowWidthCm: '창 가로(cm)', windowHeightCm: '창 세로(cm)', pleat: '주름 정도', needCm: '필요한 양(cm)', amount: '필요한 양', unit: '단위' };
   var REQUIRED = { clothes: ['size', 'count'], flat: ['widthCm', 'heightCm', 'count'], curtain: ['windowWidthCm', 'windowHeightCm', 'pleat'], direct: ['amount', 'unit'] };
@@ -37,7 +35,6 @@
   var seq = 0;
   var me = null;            // 로그인한 회원 (토스 customerKey로 써요)
   var paying = false;       // 결제창을 여는 중에는 다시 누르지 못하게 해요
-  var tossLoading = null;
 
   // ── 알림과 입력 칸 ────────────────────────────────────────
 
@@ -313,23 +310,7 @@
 
   // ── 결제 (토스페이먼츠 SDK v2, 시험 열쇠만) ────────────────────
 
-  // 결제창 스크립트는 처음 누를 때 한 번만 불러와요.
-  function loadToss() {
-    if (window.TossPayments) return Promise.resolve();
-    if (tossLoading) return tossLoading;
-    tossLoading = new Promise(function (resolve, reject) {
-      var s = document.createElement('script');
-      s.src = TOSS_SDK;
-      s.async = true;
-      s.addEventListener('load', function () {
-        if (window.TossPayments) resolve();
-        else { tossLoading = null; reject(new Error(SDK_FAIL)); }
-      });
-      s.addEventListener('error', function () { tossLoading = null; reject(new Error(SDK_FAIL)); });
-      (document.head || document.body).append(s);
-    });
-    return tossLoading;
-  }
+  // 결제창 열기(스크립트를 한 번만 불러오기 포함)는 js/kj-pay.js(KJToss)가 해요. 장바구니 화면과 같이 써요.
 
   function readOrder(quote) {
     return KJ.api(SHOP + '/orders').then(function (list) { return Q.orderForQuote(list, quote); });
@@ -372,15 +353,9 @@
           return;
         }
         order = fresh;
-        await loadToss();
-        var payment = window.TossPayments(chk.key).payment({ customerKey: me.id });
-        await payment.requestPayment({
-          method: 'CARD',
-          amount: { currency: 'KRW', value: fresh.totalAmount },
-          orderId: fresh.id,
-          orderName: Q.orderNameOf(q.productName),
-          successUrl: location.origin + '/pay/success.html',
-          failUrl: location.origin + '/pay/fail.html',
+        await window.KJToss.open({
+          key: chk.key, customerKey: me.id,
+          amount: fresh.totalAmount, orderId: fresh.id, orderName: Q.orderNameOf(q.productName),
         });
       } catch (e) {
         showAlert(msgOf(e));

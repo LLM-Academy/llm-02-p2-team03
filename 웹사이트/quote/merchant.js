@@ -203,10 +203,13 @@
     return h('div', { class: 'row item' }, kids);
   }
 
+  // 주문의 출처: 견적에서 온 주문인지, 장바구니로 한 주문인지 (버튼은 같아요)
+  function sourceLabel(o) { return o && o.source === 'cart' ? '장바구니 주문' : '견적 주문'; }
+
   function orderCard(o, items) {
     var title = '주문 ' + o.id + (o.quoteRequestId ? ' · 견적 ' + o.quoteRequestId : '');
     return h('article', { class: 'card' },
-      h('h3', null, title),
+      h('h3', null, title, ' ', h('span', { class: 'pill' }, sourceLabel(o))),
       items.map(function (it) { return itemRow(o.id, it); }));
   }
 

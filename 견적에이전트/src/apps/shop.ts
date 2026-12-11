@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { route, needMerchant, parse, HttpError, type App, type Deps } from '../http/app.ts';
 import type { Order, OrderItem, Payment, User } from '../types.ts';
-import { cartRoutes } from './shop-cart.ts';
+import { cartRoutes, cartLines, needCustomer, NOT_BUYABLE, SOLD_OUT } from './shop-cart.ts';
+import { newItemId, newOrderId, orderFromCart } from '../shop/rules.ts';
 import { cancelUnpaid, markPaid, markReady, markSoldOut, type QuoteRequest, type Status } from '../quote/transitions.ts';
 
 const bodies = {
@@ -24,6 +25,16 @@ const ORDER_CANCELLED = '주문이 이미 취소됐어요';
 const CANCELLED_REFUNDED = '주문이 이미 취소됐어요. 결제는 취소했어요';
 const PAID_BUT_STUCK = '결제는 됐지만 주문을 마치지 못했어요. 가게에 문의해 주세요';
 const SOLDOUT_STUCK = '환불은 됐지만 기록을 마치지 못했어요. 가게 기록을 확인해 주세요';
+const CART_EMPTY = '장바구니가 비어 있어요';
+const CART_CHECK = '장바구니를 다시 확인해 주세요';
+const BAD_TOTAL = '결제할 수 없는 금액이에요';
+const PAY_IN_PROGRESS = '결제가 진행 중이에요. 잠시 뒤 다시 확인해 주세요';
+/**
+ * 한 번에 결제할 수 있는 금액(원). 아래는 토스 결제의 최소 금액, 위는 이 서비스가 정한 한도다.
+ * 최소 금액은 기억에 기댄 값이라 토스 문서로 확인하지 못했다(Task 16 보고서 참고).
+ */
+const MIN_TOTAL = 100;
+const MAX_TOTAL = 50_000_000;
 /** 승인했는지 알 수 없는 실패(돈이 움직였을 수 있다) */
 const UNCERTAIN = new Set(['NETWORK', 'BAD_RESPONSE']);
 /** 로그에는 paymentKey의 끝 6자만 */
@@ -107,13 +118,64 @@ export function createShopApp(deps: Deps): App {
     }
     await repo.updateOrderItems(orderId, 'pending', 'preparing');
     await advanceQuote(order, 'awaiting_payment', markPaid);
+    // 장바구니 주문이면 장바구니를 비운다. 결제는 끝났으니 실패해도 승인은 성공으로 답하고 로그만 남긴다.
+    // 같은 키로 다시 승인(멈춘 승인 잇기, 결제 완료 화면 새로고침)할 때도 여기를 지나 다시 비운다.
+    if (order.source === 'cart') {
+      await repo.clearCart(order.userId).catch((e: unknown) => {
+        console.error('[shop] 결제는 됐지만 장바구니를 비우지 못했어요:', orderId, errText(e));
+      });
+    }
     return { ok: true, order: (await repo.getOrder(orderId))! };
+  };
+
+  /**
+   * 장바구니 주문을 승인하기 직전에 줄의 상품을 다시 본다: 지금도 보이고 재고가 있는지.
+   * 단가가 바뀐 것은 막지 않는다(손님은 결제창에서 주문에 저장된 금액을 봤고, 그 금액으로 승인한다).
+   */
+  const cartOrderProblems = async (o: Order): Promise<{ productId: string; problem: string }[]> => {
+    const ids = [...new Set(o.items.map(i => i.productId))];
+    const now = await Promise.all(ids.map(id => repo.getProduct(id)));
+    const out: { productId: string; problem: string }[] = [];
+    ids.forEach((productId, i) => {
+      const p = now[i];
+      const problem = !p || p.status === 'hidden' ? NOT_BUYABLE : !p.inStock ? SOLD_OUT : null;
+      if (problem) out.push({ productId, problem });
+    });
+    return out;
   };
 
   return route(deps.auth, {
     'GET /health': () => ({ ok: true, app: 'shop' }),
 
     ...cartRoutes(deps),
+
+    /**
+     * 장바구니 전체로 결제 대기 주문을 만든다. 본문은 보지 않는다(금액·수량·상품은 서버의 장바구니와 상품만 쓴다).
+     * 결제 줄이 없는 결제 대기 장바구니 주문이 이미 있으면(결제하기를 다시 눌렀다) 먼저 취소한다.
+     */
+    'POST /orders': async ({ user }) => {
+      needCustomer(user);
+      const lines = await cartLines(repo, user.id);
+      if (lines.length === 0) throw new HttpError(400, CART_EMPTY);
+      const problems = lines.filter(l => l.problem !== null).map(l => ({ productId: l.product.id, problem: l.problem! }));
+      if (problems.length) throw new HttpError(409, CART_CHECK, { problems });
+      const total = lines.reduce((s, l) => s + l.amount, 0);
+      if (total < MIN_TOTAL || total > MAX_TOTAL || lines.some(l => l.amount < 1)) throw new HttpError(400, BAD_TOTAL);
+      // 앞서 만든 결제 대기 장바구니 주문: 결제 줄이 하나라도 있으면(승인 중이거나 멈춤) 아무것도 바꾸지 않는다
+      const earlier = (await repo.listOrders({ userId: user.id })).filter(o => o.source === 'cart' && o.status === 'pending_payment');
+      for (const o of earlier) if (await repo.getPayment(o.id)) throw new HttpError(409, PAY_IN_PROGRESS);
+      for (const o of earlier) {
+        // 줄은 pending 그대로 둔다: 결제 전 줄이라 상인 목록·실시간에 나오지 않는다(결제 전 취소와 같다).
+        // 조건부 갱신이 false면 그 사이 승인이 주문을 가져갔다. 새 주문을 만들지 않는다
+        if (!(await repo.updateOrderStatus(o.id, 'pending_payment', 'cancelled'))) throw new HttpError(409, PAY_IN_PROGRESS);
+      }
+      const order = orderFromCart({
+        user, lines: lines.map(l => ({ product: l.product, qtyMa: l.qtyMa })),
+        ids: { order: newOrderId(), items: lines.map(() => newItemId()) }, now: deps.now(),
+      });
+      await repo.insertOrder(order);
+      return order;
+    },
 
     'GET /orders': async ({ user }) => {
       if (user.role === 'merchant') {
@@ -151,6 +213,16 @@ export function createShopApp(deps: Deps): App {
       if (b.amount !== order.totalAmount) throw new HttpError(400, AMOUNT_MISMATCH);
       // 견적 주문은 견적이 이 주문을 가리키고 결제 대기일 때만 (수락이 겹쳐 남은 주문은 결제하지 않는다)
       if (order.source === 'quote' && (await quoteOf(order))?.status !== 'awaiting_payment') throw new HttpError(409, NOT_PENDING);
+      // 장바구니 주문은 상품을 다시 본다. 숨겨졌거나 품절이면 토스를 부르지 않고 주문을 취소한다(장바구니는 그대로)
+      if (order.source === 'cart') {
+        const problems = await cartOrderProblems(order);
+        if (problems.length) {
+          if (!(await repo.updateOrderStatus(order.id, 'pending_payment', 'cancelled'))) {
+            console.error('[shop] 다시 보기에 걸린 장바구니 주문을 취소하지 못했어요(다른 요청이 먼저 바꿈):', order.id);
+          }
+          throw new HttpError(409, CART_CHECK, { problems });
+        }
+      }
       // ⑤ 토스 승인. 멱등 키에 paymentKey를 넣어, 같은 결제의 재시도는 토스가 처음 결과를 주고 새 결제창의 결제는 새로 승인한다
       const r = await toss.confirm({ paymentKey: b.paymentKey, orderId: order.id, amount: order.totalAmount, idempotencyKey: `confirm-${order.id}-${b.paymentKey}` });
       if (!r.ok) {

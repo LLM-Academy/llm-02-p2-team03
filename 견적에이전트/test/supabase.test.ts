@@ -429,17 +429,25 @@ test('orderToRows: DB 칸은 소문자와 밑줄이고, 줄은 order_items 칸�
   const { order, items } = orderToRows(twoItemOrder());
   assert.deepEqual(Object.keys(order).sort(), ['created_at', 'id', 'quote_request_id', 'source', 'status', 'total_amount', 'user_id']);
   assert.equal(order.total_amount, 16000);
-  assert.deepEqual(Object.keys(items[0]).sort(), ['amount', 'id', 'order_id', 'prep_status', 'price_per_ma', 'product_id', 'product_name', 'qty_ma', 'ready_in', 'store_id']);
+  assert.deepEqual(Object.keys(items[0]).sort(), ['amount', 'id', 'line_no', 'order_id', 'prep_status', 'price_per_ma', 'product_id', 'product_name', 'qty_ma', 'ready_in', 'store_id']);
+  assert.deepEqual(items.map(i => i.line_no), [0, 1], '줄 번호는 배열 자리(0부터)');
   assert.equal(items[1].qty_ma, 1.5);
   assert.equal('totalAmount' in order, false);
 });
-test('orderFromRow: numeric이 글자로 와도 숫자로, 줄은 번호 순으로 돌려준다', () => {
+test('orderFromRow: numeric이 글자로 와도 숫자로, 줄은 line_no 순(같으면 id 순)으로 돌려주고 line_no는 남기지 않는다', () => {
   const row = dbOrder();
   row.order_items = [{ ...row.order_items[1], qty_ma: '1.5' }, row.order_items[0]];
   const o = orderFromRow(row);
   assert.deepEqual(o.items.map(i => i.id), [twoItemOrder().items[0].id, twoItemOrder().items[1].id]);
   assert.equal(o.items[1].qtyMa, 1.5);
   assert.equal(orderFromRow({ ...row, order_items: null }).items.length, 0);
+  // id가 큰 줄이 먼저 들어간 주문: line_no가 순서를 정한다
+  const back = orderFromRow({ ...row, order_items: [{ ...row.order_items[0], id: 'IZZZ', line_no: 0 }, { ...row.order_items[1], id: 'IAAA', line_no: 1 }].reverse() });
+  assert.deepEqual(back.items.map(i => i.id), ['IZZZ', 'IAAA']);
+  assert.ok(back.items.every(i => !('line_no' in i) && !('lineNo' in i)));
+  // line_no가 없는(옛) 줄은 0으로 보고 id 순
+  const old = orderFromRow({ ...row, order_items: [{ ...row.order_items[0], id: 'IB', line_no: undefined }, { ...row.order_items[1], id: 'IA', line_no: null }] });
+  assert.deepEqual(old.items.map(i => i.id), ['IA', 'IB']);
 });
 test('paymentToRow/paymentFromRow: 왕복하면 같고, raw가 없으면 null로 보낸다', () => {
   const p = contractPayment('O1', { refundedAmount: 3000, status: 'partial_cancelled' });
@@ -465,7 +473,7 @@ test('getOrder: 주문과 줄을 한 번에 읽고(줄은 번호 순), 없으면
   assert.deepEqual(await supabaseRepo(hit.sb).getOrder('OAB234CD5678'), twoItemOrder());
   assert.equal(hit.calls.length, 1);
   assert.equal(hit.calls[0].table, 'orders');
-  assert.deepEqual(opsOf(hit.calls[0]), ['select:"*, order_items(*)"', 'eq:"id":"OAB234CD5678"', 'order:"id":{"referencedTable":"order_items"}']);
+  assert.deepEqual(opsOf(hit.calls[0]), ['select:"*, order_items(*)"', 'eq:"id":"OAB234CD5678"', 'order:"line_no":{"referencedTable":"order_items"}', 'order:"id":{"referencedTable":"order_items"}']);
   assert.equal(await supabaseRepo(stubClient([{ data: null, error: null }]).sb).getOrder('O404'), undefined);
   await assert.rejects(supabaseRepo(stubClient([{ data: null, error: { message: '망가짐' } }]).sb).getOrder('O1'), /망가짐/);
 });
@@ -490,7 +498,7 @@ test('listOrders: userId는 내 주문만 최근 것부터 (줄은 모두)', asy
   assert.equal(calls[0].table, 'orders');
   assert.deepEqual(opsOf(calls[0]), [
     'select:"*, order_items(*)"', 'eq:"user_id":"U1"',
-    'order:"created_at":{"ascending":false}', 'order:"id":{"ascending":false}', 'order:"id":{"referencedTable":"order_items"}',
+    'order:"created_at":{"ascending":false}', 'order:"id":{"ascending":false}', 'order:"line_no":{"referencedTable":"order_items"}', 'order:"id":{"referencedTable":"order_items"}',
   ]);
   const all = stubClient([{ data: [], error: null }]);
   assert.deepEqual(await supabaseRepo(all.sb).listOrders({}), []);
@@ -506,7 +514,7 @@ test('listOrders: storeId는 줄을 안쪽 결합으로 거르고, 그 가게 �
   assert.equal(out[0].totalAmount, o.totalAmount);   // 총액은 주문 전체 그대로
   assert.deepEqual(opsOf(calls[0]), [
     'select:"*, order_items!inner(*)"', 'eq:"order_items.store_id":"S02"',
-    'order:"created_at":{"ascending":false}', 'order:"id":{"ascending":false}', 'order:"id":{"referencedTable":"order_items"}',
+    'order:"created_at":{"ascending":false}', 'order:"id":{"ascending":false}', 'order:"line_no":{"referencedTable":"order_items"}', 'order:"id":{"referencedTable":"order_items"}',
   ]);
   const both = stubClient([{ data: [], error: null }]);
   await supabaseRepo(both.sb).listOrders({ userId: 'U1', storeId: 'S01' });

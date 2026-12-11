@@ -70486,9 +70486,12 @@ var responseSchema = external_exports.discriminatedUnion("kind", [
 // src/http/app.ts
 var HttpError = class extends Error {
   status;
-  constructor(status, message) {
+  /** 오류 응답에 error와 함께 실어 보낼 칸(예: 장바구니 주문의 problems). error는 덮지 못한다 */
+  extra;
+  constructor(status, message, extra) {
     super(message);
     this.status = status;
+    if (extra) this.extra = extra;
   }
 };
 var READ_ONLY = "\uACAC\uC801\uC744 \uC694\uCCAD\uD55C \uB300\uD654\uB294 \uC774\uC5B4 \uC4F8 \uC218 \uC5C6\uC5B4\uC694";
@@ -70530,7 +70533,7 @@ function route(auth, routes, opts = {}) {
       const result = await found.handler({ req, user, params });
       return { status: 200, json: result };
     } catch (e) {
-      if (e instanceof HttpError) return { status: e.status, json: { error: e.message } };
+      if (e instanceof HttpError) return { status: e.status, json: { ...e.extra, error: e.message } };
       if (e instanceof QuoteError) return { status: quoteStatus[e.code], json: { error: e.message } };
       if (e instanceof SessionConflict || e instanceof DuplicateQuoteForSession) return { status: 409, json: { error: READ_ONLY } };
       console.error("[app]", e);
@@ -79299,7 +79302,7 @@ function orderToRows(o) {
       status: o.status,
       created_at: o.createdAt
     },
-    items: o.items.map((it) => ({
+    items: o.items.map((it, i) => ({
       id: it.id,
       order_id: it.orderId,
       product_id: it.productId,
@@ -79309,7 +79312,8 @@ function orderToRows(o) {
       price_per_ma: it.pricePerMa,
       amount: it.amount,
       prep_status: it.prepStatus,
-      ready_in: it.readyIn ?? null
+      ready_in: it.readyIn ?? null,
+      line_no: i
     }))
   };
 }
@@ -79330,7 +79334,8 @@ function orderItemFromRow(r) {
   return it;
 }
 function orderFromRow(r) {
-  const items = (r.order_items ?? []).map(orderItemFromRow).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  const lineNo = (x) => Number(x.line_no ?? 0);
+  const items = [...r.order_items ?? []].sort((a, b) => lineNo(a) - lineNo(b) || (a.id === b.id ? 0 : a.id < b.id ? -1 : 1)).map(orderItemFromRow);
   const o = {
     id: r.id,
     userId: r.user_id,
@@ -79387,7 +79392,7 @@ function supabaseRepo(sb) {
     return "P" + String(max + 1).padStart(3, "0");
   };
   const getOrder = async (id) => {
-    const { data, error: error62 } = await sb.from("orders").select("*, order_items(*)").eq("id", id).order("id", { referencedTable: "order_items" }).maybeSingle();
+    const { data, error: error62 } = await sb.from("orders").select("*, order_items(*)").eq("id", id).order("line_no", { referencedTable: "order_items" }).order("id", { referencedTable: "order_items" }).maybeSingle();
     if (error62) fail("\uC8FC\uBB38 \uC77D\uAE30 \uC2E4\uD328", error62);
     return data ? orderFromRow(data) : void 0;
   };
@@ -79529,7 +79534,7 @@ function supabaseRepo(sb) {
       let q = sb.from("orders").select(f.storeId !== void 0 ? "*, order_items!inner(*)" : "*, order_items(*)");
       if (f.userId !== void 0) q = q.eq("user_id", f.userId);
       if (f.storeId !== void 0) q = q.eq("order_items.store_id", f.storeId);
-      const { data, error: error62 } = await q.order("created_at", { ascending: false }).order("id", { ascending: false }).order("id", { referencedTable: "order_items" });
+      const { data, error: error62 } = await q.order("created_at", { ascending: false }).order("id", { ascending: false }).order("line_no", { referencedTable: "order_items" }).order("id", { referencedTable: "order_items" });
       if (error62) fail("\uC8FC\uBB38 \uBAA9\uB85D \uC77D\uAE30 \uC2E4\uD328", error62);
       return (data ?? []).map((r) => {
         const o = orderFromRow(r);

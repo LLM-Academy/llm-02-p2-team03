@@ -56,7 +56,7 @@
   // 한 화면을 여는 동안 승인 요청은 한 번만 보내요 (이중 전송 막기).
   var sent = false;
 
-  // 주문이 견적에서 왔으면 그 대화로, 못 찾으면 /quote/ 로 돌아가요.
+  // 주문이 견적에서 왔으면 그 대화로, 못 찾으면 /quote/ 로 돌아가요. (장바구니 주문은 runSuccess 에서 /cart/ 로 가요)
   async function backHref(KJ, order) {
     var id = order && order.quoteRequestId;
     if (typeof id !== 'string' || !QUOTE_ID.test(id)) return '/quote/';
@@ -87,6 +87,13 @@
     try {
       var r = await KJ.api('/api/shop/payments/confirm', { paymentKey: p.paymentKey, orderId: p.orderId, amount: p.amount });
       $('resultTitle').textContent = '결제가 끝났어요';
+      // 어디로 돌아갈지는 주소가 아니라 서버가 돌려준 주문(source)으로 정해요.
+      if (r && r.order && r.order.source === 'cart') {
+        $('resultText').textContent = '가게마다 사장님이 준비를 시작해요.';
+        $('backLink').setAttribute('href', '/cart/');
+        $('backLink').textContent = '장바구니로 돌아가기';
+        return;
+      }
       $('resultText').textContent = '사장님이 준비를 시작해요. 진행 상황은 견적 화면에서 볼 수 있어요.';
       $('backLink').setAttribute('href', await backHref(KJ, r && r.order));
     } catch (e) {

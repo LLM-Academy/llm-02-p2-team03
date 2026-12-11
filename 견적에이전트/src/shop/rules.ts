@@ -1,4 +1,4 @@
-import type { Order, Product } from '../types.ts';
+import type { Order, Product, ProductRow, User } from '../types.ts';
 import type { QuoteRequest } from '../quote/transitions.ts';
 import { randomId } from '../ids.ts';
 
@@ -32,6 +32,38 @@ export function orderFromQuote(q: QuoteRequest, ids: { order: string; item: stri
   };
 }
 
+/**
+ * 줄 금액(원): 수량 × 단가를 원 단위로 반올림한다. 장바구니 화면(GET /cart)과 장바구니 주문이 이 함수 하나만 쓴다.
+ * 곱셈의 부동소수점 꼬리(1.005 × 1000 = 1004.9999…)는 소수 6자리에서 먼저 정리한 뒤 반올림한다.
+ */
+export function lineAmount(qtyMa: number, pricePerMa: number): number {
+  return Math.round(Number((qtyMa * pricePerMa).toFixed(6)));
+}
+
+/**
+ * 장바구니로 결제 대기 주문을 만든다(줄마다 지금 상품의 가게·이름·단가, 결제 전이라 prepStatus는 pending).
+ * 줄 순서는 lines 순서 그대로다. 검사(숨김·품절·수량·금액 범위)는 앱이 먼저 한다.
+ * 줄이 없거나, 줄 번호 수가 줄 수와 다르거나, 줄 금액이 양의 정수가 아니면 잘못 부른 것이라 던진다.
+ */
+export function orderFromCart(a: { user: User; lines: { product: ProductRow; qtyMa: number }[]; ids: { order: string; items: string[] }; now: Date }): Order {
+  const { user, lines, ids, now } = a;
+  if (lines.length === 0) throw new Error('장바구니가 비어 있어요');
+  if (ids.items.length !== lines.length) throw new Error('주문 줄 번호 수가 줄 수와 달라요');
+  const items: Order['items'] = lines.map(({ product: p, qtyMa }, i) => {
+    const amount = lineAmount(qtyMa, p.pricePerMa);
+    if (!positiveInt(amount)) throw new Error(`줄 금액이 양의 정수가 아니에요: ${p.id} ${amount}`);
+    return {
+      id: ids.items[i], orderId: ids.order, productId: p.id, storeId: p.storeId, productName: p.name,
+      qtyMa, pricePerMa: p.pricePerMa, amount, prepStatus: 'pending',
+    };
+  });
+  return {
+    id: ids.order, userId: user.id, source: 'cart',
+    totalAmount: items.reduce((s, it) => s + it.amount, 0),
+    status: 'pending_payment', createdAt: now.toISOString(), items,
+  };
+}
+
 /** 숫자를 끝의 .0 없이 찍는다(2, 0.5). 부동소수점 꼬리는 6자리에서 자른다 */
 const show = (n: number): string => String(Math.round(n * 1e6) / 1e6);
 
@@ -57,4 +89,14 @@ export function qtyProblem(p: Pick<Product, 'sellUnitMa' | 'minMa'>, qtyMa: numb
     if (Math.abs(qtyMa - q / scale) > 1e-12 || q % unit !== 0) return `${show(p.sellUnitMa)}마 단위로 살 수 있어요`;
   }
   return null;
+}
+
+/**
+ * 저장할 수량: 판매 단위 격자에 맞춘다(0.1+0.2 → 0.3). qtyProblem이 null인 값에만 부른다.
+ * qtyProblem은 1e-12 안쪽의 어긋남을 받아 주므로, 저장 전에 그 꼬리를 없앤다.
+ */
+export function normalizeQty(p: Pick<Product, 'sellUnitMa'>, qtyMa: number): number {
+  if (!(p.sellUnitMa > 0)) return qtyMa;
+  const scale = 10 ** decimals(p.sellUnitMa);
+  return Math.round(qtyMa * scale) / scale;
 }

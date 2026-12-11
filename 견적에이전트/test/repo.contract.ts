@@ -252,6 +252,18 @@ export function repoContract(name: string, make: () => Promise<ContractWorld & {
     assert.equal(await w.repo.getOrderByItem('INOPE00000000'), undefined);
   });
 
+  withWorld('주문 줄은 넣은 순서대로 돌려준다 (줄 번호 순이 아니다): getOrder, getOrderByItem, listOrders', async w => {
+    // 줄 번호가 거꾸로인 세 줄 (장바구니 순서 = 넣은 순서)
+    const o = order('OCT0000000001', [{ id: 'ICT0000000009' }, storeBItem(w, { id: 'ICT0000000005' }), { id: 'ICT0000000001', amount: 5000 }]);
+    await w.repo.insertOrder(o);
+    const want = ['ICT0000000009', 'ICT0000000005', 'ICT0000000001'];
+    assert.deepEqual((await w.repo.getOrder(o.id))?.items.map(i => i.id), want);
+    assert.deepEqual((await w.repo.getOrderByItem('ICT0000000001'))?.items.map(i => i.id), want);
+    assert.deepEqual((await w.repo.listOrders({ userId: ids.u1 }))[0].items.map(i => i.id), want);
+    assert.deepEqual((await w.repo.listOrders({ storeId: ids.storeA }))[0].items.map(i => i.id), ['ICT0000000009', 'ICT0000000001']);
+    assert.deepEqual(await w.repo.getOrder(o.id), o);
+  });
+
   withWorld('listOrders: userId는 최근 것이 위, storeId는 그 가게 줄이 있는 주문만 그 가게 줄만 담아서(총액은 그대로)', async w => {
     const o1 = order('OCT0000000001', [{}], { createdAt: '2026-12-15T01:00:00.000Z' });
     const o2 = order('OCT0000000002', [{}, storeBItem(w)], { createdAt: '2026-12-15T03:00:00.000Z' });
