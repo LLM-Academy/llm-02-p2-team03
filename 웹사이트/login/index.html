@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>큰장이음 · 로그인</title>
+<link rel="icon" href="/images/favicon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;700;800&display=swap">
+<style>
+:root{--ink:#1d1b19;--muted:#847d74;--line:#e7e3dd;--bg:#fff;--bg-soft:#f4f3f0;--accent:#b4552c;--accent-dark:#97431f;--accent-soft:#f6e7de;--red:#b8321c;--red-bg:#fbe9e4;--ok:#2f6b47;--ok-bg:#e6f2ea;--sans:"Nanum Myeongjo","AppleMyungjo","Batang",serif}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;font-family:var(--sans);font-size:15px;line-height:1.55;color:var(--ink);background:var(--bg-soft);word-break:keep-all;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 16px}
+[hidden]{display:none !important}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 45%,transparent);outline-offset:2px;border-radius:6px}
+.brand{display:flex;align-items:center;gap:10px;margin-bottom:20px;color:var(--ink);text-decoration:none}
+.brand i{width:36px;height:36px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-style:normal;font-weight:800}
+.brand b{font-size:19px}
+.card{width:100%;max-width:400px;background:var(--bg);border:1px solid var(--line);border-radius:18px;padding:24px;box-shadow:0 20px 40px -32px rgba(60,30,10,.5)}
+h1{font-size:22px;margin:0 0 4px;letter-spacing:-.01em}
+.lead{margin:0 0 18px;color:var(--muted);font-size:14px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--bg-soft);padding:4px;border-radius:99px;margin-bottom:18px}
+.tabs button{border:0;background:transparent;border-radius:99px;min-height:40px;font-weight:700;color:var(--muted);cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--bg);color:var(--accent);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
+.field input{width:100%;min-height:46px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:#fff}
+.field input:focus{border-color:var(--accent)}
+.hint{font-size:12px;color:var(--muted);margin:4px 0 0}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:50px;border-radius:99px;border:0;background:var(--accent);color:#fff;font-weight:700;cursor:pointer}
+.btn:hover{background:var(--accent-dark)}
+.btn[disabled]{opacity:.6;cursor:default}
+.btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--bg-soft)}
+.or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px;margin:16px 0}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+.msg{margin:0 0 14px;padding:10px 12px;border-radius:10px;font-size:14px}
+.msg.error{background:var(--red-bg);color:var(--red)}
+.msg.info{background:var(--ok-bg);color:var(--ok)}
+.msg.setup{background:var(--accent-soft);color:var(--accent-dark)}
+</style>
+</head>
+<body>
+<a class="brand" href="/"><i aria-hidden="true">큰</i><b>큰장이음</b></a>
+
+<main class="card">
+  <h1>큰장이음에 오신 걸 환영해요</h1>
+  <p class="lead">로그인하면 견적 요청과 주문을 이어서 볼 수 있어요.</p>
+
+  <div id="setup" class="msg setup" role="status" hidden></div>
+  <div id="notice" class="msg info" role="status" hidden></div>
+  <div id="error" class="msg error" role="alert" hidden></div>
+
+  <div class="tabs" role="tablist" aria-label="로그인 또는 가입">
+    <button type="button" role="tab" id="tab-login" aria-selected="true" aria-controls="panel-login">로그인</button>
+    <button type="button" role="tab" id="tab-signup" aria-selected="false" aria-controls="panel-signup" tabindex="-1">가입</button>
+  </div>
+
+  <form id="panel-login" role="tabpanel" aria-labelledby="tab-login" novalidate>
+    <div class="field">
+      <label for="login-email">이메일</label>
+      <input id="login-email" name="email" type="email" autocomplete="email" required>
+    </div>
+    <div class="field">
+      <label for="login-password">비밀번호</label>
+      <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+    </div>
+    <button type="submit" class="btn">로그인</button>
+  </form>
+
+  <form id="panel-signup" role="tabpanel" aria-labelledby="tab-signup" novalidate hidden>
+    <div class="field">
+      <label for="signup-name">이름</label>
+      <input id="signup-name" name="name" type="text" autocomplete="name" required>
+    </div>
+    <div class="field">
+      <label for="signup-email">이메일</label>
+      <input id="signup-email" name="email" type="email" autocomplete="email" required>
+    </div>
+    <div class="field">
+      <label for="signup-password">비밀번호</label>
+      <input id="signup-password" name="password" type="password" autocomplete="new-password" minlength="8" required aria-describedby="signup-password-hint">
+      <p class="hint" id="signup-password-hint">8자 이상으로 정해 주세요.</p>
+    </div>
+    <button type="submit" class="btn">가입하기</button>
+  </form>
+
+  <div class="or" aria-hidden="true">또는</div>
+  <button type="button" class="btn ghost" id="google">구글로 계속하기</button>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/js/kj-config.js"></script>
+<script src="/js/kj-client.js"></script>
+<script>
+(function () {
+  var KJ = window.KJ;
+  var params = new URLSearchParams(location.search);
+  var rawNext = params.get('next');
+  var hasNext = KJ.safeNext(rawNext) !== '/' || rawNext === '/';
+  var next = KJ.safeNext(rawNext);
+
+  var $ = function (id) { return document.getElementById(id); };
+  var errorEl = $('error'), noticeEl = $('notice'), setupEl = $('setup');
+
+  function showError(text) { noticeEl.hidden = true; errorEl.textContent = text; errorEl.hidden = false; }
+  function showNotice(text) { errorEl.hidden = true; noticeEl.textContent = text; noticeEl.hidden = false; }
+  function clearMessages() { errorEl.hidden = true; noticeEl.hidden = true; }
+
+  function goAfterLogin() {
+    return KJ.user().then(function (u) {
+      location.replace(hasNext ? next : KJ.homeFor(u && u.role));
+    });
+  }
+
+  function friendly(err, fallback) {
+    var m = (err && err.message) || '';
+    if (/invalid login credentials/i.test(m)) return '이메일이나 비밀번호가 맞지 않아요';
+    if (/already registered|already been registered/i.test(m)) return '이미 가입된 이메일이에요. 로그인해 주세요';
+    if (/email not confirmed/i.test(m)) return '이메일 확인이 아직 안 됐어요. 받은 편지함을 확인해 주세요';
+    if (/rate limit|too many/i.test(m)) return '잠시 후 다시 시도해 주세요';
+    return fallback;
+  }
+
+  // 설정이 비어 있으면 안내를 보여 줘요.
+  if (!KJ.ready) KJ.showSetupNotice(setupEl);
+
+  // 이미 로그인돼 있으면 바로 보내요.
+  if (KJ.ready) {
+    KJ.user().then(function (u) { if (u) location.replace(hasNext ? next : KJ.homeFor(u.role)); }).catch(function () {});
+  }
+
+  // 탭
+  var tabs = [$('tab-login'), $('tab-signup')];
+  var panels = [$('panel-login'), $('panel-signup')];
+  function selectTab(i, focus) {
+    tabs.forEach(function (t, j) {
+      t.setAttribute('aria-selected', j === i ? 'true' : 'false');
+      t.tabIndex = j === i ? 0 : -1;
+      panels[j].hidden = j !== i;
+    });
+    clearMessages();
+    if (focus) tabs[i].focus();
+  }
+  tabs.forEach(function (t, i) {
+    t.addEventListener('click', function () { selectTab(i, false); });
+    t.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        e.preventDefault();
+        selectTab(i === 0 ? 1 : 0, true);
+      } else if (e.key === 'Home') { e.preventDefault(); selectTab(0, true); }
+      else if (e.key === 'End') { e.preventDefault(); selectTab(1, true); }
+    });
+  });
+
+  function busy(form, on) {
+    var b = form.querySelector('button[type=submit]');
+    b.disabled = on;
+  }
+
+  $('panel-login').addEventListener('submit', function (e) {
+    e.preventDefault();
+    clearMessages();
+    var email = $('login-email').value.trim();
+    var password = $('login-password').value;
+    if (!KJ.ready) return showError('설정이 필요해요');
+    if (!KJ.emailLooksValid(email)) return showError('이메일 형식을 확인해 주세요');
+    if (!password) return showError('비밀번호를 입력해 주세요');
+    var form = e.currentTarget;
+    busy(form, true);
+    KJ.sb.auth.signInWithPassword({ email: email, password: password }).then(function (r) {
+      if (r.error) { busy(form, false); return showError(friendly(r.error, '로그인하지 못했어요. 잠시 후 다시 시도해 주세요')); }
+      return goAfterLogin();
+    }).catch(function () { busy(form, false); showError('로그인하지 못했어요. 잠시 후 다시 시도해 주세요'); });
+  });
+
+  $('panel-signup').addEventListener('submit', function (e) {
+    e.preventDefault();
+    clearMessages();
+    var name = $('signup-name').value.trim();
+    var email = $('signup-email').value.trim();
+    var password = $('signup-password').value;
+    if (!KJ.ready) return showError('설정이 필요해요');
+    if (!name) return showError('이름을 입력해 주세요');
+    if (!KJ.emailLooksValid(email)) return showError('이메일 형식을 확인해 주세요');
+    var pw = KJ.passwordProblem(password);
+    if (pw) return showError(pw);
+    var form = e.currentTarget;
+    busy(form, true);
+    KJ.sb.auth.signUp({ email: email, password: password, options: { data: { name: name } } }).then(function (r) {
+      if (r.error) { busy(form, false); return showError(friendly(r.error, '가입하지 못했어요. 잠시 후 다시 시도해 주세요')); }
+      if (!r.data || !r.data.session) {
+        busy(form, false);
+        return showNotice('가입 확인 메일을 보냈어요. 메일의 링크를 누른 뒤 로그인해 주세요');
+      }
+      return goAfterLogin();
+    }).catch(function () { busy(form, false); showError('가입하지 못했어요. 잠시 후 다시 시도해 주세요'); });
+  });
+
+  $('google').addEventListener('click', function () {
+    clearMessages();
+    if (!KJ.ready) return showError('설정이 필요해요');
+    KJ.sb.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: location.origin + next }
+    }).then(function (r) {
+      if (r && r.error) showError('구글 로그인을 시작하지 못했어요: ' + r.error.message);
+    }).catch(function () { showError('구글 로그인을 시작하지 못했어요'); });
+  });
+})();
+</script>
+</body>
+</html>

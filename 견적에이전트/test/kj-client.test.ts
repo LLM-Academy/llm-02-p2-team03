@@ -1,0 +1,197 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import { readFileSync } from 'node:fs';
+
+const SRC = readFileSync(new URL('../../웹사이트/js/kj-client.js', import.meta.url), 'utf8');
+
+type Opts = {
+  config?: Record<string, string>;
+  supabase?: unknown;
+  fetch?: (url: string, init: any) => Promise<any>;
+  path?: string;
+};
+
+// 브라우저 대신 가짜 window/document/location/fetch를 넣고 kj-client.js를 실행한다.
+function load(opts: Opts = {}) {
+  const location: any = {
+    pathname: '/cart/', search: '?a=1', hash: '', origin: 'http://localhost:4310', href: '',
+    ...(opts.path ? { pathname: opts.path } : {}),
+  };
+  const win: any = { location, KJ_CONFIG: opts.config };
+  if (opts.supabase) win.supabase = opts.supabase;
+  const document: any = { getElementById: () => null, createElement: () => ({ style: {}, setAttribute() {} }) };
+  const fetchStub = opts.fetch ?? (async () => { throw new Error('fetch가 불리면 안 돼요'); });
+  const ctx = vm.createContext({ window: win, document, location, fetch: fetchStub, console, encodeURIComponent });
+  vm.runInContext(SRC, ctx);
+  return { KJ: win.KJ, location, win };
+}
+
+// vm 안에서 만든 객체는 프로토타입이 달라 deepEqual이 실패하므로 JSON으로 풀어 비교한다.
+const plain = (v: unknown) => JSON.parse(JSON.stringify(v));
+
+const FULL = { supabaseUrl: 'https://x.supabase.co', supabaseKey: 'pk', tossClientKey: '' };
+
+function fakeSupabase(token: string | null, profile: any = null) {
+  const removed: unknown[] = [];
+  const channels: any[] = [];
+  const client = {
+    auth: {
+      getSession: async () => ({ data: { session: token ? { access_token: token, user: { id: 'u1' } } : null } }),
+      signOut: async () => ({}),
+    },
+    from: () => ({
+      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: profile, error: null }) }) }),
+    }),
+    channel: (name: string) => {
+      const ch: any = {
+        name,
+        on(type: string, filter: unknown, cb: unknown) { ch.args = { type, filter, cb }; return ch; },
+        subscribe() { return ch; },
+      };
+      channels.push(ch);
+      return ch;
+    },
+    removeChannel: (ch: unknown) => { removed.push(ch); },
+  };
+  return { createClient: () => client, client, removed, channels };
+}
+
+test('safeNext: 같은 사이트 경로만 받는다', () => {
+  const { KJ } = load();
+  assert.equal(KJ.safeNext('/cart/'), '/cart/');
+  assert.equal(KJ.safeNext('/quote/merchant.html?x=1#y'), '/quote/merchant.html?x=1#y');
+  assert.equal(KJ.safeNext('https://example.com'), '/');
+  assert.equal(KJ.safeNext('//evil.com'), '/');
+  assert.equal(KJ.safeNext('/\\evil.com'), '/');
+  assert.equal(KJ.safeNext('/\t/evil.com'), '/');
+  assert.equal(KJ.safeNext(''), '/');
+  assert.equal(KJ.safeNext(undefined), '/');
+  assert.equal(KJ.safeNext(null), '/');
+});
+
+test('homeFor: 상인은 상인 화면, 나머지는 첫 화면', () => {
+  const { KJ } = load();
+  assert.equal(KJ.homeFor('merchant'), '/quote/merchant.html');
+  assert.equal(KJ.homeFor('customer'), '/');
+  assert.equal(KJ.homeFor(undefined), '/');
+});
+
+test('emailLooksValid: 형식만 본다', () => {
+  const { KJ } = load();
+  assert.equal(KJ.emailLooksValid('a@b.co'), true);
+  assert.equal(KJ.emailLooksValid(' a@b.co '), true);
+  assert.equal(KJ.emailLooksValid('a@b'), false);
+  assert.equal(KJ.emailLooksValid('a b@c.com'), false);
+  assert.equal(KJ.emailLooksValid(''), false);
+  assert.equal(KJ.emailLooksValid(undefined), false);
+});
+
+test('passwordProblem: 8자 미만이면 안내 문구, 아니면 null', () => {
+  const { KJ } = load();
+  assert.equal(KJ.passwordProblem('1234567'), '비밀번호는 8자 이상이어야 해요');
+  assert.equal(KJ.passwordProblem(''), '비밀번호는 8자 이상이어야 해요');
+  assert.equal(KJ.passwordProblem(undefined), '비밀번호는 8자 이상이어야 해요');
+  assert.equal(KJ.passwordProblem('12345678'), null);
+});
+
+test('설정이 비어 있으면: sb는 null, user는 null, 구독 해제는 no-op', async () => {
+  const { KJ } = load({ config: { supabaseUrl: '', supabaseKey: '', tossClientKey: '' } });
+  assert.equal(KJ.ready, false);
+  assert.equal(KJ.sb, null);
+  assert.equal(await KJ.user(), null);
+  const off = KJ.onChange('quote_requests', 'id=eq.1', () => {});
+  assert.equal(typeof off, 'function');
+  off();
+  await KJ.signOut();
+});
+
+test('설정이 비어 있어도 requireLogin은 로그인 페이지로 보낸다', async () => {
+  const { KJ, location } = load({ config: {} });
+  await KJ.requireLogin();
+  assert.equal(location.href, '/login/?next=' + encodeURIComponent('/cart/?a=1'));
+});
+
+test('설정이 비어 있으면 api는 "설정이 필요해요"로 거절한다', async () => {
+  const { KJ } = load();
+  await assert.rejects(() => KJ.api('/api/shop/x'), { message: '설정이 필요해요' });
+});
+
+test('supabase 전역이 없어도 죽지 않고 준비 안 됨으로 본다', async () => {
+  const { KJ } = load({ config: FULL });
+  assert.equal(KJ.ready, false);
+  assert.equal(KJ.sb, null);
+  assert.equal(await KJ.user(), null);
+});
+
+test('api: Bearer 헤더를 붙이고 JSON을 돌려준다 (본문이 있으면 POST)', async () => {
+  const calls: any[] = [];
+  const sb = fakeSupabase('tok123');
+  const { KJ } = load({
+    config: FULL, supabase: sb,
+    fetch: async (url, init) => { calls.push({ url, init }); return { ok: true, status: 200, json: async () => ({ id: 7 }) }; },
+  });
+  const out = await KJ.api('/api/quote/sessions', { a: 1 });
+  assert.deepEqual(out, { id: 7 });
+  assert.equal(calls[0].url, '/api/quote/sessions');
+  assert.equal(calls[0].init.method, 'POST');
+  assert.equal(calls[0].init.headers.Authorization, 'Bearer tok123');
+  assert.equal(calls[0].init.headers['Content-Type'], 'application/json');
+  assert.equal(calls[0].init.body, JSON.stringify({ a: 1 }));
+  await KJ.api('/api/products/list');
+  assert.equal(calls[1].init.method, 'GET');
+  assert.equal(calls[1].init.body, undefined);
+  await KJ.api('/api/products/1', { x: 1 }, 'PUT');
+  assert.equal(calls[2].init.method, 'PUT');
+});
+
+test('api: 실패하면 { error } 글자로 Error를 던진다', async () => {
+  const sb = fakeSupabase('tok');
+  const { KJ } = load({
+    config: FULL, supabase: sb,
+    fetch: async () => ({ ok: false, status: 409, json: async () => ({ error: '이미 처리된 요청이에요' }) }),
+  });
+  await assert.rejects(() => KJ.api('/api/shop/x', {}), { message: '이미 처리된 요청이에요' });
+});
+
+test('api: 401이면 requireLogin을 부른다', async () => {
+  const sb = fakeSupabase('tok');
+  const { KJ } = load({
+    config: FULL, supabase: sb,
+    fetch: async () => ({ ok: false, status: 401, json: async () => ({ error: '로그인이 필요해요' }) }),
+  });
+  let called = 0;
+  KJ.requireLogin = () => { called++; return Promise.resolve(); };
+  await assert.rejects(() => KJ.api('/api/shop/x', {}), { message: '로그인이 필요해요' });
+  assert.equal(called, 1);
+});
+
+test('api: 로그인 정보가 없으면 요청 없이 로그인으로 보낸다', async () => {
+  const sb = fakeSupabase(null);
+  const { KJ, location } = load({ config: FULL, supabase: sb });
+  await assert.rejects(() => KJ.api('/api/shop/x'), { message: '로그인이 필요해요' });
+  assert.match(location.href, /^\/login\/\?next=/);
+});
+
+test('user: profiles에서 역할·가게·이름을 읽는다', async () => {
+  const sb = fakeSupabase('t', { id: 'u1', role: 'merchant', store_id: 's01', name: '김상인' });
+  const { KJ } = load({ config: FULL, supabase: sb });
+  assert.deepEqual(plain(await KJ.user()), { id: 'u1', role: 'merchant', storeId: 's01', name: '김상인' });
+  const none = load({ config: FULL, supabase: fakeSupabase(null) });
+  assert.equal(await none.KJ.user(), null);
+});
+
+test('onChange: postgres_changes로 구독하고 해제 함수가 채널을 없앤다', () => {
+  const sb = fakeSupabase('t');
+  const { KJ } = load({ config: FULL, supabase: sb });
+  const cb = () => {};
+  const off = KJ.onChange('quote_requests', 'id=eq.abc', cb);
+  const ch = sb.channels[0];
+  assert.equal(ch.args.type, 'postgres_changes');
+  assert.deepEqual(plain(ch.args.filter), { event: '*', schema: 'public', table: 'quote_requests', filter: 'id=eq.abc' });
+  assert.equal(ch.args.cb, cb);
+  off();
+  assert.deepEqual(sb.removed, [ch]);
+  KJ.onChange('orders', null, cb);
+  assert.deepEqual(plain(sb.channels[1].args.filter), { event: '*', schema: 'public', table: 'orders' });
+});
