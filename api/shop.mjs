@@ -33703,7 +33703,7 @@ function date4(params) {
   return _coercedDate(ZodDate, params);
 }
 
-// src/store/quotes.ts
+// src/quote/transitions.ts
 var QuoteError = class extends Error {
   code;
   constructor(code, message) {
@@ -42269,6 +42269,9 @@ function fromRow(r) {
   if (out.uses === void 0) out.uses = [];
   return out;
 }
+var quotesLater = () => {
+  throw new Error("\uACAC\uC801 \uC800\uC7A5\uC740 Task 10\uC5D0\uC11C \uBD99\uC5EC\uC694");
+};
 var UNIQUE_VIOLATION = "23505";
 function fail(what, e) {
   throw new Error(`${what}: ${e.message}`);
@@ -42328,7 +42331,23 @@ function supabaseRepo(sb) {
       const { data, error: error62 } = await sb.storage.from("thumbs").createSignedUploadUrl(path);
       if (error62) fail("\uC378\uB124\uC77C \uC62C\uB9AC\uAE30 \uC8FC\uC18C \uB9CC\uB4E4\uAE30 \uC2E4\uD328", error62);
       return { uploadUrl: data.signedUrl, token: data.token };
+    },
+    async insertQuote() {
+      return quotesLater();
+    },
+    // Task 10
+    async getQuote() {
+      return quotesLater();
+    },
+    // Task 10
+    async listQuotes() {
+      return quotesLater();
+    },
+    // Task 10
+    async updateQuote() {
+      return quotesLater();
     }
+    // Task 10
   };
 }
 

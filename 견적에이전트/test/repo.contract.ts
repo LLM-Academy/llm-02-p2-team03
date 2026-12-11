@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Repo } from '../src/repo/repo.ts';
 import type { ProductRow } from '../src/types.ts';
+import type { QuoteRequest } from '../src/quote/transitions.ts';
 
 /**
  * Repo 계약 테스트. 메모리 판(repo.memory.test.ts)과 Supabase 판(repo.db.ts)이 같이 돌린다.
@@ -30,6 +31,14 @@ export const contractRow = (id: string, storeId: string, o: Partial<ProductRow> 
   id, storeId, name: id, widthCm: 110, sellUnitMa: 1, minMa: 1, pricePerMa: 1000,
   material: '면', thickness: '보통', color: '흰색', uses: [],
   inStock: true, status: 'visible', isDemo: false, createdAt: '2026-01-01T00:00:00.000Z', ...o,
+});
+
+export const contractQuote = (id: string, o: Partial<QuoteRequest> = {}): QuoteRequest => ({
+  id, productId: 'P001', productName: '20수 면 평직', customerName: '손님',
+  userId: 'U1', storeId: 'S01', sessionId: 'sess1',
+  itemText: '아기 원피스', inputs: { type: 'clothes', item: '아기 원피스', size: 90, count: 1 },
+  needMa: 1.5, buyMa: 2, pricePerMa: 5000, amount: 10000, belowMin: false, direct: false,
+  status: 'requested', requestedAt: '2026-12-15T01:00:00.000Z', ...o,
 });
 
 export function repoContract(name: string, make: () => Promise<ContractWorld & { done?: () => Promise<void> }>): void {
@@ -75,5 +84,49 @@ export function repoContract(name: string, make: () => Promise<ContractWorld & {
     const r = await w.repo.thumbUploadUrl(`${w.stores.a}/x.png`);
     assert.ok(r.uploadUrl);
     assert.ok(r.token);
+  });
+
+  withWorld('insertQuote 뒤 getQuote는 같은 값을 돌려주고, 없는 id는 undefined', async w => {
+    const q = contractQuote('Q1', { merchant: { kind: 'accept', readyIn: '내일' } });
+    await w.repo.insertQuote(q);
+    assert.deepEqual(await w.repo.getQuote('Q1'), q);
+    assert.equal(await w.repo.getQuote('Q404'), undefined);
+  });
+
+  withWorld('같은 id로 insertQuote하면 거절된다', async w => {
+    await w.repo.insertQuote(contractQuote('Q1'));
+    await assert.rejects(w.repo.insertQuote(contractQuote('Q1', { buyMa: 5 })));
+    assert.equal((await w.repo.getQuote('Q1'))?.buyMa, 2);
+  });
+
+  withWorld('updateQuote는 상태가 다르면 false이고 값이 그대로다', async w => {
+    await w.repo.insertQuote(contractQuote('Q1'));
+    const before = await w.repo.getQuote('Q1');
+    assert.equal(await w.repo.updateQuote('Q1', 'preparing', contractQuote('Q1', { status: 'ready' })), false);
+    assert.deepEqual(await w.repo.getQuote('Q1'), before);
+    assert.equal(await w.repo.updateQuote('Q404', 'requested', contractQuote('Q404', { status: 'ready' })), false);
+    assert.equal(await w.repo.updateQuote('Q1', 'requested', contractQuote('Q1', { status: 'awaiting_payment' })), true);
+    assert.equal((await w.repo.getQuote('Q1'))?.status, 'awaiting_payment');
+  });
+
+  withWorld('같은 expect로 동시에 updateQuote하면 하나만 true다', async w => {
+    await w.repo.insertQuote(contractQuote('Q1'));
+    const rs = await Promise.all([
+      w.repo.updateQuote('Q1', 'requested', contractQuote('Q1', { status: 'cancelled' })),
+      w.repo.updateQuote('Q1', 'requested', contractQuote('Q1', { status: 'awaiting_payment' })),
+    ]);
+    assert.equal(rs.filter(Boolean).length, 1);
+  });
+
+  withWorld('listQuotes는 userId나 storeId로 거르고 최근 것이 위다', async w => {
+    await w.repo.insertQuote(contractQuote('Q1', { userId: 'U1', storeId: 'S01', requestedAt: '2026-12-15T01:00:00.000Z' }));
+    await w.repo.insertQuote(contractQuote('Q2', { userId: 'U2', storeId: 'S01', requestedAt: '2026-12-15T03:00:00.000Z' }));
+    await w.repo.insertQuote(contractQuote('Q3', { userId: 'U1', storeId: 'S02', requestedAt: '2026-12-15T02:00:00.000Z' }));
+    const ids = async (f: { userId?: string; storeId?: string }) => (await w.repo.listQuotes(f)).map(q => q.id);
+    assert.deepEqual(await ids({}), ['Q2', 'Q3', 'Q1']);
+    assert.deepEqual(await ids({ userId: 'U1' }), ['Q3', 'Q1']);
+    assert.deepEqual(await ids({ storeId: 'S01' }), ['Q2', 'Q1']);
+    assert.deepEqual(await ids({ userId: 'U1', storeId: 'S01' }), ['Q1']);
+    assert.deepEqual(await ids({ userId: 'U9' }), []);
   });
 }

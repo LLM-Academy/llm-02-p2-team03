@@ -54,9 +54,9 @@ GEMINI_API_KEY=(Google AI Studio에서 받은 키)
 data/products.json      시연용 상품 3개
 data/rules.json         계산 규칙과 출처
 src/calc/               필요량, 견적, 여러 원단 표시 규칙 (순수 함수)
-src/store/              상품 조회·원단 찾기, 견적 요청과 상태 전이
+src/store/              상품 조회·원단 찾기
+src/quote/              견적 요청 상태 전이 (순수 함수)
 src/agent/              세션, LLM 도구 3개, 시스템 프롬프트, 도구 루프, Gemini 어댑터, LLM 고르기
-src/server.ts           HTTP API
 public/                 고객 화면, 상인 화면
 test/                   작업별 테스트
 eval/                   실제 API로 돌리는 확인

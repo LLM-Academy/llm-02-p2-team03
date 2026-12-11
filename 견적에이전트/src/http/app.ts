@@ -3,7 +3,7 @@ import type { Auth } from '../auth/auth.ts';
 import type { Rules, User } from '../types.ts';
 import type { Repo } from '../repo/repo.ts';
 import type { LlmClient } from '../agent/run.ts';
-import { QuoteError } from '../store/quotes.ts';
+import { QuoteError } from '../quote/transitions.ts';
 
 export interface Req { method: string; path: string; body: unknown; token?: string }
 export interface Res { status: number; json: unknown }

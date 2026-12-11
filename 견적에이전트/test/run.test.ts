@@ -4,7 +4,7 @@ import { runTurn, explainCounter, FAIL_TEXT, type LlmClient } from '../src/agent
 import { buildSystemPrompt } from '../src/agent/prompt.ts';
 import { newSession } from '../src/agent/session.ts';
 import { createProductStore, MATERIALS, USES } from '../src/store/products.ts';
-import { createQuoteStore } from '../src/store/quotes.ts';
+import { newRequest, merchantRespond } from '../src/quote/transitions.ts';
 import { calcQuote } from '../src/calc/quote.ts';
 import { P, products as list, rules } from './helpers.ts';
 
@@ -86,9 +86,11 @@ test('max_tokens로 잘리면 실패로 본다', async () => {
   assert.equal(r.failed, 'api_error');
 });
 test('재제안 설명: 실패하면 코드가 만든 문장', async () => {
-  const s = createQuoteStore();
-  const q = s.create({ product: P('P001'), itemText: '아기 원피스', inputs: { type: 'clothes', item: '아기 원피스', size: 90, count: 1 }, quote: calcQuote(110, P('P001')) });
-  const counteredTo3Ma = s.merchantRespond(q.id, { kind: 'counter', buyMa: 3, reason: '이 제품은 원단이 더 들어요', readyIn: '오늘' });
+  const q = newRequest({
+    id: 'Q1', user: { id: 'U1', role: 'customer', name: '손님' }, sessionId: 's', product: P('P001'), itemText: '아기 원피스',
+    inputs: { type: 'clothes', item: '아기 원피스', size: 90, count: 1 }, quote: calcQuote(110, P('P001')), now: new Date('2026-12-15T01:00:00Z'),
+  });
+  const counteredTo3Ma = merchantRespond(q, { kind: 'counter', buyMa: 3, reason: '이 제품은 원단이 더 들어요', readyIn: '오늘' });
   const text = await explainCounter({ client: boom, request: counteredTo3Ma });
   assert.ok(text.includes('3마') && text.includes('15,000원'));
   const c = fake([{ stop_reason: 'end_turn', content: [{ type: 'text', text: '사장님이 1마 더 필요하다고 하셨어요.' }] }]);

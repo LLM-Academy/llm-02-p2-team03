@@ -1,7 +1,7 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import type { Rules } from '../types.ts';
 import { MATERIALS, USES } from '../store/products.ts';
-import { counterDiff, type QuoteRequest } from '../store/quotes.ts';
+import { counterDiff, type QuoteRequest } from '../quote/transitions.ts';
 import { buildSystemPrompt } from './prompt.ts';
 import type { Session } from './session.ts';
 import { TOOLS, supportedItems, type Card, type ToolContext } from './tools.ts';

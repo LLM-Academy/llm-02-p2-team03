@@ -34,6 +34,9 @@ export function fromRow(r: DbRow): ProductRow {
   return out as unknown as ProductRow;
 }
 
+// Task 10: 견적 표가 생기면 진짜 쿼리로 바꾼다
+const quotesLater = (): never => { throw new Error('견적 저장은 Task 10에서 붙여요'); };
+
 const UNIQUE_VIOLATION = '23505';
 
 function fail(what: string, e: { message: string }): never {
@@ -96,5 +99,9 @@ export function supabaseRepo(sb: SupabaseClient): Repo {
       if (error) fail('썸네일 올리기 주소 만들기 실패', error);
       return { uploadUrl: data!.signedUrl, token: data!.token };
     },
+    async insertQuote() { return quotesLater(); },      // Task 10
+    async getQuote() { return quotesLater(); },         // Task 10
+    async listQuotes() { return quotesLater(); },       // Task 10
+    async updateQuote() { return quotesLater(); },      // Task 10
   };
 }

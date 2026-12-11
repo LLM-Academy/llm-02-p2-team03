@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { z } from 'zod';
 import { route, needMerchant, parse, HttpError } from '../src/http/app.ts';
 import { fakeAuth } from '../src/auth/auth.ts';
-import { QuoteError } from '../src/store/quotes.ts';
+import { QuoteError } from '../src/quote/transitions.ts';
 
 const auth = fakeAuth([{ id: 'u1', role: 'customer', name: '손님' }, { id: 'm1', role: 'merchant', storeId: 'S01', name: '사장' }]);
 const app = route(auth, {
