@@ -354,7 +354,7 @@ const summer = rules.season.seasons.find((s) => s.name === '여름');
 const babyTheme = pick('2026-12-21').baby;
 const goodBaby = {
   slot: 'baby', theme: '겨울 아기 이불', eyebrow: '포근하게 재우는', title: '우리 아기 낮잠 이불',
-  titleFont: 'sans', desc: ['누빔과 극세사로', '직접 만드는 겨울 이불'], pointColor: '#6B4A33', imagePrompt: 'quilted baby blanket on a bed, soft light',
+  titleFont: 'sans', desc: ['누빔과 극세사로', '직접 만드는 겨울 이불'], pointColor: '#6B4A33', imagePrompt: 'quilted baby blanket on a bed, soft light, blanket on the left half, the right side softly blurred',
   fabricQuery: { materials: ['누빔', '극세사', '순면'], thickness: '두꺼움', colors: ['크림'], patterns: ['무지'], uses: ['낮잠 이불'], avoid: [] },
 };
 
@@ -1197,6 +1197,45 @@ await tt('칸끼리 겹침: ③ DIY 주인공 원단과 ⑥ 단어가 같으면 
   assert.equal(searchWordFor('2026-12-14', { data, avoid: ['누빔', '울'] }), '뽀글이');
   const e = sameTitleErrors([{ slot: 'season', title: '포근한 겨울' }, { slot: 'baby', title: '포근한  겨울' }, { slot: 'diy', title: '다른 제목' }]);
   assert.deepEqual(Object.keys(e), ['baby']);
+});
+
+await tt('글 자리: 제미나이 주문서에 왼쪽·오른쪽 구도가 없으면 다시 쓰게 하고, 규칙표 사진에는 구도를 적는다', async () => {
+  const { mentionsTextRoom, ruleBanner, TEXT_ROOM } = await import('./plan.mjs');
+  const { PROBLEMS, saferSubject } = await import('./review.mjs');
+  const { seasonFor } = await import('./calendar.mjs');
+  assert.equal(mentionsTextRoom('red fabric, pine branches, warm light'), false);
+  assert.equal(mentionsTextRoom('red fabric on the left half, the right side softly blurred'), true);
+  const season = seasonFor('2026-12-14', rules.season);
+  for (const slot of ['season', 'baby', 'search']) assert.ok(ruleBanner(slot, { theme: 'x', fabrics: ['누빔'] }, season, { searchWord: '누빔' }).imagePrompt.includes(TEXT_ROOM));
+  assert.ok(PROBLEMS.includes('글 자리 가림'));
+  assert.match(saferSubject('red fabric.'), /left half/);
+  // 기획: 첫 답에 구도가 없으면 그 칸만 다시 쓴 것으로
+  const themes = pick('2026-12-21', H(['2026-12-25', '기독탄신일']));
+  const trends = { colors: ['버건디', '크림', '네이비'], materials: ['누빔', '기모', '울'], patterns: ['체크', '헤링본', '무지'], summary: '', sources: [] };
+  const first = sixDrafts({ diy: { imagePrompt: 'a quilted cushion, warm light' } });
+  const client = fakeClient([reply({ banners: first }), reply({ banners: sixDrafts() })]);
+  const drafts = await planBanners({ ai: makeClaude({ client }), week: themes.week, themes, trends, searchWord: '누빔', rules });
+  assert.equal(client.calls.length, 2);
+  assert.match(client.calls[1].messages[0].content, /왼쪽 절반/);
+  assert.deepEqual(drafts[2].errors, []);
+});
+
+await tt('저번과 같은 장면: 낱말이 많이 겹치거나 장소·빛이 똑같으면 다시 쓰게 한다', async () => {
+  const { sceneTooSimilar, previousSceneErrors, LEGACY_SCENE } = await import('./scenes.mjs');
+  const before = 'red tartan fabric, quilted tree ornaments, scissors, on a wooden kitchen table, warm candle light';
+  assert.match(sceneTooSimilar('green velvet fabric, felt stars, thread, on a kitchen table, candle light glow', before), /장소/);
+  assert.match(sceneTooSimilar('red tartan fabric, quilted tree ornaments, scissors, wooden kitchen table, warm candle light, cozy', before), /겹쳐요/);
+  assert.equal(sceneTooSimilar('green velvet fabric, felt stars, on a sunny windowsill, bright morning daylight', before), null);
+  assert.equal(sceneTooSimilar('anything', null), null);
+  const b = { slot: 'diy', imagePrompt: 'cushion on a table by the window in a cream room, soft window light', designPrompts: [] };
+  assert.equal(previousSceneErrors(b, null).length, 0);
+  assert.equal(previousSceneErrors(b, { week: '2026-12-11', legacy: true, scenes: {} }).length, 1); // 예전 고정 장면(크림색 방·창가 빛)과 같음
+  assert.equal(previousSceneErrors({ ...b, imagePrompt: 'cushion on a garden bench, golden sunset' }, { week: '2026-12-11', legacy: true, scenes: {} }).length, 0);
+  assert.ok(LEGACY_SCENE.includes('window'));
+  const prev = { week: '2026-12-11', legacy: false, scenes: { diy: { image: before, design: ['tote bag on a sofa, evening lamp light'] } } };
+  const errs = previousSceneErrors({ slot: 'diy', imagePrompt: 'felt garland in a garden, morning sunlight', designPrompts: ['pouch on a sofa, evening lamp glow'] }, prev);
+  assert.equal(errs.length, 1);
+  assert.match(errs[0], /웹사이트 사진 1번/);
 });
 
 console.log(`\n${n}개 통과`);

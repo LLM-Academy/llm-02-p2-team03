@@ -48,3 +48,50 @@ export function describePrevious(previous) {
   }
   return lines.length > 1 ? `\n\n${lines.join('\n')}` : '';
 }
+
+// ── 저번과 같은 장면인지 코드로 확인 (2026-12-11 점검: '저번과 다르게'를 제미나이에게만 맡겨 확인이 없었음) ──
+const STOP = new Set(('a an the and or with of on in at for to from by its their into onto over under near beside ' +
+  'small large big little soft warm light main items arranged half side softly blurred uncluttered text left right ' +
+  'fabric fabrics handmade folded').split(' '));
+/** 장소(어디서) */
+const PLACES = ['kitchen', 'table', 'desk', 'bed', 'sofa', 'couch', 'shelf', 'floor', 'rug', 'window', 'windowsill', 'studio', 'workshop',
+  'garden', 'porch', 'balcony', 'bench', 'basket', 'chair', 'counter', 'room', 'nursery', 'mantel', 'fireplace', 'wall', 'crate', 'tray', 'drawer'];
+/** 빛(언제·어떤 빛) */
+const LIGHTS = ['morning', 'afternoon', 'evening', 'night', 'sunset', 'sunrise', 'golden', 'candle', 'candlelight', 'lamp', 'fairy', 'daylight',
+  'sunlight', 'overcast', 'moody', 'bright', 'dim', 'spotlight', 'backlight', 'window'];
+
+const words = (s) => String(s ?? '').toLowerCase().match(/[a-z]+/g) ?? [];
+const pick = (list, s) => new Set(words(s).map((w) => w.replace(/s$/, '')).filter((w) => list.includes(w)));
+const sameSet = (a, b) => a.size > 0 && a.size === b.size && [...a].every((x) => b.has(x));
+
+/**
+ * 이번 주문서가 저번 것과 너무 비슷한지. 비슷하면 까닭(한국어), 아니면 null.
+ * - 낱말이 60% 넘게 겹치면 (거의 같은 글)
+ * - 장소 낱말과 빛 낱말이 저번과 똑같으면 (원단만 바뀌고 같은 장면)
+ */
+export function sceneTooSimilar(now, before) {
+  if (!now || !before) return null;
+  const A = new Set(words(now).filter((w) => w.length > 2 && !STOP.has(w)));
+  const B = new Set(words(before).filter((w) => w.length > 2 && !STOP.has(w)));
+  const both = [...A].filter((w) => B.has(w)).length;
+  const overlap = A.size && B.size ? both / Math.min(A.size, B.size) : 0;
+  if (overlap > 0.6) return `낱말이 ${Math.round(overlap * 100)}% 겹쳐요`;
+  const [pa, pb, la, lb] = [pick(PLACES, now), pick(PLACES, before), pick(LIGHTS, now), pick(LIGHTS, before)];
+  if (sameSet(pa, pb) && sameSet(la, lb)) return `장소(${[...pa].join('·')})와 빛(${[...la].join('·')})이 똑같아요`;
+  return null;
+}
+
+/** 배너 한 칸이 지난 회차 같은 칸 사진과 비슷한지 검사 → 문제 글 목록 */
+export function previousSceneErrors(banner, previous) {
+  if (!previous) return [];
+  const prev = previous.scenes?.[banner.slot];
+  const errors = [];
+  const main = prev?.image ?? (previous.legacy ? LEGACY_SCENE : null);
+  const why = sceneTooSimilar(banner.imagePrompt, main);
+  if (why) errors.push(`${banner.slot}: 큰 사진(imagePrompt)이 지난 회차(${previous.week})와 비슷해요 — ${why}. 장소·빛·구도를 바꿔 주세요`);
+  (banner.designPrompts ?? []).forEach((d, i) => {
+    const w = sceneTooSimilar(d, prev?.design?.[i]);
+    if (w) errors.push(`${banner.slot}: 웹사이트 사진 ${i + 1}번이 지난 회차와 비슷해요 — ${w}. 장면을 바꿔 주세요`);
+  });
+  return errors;
+}
