@@ -593,7 +593,8 @@ t('배너 그리기: AI 글은 HTML 로 바꿔 넣고, 가운데 정렬 배너·
 
 await tt('사진 넣기(Pexels): 소품 목록으로 검색하고, 열쇠는 머리글로만, 사진과 출처를 저장한다', async () => {
   assert.deepEqual(sideQueries('red plaid fabric, pine branches, thread spools.'), { left: 'red plaid fabric', right: 'pine branches' });
-  assert.match(sidePrompts('red plaid fabric.').left, /left 60%/);
+  assert.ok(sidePrompts('red plaid fabric.').left.endsWith('red plaid fabric.'));
+  assert.ok(!/cream|window|empty|no text|no people/i.test(sidePrompts('red plaid fabric.').right));
 
   const jpg = Buffer.from('fake-jpeg');
   const calls = [];
@@ -785,14 +786,16 @@ await tt('사진 그리기(Cloudflare): 열쇠를 Bearer 머리글로 보내고 
   await wideAi.drawWide({ subject: 'quilted fabric christmas tree.' });
   const form = calls[0].init.body;
   assert.equal(form.get('width'), '1600');
-  assert.match(form.get('prompt'), /LEFT side: quilted fabric christmas tree\..*RIGHT half/);
+  // 주문서는 AI 가 쓴 묘사 그대로. 사용자가 정하지 않은 장면 조건(크림색 방·창가 빛·탁자·빈 자리·글씨/사람 금지)은 붙이지 않는다
+  assert.ok(form.get('prompt').endsWith('quilted fabric christmas tree.'));
+  assert.ok(!/cream|window|table|empty|no text|no people|no hands|logo/i.test(form.get('prompt')));
   calls.length = 0;
   const imageAi = makeImageSource({ env: { IMAGE_PROVIDER: 'cloudflare', CF_IMAGE_MODEL: '@cf/black-forest-labs/flux-1-schnell', CLOUDFLARE_ACCOUNT_ID: 'acc1', CLOUDFLARE_API_TOKEN: 'TOKEN-123' }, fetchFn });
   const { buffer } = await imageAi.get({ subject: 'red plaid fabric.', side: 'right', seed: 1 });
   assert.equal(buffer.toString(), 'jpg');
   assert.equal(calls[0].url, 'https://api.cloudflare.com/client/v4/accounts/acc1/ai/run/@cf/black-forest-labs/flux-1-schnell');
   assert.equal(calls[0].init.headers.authorization, 'Bearer TOKEN-123');
-  assert.match(JSON.parse(calls[0].init.body).prompt, /right 60%/);
+  assert.ok(JSON.parse(calls[0].init.body).prompt.endsWith('red plaid fabric.'));
 });
 
 await tt('트렌드: 검색이 막히거나 출처가 없으면 계절 기본값, 되면 출처를 붙인다', async () => {
@@ -948,15 +951,18 @@ await tt('웹사이트 디자인 사진: 칸마다 자리 수만큼 그리고, �
   const fsx = await import('node:fs'); const pathx = await import('node:path'); const osx = await import('node:os');
   const dir = fsx.mkdtempSync(pathx.join(osx.tmpdir(), 'design-'));
   const banners = [
-    { slot: 'season', label: '계절', imagePrompt: 'folded cream fleece fabric, sky blue minky blanket, wooden spoon, pine cones.' },
+    { slot: 'season', label: '계절', imagePrompt: 'folded cream fleece fabric, sky blue minky blanket, wooden spoon, pine cones.', designPrompts: ['a fleece throw on a sofa.', 'minky blanket close-up.'] },
     { slot: 'new', label: '새', imagePrompt: 'ivory cotton fabric, mint quilted cotton fabric.' },
     { slot: 'holiday', label: '기리는 날', memorial: true, imagePrompt: 'a single white magnolia flower in a small vase' },
   ];
   const shots = designPrompts(banners[0]);
   assert.equal(shots.length, PHOTO_SETS.season.length);
-  assert.ok(shots.every((p) => /No text/.test(p.prompt) && p.width && p.height));
-  assert.ok(shots[1].prompt.includes('folded cream fleece fabric')); // 원단 쪽을 골라 씀
-  assert.ok(designPrompts(banners[2]).every((p) => p.prompt.includes('magnolia') && !/sewing|fabric shop, natural/.test(p.prompt.split('Photorealistic')[0])));
+  assert.ok(shots.every((p) => p.width && p.height));
+  // 장면은 제미나이가 쓴 묘사 그대로, 코드가 붙이는 조건(글씨·사람 금지, 탁자 등)은 없다
+  assert.ok(shots[0].prompt.endsWith('a fleece throw on a sofa.') && shots[1].prompt.endsWith('minky blanket close-up.'));
+  assert.ok(shots.every((p) => !/no text|no people|table|walnut|cream linen/i.test(p.prompt.replace(banners[0].imagePrompt, ''))));
+  assert.ok(shots[2].prompt.endsWith(banners[0].imagePrompt)); // 묘사가 모자란 자리는 큰 사진 묘사
+  assert.ok(designPrompts(banners[2]).every((p) => p.prompt.endsWith('magnolia flower in a small vase')));
   let calls = 0;
   const draw = async ({ width }) => { calls++; if (calls === 2) throw new Error('잠깐 막힘'); return Buffer.from(`img${width}`); };
   const r = await drawDesignPhotos({ draw, banners, dir });
