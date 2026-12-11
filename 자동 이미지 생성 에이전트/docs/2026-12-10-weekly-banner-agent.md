@@ -148,6 +148,9 @@
 - 2026-12-11 사용자 허락으로 Windows 작업 스케줄러에 "서문시장 주간 배너" 등록: 매주 월요일 05:00, 꺼져 있었으면 다음에 켤 때 실행. `scripts/weekly.cmd` → `out/weekly.log`.
 - 지우기: `powershell -ExecutionPolicy Bypass -File scripts\schedule.ps1 -Remove`
 - 남은 것: 품절 원단 매일 빼기(`refresh_daily`)는 실제 가게 데이터가 생기면 한다(시연 데이터는 재고가 바뀌지 않음).
+- 2026-12-11 사용자 결정 바꿈: 확인 없이 올리던 것을 **사람이 승인해야 웹 배너가 바뀌게** 했다(`.github/workflows/banner-weekly.yml`).
+  1) 만들기: 새 배너를 Cloudflare Pages 미리보기 주소(`https://preview.<프로젝트>.pages.dev`)에 올린다. 웹 배너는 그대로.
+  2) 올리기: 깃허브 환경 `banner-approval`의 승인자(Required reviewers)가 Actions 화면에서 Approve 를 누르면 진짜 주소에 올린다. Reject 하면 그대로 두고 다음 자동 실행이 새로 만든다. 승인이 늦어 회차가 지났으면 올리지 않는다.
 
 ## 필요한 API와 준비물
 
