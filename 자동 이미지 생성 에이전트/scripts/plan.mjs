@@ -1,0 +1,259 @@
+// 4단계: AI(제미나이 또는 Claude)가 6칸의 배너 문구·글씨체·포인트 색·사진 주문서·원단 조건을 쓰고, 코드가 규칙을 검사한다.
+// 실행: 배너에이전트 폴더에서 `npm run plan -- 2026-12-21` (트렌드 → 배너 6장 → '더보기' 원단까지 한 번에)
+import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { ROOT, readJson, loadEnv, weekStart, todayKst } from './lib.mjs';
+import { searchWordFor } from './search_rank.mjs';
+import { SLOTS, seasonFor, loadRules, loadHolidays, pickCalendarThemes, pickNewTheme } from './calendar.mjs';
+import { askJson, makeAi, explainError } from './ai.mjs';
+import { same, shortlist, finalizeRecommendations } from './recommend.mjs';
+import { summarizeTrends } from './trend.mjs';
+import { pickRecommendations } from './pick.mjs';
+
+// ── 규칙 검사 (AI 없음) ───────────────────────────────
+const LIMITS = { eyebrow: 16, title: 12, desc: 20 };
+export const CREAM = '#F8F3EA'; // 배너 가운데 글 바탕색
+const BANNED = [/가격/, /할인/, /최저가/, /세일/, /특가/, /%/, /\d[\d,]*\s*원(?!단)/];
+const ENGLISH_BANNED = /sale|discount|cheap|price|deal|\boff\b/i;
+const NO_EVIDENCE = /인기|유행|요즘|트렌드|뜨는|대세|hot|trend|popular/i;
+export const FONTS = ['serif', 'sans']; // serif: 명조(차분·감성), sans: 굵은 고딕(밝고 경쾌)
+const MEMORIAL_BANNED = /구매|주문|쇼핑|선물|원단|만들/;
+const BASE_MATERIALS = ['면', '순면', '오가닉 면']; // 계절과 상관없이 쓰는 기본 면
+const len = (s) => [...String(s ?? '')].length;
+
+/** 글에 들어간 금지어(가격·할인 등) */
+export function bannedWords(text) {
+  return BANNED.map((re) => String(text).match(re)?.[0]).filter(Boolean);
+}
+
+/** WCAG 대비. 1(같은 색) ~ 21(흰색과 검정) */
+export function contrastRatio(hexA, hexB) {
+  const lum = (hex) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const [hi, lo] = [lum(hexA), lum(hexB)].sort((a, b) => b - a);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/** 상자 색 위에 얹을 글자색: 검정에 가까운 색이 되면 그것, 아니면 흰색 */
+export function pickTextColor(boxColor) {
+  const dark = '#1A1A1A';
+  const light = '#FFFFFF';
+  if (contrastRatio(boxColor, dark) >= 4.5) return dark;
+  return contrastRatio(boxColor, light) >= contrastRatio(boxColor, dark) ? light : dark;
+}
+
+/** 이 칸에서 쓸 수 있는 소재 */
+export function allowedMaterials(theme, season) {
+  return [...new Set([...season.materials, ...season.babyMaterials, ...(theme.fabrics ?? [])])];
+}
+
+/** 배너 한 장 검사. errors 가 비어 있으면 통과. */
+export function checkDraft(draft, { theme, season }) {
+  const errors = [];
+  const label = theme.label;
+  const desc = Array.isArray(draft.desc) ? draft.desc : [];
+  if (!draft.eyebrow || len(draft.eyebrow) > LIMITS.eyebrow) errors.push(`${label}: 작은 문구는 1~${LIMITS.eyebrow}자로 (지금 ${len(draft.eyebrow)}자)`);
+  if (!draft.title || len(draft.title) > LIMITS.title) errors.push(`${label}: 제목은 1~${LIMITS.title}자로 (지금 ${len(draft.title)}자: ${draft.title})`);
+  if (desc.length !== 2 || !desc[0] || (!desc[1] && !theme.memorial)) errors.push(`${label}: 설명은 2줄로`);
+  desc.forEach((line, i) => { if (len(line) > LIMITS.desc) errors.push(`${label}: 설명 ${i + 1}줄은 ${LIMITS.desc}자 이하로 (지금 ${len(line)}자)`); });
+
+  const text = [draft.eyebrow, draft.title, ...desc].join(' ');
+  for (const w of bannedWords(text)) errors.push(`${label}: 문구에 '${w}'를 쓸 수 없어요 (가격·할인 금지)`);
+  if (theme.memorial) {
+    const w = text.match(MEMORIAL_BANNED)?.[0];
+    if (w) errors.push(`${label}: 기리는 날에는 판매 말('${w}')을 쓰지 않아요`);
+  }
+
+  const en = text.match(ENGLISH_BANNED)?.[0];
+  if (en) errors.push(`${label}: 문구에 '${en}'를 쓸 수 없어요 (가격·할인 금지)`);
+  if (!FONTS.includes(draft.titleFont)) errors.push(`${label}: 제목 글씨체는 ${FONTS.join(' 또는 ')}`);
+  if (theme.memorial && draft.titleFont !== 'serif') errors.push(`${label}: 기리는 날 제목은 명조(serif)로`);
+  if (!/^#[0-9A-Fa-f]{6}$/.test(draft.pointColor ?? '')) {
+    errors.push(`${label}: 포인트 색은 #RRGGBB 모양으로`);
+  } else if (contrastRatio(draft.pointColor, CREAM) < 4.5) {
+    errors.push(`${label}: 포인트 색 ${draft.pointColor} 이 너무 밝아요 (크림색 바탕에서 제목이 잘 안 보여요)`);
+  }
+
+  if (!theme.memorial) {
+    const materials = draft.fabricQuery?.materials ?? [];
+    if (!materials.length) errors.push(`${label}: 원단 조건에 소재가 없어요`);
+    const allowed = allowedMaterials(theme, season);
+    for (const m of materials) {
+      if (!BASE_MATERIALS.includes(m) && !allowed.some((a) => same(a, m))) errors.push(`${label}: '${m}'는 이번 계절(${season.name}) 소재표에 없어요`);
+    }
+  }
+  return { errors };
+}
+
+// ── AI 에게 받는 모양 ───────────────────────────────
+const strs = { type: 'array', items: { type: 'string' } };
+const QUERY_SCHEMA = {
+  type: 'object',
+  properties: { materials: strs, thickness: { type: 'string' }, colors: strs, patterns: strs, uses: strs, avoid: strs },
+  required: ['materials', 'thickness', 'colors', 'patterns', 'uses', 'avoid'],
+  additionalProperties: false,
+};
+const DRAFT_SCHEMA = {
+  type: 'object',
+  properties: {
+    slot: { type: 'string', enum: SLOTS.map((s) => s.slot) },
+    theme: { type: 'string' },
+    eyebrow: { type: 'string' },
+    title: { type: 'string' },
+    titleFont: { type: 'string', enum: FONTS },
+    desc: strs,
+    pointColor: { type: 'string' },
+    imagePrompt: { type: 'string' },
+    fabricQuery: QUERY_SCHEMA,
+  },
+  required: ['slot', 'theme', 'eyebrow', 'title', 'titleFont', 'desc', 'pointColor', 'imagePrompt', 'fabricQuery'],
+  additionalProperties: false,
+};
+const PLAN_SCHEMA = { type: 'object', properties: { banners: { type: 'array', items: DRAFT_SCHEMA } }, required: ['banners'], additionalProperties: false };
+
+const PLAN_SYSTEM = `너는 대구 서문시장 원단 가게들을 잇는 온라인 서비스 '큰장이음'의 메인 배너 기획자다.
+매주 ${SLOTS.length}칸의 배너를 만든다. 손님은 원단을 사서 직접 만드는 사람(아기 엄마, 소잉·DIY 취미층)이다.
+칸마다 성격이 다르다: ① 행사·이벤트(크리스마스·설날·추석·할로윈·졸업·입학 등), ② 계절 원단, ③ DIY 추천(이번 주 만들기 거리 하나를 콕 집어), ④ 아기 엄마, ⑤ 패션 트렌드, ⑥ 손님이 많이 찾는 원단, ⑦ 새로 들어온 원단. 칸끼리 제목·소품이 겹치지 않게 그 칸 성격이 바로 보이게 쓴다.
+
+배너 모양(사용자가 보내 준 예시와 같은 느낌): 가로로 아주 넓은 배너(16:5) 한 장이 사진이다. 밝은 크림색 방 창가 탁자 위(왼쪽)에 원단으로 손수 만든 소품과 원단이 놓여 있고, 오른쪽은 흐릿하게 비어 있다.
+그 오른쪽 빈 곳 사진 위에 글을 얹는다: eyebrow(작은 감성 한 줄) → title(아주 큰 제목, pointColor 색) → desc(설명 2줄) → 작은 '원단 더보기' 버튼.
+예시: eyebrow "내 손으로 채우는 연말 무드", title "설레는 크리스마스", desc ["트리 장식, 테이블 데코, 연말 소품까지", "한 번에 준비하는 크리스마스 패브릭"]
+
+지킬 것:
+- eyebrow ${LIMITS.eyebrow}자, title ${LIMITS.title}자, desc 2줄 각 ${LIMITS.desc}자 이하. 띄어쓰기도 센다. title 은 짧고 힘 있게.
+- titleFont 는 'sans'(아주 굵은 고딕, 기본) 또는 'serif'(명조, 차분한 날). 대부분 'sans' 로 쓴다.
+- pointColor 는 제목에 쓰는 진한 색 #RRGGBB. 크림색 바탕(${CREAM})에서 또렷하게 보일 만큼 진하게(예: 크리스마스 레드 #9B1C2E, 숲 초록 #2F4A3A, 네이비 #24324A, 밤색 #6B4A33). 사진 속 원단 색과 맞춘다.
+- 가격, 할인, 최저가, 세일, 특가, %, 금액, SALE, OFF 를 쓰지 않는다.
+- 원단 이름과 fabricQuery.materials 는 칸마다 준 '쓸 수 있는 소재'에서만 고른다.
+- memorial(기리는 날) 칸은 판매·구매·원단·만들기 말 없이 기리는 문구만 쓴다. titleFont 는 'serif', desc 2번째 줄은 빈 문자열이어도 되고, fabricQuery 는 모두 빈 값이다.
+- early(미리 준비) 칸은 "미리 준비해요" 느낌으로 쓴다.
+- imagePrompt 는 영어 한 문단으로, 이 배너 사진 탁자 위에 놓을 원단과 소품만 자세히 적는다(방·창가 빛·구도·글 자리는 코드가 붙인다). 그 원단으로 손수 만든 완성품(예: 퀼팅 원단으로 만든 트리, 패브릭 선물 포장)을 주인공으로. 그 칸 주제와 원단 조건에 맞는 원단(접힌 원단, 원단 두루마리, 색과 무늬까지), 그 원단으로 손수 만든 소품, 실패·가위·줄자 같은 바느질 도구, 계절 소품을 6~9가지 쉼표로 적는다. 예: "folded red and green tartan plaid fabric, cream quilted fabric christmas tree ornaments, red thread spools, small scissors, dried orange slices, pine branches, warm fairy lights." 사람·손·글자·로고·실제 가게는 넣지 않는다. 칸마다 소품이 겹치지 않게.
+- 말투는 친근한 해요체.`;
+
+/** 6칸 정보를 AI 에게 보낼 글로 */
+function describeSlots(slotThemes, season, trends) {
+  // 칸 성격 설명 (AI 가 칸마다 다르게 쓰도록)
+  const ROLE = {
+    holiday: '다가오는 행사·이벤트에 맞춘 원단과 소품',
+    season: '이번 계절 색·두께·소재에 맞는 원단',
+    diy: 'theme 의 만들기 하나를 콕 집어 "이번 주 이거 만들어 봐요" 느낌으로. 사진도 그 완성품과 재료 위주',
+    baby: '아기 엄마를 위한 부드럽고 안전한 원단과 아기 용품',
+    trend: '이번 시즌 패션 색·무늬·소재',
+    search: '손님들이 요즘 검색창에 많이 찾는 단어(theme)의 원단',
+    new: '가게에 새로 들어온 원단 소개. 새 원단 이름 목록(scene)을 참고',
+  };
+  return SLOTS.map(({ slot, label }) => {
+    const t = slotThemes[slot];
+    const info = {
+      slot, label, 칸성격: ROLE[slot], theme: t.theme, memorial: !!t.memorial, early: !!t.early,
+      ...(t.daysLeft !== undefined ? { daysLeft: t.daysLeft } : {}),
+      ...(t.scene ? { scene: t.scene } : {}),
+      ...(t.memorial ? {} : { 쓸수있는소재: allowedMaterials(t, season), 두께: t.thickness ?? season.thickness }),
+    };
+    if (slot === 'trend') {
+      info.트렌드 = { colors: trends.colors, materials: trends.materials, patterns: trends.patterns, note: '이번 계절 소재와 맞는 조합 하나를 골라 theme 에 적는다' };
+      if (trends.fallback) info.트렌드.note = '이번 주는 트렌드 검색을 못 해 계절 기본값이다. "요즘 뜨는", "유행" 같은 말은 쓰지 말고 계절 추천으로 쓴다';
+    }
+    return JSON.stringify(info);
+  }).join('\n');
+}
+
+/**
+ * 6칸 배너 초안. 규칙 검사에 걸린 칸이 있으면 문제를 알려 주고 한 번 다시 쓰게 해서,
+ * 걸린 칸만 다시 쓴 것으로 바꾼다. 그래도 걸리면 errors 를 남긴다(6단계에서 기본 배너로 바꿈).
+ */
+export async function planBanners({ ai, week, themes, trends, searchWord, rules, fabrics = [] }) {
+  const season = seasonFor(week, rules.season);
+  const label = Object.fromEntries(SLOTS.map((s) => [s.slot, s.label]));
+  const slotThemes = {
+    holiday: themes.holiday, season: themes.season, diy: themes.diy, baby: themes.baby,
+    trend: { slot: 'trend', label: label.trend, theme: '이번 주 트렌드', fabrics: [], thickness: season.thickness, memorial: false, showMore: true },
+    search: { slot: 'search', label: label.search, theme: searchWord, fabrics: [searchWord], thickness: season.thickness, memorial: false, showMore: true },
+    new: themes.new ?? pickNewTheme(week, fabrics, season),
+  };
+  const prompt = `${week} 주 (${season.name}) 배너 ${SLOTS.length}칸을 만들어 주세요. 칸마다 하나씩, 아래 순서로.\n\n${describeSlots(slotThemes, season, trends)}`;
+  const structure = (d) => {
+    const got = d.banners.map((b) => b.slot);
+    return SLOTS.every((s) => got.filter((x) => x === s.slot).length === 1) && got.length === SLOTS.length ? [] : [`${SLOTS.length}칸(${SLOTS.map((s) => s.slot).join(', ')})을 하나씩 써 주세요. 지금: ${got.join(', ')}`];
+  };
+  const check = (banners) => Object.fromEntries(banners.map((b) => {
+    const { errors } = checkDraft(b, { theme: slotThemes[b.slot], season });
+    if (b.slot === 'trend' && trends.fallback) { // 검색을 못 한 주에는 근거 없는 '인기·유행' 말을 막는다
+      const w = [b.eyebrow, b.title, ...(b.desc ?? [])].join(' ').match(NO_EVIDENCE)?.[0];
+      if (w) errors.push(`${label.trend}: 이번 주는 트렌드 검색을 못 해서 '${w}' 같은 말을 쓸 수 없어요`);
+    }
+    return [b.slot, { ...b, errors }];
+  }));
+
+  const first = check((await askJson({ ai, system: PLAN_SYSTEM, prompt, schema: PLAN_SCHEMA, validate: structure })).banners);
+  let chosen = first;
+  const problems = Object.values(first).flatMap((b) => b.errors);
+  if (problems.length) {
+    const second = check((await askJson({
+      ai, system: PLAN_SYSTEM, schema: PLAN_SCHEMA, validate: structure,
+      prompt: `${prompt}\n\n[지난 답의 문제]\n${problems.join('\n')}\n문제가 있는 칸을 고쳐 ${SLOTS.length}칸 모두 다시 써 주세요.`,
+    })).banners);
+    chosen = Object.fromEntries(SLOTS.map(({ slot }) => [slot, first[slot].errors.length ? second[slot] : first[slot]]));
+  }
+  return SLOTS.map(({ slot }) => ({
+    ...chosen[slot],
+    label: label[slot],
+    ...(slot === 'new' ? { newIds: slotThemes.new.fabricIds } : {}),
+    memorial: !!slotThemes[slot].memorial,
+    showMore: slotThemes[slot].showMore !== false,
+  }));
+}
+
+// ── 명령줄: 트렌드 → 배너 6장 → '더보기' 원단, out/<주>/plan.json 에 저장 ──
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const week = weekStart(process.argv[2] ?? todayKst());
+  const searchWord = process.argv[3] ?? searchWordFor(week); // ⑥칸: 지난 4주 검색이 가장 많이 는 단어 (search_rank.mjs)
+  try {
+    loadEnv();
+    const ai = makeAi({ log: (m) => console.log(`   ⚠ ${m}`) });
+    const rules = loadRules();
+    const season = seasonFor(week, rules.season);
+    const themes = pickCalendarThemes(week, loadHolidays(week).items, rules);
+    console.log(`${week} 주 · ${ai.name} ${ai.model}\n1/3 트렌드 찾는 중...`);
+    const trends = await summarizeTrends({ ai, week, season });
+    if (trends.fallback) console.log(`   ⚠ 검색 못 함 → 계절 기본값 사용 (${trends.searchError})`);
+    console.log(`2/3 배너 ${SLOTS.length}장 쓰는 중...`);
+    const { items: fabrics } = readJson('data/fabrics.json');
+    const drafts = await planBanners({ ai, week, themes, trends, searchWord, rules, fabrics });
+    console.log(`3/3 '더보기' 원단 고르는 중...`);
+    for (const d of drafts) {
+      if (!d.showMore || d.errors.length) { d.recommendations = []; continue; }
+      const pool = d.slot === 'new' ? fabrics.filter((f) => (d.newIds ?? []).includes(f.id)) : fabrics; // ⑦ 칸은 새로 들어온 원단에서만
+      const candidates = shortlist(pool, d.fabricQuery, d.slot === 'new' ? { minScore: 0 } : undefined);
+      let picks = [];
+      try {
+        picks = await pickRecommendations({ ai, banner: d, candidates });
+      } catch (err) { // AI 무료 양이 끝나도 배너는 살린다: 규칙 점수 순으로 채움
+        console.log(`   ⚠ ${d.label}: AI 원단 고르기 실패 → 규칙 점수 순으로 채워요 (${explainError(err).split('\n')[0]})`);
+      }
+      const { items, needsHelper } = finalizeRecommendations(picks, candidates);
+      d.recommendations = items;
+      d.needsHelper = needsHelper;
+    }
+    const dir = path.join(ROOT, 'out', week);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'plan.json'), `${JSON.stringify({ week, ai: `${ai.name} ${ai.model}`, searchWord, trends, banners: drafts }, null, 2)}\n`);
+
+    const marks = ['①', '②', '③', '④', '⑤', '⑥', '⑦'];
+    console.log('');
+    drafts.forEach((d, i) => {
+      console.log(`${marks[i]} ${d.label} · ${d.theme}${d.errors.length ? '  ⚠ 검사 걸림' : ''}`);
+      console.log(`   [${d.eyebrow}] ${d.title} (${d.titleFont === 'serif' ? '명조' : '고딕'}, ${d.pointColor})\n   ${d.desc.filter(Boolean).join(' / ')}`);
+      if (d.recommendations.length) console.log(`   더보기 원단 ${d.recommendations.length}개`);
+      d.errors.forEach((e) => console.log(`   ⚠ ${e}`));
+    });
+    console.log(`\n저장: out/${week}/plan.json · 트렌드 출처 ${trends.sources.length}개 · 실제로 쓴 모델 ${ai.model}`);
+  } catch (err) {
+    console.error(explainError(err));
+    process.exitCode = 1;
+  }
+}

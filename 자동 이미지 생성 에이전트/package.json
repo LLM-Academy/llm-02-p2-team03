@@ -1,0 +1,24 @@
+{
+  "name": "team03-banner-agent",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node scripts/test.mjs",
+    "themes": "node scripts/calendar.mjs",
+    "holidays": "node scripts/holidays.mjs",
+    "fabrics": "node scripts/make_demo_fabrics.mjs",
+    "recommend": "node scripts/recommend.mjs",
+    "trend": "node scripts/trend.mjs",
+    "plan": "node scripts/plan.mjs",
+    "images": "node scripts/image.mjs",
+    "render": "node scripts/render.mjs",
+    "serve": "node scripts/serve.mjs",
+    "weekly": "node scripts/run_weekly.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.19.0"
+  }
+}

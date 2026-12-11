@@ -1,0 +1,6 @@
+# 실행할 때마다 새로 만드는 결과물 (시연용 묶음을 올릴지는 6단계에서 정한다)
+out/
+
+# 웹에 올릴 묶음 (npm run weekly -- --site 가 만든다)
+site/
+node_modules/

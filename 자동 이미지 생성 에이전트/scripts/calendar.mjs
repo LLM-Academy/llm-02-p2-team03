@@ -1,0 +1,236 @@
+// 달력 판단: 실행 날짜와 공휴일 목록으로 ①~④ 칸의 주제를 정한다. AI 없음.
+// 실행: 배너에이전트 폴더에서 `npm run themes -- 2026-12-21`
+import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { ROOT, readJson, addDays, daysBetween, weekStart, monthDay, inMonthDayRange, todayKst } from './lib.mjs';
+
+/** 배너 7칸 (2026-12-11 사용자 요청: 행사·계절·DIY·아기 엄마·패션 트렌드·손님 검색 + 작성자가 더한 '새로 들어온 원단'). 순서와 id 는 바꾸지 않는다. */
+export const SLOTS = [
+  { slot: 'holiday', label: '행사·이벤트' },
+  { slot: 'season', label: '계절 원단' },
+  { slot: 'diy', label: 'DIY 추천' },
+  { slot: 'baby', label: '아기 엄마' },
+  { slot: 'trend', label: '패션 트렌드' },
+  { slot: 'search', label: '손님이 많이 찾는 원단' },
+  { slot: 'new', label: '새로 들어온 원단' },
+];
+export const NEW_DAYS = 28; // 이번 주 월요일 기준 며칠 안에 들어온 원단을 '새로 들어온' 것으로 본다
+const LABEL = Object.fromEntries(SLOTS.map((s) => [s.slot, s.label]));
+
+export function loadRules() {
+  return {
+    season: readJson('rules/season.json'),
+    events: readJson('rules/events.json'),
+    school: readJson('rules/school.json'),
+    diy: readJson('rules/diy.json'),
+  };
+}
+
+/** rules/holidays_<해>.json 에서 그 주의 해와 다음 해 공휴일을 읽는다. 없는 해는 missing 에 담는다. */
+export function loadHolidays(week) {
+  const year = Number(week.slice(0, 4));
+  const items = [];
+  const missing = [];
+  for (const y of [year, year + 1]) {
+    const file = path.join(ROOT, 'rules', `holidays_${y}.json`);
+    if (fs.existsSync(file)) items.push(...JSON.parse(fs.readFileSync(file, 'utf8')).items);
+    else missing.push(y);
+  }
+  return { items, missing };
+}
+
+/** 실행 날짜 + leadDays 가 든 달의 계절 (바뀌기 2주 전부터 다음 계절) */
+export function seasonFor(week, seasonRules) {
+  const month = Number(addDays(week, seasonRules.leadDays).slice(5, 7));
+  const found = seasonRules.seasons.find((s) => s.months.includes(month));
+  if (!found) throw new Error(`계절표에 ${month}월이 없습니다`);
+  return found;
+}
+
+/** 행사표의 행사마다 week 이후 가장 이른 날짜. 가까운 순. */
+function upcomingEvents(week, holidays, events) {
+  const year = Number(week.slice(0, 4));
+  const found = [];
+  for (const ev of events) {
+    const dates = holidays.filter((h) => ev.kasiNames.includes(h.name)).map((h) => h.date);
+    if (ev.fixed) dates.push(`${year}-${ev.fixed}`, `${year + 1}-${ev.fixed}`);
+    const next = dates.filter((d) => d >= week).sort()[0];
+    if (next) found.push({ ev, date: next, daysLeft: daysBetween(week, next) });
+  }
+  return found.sort((a, b) => a.daysLeft - b.daysLeft || a.ev.id.localeCompare(b.ev.id));
+}
+
+function eventTheme({ ev, date, daysLeft }, extra) {
+  const memorial = ev.kind === 'memorial';
+  return {
+    slot: 'holiday', label: LABEL.holiday, theme: ev.name, eventId: ev.id, date, daysLeft,
+    scene: ev.scene, fabrics: ev.fabrics, memorial, showMore: !memorial, early: false, ...extra,
+  };
+}
+
+/** ① 칸: 기리는 날(이번 주) → 4주 안 판매 행사 → 6주 안(미리 준비) → 시즌 행사 → 가장 가까운 판매 행사(미리 준비) */
+export function pickHolidayTheme(week, holidays, eventRules) {
+  const upcoming = upcomingEvents(week, holidays, eventRules.events);
+
+  const memorial = upcoming.find((u) => u.ev.kind === 'memorial' && u.daysLeft <= 6);
+  if (memorial) return eventTheme(memorial, { source: 'memorial' });
+
+  const sales = upcoming.filter((u) => u.ev.kind === 'sale');
+  const near = sales.find((u) => u.daysLeft <= eventRules.windowDays);
+  if (near) return eventTheme(near, { source: 'event' });
+  const soon = sales.find((u) => u.daysLeft <= eventRules.earlyWindowDays);
+  if (soon) return eventTheme(soon, { early: true, source: 'event' });
+
+  const md = monthDay(week);
+  const seasonal = eventRules.seasonEvents.find((s) => inMonthDayRange(md, s.from, s.to));
+  if (seasonal) {
+    return {
+      slot: 'holiday', label: LABEL.holiday, theme: seasonal.name, eventId: seasonal.id,
+      scene: seasonal.scene, fabrics: seasonal.fabrics, memorial: false, showMore: true, early: false, source: 'season-event',
+    };
+  }
+
+  if (sales[0]) return eventTheme(sales[0], { early: true, source: 'nearest' });
+  throw new Error(`${week} 주의 ① 칸에 걸 행사가 없습니다. rules/events.json 을 확인하세요.`);
+}
+
+/** ③ 칸: 기간 안의 학교 행사, 없으면 가장 가까운 다음 행사(미리 준비) */
+export function pickSchoolTheme(week, schoolRules) {
+  const md = monthDay(week);
+  const make = (ev, early, daysLeft) => ({
+    slot: 'school', label: '졸업·입학', theme: ev.name, eventId: ev.id,
+    scene: ev.scene, fabrics: ev.fabrics, memorial: false, showMore: true, early,
+    ...(early ? { daysLeft } : {}), source: 'school',
+  });
+
+  const now = schoolRules.events.find((ev) => inMonthDayRange(md, ev.from, ev.to));
+  if (now) return make(now, false);
+
+  const year = Number(week.slice(0, 4));
+  const next = schoolRules.events
+    .map((ev) => {
+      let start = `${year}-${ev.from}`;
+      if (start < week) start = `${year + 1}-${ev.from}`;
+      return { ev, daysLeft: daysBetween(week, start) };
+    })
+    .sort((a, b) => a.daysLeft - b.daysLeft)[0];
+  return make(next.ev, true, next.daysLeft);
+}
+
+/** ① 칸 최종: 공휴일·기념일과 학교 행사를 함께 본다.
+ *  기리는 날·4주 안 판매 행사 → 졸업·입학 기간 → 6주 안 미리 준비·시즌 행사 → 소풍·방학 → 가장 가까운 판매 행사 */
+export function pickEventTheme(week, holidays, rules) {
+  const holiday = pickHolidayTheme(week, holidays, rules.events);
+  if (holiday.source === 'memorial' || (holiday.source === 'event' && !holiday.early)) return holiday;
+  const school = pickSchoolTheme(week, rules.school);
+  const main = rules.school.events.find((e) => e.id === school.eventId)?.main;
+  const asEvent = { ...school, slot: 'holiday', label: LABEL.holiday };
+  if (!school.early && main) return asEvent; // 졸업·입학 기간
+  if (holiday.source !== 'nearest') return holiday; // 미리 준비·시즌 행사
+  if (!school.early) return asEvent; // 그 밖의 학교 행사(소풍·방학)는 걸 행사가 없을 때만
+  return holiday;
+}
+
+/** ③ DIY 칸: 계절 만들기 거리를 주마다 차례로 */
+export function pickDiyTheme(week, season, diyRules) {
+  // 그 주에 쓸 수 있는 만들기(기간이 있는 것은 그 기간만) 중 주마다 하나씩 돌린다. 지난주와 같으면 다음 것
+  const allowed = (w) => (diyRules.projects[season.name] ?? []).filter((p) => !p.from || inMonthDayRange(monthDay(w), p.from, p.to));
+  const n = (w) => Math.floor(daysBetween('2026-01-05', w) / 7);
+  const at = (w, k = 0) => { const l = allowed(w); return l.length ? l[(((n(w) + k) % l.length) + l.length) % l.length] : null; };
+  // 정해진 첫 주(2026-01-05)부터 차례로 정해 와서, 바로 전 주와 겹치지 않게 (어느 주에 물어도 같은 답)
+  let prev = null;
+  let p = null;
+  for (let back = Math.max(0, n(week)); back >= 0; back--) {
+    const w = addDays(week, -7 * back);
+    let cur = at(w);
+    if (cur && prev && cur.id === prev.id && allowed(w).length > 1) cur = at(w, 1);
+    prev = cur;
+    p = cur;
+  }
+  if (!p) throw new Error(`rules/diy.json 에 ${season.name} 만들기가 없어요`);
+  return {
+    slot: 'diy', label: LABEL.diy, theme: p.name, projectId: p.id, season: season.name, scene: p.scene,
+    fabrics: p.fabrics, thickness: season.thickness, memorial: false, showMore: true, early: false, source: 'diy',
+  };
+}
+
+/** ⑦ 새로 들어온 원단: 지난 NEW_DAYS 일 안에 가게에 들어온 원단 (품절·숨김 빼고) */
+export function newArrivals(week, fabrics, days = NEW_DAYS, min = 3) {
+  const until = addDays(week, 6);
+  const ok = fabrics.filter((f) => f.addedAt && f.addedAt <= until && !f.soldOut && !f.hidden);
+  const recent = ok.filter((f) => f.addedAt >= addDays(week, -days));
+  if (recent.length >= min) return recent;
+  // 4주 안에 들어온 게 적으면 가장 최근에 들어온 원단 6개
+  return ok.sort((a, b) => b.addedAt.localeCompare(a.addedAt)).slice(0, 6);
+}
+
+export function pickNewTheme(week, fabrics, season) {
+  const items = newArrivals(week, fabrics);
+  const materials = [...new Set(items.flatMap((f) => f.materials))];
+  return {
+    slot: 'new', label: LABEL.new, theme: '이번 주 새로 들어온 원단', fabrics: materials, fabricIds: items.map((f) => f.id),
+    thickness: season.thickness, memorial: false, showMore: true, early: false, source: 'new',
+    scene: items.slice(0, 6).map((f) => f.name).join(', '),
+  };
+}
+
+/**
+ * ①~④ 칸 주제. ⑤ 트렌드와 ⑥ 검색은 데이터가 있어야 해서 4·6단계에서 정한다.
+ * @param {string} date 실행 날짜. 그 주 월요일로 맞춘다.
+ * @param {{date:string,name:string}[]} holidays 그 해와 다음 해 공휴일
+ * @param {{season:object,events:object,school:object}} rules loadRules() 결과
+ */
+export function pickCalendarThemes(date, holidays, rules) {
+  const week = weekStart(date);
+  const s = seasonFor(week, rules.season);
+  return {
+    week,
+    holiday: pickEventTheme(week, holidays, rules),
+    season: {
+      slot: 'season', label: LABEL.season, theme: `${s.name} 원단`, season: s.name, scene: null,
+      fabrics: s.materials, colors: s.colors, thickness: s.thickness,
+      memorial: false, showMore: true, early: false, source: 'season',
+    },
+    school: pickSchoolTheme(week, rules.school), // ① 칸에 합쳐 쓰고, 참고용으로 남긴다
+    diy: pickDiyTheme(week, s, rules.diy),
+    baby: {
+      slot: 'baby', label: LABEL.baby, theme: `${s.name} 아기 원단`, season: s.name, scene: null,
+      fabrics: s.babyMaterials, thickness: s.thickness,
+      memorial: false, showMore: true, early: false, source: 'season',
+    },
+  };
+}
+
+// ── 명령줄: 그 주의 ①~④ 주제를 보여준다 ──
+function describe(theme) {
+  const parts = [theme.theme];
+  if (theme.memorial) parts.push('(기념 배너, 더보기 없음)');
+  else if (theme.early) parts.push(`(미리 준비${theme.daysLeft !== undefined ? `, ${theme.daysLeft}일 남음` : ''})`);
+  else if (theme.daysLeft !== undefined) parts.push(`(${theme.daysLeft}일 남음)`);
+  if (theme.scene) parts.push(`\n      장면: ${theme.scene}`);
+  if (theme.fabrics?.length) parts.push(`\n      원단: ${theme.fabrics.join(', ')}`);
+  if (theme.thickness) parts.push(` · 두께: ${theme.thickness}`);
+  if (theme.colors?.length) parts.push(` · 색: ${theme.colors.join(', ')}`);
+  return parts.join(' ');
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const date = process.argv[2] ?? todayKst();
+  const week = weekStart(date);
+  const { items, missing } = loadHolidays(week);
+  if (missing.length) {
+    console.log(`※ rules/holidays_${missing.join('.json, rules/holidays_')}.json 이 없어 양력으로 날짜가 정해진 행사만 봅니다. (2단계에서 받습니다)\n`);
+  }
+  const r = pickCalendarThemes(date, items, loadRules());
+  console.log(`${r.week} 주 (${r.week} ~ ${addDays(r.week, 6)})\n`);
+  const marks = ['①', '②', '③', '④', '⑤', '⑥', '⑦'];
+  SLOTS.forEach((s, i) => {
+    const theme = r[s.slot];
+    const text = theme ? describe(theme)
+      : s.slot === 'trend' ? 'AI 가 이번 주 트렌드를 읽고 정합니다'
+        : s.slot === 'new' ? '가게에 새로 들어온 원단으로 정합니다'
+          : '검색 데이터로 정합니다';
+    console.log(`${marks[i]} ${s.label}: ${text}`);
+  });
+}
