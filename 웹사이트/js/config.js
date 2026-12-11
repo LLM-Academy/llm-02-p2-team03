@@ -1,5 +1,5 @@
 /*
- * 웹사이트 설정 — 배너 에이전트(GitHub agents 브랜치의 '자동 이미지 생성 에이전트') 연결
+ * 웹사이트 설정 — 배너 에이전트(GitHub main 브랜치의 '자동 이미지 생성 에이전트') 연결
  *
  * 배너 에이전트는 GitHub Actions 에서 돌고, 만든 배너를 Cloudflare Pages(keunjang-banner.pages.dev)에 올린다.
  * 웹사이트는 그 주소를 읽기만 하므로, 에이전트를 고쳐서 새 배너가 올라가면 웹사이트도 저절로 바뀐다.
@@ -8,7 +8,8 @@
  *   1) 올려 둔 배너 (GitHub Actions → Cloudflare Pages)
  *   2) 'banner/' — 내 컴퓨터 미리보기(node 웹사이트/serve.mjs)에서 배너에이전트/site 폴더. 인터넷이 안 될 때 대신.
  * fabricsUrls: 추천 원단 번호(F-0005 등)의 이름·색·무늬. 앞에서부터 시도. {base} 는 위에서 고른 배너 주소.
- *   올린 묶음에 fabrics.json 이 아직 없어서, GitHub agents 브랜치의 원본을 바로 읽는다(고치면 5분 안에 반영).
+ *   1) 올린 배너 묶음의 fabrics.json  2) 묶음에 없거나 못 읽으면 GitHub main 브랜치의 원본(고치면 5분 안에 반영).
+ *   (2026-12-11: agents 브랜치는 더 이상 고치지 않아 main 보다 뒤처짐 → main 을 읽게 바꿈)
  * bannerRefreshMs: 페이지를 열어 둔 동안 새 배너가 올라왔는지 몇 ms 마다 확인할지 (0 이면 확인 안 함)
  *
  * 주소 끝에 ?banner=off 를 붙이면 배너 에이전트를 읽지 않고 기본 슬라이드만 보여 준다(비교할 때).
@@ -20,7 +21,7 @@ window.KEUNJANG_CONFIG = {
   ],
   fabricsUrls: [
     '{base}fabrics.json',
-    'https://raw.githubusercontent.com/LLM-Academy/llm-02-p2-team03/agents/%EC%9E%90%EB%8F%99%20%EC%9D%B4%EB%AF%B8%EC%A7%80%20%EC%83%9D%EC%84%B1%20%EC%97%90%EC%9D%B4%EC%A0%84%ED%8A%B8/data/fabrics.json',
+    'https://raw.githubusercontent.com/LLM-Academy/llm-02-p2-team03/main/%EC%9E%90%EB%8F%99%20%EC%9D%B4%EB%AF%B8%EC%A7%80%20%EC%83%9D%EC%84%B1%20%EC%97%90%EC%9D%B4%EC%A0%84%ED%8A%B8/data/fabrics.json',
     'banner/fabrics.json',
   ],
   bannerTimeoutMs: 5000,

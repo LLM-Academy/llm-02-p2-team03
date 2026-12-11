@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ROOT, readJson, loadEnv, periodStart, todayKst, daysBetween, CYCLE_ANCHOR, CYCLE_DAYS } from './lib.mjs';
-import { searchWordInfo } from './search_rank.mjs';
+import { searchWordInfo, clashes } from './search_rank.mjs';
 import { SLOTS, seasonFor, loadRules, loadHolidays, pickCalendarThemes, pickNewTheme } from './calendar.mjs';
 import { askJson, makeAi, explainError } from './ai.mjs';
 import { same, relatedQuery, relatedFabrics } from './recommend.mjs';
@@ -365,7 +365,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const season = seasonFor(week, rules.season);
     const themes = pickCalendarThemes(week, loadHolidays(week).items, rules);
     const avoid = busyWords(themes);
-    if (!given && avoid.includes(searchWord)) { // ⑥칸 단어가 ①·③칸 주인공 원단과 같으면 다른 단어로 (손으로 준 단어는 그대로)
+    if (!given && clashes(searchWord, avoid)) { // ⑥칸 단어가 ①·③칸 주인공 원단과 같으면 다른 단어로 (손으로 준 단어는 그대로)
       const other = searchWordInfo(week, { avoid });
       if (other.word !== searchWord) { console.log(`⑥칸 단어 '${searchWord}'는 다른 칸과 겹쳐서 '${other.word}'로 바꿔요`); ({ word: searchWord, from: searchFrom } = other); }
     }
