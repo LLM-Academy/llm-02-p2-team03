@@ -19,11 +19,12 @@ export const CF_DEFAULT_MODEL = '@cf/black-forest-labs/flux-2-klein-4b';
 export const CF_SQUARE_MODEL = '@cf/black-forest-labs/flux-1-schnell';
 export const WIDE_SIZE = { width: 1600, height: 512 };
 
-/** 넓은 배너 사진 주문서: AI 가 쓴 소품 목록 + 장면(밝은 방, 창가 빛) + 반대쪽은 글 자리로 비우기 */
-export function widePrompt(subject, textSide = 'right') {
-  const objSide = textSide === 'left' ? 'RIGHT' : 'LEFT';
-  const emptySide = textSide === 'left' ? 'LEFT' : 'RIGHT';
-  return `Wide cinematic lifestyle product photograph for a fabric shop website banner. Cozy bright cream-white room, soft natural window light through sheer curtains, warm and airy. On a wooden table on the ${objSide} side: ${String(subject).trim()} The ${emptySide} half of the image is soft, bright, blurred empty background (cream wall and sheer curtain) with nothing in it, leaving clean space for text. Shallow depth of field, eye-level camera, photorealistic, high detail, warm color grading. No text, no letters, no numbers, no logos, no people, no hands.`;
+/**
+ * 넓은 배너 사진 주문서: AI(제미나이)가 칸마다 쓴 사진 묘사를 그대로 보낸다.
+ * 2026-12-11 사용자: 크림색 방·창가 빛·왼쪽 탁자·오른쪽 글 자리 비우기·글씨/사람/손/로고 금지는 정한 적 없는 조건 → 코드가 덧붙이지 않는다.
+ */
+export function widePrompt(subject) {
+  return `Wide photograph for a fabric shop website banner. ${String(subject).trim()}`;
 }
 
 export class ImageError extends Error {
@@ -54,14 +55,10 @@ const GOOD_TAGS = /fabric|textile|cloth|sewing|sew|wool|cotton|linen|plaid|tarta
 const BAD_TAGS = /\b(woman|women|man|men|girl|boy|person|people|portrait|model|face|food|fruit|dessert|cake|car|vehicle|tie|necktie|dance|ballet|logo|brand)s?\b/i;
 export const isFabricPhoto = (tags) => GOOD_TAGS.test(tags ?? '') && !BAD_TAGS.test(tags ?? '');
 
-/** AI 그리기용: 소품 목록에 구도를 붙여 왼쪽·오른쪽 주문서를 만든다 */
+/** AI 그리기용(정사각형 모델일 때): 왼쪽·오른쪽 주문서. 장면 조건은 덧붙이지 않는다(widePrompt 와 같은 까닭) */
 export function sidePrompts(subject) {
-  const base = 'Square top-down flat lay photograph on a soft plain cream linen background, warm natural window light, soft shadows, photorealistic, high detail.';
-  const end = 'No text, no letters, no numbers, no logos, no people, no hands.';
-  return {
-    left: `${base} Objects: ${subject} All objects are arranged in the left 60% of the frame, touching the left edge and corners; the right 40% is empty plain cream linen. ${end}`,
-    right: `${base} Objects: ${subject} All objects are arranged in the right 60% of the frame, touching the right edge and corners; the left 40% is empty plain cream linen. ${end}`,
-  };
+  const prompt = `Square photograph for a fabric shop website banner. ${String(subject).trim()}`;
+  return { left: prompt, right: prompt };
 }
 
 async function readJsonResponse(res) {
@@ -232,12 +229,12 @@ export function makeCloudflare({ account, token, model = CF_DEFAULT_MODEL, fetch
     model,
     wide: !model.includes('flux-1-schnell'),
     /** 넓은 사진 한 장 (flux-2 는 multipart 로 보낸다) */
-    async drawWide({ subject, textSide = 'right' }) {
-      return withRetry(() => this.drawWideOnce({ subject, textSide }), { log: this.retryLog, ...retry });
+    async drawWide({ subject }) {
+      return withRetry(() => this.drawWideOnce({ subject }), { log: this.retryLog, ...retry });
     },
-    async drawWideOnce({ subject, textSide = 'right' }) {
+    async drawWideOnce({ subject }) {
       const form = new FormData();
-      form.append('prompt', widePrompt(subject, textSide));
+      form.append('prompt', widePrompt(subject));
       form.append('width', String(WIDE_SIZE.width));
       form.append('height', String(WIDE_SIZE.height));
       const res = await fetchFn(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(account)}/ai/run/${model}`, {

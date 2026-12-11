@@ -78,7 +78,7 @@ export async function reviewPhotos({ ai, banner, photos, dir, readFile = fs.read
 }
 
 // 다시 그릴 때: 사람·글씨가 끼어들 틈이 없는 원단 장면으로
-export const saferSubject = (subject) => `${String(subject ?? '').trim().replace(/\.\s*$/, '')}. Only folded fabrics and handmade fabric objects on the table, absolutely no people, no hands, no faces, no text, no signs.`;
+export const saferSubject = (subject) => `${String(subject ?? '').trim().replace(/\.\s*$/, '')}. Only folded fabrics and handmade fabric objects, absolutely no people, no hands, no faces, no text, no signs.`;
 
 function dropMain(b, log) {
   delete b.image; delete b.images; b.imageCredits = {}; b.imageSource = 'none'; delete b.imageReason;
