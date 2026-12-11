@@ -157,7 +157,7 @@ window.BANNER_DESIGNS = (() => {
     },
     // ⑤ 트렌드: 이번 철 색 — 위 식서 띠, 데이터에서 뽑은 색 칩, 길게 자른 원단, 큰 사진
     trend: {
-      layout: 'trend', tone: 'light', main: IMG + 'r-trend-a.jpg', solid: '#ebe6dc', bg: '#ebe6dc',
+      layout: 'trend', tone: 'light', main: IMG + 'r-trend-a.jpg', solid: '#ffffff', bg: '#ffffff',
       fabrics: ['P006', 'P010', 'P008', 'P012'],
       html: (s, d) => {
         const chips = fabricItems(['P006', 'P010', 'P008', 'P012'], d)
