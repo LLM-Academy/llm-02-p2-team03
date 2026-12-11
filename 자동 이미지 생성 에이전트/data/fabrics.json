@@ -1,0 +1,2047 @@
+{
+  "note": "시연용 가상 데이터. 실제 서문시장 가게·원단이 아니다. 가격과 재고 수량은 넣지 않는다.",
+  "items": [
+    {
+      "id": "F-0001",
+      "name": "누빔 원단 (크림)",
+      "kind": "원단",
+      "materials": [
+        "누빔",
+        "면"
+      ],
+      "colors": [
+        "크림"
+      ],
+      "thickness": "두꺼움",
+      "patterns": [
+        "무지"
+      ],
+      "uses": [
+        "조끼",
+        "이불",
+        "방석"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 A",
+      "floor": "1층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2026-09-07",
+      "demo": true
+    },
+    {
+      "id": "F-0002",
+      "name": "극세사 (크림)",
+      "kind": "원단",
+      "materials": [
+        "극세사"
+      ],
+      "colors": [
+        "크림"
+      ],
+      "thickness": "두꺼움",
+      "patterns": [
+        "무지"
+      ],
+      "uses": [
+        "담요",
+        "속싸개",
+        "이불"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 B",
+      "floor": "2층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2027-03-11",
+      "demo": true
+    },
+    {
+      "id": "F-0003",
+      "name": "뽀글이 (크림)",
+      "kind": "원단",
+      "materials": [
+        "뽀글이"
+      ],
+      "colors": [
+        "크림"
+      ],
+      "thickness": "두꺼움",
+      "patterns": [
+        "무지"
+      ],
+      "uses": [
+        "가방",
+        "조끼",
+        "쿠션"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 C",
+      "floor": "3층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2026-09-17",
+      "demo": true
+    },
+    {
+      "id": "F-0004",
+      "name": "기모 면 (그린)",
+      "kind": "원단",
+      "materials": [
+        "기모",
+        "면"
+      ],
+      "colors": [
+        "그린"
+      ],
+      "thickness": "두꺼움",
+      "patterns": [
+        "무지"
+      ],
+      "uses": [
+        "잠옷",
+        "맨투맨"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 D",
+      "floor": "1층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2027-03-21",
+      "demo": true
+    },
+    {
+      "id": "F-0005",
+      "name": "체크 기모 (레드)",
+      "kind": "원단",
+      "materials": [
+        "체크 기모",
+        "기모"
+      ],
+      "colors": [
+        "레드"
+      ],
+      "thickness": "두꺼움",
+      "patterns": [
+        "체크"
+      ],
+      "uses": [
+        "테이블 러너",
+        "머플러",
+        "쿠션"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 E",
+      "floor": "2층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2026-09-27",
+      "demo": true
+    },
+    {
+      "id": "F-0006",
+      "name": "플리스 (네이비)",
+      "kind": "원단",
+      "materials": [
+        "플리스"
+      ],
+      "colors": [
+        "네이비"
+      ],
+      "thickness": "두꺼움",
+      "patterns": [
+        "무지"
+      ],
+      "uses": [
+        "담요",
+        "넥워머"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 F",
+      "floor": "3층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2027-03-31",
+      "demo": true
+    },
+    {
+      "id": "F-0007",
+      "name": "울 코트지 (네이비)",
+      "kind": "원단",
+      "materials": [
+        "울"
+      ],
+      "colors": [
+        "네이비"
+      ],
+      "thickness": "두꺼움",
+      "patterns": [
+        "무지",
+        "헤링본"
+      ],
+      "uses": [
+        "코트",
+        "머플러"
+      ],
+      "widthCm": 150,
+      "store": "시연 가게 G",
+      "floor": "1층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2026-10-07",
+      "demo": true
+    },
+    {
+      "id": "F-0008",
+      "name": "플란넬 (레드)",
+      "kind": "원단",
+      "materials": [
+        "플란넬",
+        "면"
+      ],
+      "colors": [
+        "레드"
+      ],
+      "thickness": "중간",
+      "patterns": [
+        "체크"
+      ],
+      "uses": [
+        "셔츠",
+        "잠옷",
+        "연말 소품"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 H",
+      "floor": "2층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2027-04-10",
+      "demo": true
+    },
+    {
+      "id": "F-0009",
+      "name": "펠트 (레드)",
+      "kind": "원단",
+      "materials": [
+        "펠트"
+      ],
+      "colors": [
+        "레드"
+      ],
+      "thickness": "중간",
+      "patterns": [
+        "무지"
+      ],
+      "uses": [
+        "장식",
+        "인형",
+        "소품"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 I",
+      "floor": "3층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2026-10-17",
+      "demo": true
+    },
+    {
+      "id": "F-0010",
+      "name": "면 20수 평직 (아이보리)",
+      "kind": "원단",
+      "materials": [
+        "면 20수",
+        "면"
+      ],
+      "colors": [
+        "아이보리"
+      ],
+      "thickness": "얇음",
+      "patterns": [
+        "무지"
+      ],
+      "uses": [
+        "원피스",
+        "블라우스",
+        "커튼"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 J",
+      "floor": "1층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2027-04-20",
+      "demo": true
+    },
+    {
+      "id": "F-0011",
+      "name": "린넨 (아이보리)",
+      "kind": "원단",
+      "materials": [
+        "린넨"
+      ],
+      "colors": [
+        "아이보리"
+      ],
+      "thickness": "얇음",
+      "patterns": [
+        "무지"
+      ],
+      "uses": [
+        "커튼",
+        "앞치마",
+        "테이블보"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 K",
+      "floor": "2층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2026-10-27",
+      "demo": true
+    },
+    {
+      "id": "F-0012",
+      "name": "거즈 (파스텔)",
+      "kind": "원단",
+      "materials": [
+        "거즈",
+        "면"
+      ],
+      "colors": [
+        "파스텔"
+      ],
+      "thickness": "얇음",
+      "patterns": [
+        "무지"
+      ],
+      "uses": [
+        "손수건",
+        "스카프"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 L",
+      "floor": "3층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2027-04-30",
+      "demo": true
+    },
+    {
+      "id": "F-0013",
+      "name": "이중거즈 (화이트)",
+      "kind": "원단",
+      "materials": [
+        "이중거즈",
+        "거즈",
+        "순면"
+      ],
+      "colors": [
+        "화이트"
+      ],
+      "thickness": "얇음",
+      "patterns": [
+        "무지",
+        "잔꽃"
+      ],
+      "uses": [
+        "속싸개",
+        "손수건",
+        "아기 이불"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 A",
+      "floor": "1층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2026-11-06",
+      "demo": true
+    },
+    {
+      "id": "F-0014",
+      "name": "오가닉 면 (아이보리)",
+      "kind": "원단",
+      "materials": [
+        "오가닉 면",
+        "순면"
+      ],
+      "colors": [
+        "아이보리"
+      ],
+      "thickness": "중간",
+      "patterns": [
+        "무지"
+      ],
+      "uses": [
+        "아기 옷",
+        "배냇저고리"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 B",
+      "floor": "2층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2027-05-10",
+      "demo": true
+    },
+    {
+      "id": "F-0015",
+      "name": "얇은 니트 (파스텔)",
+      "kind": "원단",
+      "materials": [
+        "얇은 니트"
+      ],
+      "colors": [
+        "파스텔"
+      ],
+      "thickness": "얇음",
+      "patterns": [
+        "무지",
+        "스트라이프"
+      ],
+      "uses": [
+        "티셔츠",
+        "카디건"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 C",
+      "floor": "3층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2026-11-16",
+      "demo": true
+    },
+    {
+      "id": "F-0016",
+      "name": "시어서커 (블루)",
+      "kind": "원단",
+      "materials": [
+        "시어서커",
+        "면"
+      ],
+      "colors": [
+        "블루"
+      ],
+      "thickness": "얇음",
+      "patterns": [
+        "스트라이프"
+      ],
+      "uses": [
+        "셔츠",
+        "원피스"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 D",
+      "floor": "1층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2027-05-20",
+      "demo": true
+    },
+    {
+      "id": "F-0017",
+      "name": "레이온 (민트)",
+      "kind": "원단",
+      "materials": [
+        "레이온"
+      ],
+      "colors": [
+        "민트"
+      ],
+      "thickness": "얇음",
+      "patterns": [
+        "플라워"
+      ],
+      "uses": [
+        "원피스",
+        "블라우스"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 E",
+      "floor": "2층",
+      "photo": null,
+      "soldOut": true,
+      "hidden": false,
+      "addedAt": "2026-11-26",
+      "demo": true
+    },
+    {
+      "id": "F-0018",
+      "name": "면 40수 (화이트)",
+      "kind": "원단",
+      "materials": [
+        "면 40수",
+        "면"
+      ],
+      "colors": [
+        "화이트"
+      ],
+      "thickness": "얇음",
+      "patterns": [
+        "무지"
+      ],
+      "uses": [
+        "셔츠",
+        "이불 커버"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 F",
+      "floor": "3층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2027-05-30",
+      "demo": true
+    },
+    {
+      "id": "F-0019",
+      "name": "방수천 (블루)",
+      "kind": "원단",
+      "materials": [
+        "방수천"
+      ],
+      "colors": [
+        "블루"
+      ],
+      "thickness": "얇음",
+      "patterns": [
+        "무지",
+        "도트"
+      ],
+      "uses": [
+        "우산 커버",
+        "파우치",
+        "도시락 가방"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 G",
+      "floor": "1층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2026-12-06",
+      "demo": true
+    },
+    {
+      "id": "F-0020",
+      "name": "코듀로이 (브라운)",
+      "kind": "원단",
+      "materials": [
+        "코듀로이"
+      ],
+      "colors": [
+        "브라운"
+      ],
+      "thickness": "중간",
+      "patterns": [
+        "무지"
+      ],
+      "uses": [
+        "바지",
+        "재킷",
+        "가방"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 H",
+      "floor": "2층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2027-06-09",
+      "demo": true
+    },
+    {
+      "id": "F-0021",
+      "name": "울 혼방 (버건디)",
+      "kind": "원단",
+      "materials": [
+        "울 혼방",
+        "울"
+      ],
+      "colors": [
+        "버건디"
+      ],
+      "thickness": "중간",
+      "patterns": [
+        "체크",
+        "무지"
+      ],
+      "uses": [
+        "재킷",
+        "스커트"
+      ],
+      "widthCm": 150,
+      "store": "시연 가게 I",
+      "floor": "3층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2026-12-16",
+      "demo": true
+    },
+    {
+      "id": "F-0022",
+      "name": "면 10수 두꺼운 면 (머스타드)",
+      "kind": "원단",
+      "materials": [
+        "면 10수",
+        "면"
+      ],
+      "colors": [
+        "머스타드"
+      ],
+      "thickness": "중간",
+      "patterns": [
+        "무지"
+      ],
+      "uses": [
+        "가방",
+        "앞치마",
+        "쿠션"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 J",
+      "floor": "1층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2027-06-19",
+      "demo": true
+    },
+    {
+      "id": "F-0023",
+      "name": "체크 면 (버건디)",
+      "kind": "원단",
+      "materials": [
+        "체크",
+        "면 체크",
+        "면"
+      ],
+      "colors": [
+        "버건디"
+      ],
+      "thickness": "중간",
+      "patterns": [
+        "체크"
+      ],
+      "uses": [
+        "셔츠",
+        "테이블보",
+        "실내화 가방"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 K",
+      "floor": "2층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": true,
+      "addedAt": "2026-12-26",
+      "demo": true
+    },
+    {
+      "id": "F-0024",
+      "name": "한복 원단 (양단) (레드)",
+      "kind": "원단",
+      "materials": [
+        "한복 원단",
+        "양단"
+      ],
+      "colors": [
+        "레드"
+      ],
+      "thickness": "중간",
+      "patterns": [
+        "전통 문양"
+      ],
+      "uses": [
+        "한복",
+        "설빔"
+      ],
+      "widthCm": 150,
+      "store": "시연 가게 L",
+      "floor": "3층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2027-06-29",
+      "demo": true
+    },
+    {
+      "id": "F-0025",
+      "name": "노방 (파스텔)",
+      "kind": "원단",
+      "materials": [
+        "노방"
+      ],
+      "colors": [
+        "파스텔"
+      ],
+      "thickness": "얇음",
+      "patterns": [
+        "무지"
+      ],
+      "uses": [
+        "한복",
+        "보자기"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 A",
+      "floor": "1층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2027-01-05",
+      "demo": true
+    },
+    {
+      "id": "F-0026",
+      "name": "보자기용 면 (레드)",
+      "kind": "원단",
+      "materials": [
+        "보자기용 면",
+        "면"
+      ],
+      "colors": [
+        "레드"
+      ],
+      "thickness": "얇음",
+      "patterns": [
+        "전통 문양",
+        "무지"
+      ],
+      "uses": [
+        "보자기",
+        "선물 포장"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 B",
+      "floor": "2층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2027-07-09",
+      "demo": true
+    },
+    {
+      "id": "F-0027",
+      "name": "캐릭터 면 (파스텔)",
+      "kind": "원단",
+      "materials": [
+        "캐릭터 면",
+        "면"
+      ],
+      "colors": [
+        "파스텔"
+      ],
+      "thickness": "얇음",
+      "patterns": [
+        "캐릭터"
+      ],
+      "uses": [
+        "아이 옷",
+        "인형 옷",
+        "파우치"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 C",
+      "floor": "3층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2027-01-15",
+      "demo": true
+    },
+    {
+      "id": "F-0028",
+      "name": "옥스포드 (네이비)",
+      "kind": "원단",
+      "materials": [
+        "옥스포드",
+        "면"
+      ],
+      "colors": [
+        "네이비"
+      ],
+      "thickness": "중간",
+      "patterns": [
+        "무지"
+      ],
+      "uses": [
+        "실내화 가방",
+        "신발주머니",
+        "앞치마"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 D",
+      "floor": "1층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2027-07-19",
+      "demo": true
+    },
+    {
+      "id": "F-0029",
+      "name": "캔버스 (아이보리)",
+      "kind": "원단",
+      "materials": [
+        "캔버스"
+      ],
+      "colors": [
+        "아이보리"
+      ],
+      "thickness": "두꺼움",
+      "patterns": [
+        "무지",
+        "스트라이프"
+      ],
+      "uses": [
+        "에코백",
+        "돗자리",
+        "캠핑 의자 커버"
+      ],
+      "widthCm": 150,
+      "store": "시연 가게 E",
+      "floor": "2층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2027-01-25",
+      "demo": true
+    },
+    {
+      "id": "F-0030",
+      "name": "새틴 (레드)",
+      "kind": "원단",
+      "materials": [
+        "새틴"
+      ],
+      "colors": [
+        "레드"
+      ],
+      "thickness": "얇음",
+      "patterns": [
+        "무지"
+      ],
+      "uses": [
+        "공연 의상",
+        "리본"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 F",
+      "floor": "3층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2027-07-29",
+      "demo": true
+    },
+    {
+      "id": "F-0031",
+      "name": "생활방수 원단 (네이비)",
+      "kind": "원단",
+      "materials": [
+        "방수천",
+        "나일론"
+      ],
+      "colors": [
+        "네이비"
+      ],
+      "thickness": "얇음",
+      "patterns": [
+        "무지",
+        "도트"
+      ],
+      "uses": [
+        "우산 커버",
+        "장바구니",
+        "방수 파우치"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 G",
+      "floor": "1층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2027-02-04",
+      "demo": true
+    },
+    {
+      "id": "F-0032",
+      "name": "리본 테이프 (화이트)",
+      "kind": "부자재",
+      "materials": [
+        "리본"
+      ],
+      "colors": [
+        "화이트"
+      ],
+      "thickness": "얇음",
+      "patterns": [
+        "무지"
+      ],
+      "uses": [
+        "꽃다발 포장",
+        "선물 포장"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 H",
+      "floor": "2층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2027-08-08",
+      "demo": true
+    },
+    {
+      "id": "F-0033",
+      "name": "암막 커튼 원단 (아이보리)",
+      "kind": "원단",
+      "materials": [
+        "커튼 원단"
+      ],
+      "colors": [
+        "아이보리"
+      ],
+      "thickness": "두꺼움",
+      "patterns": [
+        "무지"
+      ],
+      "uses": [
+        "커튼"
+      ],
+      "widthCm": 150,
+      "store": "시연 가게 I",
+      "floor": "3층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2027-02-14",
+      "demo": true
+    },
+    {
+      "id": "F-0034",
+      "name": "린넨 커튼 원단 (아이보리)",
+      "kind": "원단",
+      "materials": [
+        "커튼 원단",
+        "린넨"
+      ],
+      "colors": [
+        "아이보리"
+      ],
+      "thickness": "중간",
+      "patterns": [
+        "무지"
+      ],
+      "uses": [
+        "커튼",
+        "쿠션 커버"
+      ],
+      "widthCm": 150,
+      "store": "시연 가게 J",
+      "floor": "1층",
+      "photo": null,
+      "soldOut": true,
+      "hidden": false,
+      "addedAt": "2027-08-18",
+      "demo": true
+    },
+    {
+      "id": "F-0035",
+      "name": "잔꽃 면 (파스텔)",
+      "kind": "원단",
+      "materials": [
+        "면 20수",
+        "면"
+      ],
+      "colors": [
+        "파스텔"
+      ],
+      "thickness": "얇음",
+      "patterns": [
+        "잔꽃"
+      ],
+      "uses": [
+        "원피스",
+        "쿠션 커버",
+        "손수건"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 K",
+      "floor": "2층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2027-02-24",
+      "demo": true
+    },
+    {
+      "id": "F-0036",
+      "name": "순면 이불감 (아이보리)",
+      "kind": "원단",
+      "materials": [
+        "순면",
+        "면"
+      ],
+      "colors": [
+        "아이보리"
+      ],
+      "thickness": "중간",
+      "patterns": [
+        "무지",
+        "잔꽃"
+      ],
+      "uses": [
+        "아기 이불",
+        "낮잠 이불"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 L",
+      "floor": "3층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2027-08-28",
+      "demo": true
+    },
+    {
+      "id": "F-0037",
+      "name": "누빔 원단 (네이비)",
+      "kind": "원단",
+      "materials": [
+        "누빔",
+        "면"
+      ],
+      "colors": [
+        "네이비"
+      ],
+      "thickness": "두꺼움",
+      "patterns": [
+        "무지"
+      ],
+      "uses": [
+        "조끼",
+        "이불",
+        "방석"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 F",
+      "floor": "3층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2027-03-06",
+      "demo": true
+    },
+    {
+      "id": "F-0038",
+      "name": "극세사 (아이보리)",
+      "kind": "원단",
+      "materials": [
+        "극세사"
+      ],
+      "colors": [
+        "아이보리"
+      ],
+      "thickness": "두꺼움",
+      "patterns": [
+        "무지"
+      ],
+      "uses": [
+        "담요",
+        "속싸개",
+        "이불"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 G",
+      "floor": "1층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2026-09-12",
+      "demo": true
+    },
+    {
+      "id": "F-0039",
+      "name": "뽀글이 (브라운)",
+      "kind": "원단",
+      "materials": [
+        "뽀글이"
+      ],
+      "colors": [
+        "브라운"
+      ],
+      "thickness": "두꺼움",
+      "patterns": [
+        "무지"
+      ],
+      "uses": [
+        "가방",
+        "조끼",
+        "쿠션"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 H",
+      "floor": "2층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2027-03-16",
+      "demo": true
+    },
+    {
+      "id": "F-0040",
+      "name": "기모 면 (레드)",
+      "kind": "원단",
+      "materials": [
+        "기모",
+        "면"
+      ],
+      "colors": [
+        "레드"
+      ],
+      "thickness": "두꺼움",
+      "patterns": [
+        "무지"
+      ],
+      "uses": [
+        "잠옷",
+        "맨투맨"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 I",
+      "floor": "3층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2026-09-22",
+      "demo": true
+    },
+    {
+      "id": "F-0041",
+      "name": "체크 기모 (그린)",
+      "kind": "원단",
+      "materials": [
+        "체크 기모",
+        "기모"
+      ],
+      "colors": [
+        "그린"
+      ],
+      "thickness": "두꺼움",
+      "patterns": [
+        "체크"
+      ],
+      "uses": [
+        "테이블 러너",
+        "머플러",
+        "쿠션"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 J",
+      "floor": "1층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2027-03-26",
+      "demo": true
+    },
+    {
+      "id": "F-0042",
+      "name": "플리스 (레드)",
+      "kind": "원단",
+      "materials": [
+        "플리스"
+      ],
+      "colors": [
+        "레드"
+      ],
+      "thickness": "두꺼움",
+      "patterns": [
+        "무지"
+      ],
+      "uses": [
+        "담요",
+        "넥워머"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 K",
+      "floor": "2층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2026-10-02",
+      "demo": true
+    },
+    {
+      "id": "F-0043",
+      "name": "울 코트지 (브라운)",
+      "kind": "원단",
+      "materials": [
+        "울"
+      ],
+      "colors": [
+        "브라운"
+      ],
+      "thickness": "두꺼움",
+      "patterns": [
+        "무지",
+        "헤링본"
+      ],
+      "uses": [
+        "코트",
+        "머플러"
+      ],
+      "widthCm": 150,
+      "store": "시연 가게 L",
+      "floor": "3층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2027-04-05",
+      "demo": true
+    },
+    {
+      "id": "F-0044",
+      "name": "플란넬 (그린)",
+      "kind": "원단",
+      "materials": [
+        "플란넬",
+        "면"
+      ],
+      "colors": [
+        "그린"
+      ],
+      "thickness": "중간",
+      "patterns": [
+        "체크"
+      ],
+      "uses": [
+        "셔츠",
+        "잠옷",
+        "연말 소품"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 A",
+      "floor": "1층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2026-10-12",
+      "demo": true
+    },
+    {
+      "id": "F-0045",
+      "name": "펠트 (그린)",
+      "kind": "원단",
+      "materials": [
+        "펠트"
+      ],
+      "colors": [
+        "그린"
+      ],
+      "thickness": "중간",
+      "patterns": [
+        "무지"
+      ],
+      "uses": [
+        "장식",
+        "인형",
+        "소품"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 B",
+      "floor": "2층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2027-04-15",
+      "demo": true
+    },
+    {
+      "id": "F-0046",
+      "name": "면 20수 평직 (파스텔)",
+      "kind": "원단",
+      "materials": [
+        "면 20수",
+        "면"
+      ],
+      "colors": [
+        "파스텔"
+      ],
+      "thickness": "얇음",
+      "patterns": [
+        "무지"
+      ],
+      "uses": [
+        "원피스",
+        "블라우스",
+        "커튼"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 C",
+      "floor": "3층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": true,
+      "addedAt": "2026-10-22",
+      "demo": true
+    },
+    {
+      "id": "F-0047",
+      "name": "린넨 (화이트)",
+      "kind": "원단",
+      "materials": [
+        "린넨"
+      ],
+      "colors": [
+        "화이트"
+      ],
+      "thickness": "얇음",
+      "patterns": [
+        "무지"
+      ],
+      "uses": [
+        "커튼",
+        "앞치마",
+        "테이블보"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 D",
+      "floor": "1층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2027-04-25",
+      "demo": true
+    },
+    {
+      "id": "F-0048",
+      "name": "거즈 (연두)",
+      "kind": "원단",
+      "materials": [
+        "거즈",
+        "면"
+      ],
+      "colors": [
+        "연두"
+      ],
+      "thickness": "얇음",
+      "patterns": [
+        "무지"
+      ],
+      "uses": [
+        "손수건",
+        "스카프"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 E",
+      "floor": "2층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2026-11-01",
+      "demo": true
+    },
+    {
+      "id": "F-0049",
+      "name": "이중거즈 (민트)",
+      "kind": "원단",
+      "materials": [
+        "이중거즈",
+        "거즈",
+        "순면"
+      ],
+      "colors": [
+        "민트"
+      ],
+      "thickness": "얇음",
+      "patterns": [
+        "무지",
+        "잔꽃"
+      ],
+      "uses": [
+        "속싸개",
+        "손수건",
+        "아기 이불"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 F",
+      "floor": "3층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2027-05-05",
+      "demo": true
+    },
+    {
+      "id": "F-0050",
+      "name": "오가닉 면 (크림)",
+      "kind": "원단",
+      "materials": [
+        "오가닉 면",
+        "순면"
+      ],
+      "colors": [
+        "크림"
+      ],
+      "thickness": "중간",
+      "patterns": [
+        "무지"
+      ],
+      "uses": [
+        "아기 옷",
+        "배냇저고리"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 G",
+      "floor": "1층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2026-11-11",
+      "demo": true
+    },
+    {
+      "id": "F-0051",
+      "name": "얇은 니트 (연두)",
+      "kind": "원단",
+      "materials": [
+        "얇은 니트"
+      ],
+      "colors": [
+        "연두"
+      ],
+      "thickness": "얇음",
+      "patterns": [
+        "무지",
+        "스트라이프"
+      ],
+      "uses": [
+        "티셔츠",
+        "카디건"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 H",
+      "floor": "2층",
+      "photo": null,
+      "soldOut": true,
+      "hidden": false,
+      "addedAt": "2027-05-15",
+      "demo": true
+    },
+    {
+      "id": "F-0052",
+      "name": "시어서커 (화이트)",
+      "kind": "원단",
+      "materials": [
+        "시어서커",
+        "면"
+      ],
+      "colors": [
+        "화이트"
+      ],
+      "thickness": "얇음",
+      "patterns": [
+        "스트라이프"
+      ],
+      "uses": [
+        "셔츠",
+        "원피스"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 I",
+      "floor": "3층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2026-11-21",
+      "demo": true
+    },
+    {
+      "id": "F-0053",
+      "name": "레이온 (블루)",
+      "kind": "원단",
+      "materials": [
+        "레이온"
+      ],
+      "colors": [
+        "블루"
+      ],
+      "thickness": "얇음",
+      "patterns": [
+        "플라워"
+      ],
+      "uses": [
+        "원피스",
+        "블라우스"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 J",
+      "floor": "1층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2027-05-25",
+      "demo": true
+    },
+    {
+      "id": "F-0054",
+      "name": "면 40수 (블루)",
+      "kind": "원단",
+      "materials": [
+        "면 40수",
+        "면"
+      ],
+      "colors": [
+        "블루"
+      ],
+      "thickness": "얇음",
+      "patterns": [
+        "무지"
+      ],
+      "uses": [
+        "셔츠",
+        "이불 커버"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 K",
+      "floor": "2층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2026-12-01",
+      "demo": true
+    },
+    {
+      "id": "F-0055",
+      "name": "방수천 (민트)",
+      "kind": "원단",
+      "materials": [
+        "방수천"
+      ],
+      "colors": [
+        "민트"
+      ],
+      "thickness": "얇음",
+      "patterns": [
+        "무지",
+        "도트"
+      ],
+      "uses": [
+        "우산 커버",
+        "파우치",
+        "도시락 가방"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 L",
+      "floor": "3층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2027-06-04",
+      "demo": true
+    },
+    {
+      "id": "F-0056",
+      "name": "코듀로이 (머스타드)",
+      "kind": "원단",
+      "materials": [
+        "코듀로이"
+      ],
+      "colors": [
+        "머스타드"
+      ],
+      "thickness": "중간",
+      "patterns": [
+        "무지"
+      ],
+      "uses": [
+        "바지",
+        "재킷",
+        "가방"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 A",
+      "floor": "1층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2026-12-11",
+      "demo": true
+    },
+    {
+      "id": "F-0057",
+      "name": "울 혼방 (브라운)",
+      "kind": "원단",
+      "materials": [
+        "울 혼방",
+        "울"
+      ],
+      "colors": [
+        "브라운"
+      ],
+      "thickness": "중간",
+      "patterns": [
+        "체크",
+        "무지"
+      ],
+      "uses": [
+        "재킷",
+        "스커트"
+      ],
+      "widthCm": 150,
+      "store": "시연 가게 B",
+      "floor": "2층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2027-06-14",
+      "demo": true
+    },
+    {
+      "id": "F-0058",
+      "name": "면 10수 두꺼운 면 (아이보리)",
+      "kind": "원단",
+      "materials": [
+        "면 10수",
+        "면"
+      ],
+      "colors": [
+        "아이보리"
+      ],
+      "thickness": "중간",
+      "patterns": [
+        "무지"
+      ],
+      "uses": [
+        "가방",
+        "앞치마",
+        "쿠션"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 C",
+      "floor": "3층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2026-12-21",
+      "demo": true
+    },
+    {
+      "id": "F-0059",
+      "name": "체크 면 (네이비)",
+      "kind": "원단",
+      "materials": [
+        "체크",
+        "면 체크",
+        "면"
+      ],
+      "colors": [
+        "네이비"
+      ],
+      "thickness": "중간",
+      "patterns": [
+        "체크"
+      ],
+      "uses": [
+        "셔츠",
+        "테이블보",
+        "실내화 가방"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 D",
+      "floor": "1층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2027-06-24",
+      "demo": true
+    },
+    {
+      "id": "F-0060",
+      "name": "한복 원단 (양단) (그린)",
+      "kind": "원단",
+      "materials": [
+        "한복 원단",
+        "양단"
+      ],
+      "colors": [
+        "그린"
+      ],
+      "thickness": "중간",
+      "patterns": [
+        "전통 문양"
+      ],
+      "uses": [
+        "한복",
+        "설빔"
+      ],
+      "widthCm": 150,
+      "store": "시연 가게 E",
+      "floor": "2층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2026-12-31",
+      "demo": true
+    },
+    {
+      "id": "F-0061",
+      "name": "노방 (화이트)",
+      "kind": "원단",
+      "materials": [
+        "노방"
+      ],
+      "colors": [
+        "화이트"
+      ],
+      "thickness": "얇음",
+      "patterns": [
+        "무지"
+      ],
+      "uses": [
+        "한복",
+        "보자기"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 F",
+      "floor": "3층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2027-07-04",
+      "demo": true
+    },
+    {
+      "id": "F-0062",
+      "name": "보자기용 면 (버건디)",
+      "kind": "원단",
+      "materials": [
+        "보자기용 면",
+        "면"
+      ],
+      "colors": [
+        "버건디"
+      ],
+      "thickness": "얇음",
+      "patterns": [
+        "전통 문양",
+        "무지"
+      ],
+      "uses": [
+        "보자기",
+        "선물 포장"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 G",
+      "floor": "1층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2027-01-10",
+      "demo": true
+    },
+    {
+      "id": "F-0063",
+      "name": "캐릭터 면 (블루)",
+      "kind": "원단",
+      "materials": [
+        "캐릭터 면",
+        "면"
+      ],
+      "colors": [
+        "블루"
+      ],
+      "thickness": "얇음",
+      "patterns": [
+        "캐릭터"
+      ],
+      "uses": [
+        "아이 옷",
+        "인형 옷",
+        "파우치"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 H",
+      "floor": "2층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2027-07-14",
+      "demo": true
+    },
+    {
+      "id": "F-0064",
+      "name": "옥스포드 (아이보리)",
+      "kind": "원단",
+      "materials": [
+        "옥스포드",
+        "면"
+      ],
+      "colors": [
+        "아이보리"
+      ],
+      "thickness": "중간",
+      "patterns": [
+        "무지"
+      ],
+      "uses": [
+        "실내화 가방",
+        "신발주머니",
+        "앞치마"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 I",
+      "floor": "3층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2027-01-20",
+      "demo": true
+    },
+    {
+      "id": "F-0065",
+      "name": "캔버스 (머스타드)",
+      "kind": "원단",
+      "materials": [
+        "캔버스"
+      ],
+      "colors": [
+        "머스타드"
+      ],
+      "thickness": "두꺼움",
+      "patterns": [
+        "무지",
+        "스트라이프"
+      ],
+      "uses": [
+        "에코백",
+        "돗자리",
+        "캠핑 의자 커버"
+      ],
+      "widthCm": 150,
+      "store": "시연 가게 J",
+      "floor": "1층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2027-07-24",
+      "demo": true
+    },
+    {
+      "id": "F-0066",
+      "name": "새틴 (블루)",
+      "kind": "원단",
+      "materials": [
+        "새틴"
+      ],
+      "colors": [
+        "블루"
+      ],
+      "thickness": "얇음",
+      "patterns": [
+        "무지"
+      ],
+      "uses": [
+        "공연 의상",
+        "리본"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 K",
+      "floor": "2층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2027-01-30",
+      "demo": true
+    },
+    {
+      "id": "F-0067",
+      "name": "생활방수 원단 (민트)",
+      "kind": "원단",
+      "materials": [
+        "방수천",
+        "나일론"
+      ],
+      "colors": [
+        "민트"
+      ],
+      "thickness": "얇음",
+      "patterns": [
+        "무지",
+        "도트"
+      ],
+      "uses": [
+        "우산 커버",
+        "장바구니",
+        "방수 파우치"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 L",
+      "floor": "3층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2027-08-03",
+      "demo": true
+    },
+    {
+      "id": "F-0068",
+      "name": "리본 테이프 (레드)",
+      "kind": "부자재",
+      "materials": [
+        "리본"
+      ],
+      "colors": [
+        "레드"
+      ],
+      "thickness": "얇음",
+      "patterns": [
+        "무지"
+      ],
+      "uses": [
+        "꽃다발 포장",
+        "선물 포장"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 A",
+      "floor": "1층",
+      "photo": null,
+      "soldOut": true,
+      "hidden": false,
+      "addedAt": "2027-02-09",
+      "demo": true
+    },
+    {
+      "id": "F-0069",
+      "name": "암막 커튼 원단 (그린)",
+      "kind": "원단",
+      "materials": [
+        "커튼 원단"
+      ],
+      "colors": [
+        "그린"
+      ],
+      "thickness": "두꺼움",
+      "patterns": [
+        "무지"
+      ],
+      "uses": [
+        "커튼"
+      ],
+      "widthCm": 150,
+      "store": "시연 가게 B",
+      "floor": "2층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": true,
+      "addedAt": "2027-08-13",
+      "demo": true
+    },
+    {
+      "id": "F-0070",
+      "name": "린넨 커튼 원단 (연두)",
+      "kind": "원단",
+      "materials": [
+        "커튼 원단",
+        "린넨"
+      ],
+      "colors": [
+        "연두"
+      ],
+      "thickness": "중간",
+      "patterns": [
+        "무지"
+      ],
+      "uses": [
+        "커튼",
+        "쿠션 커버"
+      ],
+      "widthCm": 150,
+      "store": "시연 가게 C",
+      "floor": "3층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2027-02-19",
+      "demo": true
+    },
+    {
+      "id": "F-0071",
+      "name": "잔꽃 면 (크림)",
+      "kind": "원단",
+      "materials": [
+        "면 20수",
+        "면"
+      ],
+      "colors": [
+        "크림"
+      ],
+      "thickness": "얇음",
+      "patterns": [
+        "잔꽃"
+      ],
+      "uses": [
+        "원피스",
+        "쿠션 커버",
+        "손수건"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 D",
+      "floor": "1층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2027-08-23",
+      "demo": true
+    },
+    {
+      "id": "F-0072",
+      "name": "순면 이불감 (크림)",
+      "kind": "원단",
+      "materials": [
+        "순면",
+        "면"
+      ],
+      "colors": [
+        "크림"
+      ],
+      "thickness": "중간",
+      "patterns": [
+        "무지",
+        "잔꽃"
+      ],
+      "uses": [
+        "아기 이불",
+        "낮잠 이불"
+      ],
+      "widthCm": 110,
+      "store": "시연 가게 E",
+      "floor": "2층",
+      "photo": null,
+      "soldOut": false,
+      "hidden": false,
+      "addedAt": "2027-03-01",
+      "demo": true
+    }
+  ]
+}

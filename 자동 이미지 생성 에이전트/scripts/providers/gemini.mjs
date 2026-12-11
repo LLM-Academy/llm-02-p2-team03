@@ -1,0 +1,117 @@
+// 제미나이로 묻기 (Gemini Developer API, REST). 무료 등급으로 쓸 수 있는 글 모델을 쓴다.
+// 열쇠는 주소(URL)가 아니라 x-goog-api-key 머리글로 보내서, 오류 기록에 열쇠가 찍히지 않게 한다.
+export const GEMINI_DEFAULT_MODEL = 'gemini-3.8-flash';
+export const GEMINI_BACKUP_MODEL = 'gemini-3.6-flash'; // 기본 모델이 바쁠 때 바꿔 타는 무료 모델
+const BASE = 'https://generativelanguage.googleapis.com/v1beta';
+const REFUSED = new Set(['SAFETY', 'RECITATION', 'BLOCKLIST', 'PROHIBITED_CONTENT', 'SPII', 'LANGUAGE']);
+const RETRY_STATUS = new Set([429, 500, 503]);
+
+export class GeminiError extends Error {
+  constructor({ httpStatus, apiStatus, message, model }) {
+    super(message);
+    this.name = 'GeminiError';
+    Object.assign(this, { httpStatus, apiStatus, model });
+  }
+}
+
+/** 오류 응답의 '몇 초 뒤에 다시' 값 (없으면 null). 최대 60초. */
+function retryDelayOf(error) {
+  const info = (error?.details ?? []).find((d) => String(d['@type'] ?? '').endsWith('RetryInfo'));
+  const sec = parseFloat(info?.retryDelay ?? '');
+  return Number.isFinite(sec) ? Math.min(sec, 60) * 1000 : null;
+}
+
+const userTurn = (system, prompt, images = []) => ({
+  systemInstruction: { parts: [{ text: system }] },
+  contents: [{ role: 'user', parts: [...images.map((im) => ({ inlineData: { mimeType: im.mimeType, data: im.data } })), { text: prompt }] }],
+});
+
+/** 돌려주는 것은 ai.mjs 의 '묻기 도구' 모양 { name, model, json, search } */
+export function makeGemini({
+  key,
+  model = GEMINI_DEFAULT_MODEL,
+  searchModel = model,
+  backupModel = GEMINI_BACKUP_MODEL,
+  fetchFn = fetch,
+  sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
+  retryDelays = [10_000, 30_000],
+  log = () => {},
+} = {}) {
+  if (!key) throw new Error('.env 에 GEMINI_API_KEY 가 없어요.');
+  const scrub = (s) => String(s).split(key).join('***');
+  let active = model; // 바빠서 예비 모델로 바꾸면, 그 뒤로는 계속 예비 모델을 쓴다
+
+  /** retry: 바쁨(429·500·503)이면 기다렸다 다시. 검색은 무료 등급에서 늘 429라 다시 묻지 않는다. */
+  async function call(m, body, { retry = true } = {}) {
+    for (let i = 0; ; i++) {
+      const res = await fetchFn(`${BASE}/models/${encodeURIComponent(m)}:generateContent`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify(body),
+      });
+      const raw = await res.text();
+      let data = {};
+      try { data = JSON.parse(raw); } catch { /* 아래에서 원문 일부를 오류로 보여 준다 */ }
+      if (res.ok) return data;
+      if (retry && RETRY_STATUS.has(res.status) && i < retryDelays.length) {
+        await sleep(retryDelayOf(data.error) ?? retryDelays[i]);
+        continue;
+      }
+      throw new GeminiError({ httpStatus: res.status, apiStatus: data.error?.status, message: scrub(data.error?.message ?? raw.slice(0, 300)), model: m });
+    }
+  }
+
+  /** 답 글만 꺼낸다(생각 조각은 뺀다). 거절·잘림은 오류로. */
+  function read(data) {
+    const blocked = data.promptFeedback?.blockReason;
+    if (blocked) throw new Error(`제미나이가 이 요청을 거절했어요 (${blocked}). 문구나 주제를 바꿔 다시 해 주세요.`);
+    const cand = data.candidates?.[0];
+    if (!cand) throw new Error('제미나이 답이 비어 있어요.');
+    if (REFUSED.has(cand.finishReason)) throw new Error(`제미나이가 이 요청을 거절했어요 (${cand.finishReason}). 문구나 주제를 바꿔 다시 해 주세요.`);
+    if (cand.finishReason === 'MAX_TOKENS') throw new Error('제미나이 답이 너무 길어 중간에 잘렸어요.');
+    const text = (cand.content?.parts ?? []).filter((p) => !p.thought && typeof p.text === 'string').map((p) => p.text).join('');
+    return { text, cand };
+  }
+
+  return {
+    name: 'gemini',
+    get model() { return active; },
+    searchModel,
+    async json({ system, prompt, schema, images = [] }) {
+      const body = { ...userTurn(system, prompt, images), generationConfig: { responseMimeType: 'application/json', responseJsonSchema: schema } };
+      let data;
+      try {
+        data = await call(active, body);
+      } catch (err) {
+        const busy = err instanceof GeminiError && (err.httpStatus === 429 || err.httpStatus >= 500);
+        if (!busy || !backupModel || active === backupModel) throw err;
+        log(`${active} 이 바빠서 ${backupModel} 로 바꿔요`);
+        active = backupModel;
+        data = await call(active, body);
+      }
+      return read(data).text;
+    },
+    /** 구글 검색을 켜고 묻는다. 출처는 groundingMetadata 에서 모은다. */
+    async search({ system, prompt }) {
+      const data = await call(searchModel, { ...userTurn(system, prompt), tools: [{ googleSearch: {} }] }, { retry: false });
+      const { text, cand } = read(data);
+      const sources = new Map();
+      for (const chunk of cand.groundingMetadata?.groundingChunks ?? []) {
+        const url = chunk.web?.uri;
+        if (url && !sources.has(url)) sources.set(url, { title: chunk.web.title ?? '', url });
+      }
+      return { text, sources: [...sources.values()] };
+    },
+  };
+}
+
+/** 제미나이 오류를 알아듣기 쉬운 말로 */
+export function explainGeminiError(err) {
+  const msg = err.message ?? '';
+  if (/API key not valid|API_KEY_INVALID/i.test(msg)) return '제미나이 열쇠(GEMINI_API_KEY)가 맞지 않아요. .env 를 확인해 주세요.';
+  if (err.httpStatus === 404) return `제미나이 모델 이름(${err.model})을 찾을 수 없어요. .env 의 GEMINI_MODEL 을 확인해 주세요.`;
+  if (err.httpStatus === 403) return `이 제미나이 열쇠로는 쓸 수 없는 기능이에요(무료로는 안 되는 기능일 수 있어요).\n${msg}`;
+  if (err.httpStatus === 429) return '제미나이 무료 사용량을 다 썼거나 너무 빨리 불렀어요. 잠시 뒤(또는 내일) 다시 해 주세요.';
+  if (err.httpStatus >= 500) return '제미나이 서버가 바빠요. 조금 뒤에 다시 해 주세요.';
+  return `제미나이 오류 (${err.httpStatus} ${err.apiStatus ?? ''}): ${msg}`;
+}

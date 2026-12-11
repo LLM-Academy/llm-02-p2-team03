@@ -1,0 +1,29 @@
+# 열쇠 확인: 저장소 Secrets 5개가 맞는지 한 번씩 불러 본다 (값은 출력하지 않음, 앞뒤 빈칸은 코드가 지움) · 다시 확인 2026-12-11 (3)
+name: 열쇠 확인
+on:
+  push:
+    branches: [agents]
+    paths: ['.github/workflows/check-keys.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: 자동 이미지 생성 에이전트
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+      PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: 열쇠 5개 확인
+        run: node scripts/check_keys.mjs

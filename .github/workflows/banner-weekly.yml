@@ -1,0 +1,68 @@
+# 큰장이음 배너: 3일마다 GitHub 컴퓨터가 배너를 새로 만들고 Cloudflare Pages 에 올린다.
+# (2026-12-11 사용자 결정: 내 컴퓨터가 꺼져 있어도 웹사이트 배너가 알아서 바뀌게, 일주일 → 3일마다)
+# 매일 새벽 5시부터 2시간마다 깨어나지만, 새 회차(2026-12-14 부터 3일마다)가 아니거나 이미 만든 회차면 바로 끝난다.
+# 준비물 — 저장소 Settings → Secrets and variables → Actions
+#   Secrets: GEMINI_API_KEY, DATA_GO_KR_KEY, PIXABAY_API_KEY, CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN
+#            (CLOUDFLARE_API_TOKEN 에 'Workers AI' 와 'Cloudflare Pages 편집' 권한이 함께 있어야 한다)
+#   Variables: SITE_URL (예: https://keunjang-banner.pages.dev), CF_PAGES_PROJECT (예: keunjang-banner)
+name: 배너 만들기 (3일마다)
+
+on:
+  schedule:
+    # 한국 시간 매일 05:00 부터 2시간마다 23:00 까지 (UTC 20,22 시와 0~14 시 짝수)
+    - cron: '0 20,22 * * *'
+    - cron: '0 0,2,4,6,8,10,12,14 * * *'
+  # 시험용: agents 브랜치에서 이 파일을 고쳐 올리면 한 번 돈다 (main 에 합친 뒤에는 지워도 됨)
+  push:
+    branches: [agents]
+    paths: ['.github/workflows/banner-weekly.yml']
+  workflow_dispatch:
+    inputs:
+      week:
+        description: '만들 날짜 (예: 2027-01-25, 그 날이 든 회차로 맞춤). 비우면 오늘 회차'
+        required: false
+
+concurrency:
+  group: banner-weekly
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  weekly:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: 자동 이미지 생성 에이전트
+    env:
+      TZ: Asia/Seoul
+      SITE_URL: ${{ vars.SITE_URL }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+      PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: 준비
+        run: npm install --no-audit --no-fund
+      - name: 배너 만들기
+        env:
+          WEEK: ${{ inputs.week }}
+        run: |
+          if [ -n "$WEEK" ] && ! [[ "$WEEK" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then echo "날짜 모양이 아니에요: $WEEK"; exit 1; fi
+          node scripts/run_weekly.mjs $WEEK --site
+      - name: Cloudflare Pages 에 올리기
+        if: hashFiles('자동 이미지 생성 에이전트/site/current.json') != ''
+        env:
+          CF_PAGES_PROJECT: ${{ vars.CF_PAGES_PROJECT }}
+        # Secrets 에 줄바꿈이 섞여 들어가도 되게 앞뒤 빈칸을 지운다
+        run: |
+          export CLOUDFLARE_ACCOUNT_ID="$(printf '%s' "$CLOUDFLARE_ACCOUNT_ID" | tr -d '[:space:]')"
+          export CLOUDFLARE_API_TOKEN="$(printf '%s' "$CLOUDFLARE_API_TOKEN" | tr -d '[:space:]')"
+          npx --yes wrangler@4 pages deploy site --project-name="$(printf '%s' "$CF_PAGES_PROJECT" | tr -d '[:space:]')" --branch=main --commit-dirty=true

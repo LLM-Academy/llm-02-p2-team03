@@ -1,0 +1,91 @@
+// 웹에 올릴 묶음(site/) 만들기와, 지난번에 올린 정보 가져오기.
+// GitHub Actions 가 매주 돌 때 쓴다(내 컴퓨터가 꺼져 있어도 됨, 2026-12-11 사용자 결정).
+//   - pullSite: 올려 둔 사이트의 current.json·history.json 을 out/ 으로 받아 온다
+//     (이미 만든 주는 건너뛰고, 지난 2주 ⑥칸 단어를 피하기 위해)
+//   - buildSite: 이번 주 배너 페이지·사진·배너 내용(JSON)을 site/ 에 모은다. compare.html(참고 배너)은 올리지 않는다.
+import fs from 'node:fs';
+import path from 'node:path';
+import { ROOT } from './lib.mjs';
+import { aiLabel } from './render.mjs';
+
+export const HISTORY_KEEP = 12;
+
+/** 올려 둔 사이트에서 current.json·history.json 을 받아 out/ 에 둔다. 처음이라 없으면 그냥 넘어간다. */
+export async function pullSite({ siteUrl, outDir = path.join(ROOT, 'out'), fetchFn = fetch, log = console.log }) {
+  fs.mkdirSync(outDir, { recursive: true });
+  const base = siteUrl.replace(/\/+$/, '');
+  for (const name of ['current.json', 'history.json']) {
+    try {
+      const res = await fetchFn(`${base}/${name}?t=${Date.now()}`);
+      if (!res.ok) { log(`  ${name}: 아직 없어요 (${res.status})`); continue; }
+      const data = await res.json();
+      fs.writeFileSync(path.join(outDir, name), `${JSON.stringify(data, null, 2)}\n`);
+      log(`  ${name}: 받음`);
+    } catch (err) {
+      log(`  ${name}: 못 받음 (${err.message})`);
+    }
+  }
+}
+
+/** 배너 내용만 추린다(웹사이트가 직접 그릴 때 쓰는 자료) */
+export function bannerData(plan, week) {
+  return (plan.banners ?? []).map((b) => ({
+    slot: b.slot,
+    label: b.label,
+    eyebrow: b.eyebrow,
+    title: b.title,
+    titleFont: b.titleFont,
+    desc: b.desc,
+    pointColor: b.pointColor,
+    textSide: b.textSide ?? 'right',
+    image: b.image ? `${week}/${b.image}` : null,
+    images: b.images ? { left: `${week}/${b.images.left}`, right: `${week}/${b.images.right}` } : null,
+    memorial: Boolean(b.memorial),
+    credits: b.imageCredits ?? {},
+    aiLabel: aiLabel(b), // 웹사이트에서도 꼭 보여 줄 'AI 생성' 표시
+    // '더보기' = 관련 원단 전부. 웹사이트는 related 조건으로 '지금' 재고를 찾아 보여 준다(품절은 바로 빠짐).
+    // relatedIds 는 배너를 만든 순간의 목록(시연용 미리보기 참고용).
+    related: b.showMore && b.related ? { materials: b.related.materials, uses: b.related.uses, newOnly: Boolean(b.related.newOnly) } : null,
+    relatedIds: b.showMore ? (b.relatedIds ?? []) : [],
+  }));
+}
+
+/** out/<week>/ 에서 올릴 것만 site/ 로 복사하고 current.json·history.json·index.html 을 쓴다 */
+export function buildSite({ week, outDir = path.join(ROOT, 'out'), siteDir = path.join(ROOT, 'site'), now = () => new Date() }) {
+  const src = path.join(outDir, week);
+  const plan = JSON.parse(fs.readFileSync(path.join(src, 'plan.json'), 'utf8'));
+  fs.rmSync(siteDir, { recursive: true, force: true });
+  const dst = path.join(siteDir, week);
+  fs.mkdirSync(path.join(dst, 'images'), { recursive: true });
+  fs.copyFileSync(path.join(src, 'banners.html'), path.join(dst, 'banners.html'));
+  // 페이지가 실제로 쓰는 사진만
+  const used = new Set();
+  for (const b of plan.banners ?? []) {
+    if (b.image) used.add(b.image);
+    if (b.images) { used.add(b.images.left); used.add(b.images.right); }
+  }
+  for (const rel of used) {
+    const from = path.join(src, rel);
+    if (fs.existsSync(from)) fs.copyFileSync(from, path.join(dst, rel));
+  }
+  const current = { week, searchWord: plan.searchWord, page: `${week}/banners.html`, updatedAt: now().toISOString(), banners: bannerData(plan, week) };
+  fs.writeFileSync(path.join(siteDir, 'current.json'), `${JSON.stringify(current, null, 2)}\n`);
+  const histFile = path.join(outDir, 'history.json');
+  const old = fs.existsSync(histFile) ? JSON.parse(fs.readFileSync(histFile, 'utf8')) : [];
+  const history = [{ week, searchWord: plan.searchWord }, ...old.filter((h) => h.week !== week)].slice(0, HISTORY_KEEP);
+  fs.writeFileSync(path.join(siteDir, 'history.json'), `${JSON.stringify(history, null, 2)}\n`);
+  fs.writeFileSync(path.join(siteDir, 'index.html'), `<!doctype html><meta charset="utf-8"><title>큰장이음 이번 주 배너</title><meta http-equiv="refresh" content="0; url=${week}/banners.html"><a href="${week}/banners.html">이번 주 배너 보기</a>\n`);
+  // 웹사이트에 두 줄만 넣으면 배너가 뜨게 하는 스크립트 + 붙이는 법 예시 페이지
+  fs.copyFileSync(path.join(ROOT, 'scripts', 'embed.js'), path.join(siteDir, 'embed.js'));
+  fs.writeFileSync(path.join(siteDir, 'example.html'), `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>큰장이음 배너 붙이기 예시</title>
+<body style="margin:0;font-family:system-ui;background:#fff">
+<header style="padding:16px 24px;font-weight:800;font-size:20px">큰장이음 (웹사이트 예시)</header>
+<div id="keunjang-banner" style="margin:0 24px"></div>
+<script src="embed.js" defer></script>
+<main style="padding:24px;color:#555;line-height:1.7">위 배너는 웹사이트에 아래 두 줄만 넣으면 뜹니다. 3일마다 새벽에 저절로 바뀝니다.<pre style="background:#f4f1ec;padding:12px;border-radius:8px;overflow:auto">&lt;div id="keunjang-banner"&gt;&lt;/div&gt;
+&lt;script src="https://keunjang-banner.pages.dev/embed.js" defer&gt;&lt;/script&gt;</pre></main></body></html>
+`);
+  // 웹사이트가 다른 주소에서 current.json 을 가져갈 수 있게
+  fs.writeFileSync(path.join(siteDir, '_headers'), '/current.json\n  Access-Control-Allow-Origin: *\n  Cache-Control: no-cache\n/embed.js\n  Cache-Control: max-age=300\n/history.json\n  Access-Control-Allow-Origin: *\n  Cache-Control: no-cache\n');
+  return { siteDir, files: used.size + 5 };
+}
