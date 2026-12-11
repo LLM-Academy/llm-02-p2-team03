@@ -1,10 +1,18 @@
-# 큰장이음 배너: 3일마다 GitHub 컴퓨터가 배너를 새로 만들고 Cloudflare Pages 에 올린다.
+# 큰장이음 배너: 3일마다 GitHub 컴퓨터가 배너를 새로 만들고, 사람이 승인하면 Cloudflare Pages 에 올린다.
 # (2026-12-11 사용자 결정: 내 컴퓨터가 꺼져 있어도 웹사이트 배너가 알아서 바뀌게, 일주일 → 3일마다)
-# 매일 새벽 5시부터 2시간마다 깨어나지만, 새 회차(2026-12-14 부터 3일마다)가 아니거나 이미 만든 회차면 바로 끝난다.
-# 준비물 — 저장소 Settings → Secrets and variables → Actions
-#   Secrets: GEMINI_API_KEY, DATA_GO_KR_KEY, PIXABAY_API_KEY, CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN
-#            (CLOUDFLARE_API_TOKEN 에 'Workers AI' 와 'Cloudflare Pages 편집' 권한이 함께 있어야 한다)
-#   Variables: SITE_URL (예: https://keunjang-banner.pages.dev), CF_PAGES_PROJECT (예: keunjang-banner)
+# (2026-12-11 사용자 결정 바꿈: 확인 없이 올리던 것을 → 사람이 승인해야 웹 배너가 바뀌게)
+#   1) 만들기: 새 배너를 미리보기 주소(https://preview.<CF_PAGES_PROJECT>.pages.dev)에 올린다. 웹 배너는 그대로.
+#   2) 올리기: 'banner-approval' 환경의 승인자가 Actions 화면에서 Approve 를 눌러야 진짜 주소에 올린다.
+#      Reject 하면 웹 배너는 그대로이고, 다음 자동 실행이 새로 만든다. 승인이 늦어 회차가 지나면 올리지 않는다.
+# 매일 새벽 5시부터 2시간마다 깨어나지만, 새 회차(2026-12-14 부터 3일마다)가 아니거나 이미 올린 회차면 바로 끝난다.
+# 승인을 기다리는 동안 새로 깨어난 실행은 줄을 서서 기다린다(concurrency). 승인되면 '이미 올린 회차'라 바로 끝난다.
+# 준비물 — 저장소 Settings
+#   Secrets and variables → Actions
+#     Secrets: GEMINI_API_KEY, DATA_GO_KR_KEY, PIXABAY_API_KEY, CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN
+#              (CLOUDFLARE_API_TOKEN 에 'Workers AI' 와 'Cloudflare Pages 편집' 권한이 함께 있어야 한다)
+#     Variables: SITE_URL (예: https://keunjang-banner.pages.dev), CF_PAGES_PROJECT (예: keunjang-banner)
+#   Environments → 'banner-approval' 을 만들고 Required reviewers 에 승인할 사람을 넣는다.
+#     (이 환경이 없으면 GitHub 가 보호 없이 새로 만들어 승인 없이 올라간다. 꼭 먼저 만들 것)
 name: 배너 만들기 (3일마다)
 
 on:
@@ -31,8 +39,11 @@ permissions:
 
 jobs:
   weekly:
+    name: 만들기 (미리보기)
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    outputs:
+      made: ${{ steps.preview.outputs.made }}
     defaults:
       run:
         working-directory: 자동 이미지 생성 에이전트
@@ -57,7 +68,8 @@ jobs:
         run: |
           if [ -n "$WEEK" ] && ! [[ "$WEEK" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then echo "날짜 모양이 아니에요: $WEEK"; exit 1; fi
           node scripts/run_weekly.mjs $WEEK --site
-      - name: Cloudflare Pages 에 올리기
+      - name: 미리보기 주소에 올리기 (웹 배너는 아직 그대로)
+        id: preview
         if: hashFiles('자동 이미지 생성 에이전트/site/current.json') != ''
         env:
           CF_PAGES_PROJECT: ${{ vars.CF_PAGES_PROJECT }}
@@ -65,4 +77,68 @@ jobs:
         run: |
           export CLOUDFLARE_ACCOUNT_ID="$(printf '%s' "$CLOUDFLARE_ACCOUNT_ID" | tr -d '[:space:]')"
           export CLOUDFLARE_API_TOKEN="$(printf '%s' "$CLOUDFLARE_API_TOKEN" | tr -d '[:space:]')"
+          PROJECT="$(printf '%s' "$CF_PAGES_PROJECT" | tr -d '[:space:]')"
+          npx --yes wrangler@4 pages deploy site --project-name="$PROJECT" --branch=preview --commit-dirty=true
+          MADE="$(node -e "console.log(JSON.parse(require('fs').readFileSync('site/current.json','utf8')).week)")"
+          echo "made=true" >> "$GITHUB_OUTPUT"
+          {
+            echo "## 새 배너 미리보기 ($MADE 회차)"
+            echo ""
+            echo "미리보기: https://preview.$PROJECT.pages.dev"
+            echo ""
+            echo "- 괜찮으면: 이 화면 위쪽 **Review deployments** → banner-approval 체크 → **Approve and deploy**. 그때 웹 배너가 바뀌어요."
+            echo "- 마음에 안 들면: **Reject**. 웹 배너는 그대로이고, 다음 자동 실행(2시간 안)이 새로 만들어요."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: 올릴 묶음 보관 (승인 뒤 그대로 올림)
+        if: steps.preview.outputs.made == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: banner-site
+          path: 자동 이미지 생성 에이전트/site
+          retention-days: 7
+          if-no-files-found: error
+
+  publish:
+    name: 올리기 (사람 승인 뒤)
+    needs: weekly
+    if: needs.weekly.outputs.made == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # 이 환경의 Required reviewers 가 Approve 를 눌러야 이 단계가 시작된다
+    environment:
+      name: banner-approval
+      url: ${{ vars.SITE_URL }}
+    defaults:
+      run:
+        working-directory: 자동 이미지 생성 에이전트
+    env:
+      TZ: Asia/Seoul
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          name: banner-site
+          path: 자동 이미지 생성 에이전트/site
+      - name: 웹에 올리기
+        env:
+          CF_PAGES_PROJECT: ${{ vars.CF_PAGES_PROJECT }}
+          WEEK: ${{ inputs.week }}
+        run: |
+          MADE="$(node -e "console.log(JSON.parse(require('fs').readFileSync('site/current.json','utf8')).week)")"
+          # 날짜를 정해 손으로 돌린 게 아니면: 승인이 늦어 회차가 지났을 때는 지난 회차 배너를 올리지 않는다
+          if [ -z "$WEEK" ]; then
+            NOW="$(node --input-type=module -e "import { periodStart, todayKst } from './scripts/lib.mjs'; console.log(periodStart(todayKst()))")"
+            if [ "$MADE" != "$NOW" ]; then
+              echo "승인이 늦어 회차가 지났어요 (만든 회차 $MADE, 지금 회차 $NOW). 올리지 않아요. 다음 자동 실행이 새 회차를 만들어요."
+              exit 0
+            fi
+          fi
+          export CLOUDFLARE_ACCOUNT_ID="$(printf '%s' "$CLOUDFLARE_ACCOUNT_ID" | tr -d '[:space:]')"
+          export CLOUDFLARE_API_TOKEN="$(printf '%s' "$CLOUDFLARE_API_TOKEN" | tr -d '[:space:]')"
           npx --yes wrangler@4 pages deploy site --project-name="$(printf '%s' "$CF_PAGES_PROJECT" | tr -d '[:space:]')" --branch=main --commit-dirty=true
+          echo "## $MADE 회차 배너를 웹에 올렸어요" >> "$GITHUB_STEP_SUMMARY"
