@@ -1,0 +1,39 @@
+# 큰장이음 배너: 승인을 2일 넘게 기다리는 실행은 취소한다.
+# (2026-12-11 사용자 결정: 승인을 미루면 다음 회차까지 줄을 서서 멈추던 것을 → 2일 지나면 자동 취소, 방법 B)
+#   - 취소된 회차는 올라가지 않는다. 웹 배너는 그대로이고, 줄 서 있던 다음 자동 실행이 그날 회차를 새로 만든다.
+#   - 사람이 보지 않은 배너가 올라가는 일은 없다 ('사람 승인 뒤 게시' 원칙은 그대로).
+#   - 6시간마다 확인하므로 실제로는 2일 ~ 2일 6시간 사이에 취소된다.
+# 이 실행은 배너 만들기와 같은 줄(concurrency)에 서지 않는다: 승인 대기 때문에 막히지 않게.
+name: 승인 기다림 정리 (2일 지나면 취소)
+
+on:
+  schedule:
+    - cron: '43 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+jobs:
+  cancel-old-approvals:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 2일 넘게 승인을 기다리는 '배너 만들기' 실행 취소
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const HOURS = 48;
+            const { owner, repo } = context.repo;
+            const { data } = await github.rest.actions.listWorkflowRuns({ owner, repo, workflow_id: 'banner-weekly.yml', status: 'waiting', per_page: 50 });
+            if (!data.workflow_runs.length) { core.info('승인을 기다리는 실행이 없어요'); return; }
+            for (const run of data.workflow_runs) {
+              const hours = (Date.now() - new Date(run.created_at).getTime()) / 36e5;
+              if (hours < HOURS) { core.info(`#${run.run_number}: ${hours.toFixed(1)}시간째 기다리는 중 (2일 전이라 그대로)`); continue; }
+              try {
+                await github.rest.actions.cancelWorkflowRun({ owner, repo, run_id: run.id });
+              } catch (err) {
+                core.info(`#${run.run_number}: 보통 취소가 안 돼서 강제 취소해요 (${err.message})`);
+                await github.request('POST /repos/{owner}/{repo}/actions/runs/{run_id}/force-cancel', { owner, repo, run_id: run.id });
+              }
+              core.notice(`#${run.run_number}: ${hours.toFixed(0)}시간 동안 승인이 없어 취소했어요. 웹 배너는 그대로이고 다음 자동 실행이 새로 만들어요`);
+            }

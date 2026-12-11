@@ -1307,4 +1307,25 @@ await tt('제미나이: 웹 검색이 하루 양 끝으로 막혀도 글 쓰기�
   assert.deepEqual(f.calls.map((c) => c.url.match(/models\/(.+):/)[1]), ['gemini-3.8-flash', 'gemini-3.8-flash']);
 });
 
+await tt('제미나이: 생각 줄이기(low)를 보내고, 끊기거나 늦으면 예비 모델로 한 번 더 묻는다', async () => {
+  const sent = [];
+  let n = 0;
+  const f = async (url, opts) => { sent.push({ url, body: JSON.parse(opts.body), signal: opts.signal }); n++; if (n === 1) { const e = new TypeError('fetch failed'); e.cause = { code: 'UND_ERR_HEADERS_TIMEOUT' }; throw e; } return new Response(JSON.stringify(gem('{"ok":1}')[1])); };
+  const said = [];
+  const ai = makeGemini({ key: 'k', fetchFn: f, sleep: async () => {}, log: (m) => said.push(m) });
+  assert.equal(await ask(ai), '{"ok":1}');
+  assert.equal(sent[0].body.generationConfig.thinkingConfig.thinkingLevel, 'low');
+  assert.ok(sent[0].signal); // 시간 제한이 걸려 있음
+  assert.deepEqual(sent.map((c) => c.url.match(/models\/(.+):/)[1]), ['gemini-3.8-flash', 'gemini-3.6-flash']);
+  assert.match(said[0], /답이 없어서/);
+  // 두 모델 다 끊기면 알아듣기 쉬운 말로
+  const down = async () => { throw new TypeError('fetch failed'); };
+  const err = await ask(makeGemini({ key: 'k', fetchFn: down, sleep: async () => {} })).catch((e) => e);
+  assert.match(explainError(err), /연결이 안 됐어요/);
+  // thinking: null 이면 보내지 않음
+  const g = fakeFetch([gem('{"a":1}')]);
+  await ask(makeGemini({ key: 'k', fetchFn: g, thinking: null }));
+  assert.equal(g.calls[0].body.generationConfig.thinkingConfig, undefined);
+});
+
 console.log(`\n${n}개 통과`);

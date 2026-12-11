@@ -45,6 +45,10 @@ export function makeGemini({
   sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
   retryDelays = [10_000, 30_000],
   log = () => {},
+  // 생각 줄이기: 무료 모델은 오래 생각하면 배너 7칸 같은 긴 요청이 5분을 넘겨 끊긴다
+  // (2026-12-11 시험: 짧은 질문도 42초 → low 로 8초). null 이면 모델 기본값
+  thinking = 'low',
+  timeoutMs = 240_000, // 한 번 묻는 데 이만큼 넘으면 끊고 예비 모델로 (fetch 의 5분 한도보다 먼저, 까닭이 보이게)
 } = {}) {
   if (!key) throw new Error('.env 에 GEMINI_API_KEY 가 없어요.');
   const scrub = (s) => String(s).split(key).join('***');
@@ -57,11 +61,18 @@ export function makeGemini({
   // 검색이 막혔다고 글 쓰기까지 막으면 안 된다 (2026-12-11 점검: 검색 실패 한 번에 기본 모델이 꺼졌음)
   async function call(m, body, { retry = true, markDead = true } = {}) {
     for (let i = 0; ; i++) {
-      const res = await fetchFn(`${BASE}/models/${encodeURIComponent(m)}:generateContent`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-        body: JSON.stringify(body),
-      });
+      let res;
+      try {
+        res = await fetchFn(`${BASE}/models/${encodeURIComponent(m)}:generateContent`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+      } catch (err) { // 끊김·시간 초과: 바쁨처럼 다룬다(예비 모델로 한 번)
+        const slow = err?.name === 'TimeoutError' || err?.name === 'AbortError';
+        throw Object.assign(new GeminiError({ httpStatus: 0, apiStatus: slow ? 'TIMEOUT' : 'NETWORK', message: slow ? `${Math.round(timeoutMs / 1000)}초 안에 답이 없어요` : `연결이 끊겼어요 (${err?.cause?.code ?? err?.message ?? err})`, model: m }), { network: true });
+      }
       const raw = await res.text();
       let data = {};
       try { data = JSON.parse(raw); } catch { /* 아래에서 원문 일부를 오류로 보여 준다 */ }
@@ -93,16 +104,16 @@ export function makeGemini({
     get model() { return active; },
     searchModel,
     async json({ system, prompt, schema, images = [] }) {
-      const body = { ...userTurn(system, prompt, images), generationConfig: { responseMimeType: 'application/json', responseJsonSchema: schema } };
+      const body = { ...userTurn(system, prompt, images), generationConfig: { responseMimeType: 'application/json', responseJsonSchema: schema, ...(thinking ? { thinkingConfig: { thinkingLevel: thinking } } : {}) } };
       let data;
       if (dead.has(active) && backupModel && !dead.has(backupModel) && active !== backupModel) active = backupModel;
       if (dead.has(active)) throw dailyError(active); // 두 모델 모두 오늘 양 끝: 묻지 않고 바로 차선책으로
       try {
         data = await call(active, body);
       } catch (err) {
-        const busy = err instanceof GeminiError && (err.httpStatus === 429 || err.httpStatus >= 500);
+        const busy = err instanceof GeminiError && (err.network || err.httpStatus === 429 || err.httpStatus >= 500);
         if (!busy || !backupModel || active === backupModel || dead.has(backupModel)) throw err;
-        log(`${active} 이 ${err.daily ? '오늘 무료 양을 다 써서' : '바빠서'} ${backupModel} 로 바꿔요`);
+        log(`${active} 이 ${err.daily ? '오늘 무료 양을 다 써서' : err.network ? `답이 없어서(${err.message})` : '바빠서'} ${backupModel} 로 바꿔요`);
         active = backupModel;
         data = await call(active, body);
       }
@@ -128,6 +139,7 @@ export function explainGeminiError(err) {
   if (/API key not valid|API_KEY_INVALID/i.test(msg)) return '제미나이 열쇠(GEMINI_API_KEY)가 맞지 않아요. .env 를 확인해 주세요.';
   if (err.httpStatus === 404) return `제미나이 모델 이름(${err.model})을 찾을 수 없어요. .env 의 GEMINI_MODEL 을 확인해 주세요.`;
   if (err.httpStatus === 403) return `이 제미나이 열쇠로는 쓸 수 없는 기능이에요(무료로는 안 되는 기능일 수 있어요).\n${msg}`;
+  if (err.network) return `제미나이와 연결이 안 됐어요: ${err.message}. 조금 뒤에 다시 해 주세요.`;
   if (err.daily) return '제미나이 오늘 무료 양을 다 썼어요. 내일(한국 시간 오후 4~5시쯤 다시 채워짐) 다시 돼요.';
   if (err.httpStatus === 429) return '제미나이 무료 사용량을 다 썼거나 너무 빨리 불렀어요. 잠시 뒤(또는 내일) 다시 해 주세요.';
   if (err.httpStatus >= 500) return '제미나이 서버가 바빠요. 조금 뒤에 다시 해 주세요.';
