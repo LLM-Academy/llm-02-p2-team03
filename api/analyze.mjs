@@ -1,0 +1,63 @@
+// 원단 영상 장면 4장 + 사장님 설명 → Gemini → 상품 정보 칸 (JSON)
+// 버셀 서버 함수. API 키는 환경변수 GEMINI_API_KEY 에만 두고 화면 코드에는 넣지 않아요.
+// 지시문은 서버에서 만들어요 (화면이 아무 글이나 보내 키를 마음대로 쓰지 못하게).
+
+export const config = { maxDuration: 30 };
+
+const MODELS = [process.env.GEMINI_MODEL || 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];
+const MAX_IMAGES = 4;
+const MAX_IMAGE_B64 = 1_500_000; // 장면 한 장당 약 1.1MB까지
+
+function buildPrompt(said, imageCount) {
+  return `너는 대구 서문시장 원단 가게의 상품 등록 도우미야.${imageCount ? ` 함께 보낸 사진 ${imageCount}장은 상인이 찍은 원단 영상에서 순서대로 뽑은 장면이야 (1 전체, 2 가까이, 3 손으로 만지기, 4 빛에 비추기).` : ' 사진은 없어.'}
+상인이 한 말: """${said || '(설명 없음)'}"""
+규칙 (말하지 않은 숫자는 절대 지어내지 마):
+A. 상인이 말한 것만 채우고 말에 없으면 null: widthCm(숫자, cm), sellUnitMa(1 또는 0.5 또는 "roll"), pricePerMa(숫자, 1마당 원), blend(혼용률 문장, 예 "면 60% 폴리 40%"), fireproof(true/false), wash("물세탁"/"드라이"/"모름"), yarn(예 "20수"). 말로 한 숫자는 바꿔 적어 (이십수→20수, 백오십→150, 마당 만 오천 원→15000).
+   material(원단 종류: 면/린넨/폴리에스터/레이온/울/혼방 또는 다른 이름)은 말에 있으면 그대로 쓰고 materialFromSpeech를 true로, 없으면 사진으로 추정한 후보를 쓰고 false로.
+B. 사진으로 보이는 대로, 보기 중에서만: pattern(무지/체크/스트라이프/도트/플라워/기타), thickness(얇음/보통/두꺼움), sheer(거의 없음/조금/많이), stretch(없음/조금/잘 늘어남), touch(부드러움/빳빳함/광택 있음), color(대표색, 보조색이 있으면 "아이보리 (보조색: 베이지)"). 판단할 수 없으면 null.
+C. 제안: uses(아기 옷/옷/소품/가방/커튼/침구 중 1~3개 배열), name("색 + 번수 + 원단 종류", 번수를 모르면 빼기), intro(25자 이내 한 줄 소개, 사실만), tags(계절·용도 2~4개 배열).
+D. 대표 사진: 장면마다 사람 손(손가락·장갑 포함)이 보이는지 hands 배열(true/false)로 알려 줘. thumbFrame은 손이 안 보이고 원단이 가장 잘 보이는 장면 번호(0부터). 모든 장면에 손이 보이면, 원단이 가장 넓게 보이는 장면을 고르고 thumbCrop에 손이 빠지는 원단만 있는 사각형을 [x, y, 너비, 높이] (각 0~1 비율)로 줘. 손이 없는 장면을 골랐으면 thumbCrop은 null.
+사진이 원단이 아니면 notFabric을 true로.
+JSON 하나만 답해: {"notFabric":false,"materialFromSpeech":false,"hands":[],"thumbFrame":0,"thumbCrop":null,"v":{"material":null,"widthCm":null,"sellUnitMa":null,"pricePerMa":null,"blend":null,"fireproof":null,"wash":null,"yarn":null,"color":null,"pattern":null,"thickness":null,"sheer":null,"stretch":null,"touch":null,"uses":[],"name":"","intro":"","tags":[]}}`;
+}
+
+function parseJSON(text) {
+  try { return JSON.parse(text); } catch { /* 앞뒤에 글이 붙은 경우 */ }
+  const a = text.indexOf('{'), b = text.lastIndexOf('}');
+  if (a < 0 || b <= a) throw new Error('AI 답에서 JSON을 찾지 못했어요');
+  return JSON.parse(text.slice(a, b + 1));
+}
+
+export default async function handler(req, res) {
+  const key = process.env.GEMINI_API_KEY;
+  if (req.method === 'GET') { res.status(200).json({ ok: true, hasKey: !!key, model: MODELS[0] }); return; }
+  if (req.method !== 'POST') { res.status(405).json({ error: 'method', message: 'POST만 받아요' }); return; }
+  if (!key) { res.status(503).json({ error: 'no_key', message: 'GEMINI_API_KEY가 설정되지 않았어요' }); return; }
+
+  let body = req.body;
+  if (typeof body === 'string') { try { body = JSON.parse(body); } catch { body = null; } }
+  const said = typeof body?.said === 'string' ? body.said.slice(0, 1000) : '';
+  const images = Array.isArray(body?.images) ? body.images.slice(0, MAX_IMAGES) : [];
+  if (!images.every(b => typeof b === 'string' && b.length < MAX_IMAGE_B64 && /^[A-Za-z0-9+/=]+$/.test(b))) {
+    res.status(400).json({ error: 'bad_image', message: '장면 사진 형식이 맞지 않아요' }); return;
+  }
+
+  const parts = [{ text: buildPrompt(said, images.length) }, ...images.map(data => ({ inline_data: { mime_type: 'image/jpeg', data } }))];
+  let last = '';
+  for (const model of MODELS) {
+    try {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { responseMimeType: 'application/json', temperature: 0.2 } }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 429 || r.status >= 500) { last = `${model}: ${r.status} ${j?.error?.message || ''}`; continue; }
+      if (!r.ok) { res.status(502).json({ error: 'gemini', message: j?.error?.message || `Gemini 오류 ${r.status}` }); return; }
+      const text = (j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
+      res.status(200).json({ model, data: parseJSON(text) });
+      return;
+    } catch (e) { last = `${model}: ${e.message}`; }
+  }
+  res.status(429).json({ error: 'busy', message: 'Gemini가 지금 바쁘거나 오늘 한도를 다 썼어요. 잠시 뒤 다시 해 주세요.', detail: last });
+}
