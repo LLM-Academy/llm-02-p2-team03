@@ -15,7 +15,7 @@
   @page { size: 13.333in 7.5in; margin: 0; }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; }
-  body { font-family: var(--sans); color: var(--ink); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font-family: var(--sans); color: var(--ink); -webkit-print-color-adjust: exact; print-color-adjust: exact; word-break: keep-all; overflow-wrap: break-word; }
   .slide { width: 13.333in; height: 7.5in; padding: 0.4in 0.5in 0.36in; background: var(--bg); overflow: hidden; display: flex; flex-direction: column; break-after: page; position: relative; }
   .slide:last-child { break-after: auto; }
   .slide::before { content: ""; position: absolute; left: 0; top: 0; right: 0; height: 6px; background: var(--brown); }
@@ -34,7 +34,7 @@
 
   /* 채점 막대 */
   .bars { display: flex; flex-direction: column; gap: 4px; }
-  .bar { display: grid; grid-template-columns: 2.3in 1fr; align-items: center; font-size: 12pt; height: 0.46in; }
+  .bar { display: grid; grid-template-columns: 3.05in 1fr; align-items: center; font-size: 12pt; height: 0.42in; }
   .bar .lab { text-align: right; padding-right: 12px; white-space: nowrap; line-height: 1.2; }
   .bar .lab small { display: block; font-size: 9.5pt; font-weight: 400; color: var(--sub); }
   .bar .track { display: flex; align-items: center; gap: 8px; }
@@ -44,7 +44,7 @@
   .bar .v { font-weight: 800; }
   .chip { display: inline-block; font-size: 8.5pt; font-weight: 700; padding: 1px 7px; border-radius: 999px; margin-left: 3px; vertical-align: 1px; background: var(--brown); color: #fff; }
   table { width: 100%; border-collapse: separate; border-spacing: 0; background: #fff; font-size: 11.5pt; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
-  th, td { padding: 8px 11px; text-align: left; vertical-align: top; line-height: 1.4; border-bottom: 1px solid var(--line); }
+  th, td { padding: 6px 11px; text-align: left; vertical-align: top; line-height: 1.4; border-bottom: 1px solid var(--line); }
   tr:last-child td { border-bottom: 0; }
   th { background: var(--ink); color: #fff; font-weight: 700; }
   td.k { width: 0.9in; font-weight: 700; color: var(--navy); white-space: nowrap; }
@@ -52,7 +52,7 @@
 
   /* 인터뷰 */
   .pp { display: flex; flex-direction: column; gap: 7px; }
-  .pp div { background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--gray-bar); border-radius: 10px; padding: 8px 13px; font-size: 12pt; line-height: 1.35; }
+  .pp div { background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--gray-bar); border-radius: 10px; padding: 6px 13px; font-size: 12pt; line-height: 1.35; }
   .pp div.hot { border-left-color: var(--brown); }
   .pp small { color: var(--sub); font-size: 10pt; }
   .idea { margin-top: 0.12in; background: var(--brown-soft); border-radius: 10px; padding: 10px 13px; font-size: 12pt; line-height: 1.45; }
@@ -79,6 +79,24 @@
   .metas { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
   .site { display: inline-flex; align-items: center; gap: 6px; font-size: 10.5pt; font-weight: 700; color: #fff; background: var(--brown); padding: 4px 12px; border-radius: 999px; text-decoration: none; white-space: nowrap; }
   .site small { font-weight: 400; opacity: .85; font-size: 9pt; }
+  /* 웹사이트 슬라이드 */
+  .demo { flex: 1; display: grid; grid-template-columns: 1.75fr 1fr; gap: 0.32in; min-height: 0; }
+  .browser { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 10px 30px rgba(26,29,32,.10); align-self: start; }
+  .browser .bar-top { display: flex; align-items: center; gap: 7px; padding: 9px 14px; background: var(--section); border-bottom: 1px solid var(--line); }
+  .browser .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--gray-bar); }
+  .browser .addr { margin-left: 10px; flex: 1; background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 3px 14px; font-size: 10pt; color: var(--sub); }
+  .browser img { display: block; width: 100%; }
+  .go { display: flex; flex-direction: column; gap: 0.16in; }
+  .go .url { display: block; background: var(--brown); color: #fff; text-decoration: none; border-radius: 14px; padding: 0.2in 0.24in; }
+  .go .url small { display: block; font-size: 10pt; opacity: .85; margin-bottom: 4px; letter-spacing: 1px; }
+  .go .url b { font-size: 17pt; letter-spacing: -0.5px; }
+  .go .url span { display: block; margin-top: 6px; font-size: 10.5pt; opacity: .9; }
+  .look { background: var(--section); border-radius: 14px; padding: 0.2in 0.24in; }
+  .look h2 { font-size: 15pt; }
+  .look ol { margin: 0; padding-left: 1.2em; font-size: 12pt; line-height: 1.55; }
+  .look li { margin-bottom: 6px; }
+  .look li::marker { color: var(--brown); font-weight: 700; }
+  .look li small { display: block; color: var(--sub); font-size: 10pt; }
   .next li::marker { color: var(--brown-mid); font-weight: 700; }
 </style>
 </head>
@@ -190,6 +208,38 @@
       <li>기술 스택 (Next.js · Supabase · Claude API 제안)</li>
       <li>팀원 개별 채점과 AI 채점 비교</li>
     </ol>
+  </div>
+</div>
+
+<!-- 슬라이드 3 -->
+<div class="slide">
+  <div class="top">
+    <div><div class="kicker">LIVE DEMO · 12/11</div><h1>웹사이트에서 직접 확인해 주세요</h1></div>
+    <div class="meta"><span class="logo">큰</span>큰장이음 · 팀 AXA</div>
+  </div>
+
+  <div class="demo">
+    <a class="browser" href="https://llm-02-p2-team03.vercel.app/" style="text-decoration:none">
+      <div class="bar-top"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="addr">https://llm-02-p2-team03.vercel.app</span></div>
+      <img src="12-11_웹사이트.jpg" alt="큰장이음 웹사이트 첫 화면">
+    </a>
+
+    <div class="go">
+      <a class="url" href="https://llm-02-p2-team03.vercel.app/">
+        <small>WEBSITE</small>
+        <b>llm-02-p2-team03.vercel.app</b>
+        <span>눌러서 바로 열기 →</span>
+      </a>
+      <div class="look">
+        <div class="card-k">WHAT TO SEE</div>
+        <h2>이렇게 둘러보세요</h2>
+        <ol>
+          <li><b>첫 화면 배너 7장</b><small>AI가 만든 배너가 3일마다 자동으로 바뀜</small></li>
+          <li><b>원단 더보기</b><small>배너와 관련된 원단을 모아서 보여 줌</small></li>
+          <li><b>웹 초안 디자인</b><small>원단 아카이브 · 작품 큐레이션 · 서문시장 상점</small></li>
+        </ol>
+      </div>
+    </div>
   </div>
 </div>
 
