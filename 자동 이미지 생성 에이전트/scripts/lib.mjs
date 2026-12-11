@@ -7,7 +7,15 @@ import { fileURLToPath } from 'node:url';
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 /** 배너에이전트/.env 를 읽어 process.env 에 넣는다. 이미 있는 값과 빈 값은 건드리지 않는다. */
+/** 열쇠·설정값 앞뒤의 빈칸·줄바꿈을 지운다 (붙여 넣기로 GitHub Secrets 에 줄바꿈이 섞여 들어간 일이 있었음, 2026-12-11) */
+export function cleanEnv(env = process.env) {
+  for (const k of Object.keys(env)) {
+    if (/(_KEY|_TOKEN|_ACCOUNT_ID|SITE_URL|_PROJECT|_PROVIDER|_MODEL)$/.test(k) && typeof env[k] === 'string') env[k] = env[k].trim();
+  }
+}
+
 export function loadEnv(file = path.join(ROOT, '.env')) {
+  cleanEnv();
   if (!fs.existsSync(file)) return;
   for (const line of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
     const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/);

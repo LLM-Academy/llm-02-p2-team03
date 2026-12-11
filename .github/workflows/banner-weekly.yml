@@ -59,4 +59,10 @@ jobs:
           node scripts/run_weekly.mjs $WEEK --site
       - name: Cloudflare Pages 에 올리기
         if: hashFiles('자동 이미지 생성 에이전트/site/current.json') != ''
-        run: npx --yes wrangler@4 pages deploy site --project-name="${{ vars.CF_PAGES_PROJECT }}" --branch=main --commit-dirty=true
+        env:
+          CF_PAGES_PROJECT: ${{ vars.CF_PAGES_PROJECT }}
+        # Secrets 에 줄바꿈이 섞여 들어가도 되게 앞뒤 빈칸을 지운다
+        run: |
+          export CLOUDFLARE_ACCOUNT_ID="$(printf '%s' "$CLOUDFLARE_ACCOUNT_ID" | tr -d '[:space:]')"
+          export CLOUDFLARE_API_TOKEN="$(printf '%s' "$CLOUDFLARE_API_TOKEN" | tr -d '[:space:]')"
+          npx --yes wrangler@4 pages deploy site --project-name="$(printf '%s' "$CF_PAGES_PROJECT" | tr -d '[:space:]')" --branch=main --commit-dirty=true

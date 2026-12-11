@@ -1,6 +1,6 @@
 // 네트워크 없는 검사. 실행: 배너에이전트 폴더에서 `npm test`
 import assert from 'node:assert/strict';
-import { weekStart, periodStart, addDays, daysBetween, readJson } from './lib.mjs';
+import { weekStart, periodStart, addDays, daysBetween, readJson, cleanEnv } from './lib.mjs';
 import { pickCalendarThemes, newArrivals, pickNewTheme, loadRules, loadHolidays } from './calendar.mjs';
 import { scoreFabric, shortlist, finalizeRecommendations, fallbackReason, queryFromTheme } from './recommend.mjs';
 import { askJson, makeAi, explainError } from './ai.mjs';
@@ -873,6 +873,12 @@ await tt('사진 차선책: AI 가 못 고르면 검색 순서대로, Pixabay �
   assert.equal(b.imageSource, 'none');
   assert.equal(b.image, undefined); assert.equal(b.images, undefined);
   fsx.rmSync(dir, { recursive: true, force: true });
+});
+
+t('열쇠 앞뒤 줄바꿈·빈칸은 지운다 (GitHub Secrets 붙여 넣기)', () => {
+  const env = { PIXABAY_API_KEY: 'abc\r\n', CLOUDFLARE_ACCOUNT_ID: '  id1\n\n ', SITE_URL: 'https://x \n', OTHER: ' keep ' };
+  cleanEnv(env);
+  assert.deepEqual(env, { PIXABAY_API_KEY: 'abc', CLOUDFLARE_ACCOUNT_ID: 'id1', SITE_URL: 'https://x', OTHER: ' keep ' });
 });
 
 console.log(`\n${n}개 통과`);
