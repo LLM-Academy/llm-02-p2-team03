@@ -6,9 +6,11 @@
 <style>
   /* 큰장이음 웹 초안 컬러 토큰 */
   :root {
-    --bg: #FFFFFF; --section: #F7F7F8; --brown: #9B4322; --navy: #2B4C65;
-    --ink: #1A1D20; --sub: #5C646D; --line: #E5E7EB;
-    --brown-soft: #F6ECE7; --brown-mid: #C98A6E; --navy-soft: #E8EEF3; --gray-bar: #D5D9DF;
+    /* 큰장이음 로고 색: 자주 #3E1B2C · 황토 #A16B36 */
+    --bg: #FFFFFF; --section: #F7F4F2; --brown: #3E1B2C; --navy: #93602F;
+    --ink: #231A1F; --sub: #6B6166; --line: #E8E2DF;
+    --brown-soft: #F3ECEF; --brown-mid: #B58BA0; --navy-soft: #F6EEE4; --gray-bar: #DDD5D2;
+    --gold: #A16B36; --gold-lt: #E2B47F;
     --serif: "Noto Serif KR", "AppleMyungjo", "Nanum Myeongjo", serif;
     --sans: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
   }
@@ -16,12 +18,14 @@
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; }
   body { font-family: var(--sans); color: var(--ink); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .slide { width: 13.333in; height: 7.5in; padding: 0.4in 0.5in 0.36in; background: var(--bg); overflow: hidden; display: flex; flex-direction: column; break-after: page; position: relative; }
+  .slide { width: 13.333in; height: 7.5in; padding: 0.4in 0.5in 0.44in; background: var(--bg); overflow: hidden; display: flex; flex-direction: column; break-after: page; position: relative; }
   .slide:last-child { break-after: auto; }
-  .slide::before { content: ""; position: absolute; left: 0; top: 0; right: 0; height: 6px; background: var(--brown); }
+  .slide::before { content: ""; position: absolute; left: 0.5in; bottom: 0.13in; width: 0.2in; height: 0.2in; background: url(img/logo_mark.png) center / contain no-repeat; }
+  .slide::after { content: "큰장이음"; position: absolute; left: 0.76in; bottom: 0.14in; font-size: 9pt; font-weight: 700; color: var(--brown); letter-spacing: 1px; }
+  .cover::after { display: none; }
   .top { display: flex; justify-content: space-between; align-items: flex-end; padding-bottom: 0.14in; margin-bottom: 0.2in; border-bottom: 1px solid var(--line); }
-  .kicker { font-size: 9.5pt; font-weight: 700; color: var(--brown); letter-spacing: 2px; margin-bottom: 6px; }
-  h1 { font-family: var(--serif); font-size: 26pt; font-weight: 700; margin: 0; letter-spacing: -1.5px; }
+  .kicker { font-size: 9.5pt; font-weight: 700; color: var(--gold); letter-spacing: 2px; margin-bottom: 6px; }
+  h1 { font-family: var(--serif); font-size: 26pt; font-weight: 700; margin: 0; letter-spacing: -1.5px; color: var(--brown); }
   .meta { font-size: 10.5pt; color: var(--sub); white-space: nowrap; display: flex; align-items: center; gap: 8px; }
   .logo { width: 0.3in; height: 0.3in; border-radius: 50%; background: var(--brown); color: #fff; font-family: var(--serif); font-weight: 700; font-size: 11pt; display: inline-flex; align-items: center; justify-content: center; }
   .pg { position: absolute; right: 0.5in; bottom: 0.14in; font-size: 9pt; color: #9AA1A9; }
@@ -43,7 +47,7 @@
   table { width: 100%; border-collapse: separate; border-spacing: 0; background: #fff; font-size: 11pt; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
   th, td { padding: 7px 10px; text-align: left; vertical-align: top; line-height: 1.38; border-bottom: 1px solid var(--line); }
   tr:last-child td { border-bottom: 0; }
-  th { background: var(--ink); color: #fff; font-weight: 700; white-space: nowrap; }
+  th { background: var(--brown); color: #fff; font-weight: 700; white-space: nowrap; }
   td.k { font-weight: 700; color: var(--navy); white-space: nowrap; }
   td.c, th.c { text-align: center; }
   tr.out td { color: #9AA1A9; font-style: italic; }
@@ -54,18 +58,18 @@
   .cover { padding: 0; flex-direction: row; }
   .cover::before { display: none; }
   .cv-l { flex: 1.25; padding: 0.7in 0.6in 0.55in 0.7in; display: flex; flex-direction: column; }
-  .cv-r { flex: 1; position: relative; background:
-      repeating-linear-gradient(0deg, rgba(43,76,101,.55) 0 22px, transparent 22px 44px),
-      repeating-linear-gradient(90deg, rgba(43,76,101,.55) 0 22px, transparent 22px 44px), #EFE7DF; }
-  .cv-r::after { content: ""; position: absolute; left: 0.45in; right: 0.45in; bottom: 0.45in; height: 2.3in; background: var(--brown); border-radius: 14px; opacity: .96; }
-  .cv-r .cap { position: absolute; left: 0.75in; right: 0.75in; bottom: 0.75in; z-index: 1; color: #fff; font-size: 13pt; line-height: 1.55; }
-  .cv-r .cap b { font-family: var(--serif); font-size: 17pt; display: block; margin-bottom: 6px; letter-spacing: -1px; }
-  .cv-tag { font-size: 11pt; font-weight: 700; letter-spacing: 3px; color: var(--brown); }
+  .cv-r { flex: 1; position: relative; background: var(--brown); overflow: hidden; }
+  .cv-r::before { content: ""; position: absolute; width: 5.2in; height: 5.2in; right: -1.3in; top: -1.1in; background: url(img/logo_mark.png) center / contain no-repeat; opacity: .16; filter: grayscale(1) brightness(3); }
+  .cv-r .cap { position: absolute; left: 0.6in; right: 0.6in; bottom: 0.6in; z-index: 1; color: #fff; font-size: 13pt; line-height: 1.6; border-top: 1px solid rgba(255,255,255,.3); padding-top: 0.22in; }
+  .cv-r .cap b { font-family: var(--serif); font-size: 21pt; display: block; margin-bottom: 10px; letter-spacing: -1px; line-height: 1.4; }
+  .cv-r .cap span { color: var(--gold-lt); }
+  .cv-tag { font-size: 11pt; font-weight: 700; letter-spacing: 3px; color: var(--gold); }
+  .cv-wm { height: 1.25in; margin-top: 0.75in; align-self: flex-start; }
   .cv-logo { display: flex; align-items: center; gap: 12px; margin-top: 0.5in; }
   .cv-logo .logo { width: 0.6in; height: 0.6in; font-size: 22pt; color: #fff; }
   .cv-logo span { font-size: 11pt; color: var(--sub); letter-spacing: 2px; }
   .cover h1 { font-size: 46pt; margin: 0.18in 0 0.14in; letter-spacing: -2.5px; line-height: 1.2; }
-  .cv-lead { font-size: 17pt; color: var(--sub); line-height: 1.5; }
+  .cv-lead { font-size: 18pt; color: var(--ink); line-height: 1.55; margin-top: 0.35in; }
   .cv-who { margin-top: auto; border-top: 1px solid var(--line); padding-top: 0.16in; font-size: 12pt; color: var(--sub); display: flex; gap: 0.3in; align-items: center; }
   .cv-who b { color: var(--ink); }
 
@@ -83,15 +87,15 @@
   .rows { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; }
   .row { display: grid; grid-template-columns: 1.35in 1fr 1fr; gap: 10px; flex: 1; }
   .row .lab { background: var(--navy); color: #fff; border-radius: 10px; padding: 8px 12px; font-weight: 700; font-size: 14pt; display: flex; flex-direction: column; justify-content: center; line-height: 1.25; }
-  .row .lab small { font-weight: 400; font-size: 9.5pt; color: #C9D5DF; }
+  .row .lab small { font-weight: 400; font-size: 9.5pt; color: #EAD9C6; }
   .row.hint .lab { background: #5C646D; } .row.gap .lab { background: var(--brown); }
   .row .box { background: var(--section); border-radius: 10px; padding: 10px 14px; font-size: 12pt; line-height: 1.42; }
   .row .box .big { font-size: 17pt; font-weight: 800; color: var(--navy); }
   .row.gap .box .big { color: var(--brown); }
   .row .box small { color: #9AA1A9; font-size: 9pt; }
-  .core { margin-top: 0.14in; background: var(--ink); color: #fff; border-radius: 12px; padding: 0.15in 0.24in; font-size: 14pt; line-height: 1.45; }
-  .core .k { font-size: 9.5pt; color: var(--brown-mid); font-weight: 700; letter-spacing: 1.5px; display: block; margin-bottom: 2px; }
-  .core b { color: #E9B49C; }
+  .core { margin-top: 0.14in; background: var(--brown); color: #fff; border-radius: 12px; padding: 0.15in 0.24in; font-size: 14pt; line-height: 1.45; }
+  .core .k { font-size: 9.5pt; color: var(--gold-lt); font-weight: 700; letter-spacing: 1.5px; display: block; margin-bottom: 2px; }
+  .core b { color: var(--gold-lt); }
 
   /* VOC */
   .funnel { display: flex; align-items: center; gap: 6px; }
@@ -99,7 +103,7 @@
   .fstep b { display: block; font-size: 20pt; line-height: 1.15; }
   .fstep span { font-size: 10pt; color: var(--sub); }
   .fstep.last { background: var(--navy); border-color: var(--navy); color: #fff; }
-  .fstep.last span { color: #C9D5DF; }
+  .fstep.last span { color: #EAD9C6; }
   .arr { color: var(--sub); font-size: 10pt; }
   .agree { font-size: 12pt; line-height: 1.5; margin: 0.14in 0 0.12in; }
   .agree em { font-style: normal; font-weight: 700; color: var(--navy); }
@@ -132,9 +136,9 @@
   .lanes { flex: 1; display: grid; grid-template-columns: 1.2in repeat(4, 1fr); grid-template-rows: auto 1fr 1fr; gap: 8px; min-height: 0; }
   .lane-h { font-size: 10pt; font-weight: 700; color: var(--sub); letter-spacing: 1px; text-align: center; padding-bottom: 2px; }
   .lane-l { border-radius: 10px; background: var(--navy); color: #fff; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 14pt; text-align: center; line-height: 1.3; }
-  .lane-l small { font-weight: 400; font-size: 9.5pt; color: #C9D5DF; }
+  .lane-l small { font-weight: 400; font-size: 9.5pt; color: #EAD9C6; }
   .lane-l.c { background: var(--brown); }
-  .lane-l.c small { color: #F1D3C5; }
+  .lane-l.c small { color: #E7CFDA; }
   .step { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 11.5pt; line-height: 1.45; position: relative; }
   .step .n { display: inline-block; font-size: 9pt; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: var(--navy); color: #fff; margin-bottom: 6px; }
   .step.c .n { background: var(--brown); }
@@ -155,8 +159,8 @@
   .bx small { color: var(--sub); font-size: 9.5pt; }
   .bx.a1 { border: 1.5px solid var(--navy); } .bx.a1 b { color: var(--navy); }
   .bx.a2 { border: 1.5px solid var(--brown); background: var(--brown-soft); } .bx.a2 b { color: var(--brown); }
-  .bx.a3 { border: 1.5px dashed var(--brown-mid); } .bx.a3 b { color: #8A5A45; }
-  .bx.rule { background: var(--ink); color: #fff; border-color: var(--ink); } .bx.rule small { color: #AEB4BB; }
+  .bx.a3 { border: 1.5px dashed var(--brown-mid); } .bx.a3 b { color: var(--gold); }
+  .bx.rule { background: var(--brown); color: #fff; border-color: var(--brown); } .bx.rule small { color: #CDB9C3; }
   .down { text-align: center; color: #9AA1A9; font-size: 9pt; line-height: 1; }
 
   /* 에이전트 상세 */
@@ -166,12 +170,12 @@
   .chain { display: flex; align-items: stretch; gap: 6px; margin-bottom: 0.14in; }
   .chain .s { flex: 1; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: 10.5pt; line-height: 1.38; }
   .chain .s b { display: block; font-size: 11.5pt; color: var(--brown); }
-  .chain .s.hu { background: var(--navy-soft); border-color: #C9D5DF; } .chain .s.hu b { color: var(--navy); }
+  .chain .s.hu { background: var(--navy-soft); border-color: #EAD9C6; } .chain .s.hu b { color: var(--navy); }
   .chain .ar { display: flex; align-items: center; color: #9AA1A9; font-size: 10pt; }
   .calc { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
   .calc .cv { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; text-align: center; font-size: 10pt; color: var(--sub); flex: 1; }
   .calc .cv b { display: block; font-size: 14pt; color: var(--ink); }
-  .calc .cv.end { background: var(--brown); border-color: var(--brown); color: #F1D3C5; }
+  .calc .cv.end { background: var(--brown); border-color: var(--brown); color: #E7CFDA; }
   .calc .cv.end b { color: #fff; }
   .tags span { display: inline-block; background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; font-size: 10.5pt; margin: 0 4px 6px 0; }
 
@@ -195,7 +199,7 @@
   .q1 { grid-column: 1; grid-row: 1; } .q2 { grid-column: 2; grid-row: 1; } .q3 { grid-column: 1; grid-row: 2; } .q4 { grid-column: 2; grid-row: 2; }
   .quad.us { background: var(--brown); border-color: var(--brown); color: #fff; }
   .quad.us b { color: #fff; font-family: var(--serif); font-size: 15pt; letter-spacing: -1px; }
-  .quad.us small { color: #F1D3C5; }
+  .quad.us small { color: #E7CFDA; }
   .cmp td, .cmp th { padding: 6px 8px; }
   .cmp td.c { white-space: nowrap; }
   .crit td { vertical-align: middle; line-height: 1.5; }
@@ -216,7 +220,7 @@
   .persona p { margin: 0; font-size: 11pt; line-height: 1.5; }
   .pq { font-family: var(--serif); font-size: 12.5pt; letter-spacing: -0.5px; color: var(--navy); }
   .persona.br .pq { color: var(--brown); }
-  .pp { margin: 0; padding-left: 16px; font-size: 10pt; color: var(--sub); line-height: 1.55; }
+  .plist { margin: 0; padding-left: 16px; font-size: 10pt; color: var(--sub); line-height: 1.55; }
   .pu .chip { background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; color: var(--ink); font-weight: 600; }
   .pu { margin-top: auto; font-size: 9.5pt; color: var(--sub); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
   .jhead { display: flex; justify-content: space-between; align-items: flex-end; }
@@ -245,13 +249,12 @@
 <div class="slide cover">
   <div class="cv-l">
     <div class="cv-tag">FINAL PRESENTATION · 2026</div>
-    <div class="cv-logo"><span class="logo">큰</span><span>SEOMUN TEXTILE ARCHIVE</span></div>
-    <h1>큰장이음</h1>
+    <img class="cv-wm" src="img/logo.png" alt="큰장이음">
     <div class="cv-lead">서문시장 장인의 원단과 새로 생긴 손님을<br>AI 에이전트로 잇다</div>
     <div class="cv-who"><span><b>팀 AXA</b></span><span class="t" style="min-width:3.2in">팀원 이름</span><span>2026. 12. 18</span></div>
   </div>
   <div class="cv-r">
-    <div class="cap"><b>찍고 말하면 올라가고,<br>만들고 싶은 걸 말하면 견적까지</b>상품 등록 · 주문 도우미와 견적 · 배너 자동 생성</div>
+    <div class="cap"><b>찍고 말하면 올라가고,<br>만들고 싶은 걸 말하면 견적까지</b><span>상품 등록 · 주문 도우미와 견적 · 배너 자동 생성</span></div>
   </div>
 </div>
 
@@ -427,24 +430,23 @@
         <div class="ph"><span class="av">박</span><div><b>상인 · 박 사장</b><small>60대 초반 · 서문시장 원단 가게 · 가족 사업 승계</small></div></div>
         <p>30년 단골로 버텨 왔지만 새 손님이 안 들어온다. 인스타·쇼핑몰은 만들었지만 멈췄다.</p>
         <div class="pq">"홍보가 제일 힘들어요."</div>
-        <ul class="pp"><li>광고비 부담, 가게 보면서 꾸준히 올릴 시간이 없음</li><li>원단 느낌을 사진으로 전하기 어려움</li><li>새 손님은 소개로만 옴</li></ul>
+        <ul class="plist"><li>광고비 부담, 가게 보면서 꾸준히 올릴 시간이 없음</li><li>원단 느낌을 사진으로 전하기 어려움</li><li>새 손님은 소개로만 옴</li></ul>
         <div class="pu">쓰는 기능 <span class="chip">① 상품 등록</span><span class="chip">견적 응답</span></div>
       </div>
       <div class="persona br">
         <div class="ph"><span class="av">수</span><div><b>손님 · 수진</b><small>30대 초반 · 4살 아이 부모 · 재봉틀 1년차</small></div></div>
         <p>아기 옷을 직접 만들고 싶은데 원단 이름도, 필요한 양도, 파는 곳도 모른다.</p>
         <div class="pq">"1마만 달라고 해도 통으로만 판대요."</div>
-        <ul class="pp"><li>어디서 파는지 모름 · 영업일 정보가 틀려 헛걸음 (VOC 2위)</li><li>게시물에 가격이 없어 댓글로 물음 (VOC 3위)</li><li>품절·소량 불가로 가도 못 삼 (VOC 4위)</li></ul>
+        <ul class="plist"><li>어디서 파는지 모름 · 영업일 정보가 틀려 헛걸음 (VOC 2위)</li><li>게시물에 가격이 없어 댓글로 물음 (VOC 3위)</li><li>품절·소량 불가로 가도 못 삼 (VOC 4위)</li></ul>
         <div class="pu">쓰는 기능 <span class="chip">② 주문 도우미와 견적</span><span class="chip">진행 상태</span></div>
       </div>
-      <div class="src">근거: 통계(점포주 평균 60.2세) · 커튼 상인 인터뷰 1명 · VOC · 보도 · 고객 1차 인터뷰는 없음</div>
     </div>
     <div class="card w" style="flex:1.5">
       <div class="jhead"><div><div class="ck">JOURNEY MAP</div><h2>가장 아픈 곳을 먼저 올린다</h2></div>
         <div class="lg"><span><i class="ln"></i>지금</span><span><i class="la"></i>MVP 뒤 (기대)</span></div></div>
       <div class="jrow"><div class="jl"><b>수진</b><small>④ 사기 −2 → +1<br>필요한 양·소량 가능 여부를 사기 전에 확인</small></div><svg viewBox="-6 0 630 178" class="jchart"><line x1="32" x2="589" y1="18" y2="18" class="g"/><text x="24" y="22" class="ax">+2</text><line x1="32" x2="589" y1="44" y2="44" class="g"/><text x="24" y="48" class="ax">+1</text><line x1="32" x2="589" y1="70" y2="70" class="z"/><text x="24" y="74" class="ax">0</text><line x1="32" x2="589" y1="96" y2="96" class="g"/><text x="24" y="100" class="ax">-1</text><line x1="32" x2="589" y1="122" y2="122" class="g"/><text x="24" y="126" class="ax">-2</text><rect x="408.75" y="6" width="68" height="128" rx="8" class="hot"/><polyline points="46,18 178,44 310,44 443,44 575,44" class="la"/><polyline points="46,18 178,96 310,96 443,122 575,70" class="ln"/><circle cx="46" cy="18" r="4.5" class="da"/><circle cx="178" cy="44" r="4.5" class="da"/><circle cx="310" cy="44" r="4.5" class="da"/><circle cx="443" cy="44" r="4.5" class="da"/><circle cx="575" cy="44" r="4.5" class="da"/><circle cx="46" cy="18" r="5" class="dn"/><circle cx="178" cy="96" r="5" class="dn"/><circle cx="310" cy="96" r="5" class="dn"/><circle cx="443" cy="122" r="5" class="dn"/><circle cx="575" cy="70" r="5" class="dn"/><text x="46" y="170" class="st">① 알게 됨</text><text x="178" y="170" class="st">② 찾기</text><text x="310" y="170" class="st">③ 고르기</text><text x="443" y="170" class="st w">④ 사기</text><text x="575" y="170" class="st">⑤ 받은 뒤</text></svg></div>
       <div class="jrow"><div class="jl"><b>박 사장</b><small>② 올리기·홍보 −2 → +1<br>찍고 말하면 상품 정보·포스터</small></div><svg viewBox="-6 0 630 178" class="jchart"><line x1="32" x2="589" y1="18" y2="18" class="g"/><text x="24" y="22" class="ax">+2</text><line x1="32" x2="589" y1="44" y2="44" class="g"/><text x="24" y="48" class="ax">+1</text><line x1="32" x2="589" y1="70" y2="70" class="z"/><text x="24" y="74" class="ax">0</text><line x1="32" x2="589" y1="96" y2="96" class="g"/><text x="24" y="100" class="ax">-1</text><line x1="32" x2="589" y1="122" y2="122" class="g"/><text x="24" y="126" class="ax">-2</text><rect x="117.80000000000001" y="6" width="68" height="128" rx="8" class="hot"/><polyline points="46,70 152,44 258,44 363,70 469,44 575,44" class="la"/><polyline points="46,70 152,122 258,96 363,70 469,96 575,96" class="ln"/><circle cx="46" cy="70" r="4.5" class="da"/><circle cx="152" cy="44" r="4.5" class="da"/><circle cx="258" cy="44" r="4.5" class="da"/><circle cx="363" cy="70" r="4.5" class="da"/><circle cx="469" cy="44" r="4.5" class="da"/><circle cx="575" cy="44" r="4.5" class="da"/><circle cx="46" cy="70" r="5" class="dn"/><circle cx="152" cy="122" r="5" class="dn"/><circle cx="258" cy="96" r="5" class="dn"/><circle cx="363" cy="70" r="5" class="dn"/><circle cx="469" cy="96" r="5" class="dn"/><circle cx="575" cy="96" r="5" class="dn"/><text x="46" y="170" class="st">① 준비</text><text x="152" y="170" class="st w">② 올리기·홍보</text><text x="258" y="170" class="st">③ 문의 응대</text><text x="363" y="170" class="st">④ 견적·주문</text><text x="469" y="170" class="st">⑤ 준비·전달</text><text x="575" y="170" class="st">⑥ 다시 찾기</text></svg></div>
-      <div class="foot">감정 점수 +2 ~ −2는 VOC 강도와 인터뷰를 보고 팀이 매긴 값 · MVP 뒤 점수는 <b>기대값</b>이라 12/17 검증에서 확인 · 상인 ③~⑤ 단계에는 추정이 섞임</div>
+      <div class="foot">감정 점수 +2 ~ −2는 VOC 강도와 인터뷰를 보고 팀이 매긴 값 · MVP 뒤 점수는 <b>기대값</b>이라 12/17 검증에서 확인 · 상인 ③~⑤ 단계에는 추정이 섞임 · 페르소나 근거: 통계·커튼 상인 인터뷰 1명·VOC·보도 (고객 1차 인터뷰 없음)</div>
     </div>
   </div>
   <div class="pg">8</div>
