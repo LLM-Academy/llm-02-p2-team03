@@ -40,6 +40,9 @@ export function runWeekly({ week, searchWord = searchWordFor(week), run = runNod
     }
   }
   fs.mkdirSync(outDir, { recursive: true });
+  // plan.mjs 가 다른 칸과 겹쳐 ⑥칸 단어를 바꿨을 수 있으니 plan.json 의 단어를 쓴다
+  const planFile = path.join(outDir, week, 'plan.json');
+  if (fs.existsSync(planFile)) searchWord = JSON.parse(fs.readFileSync(planFile, 'utf8')).searchWord ?? searchWord;
   const current = { week, searchWord, page: `${week}/banners.html`, updatedAt: now().toISOString() };
   fs.writeFileSync(path.join(outDir, 'current.json'), `${JSON.stringify(current, null, 2)}\n`);
   log(`\n✓ 끝! 이번 주 배너: out/${current.page} (out/current.json 바꿈)`);

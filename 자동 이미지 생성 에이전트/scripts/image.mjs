@@ -209,6 +209,9 @@ export function makePexels({ key, fetchFn = fetch } = {}) {
   };
 }
 
+/** Cloudflare 하루 무료 양(10,000 뉴런)을 다 쓴 것: 다시 해도 소용없다 (2026-12-11 확인: 429 + code 4006) */
+export const isDailyLimit = (err) => /daily free allocation|code 4006/i.test(String(err?.message ?? err));
+
 /** Cloudflare Workers AI 로 새로 그리기 */
 /** 잠깐 막힌 것(429 바쁨, 5xx 서버 오류, 연결 끊김, 그림 없음)은 다시 해 본다. 열쇠·권한·주문서 문제(400·401·403)는 바로 포기 */
 export const isRetryable = (err) => !(err instanceof ImageError) || !err.httpStatus || err.httpStatus === 429 || err.httpStatus >= 500 || err.httpStatus === 200;
@@ -230,8 +233,16 @@ export function makeCloudflare({ account, token, model = CF_DEFAULT_MODEL, fetch
     model,
     wide: !model.includes('flux-1-schnell'),
     /** 넓은 사진 한 장 (flux-2 는 multipart 로 보낸다) */
+    // 하루 양이 끝나면 이 회차의 남은 칸은 Cloudflare 를 부르지 않고 바로 차선책으로 (2026-12-11 시험 실행: 칸마다 1분 반씩 버림)
+    exhausted: false,
     async drawWide({ subject }) {
-      return withRetry(() => this.drawWideOnce({ subject }), { log: this.retryLog, ...retry });
+      if (this.exhausted) throw new ImageError({ httpStatus: 429, message: 'Cloudflare 하루 무료 양을 다 썼어요 (daily free allocation)', provider: 'cloudflare' });
+      try {
+        return await withRetry(() => this.drawWideOnce({ subject }), { log: this.retryLog, ...retry });
+      } catch (err) {
+        if (isDailyLimit(err)) this.exhausted = true;
+        throw err;
+      }
     },
     async drawWideOnce({ subject }) {
       const form = new FormData();
@@ -244,8 +255,9 @@ export function makeCloudflare({ account, token, model = CF_DEFAULT_MODEL, fetch
       const { raw, data } = await readJsonResponse(res);
       const b64 = data.result?.image ?? data.image;
       if (!res.ok || !b64) {
-        const msg = (data.errors ?? []).map((e) => e.message).join(' / ') || raw.slice(0, 200);
-        throw new ImageError({ httpStatus: res.status, message: scrub(msg), provider: 'cloudflare' });
+        const msg = (data.errors ?? []).map((e) => `${e.message}${e.code ? ` (code ${e.code})` : ''}`).join(' / ') || raw.slice(0, 200);
+        // 하루 양 끝은 400 으로 바꿔 다시 하지 않게 (design_photos.mjs 와 같은 규칙)
+        throw new ImageError({ httpStatus: isDailyLimit(msg) ? 400 : res.status, message: scrub(msg), provider: 'cloudflare' });
       }
       return { buffer: Buffer.from(b64, 'base64'), credit: null };
     },
@@ -280,6 +292,7 @@ export function makeImageSource({ env = process.env, fetchFn = fetch, retry = {}
 
 export function explainImageError(err) {
   if (!(err instanceof ImageError)) return err?.message ?? String(err);
+  if (isDailyLimit(err)) return `Cloudflare 하루 무료 양을 다 썼어요 (한국 시간 오전 9시에 다시 채워짐).\n${err.message}`;
   const who = err.provider === 'pixabay' ? 'Pixabay 열쇠(PIXABAY_API_KEY)' : err.provider === 'pexels' ? 'Pexels 열쇠(PEXELS_API_KEY)' : 'Cloudflare 열쇠(CLOUDFLARE_API_TOKEN)나 계정 번호(CLOUDFLARE_ACCOUNT_ID)';
   if (err.httpStatus === 401 || err.httpStatus === 403) return `${who}가 맞지 않아요.\n${err.message}`;
   if (err.httpStatus === 429) return `사진 가져오기를 너무 많이 했어요. 잠시 뒤 다시 해 주세요.\n${err.message}`;

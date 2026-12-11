@@ -157,19 +157,27 @@ export function pickDiyTheme(week, season, diyRules) {
 
 /** ⑦ 새로 들어온 원단: 지난 NEW_DAYS 일 안에 가게에 들어온 원단 (품절·숨김 빼고) */
 export function newArrivals(week, fabrics, days = NEW_DAYS, min = 3) {
+  return newArrivalsInfo(week, fabrics, days, min).items;
+}
+/**
+ * stale: 4주 안에 들어온 원단이 min 개보다 적어서 예전 원단으로 채웠는지.
+ * 그때는 '새로 들어온'이라고 하지 않고 '최근에 들어온'으로 말한다 (2026-12-11 점검: 옛 원단을 새 원단처럼 보여 줌).
+ */
+export function newArrivalsInfo(week, fabrics, days = NEW_DAYS, min = 3) {
   const until = addDays(week, 6);
   const ok = fabrics.filter((f) => f.addedAt && f.addedAt <= until && !f.soldOut && !f.hidden);
   const recent = ok.filter((f) => f.addedAt >= addDays(week, -days));
-  if (recent.length >= min) return recent;
+  if (recent.length >= min) return { items: recent, stale: false };
   // 4주 안에 들어온 게 적으면 가장 최근에 들어온 원단 6개
-  return ok.sort((a, b) => b.addedAt.localeCompare(a.addedAt)).slice(0, 6);
+  return { items: ok.sort((a, b) => b.addedAt.localeCompare(a.addedAt)).slice(0, 6), stale: true };
 }
 
 export function pickNewTheme(week, fabrics, season) {
-  const items = newArrivals(week, fabrics);
+  const { items, stale } = newArrivalsInfo(week, fabrics);
   const materials = [...new Set(items.flatMap((f) => f.materials))];
   return {
-    slot: 'new', label: LABEL.new, theme: '이번 주 새로 들어온 원단', fabrics: materials, fabricIds: items.map((f) => f.id),
+    slot: 'new', label: stale ? '최근 들어온 원단' : LABEL.new, theme: stale ? '최근에 가게에 들어온 원단 (이번 달 새 원단은 아직 없음)' : '이번 주 새로 들어온 원단', stale,
+    fabrics: materials, fabricIds: items.map((f) => f.id),
     thickness: season.thickness, memorial: false, showMore: true, early: false, source: 'new',
     scene: items.slice(0, 6).map((f) => f.name).join(', '),
   };

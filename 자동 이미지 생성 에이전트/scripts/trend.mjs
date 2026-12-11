@@ -113,7 +113,7 @@ ${list}`,
 export async function summarizeTrends({ ai, week, season, fetchFn = fetch, now, log = () => {} }) {
   let found;
   const viaNews = async (why) => {
-    log(`AI 웹 검색이 막혀서(${why}) 뉴스 기사 제목으로 찾아요`);
+    log(`AI 웹 검색으로 못 찾아서(${why}) 뉴스 기사 제목으로 찾아요`);
     try { return await trendsFromNews({ ai, week, season, fetchFn, now, log }); } catch (err) {
       return seasonFallback(season, `${why} / 뉴스로도 못 찾음: ${explainError(err)}`);
     }
@@ -128,7 +128,9 @@ export async function summarizeTrends({ ai, week, season, fetchFn = fetch, now, 
     return viaNews(explainError(err));
   }
   if (!found.sources.length || !found.text.trim()) return viaNews('검색 출처가 없는 답');
-  const data = await askJson({
+  // 검색은 됐는데 정리가 안 되면(무료 양 끝 등) 멈추지 않고 뉴스 → 계절 기본값으로 (2026-12-11 점검에서 찾음)
+  let data;
+  try { data = await askJson({
     ai,
     system: SUMMARY_SYSTEM,
     prompt: `아래 조사 내용에서 색 3개, 소재 3개, 무늬 3개를 골라 한국어 단어로 적고, summary 에 한 문장으로 요약해 주세요.
@@ -138,7 +140,9 @@ export async function summarizeTrends({ ai, week, season, fetchFn = fetch, now, 
 ${found.text}`,
     schema: TREND_SCHEMA,
     validate: (d) => ['colors', 'materials', 'patterns'].filter((k) => d[k].length !== 3).map((k) => `${k} 는 정확히 3개여야 해요`),
-  });
+  }); } catch (err) {
+    return viaNews(`검색 내용을 정리하지 못함: ${explainError(err).split('\n')[0]}`);
+  }
   return { ...data, sources: found.sources.slice(0, 8), fallback: false, via: 'search' };
 }
 

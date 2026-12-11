@@ -21,6 +21,15 @@ function retryDelayOf(error) {
   return Number.isFinite(sec) ? Math.min(sec, 60) * 1000 : null;
 }
 
+/**
+ * '하루 양 끝'인지 (1분 양 끝과 다르다: 기다려도 소용없다). 오류의 QuotaFailure 에 PerDay 가 들어 있으면 하루 양.
+ * 2026-12-11 시험 실행: 하루 양이 끝났는데 칸마다 기다렸다 다시 물어 몇 분씩 버렸다.
+ */
+export function isDailyQuota(error) {
+  const ids = (error?.details ?? []).flatMap((d) => (d.violations ?? []).map((v) => `${v.quotaId ?? ''} ${v.quotaMetric ?? ''}`)).join(' ');
+  return /PerDay|per_day|requests_per_day/i.test(ids);
+}
+
 const userTurn = (system, prompt, images = []) => ({
   systemInstruction: { parts: [{ text: system }] },
   contents: [{ role: 'user', parts: [...images.map((im) => ({ inlineData: { mimeType: im.mimeType, data: im.data } })), { text: prompt }] }],
@@ -40,6 +49,8 @@ export function makeGemini({
   if (!key) throw new Error('.env 에 GEMINI_API_KEY 가 없어요.');
   const scrub = (s) => String(s).split(key).join('***');
   let active = model; // 바빠서 예비 모델로 바꾸면, 그 뒤로는 계속 예비 모델을 쓴다
+  const dead = new Set(); // 오늘 양이 끝난 모델: 이번 실행에서는 다시 부르지 않는다
+  const dailyError = (m) => Object.assign(new GeminiError({ httpStatus: 429, apiStatus: 'RESOURCE_EXHAUSTED', message: `${m} 오늘 무료 양을 다 썼어요`, model: m }), { daily: true });
 
   /** retry: 바쁨(429·500·503)이면 기다렸다 다시. 검색은 무료 등급에서 늘 429라 다시 묻지 않는다. */
   async function call(m, body, { retry = true } = {}) {
@@ -53,11 +64,13 @@ export function makeGemini({
       let data = {};
       try { data = JSON.parse(raw); } catch { /* 아래에서 원문 일부를 오류로 보여 준다 */ }
       if (res.ok) return data;
-      if (retry && RETRY_STATUS.has(res.status) && i < retryDelays.length) {
+      const daily = res.status === 429 && isDailyQuota(data.error);
+      if (daily) dead.add(m);
+      if (retry && !daily && RETRY_STATUS.has(res.status) && i < retryDelays.length) {
         await sleep(retryDelayOf(data.error) ?? retryDelays[i]);
         continue;
       }
-      throw new GeminiError({ httpStatus: res.status, apiStatus: data.error?.status, message: scrub(data.error?.message ?? raw.slice(0, 300)), model: m });
+      throw Object.assign(new GeminiError({ httpStatus: res.status, apiStatus: data.error?.status, message: scrub(data.error?.message ?? raw.slice(0, 300)), model: m }), { daily });
     }
   }
 
@@ -80,12 +93,14 @@ export function makeGemini({
     async json({ system, prompt, schema, images = [] }) {
       const body = { ...userTurn(system, prompt, images), generationConfig: { responseMimeType: 'application/json', responseJsonSchema: schema } };
       let data;
+      if (dead.has(active) && backupModel && !dead.has(backupModel) && active !== backupModel) active = backupModel;
+      if (dead.has(active)) throw dailyError(active); // 두 모델 모두 오늘 양 끝: 묻지 않고 바로 차선책으로
       try {
         data = await call(active, body);
       } catch (err) {
         const busy = err instanceof GeminiError && (err.httpStatus === 429 || err.httpStatus >= 500);
-        if (!busy || !backupModel || active === backupModel) throw err;
-        log(`${active} 이 바빠서 ${backupModel} 로 바꿔요`);
+        if (!busy || !backupModel || active === backupModel || dead.has(backupModel)) throw err;
+        log(`${active} 이 ${err.daily ? '오늘 무료 양을 다 써서' : '바빠서'} ${backupModel} 로 바꿔요`);
         active = backupModel;
         data = await call(active, body);
       }
@@ -111,6 +126,7 @@ export function explainGeminiError(err) {
   if (/API key not valid|API_KEY_INVALID/i.test(msg)) return '제미나이 열쇠(GEMINI_API_KEY)가 맞지 않아요. .env 를 확인해 주세요.';
   if (err.httpStatus === 404) return `제미나이 모델 이름(${err.model})을 찾을 수 없어요. .env 의 GEMINI_MODEL 을 확인해 주세요.`;
   if (err.httpStatus === 403) return `이 제미나이 열쇠로는 쓸 수 없는 기능이에요(무료로는 안 되는 기능일 수 있어요).\n${msg}`;
+  if (err.daily) return '제미나이 오늘 무료 양을 다 썼어요. 내일(한국 시간 오후 4~5시쯤 다시 채워짐) 다시 돼요.';
   if (err.httpStatus === 429) return '제미나이 무료 사용량을 다 썼거나 너무 빨리 불렀어요. 잠시 뒤(또는 내일) 다시 해 주세요.';
   if (err.httpStatus >= 500) return '제미나이 서버가 바빠요. 조금 뒤에 다시 해 주세요.';
   return `제미나이 오류 (${err.httpStatus} ${err.apiStatus ?? ''}): ${msg}`;
