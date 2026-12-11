@@ -33,14 +33,25 @@
 
   // 판매 단위만큼 늘리고(dir=1) 줄여서(dir=-1) 새 수량을 돌려줘요. 못 가면 null.
   // 0.1 + 0.2 같은 어긋남이 없게 소수 자릿수만큼 곱한 정수끼리 계산해요 (보통 10배, 즉 십분의 일 마).
+  // 수량이 판매 단위의 배수가 아니면(예: 단위 0.5인데 2.3) + 는 위 칸(2.5), − 는 아래 칸(2)으로 가요.
+  // 닿을 수 있는 가장 작은 양은 최소 이상인 첫 단위 칸이에요 (최소 1.2, 단위 0.5 → 1.5). 최소 미만에서 + 는 그 칸으로 올려요.
   function stepQty(product, qtyMa, dir) {
     if (!product || (dir !== 1 && dir !== -1)) return null;
     var unit = Number(product.sellUnitMa), min = Number(product.minMa), qty = Number(qtyMa);
     if (!(unit > 0) || !(min > 0) || !isFinite(qty)) return null;
     var scale = Math.pow(10, Math.max(decimals(unit), decimals(min), decimals(qty)));
-    var next = Math.round(qty * scale) + dir * Math.round(unit * scale);
+    var q = Math.round(qty * scale), u = Math.round(unit * scale), m = Math.round(min * scale);
+    var lowest = Math.ceil(m / u) * u;
+    var onGrid = q % u === 0;
+    var next;
+    if (dir === 1) {
+      next = onGrid ? q + u : Math.ceil(q / u) * u;
+      if (next < lowest) next = lowest;
+    } else {
+      next = onGrid ? q - u : Math.floor(q / u) * u;
+      if (next < lowest) return null;
+    }
     if (next > MAX_MA * scale) return null;
-    if (next < Math.round(min * scale)) return null;
     return next / scale;
   }
 
@@ -68,7 +79,8 @@
   // 사진 주소는 https:// 나 / 로 시작할 때만 써요 (// 로 시작하는 다른 사이트 주소와 javascript: 는 막아요).
   function safeImg(url) {
     if (typeof url !== 'string') return null;
-    if (/^https:\/\//.test(url)) return url;
+    if (/[\u0000-\u001f\u007f]/.test(url)) return null; // 탭·줄바꿈은 브라우저가 지워서 //가 될 수 있어요
+    if (/^https:\/\//i.test(url)) return url;
     if (url.charAt(0) === '/' && url.charAt(1) !== '/' && url.charAt(1) !== '\\') return url;
     return null;
   }
@@ -274,7 +286,7 @@
   }
 
   function putQty(id, qtyMa) {
-    return api(SHOP + '/cart/' + id, { qtyMa: qtyMa }, 'PUT').then(applyView);
+    return api(SHOP + '/cart/' + encodeURIComponent(id), { qtyMa: qtyMa }, 'PUT').then(applyView);
   }
 
   function changeQty(item, dir) {
@@ -284,7 +296,7 @@
   }
 
   function removeLine(id) {
-    mutate(function () { return api(SHOP + '/cart/' + id, undefined, 'DELETE').then(applyView); }, true);
+    mutate(function () { return api(SHOP + '/cart/' + encodeURIComponent(id), undefined, 'DELETE').then(applyView); }, true);
   }
 
   function addFromLike(id) {
@@ -295,7 +307,7 @@
 
   function unlike(id) {
     mutate(async function () {
-      var r = await api(SHOP + '/likes/' + id, undefined, 'DELETE');
+      var r = await api(SHOP + '/likes/' + encodeURIComponent(id), undefined, 'DELETE');
       likeIds = Array.isArray(r && r.productIds) ? r.productIds : likeIds.filter(function (x) { return x !== id; });
     }, false);
   }
@@ -327,20 +339,24 @@
       likeIds = ids;
       likesLoaded = true;
     } catch (e) {
-      fail(e); // 읽지 못했을 때 모든 상품을 "살 수 없어요"로 보이지 않게, 목록은 비워 둬요
+      if (!$('cart-alert').textContent) fail(e); // 먼저 보인 오류는 덮어쓰지 않아요
+      // 읽지 못했을 때 모든 상품을 "살 수 없어요"로 보이지 않게, 목록은 비워 둬요
     }
   }
 
   // ?add= 로 온 상품을 담아요. 이미 담겨 있으면 수량을 건드리지 않아요.
+  // 서버가 답을 못 한 경우(네트워크 오류, 상태 없음)에는 true 를 돌려줘요: 주소의 add 를 남겨 새로고침이 다시 시도하게요.
   async function handleAdd(add) {
-    if (add.state === 'bad') { setAlert(BAD_ADD); return; }
-    if (inCart(add.id)) return;
+    if (add.state === 'bad') { setAlert(BAD_ADD); return false; }
+    if (inCart(add.id)) return false;
     try {
       var rows = await readProducts([add.id]);
-      if (!rows.length) { setAlert(HIDDEN_PROBLEM); return; }
+      if (!rows.length) { setAlert(HIDDEN_PROBLEM); return false; }
       await putQty(add.id, rows[0].minMa);
+      return false;
     } catch (e) {
       fail(e);
+      return !(e && typeof e.status === 'number');
     }
   }
 
@@ -358,8 +374,21 @@
       $('panel-likes').hidden = true;
       return;
     }
-    $('tab-cart').addEventListener('click', function () { setTab('cart', true); });
-    $('tab-likes').addEventListener('click', function () { setTab('likes', true); });
+    var TABS = ['cart', 'likes'];
+    TABS.forEach(function (n, i) {
+      $('tab-' + n).addEventListener('click', function () { setTab(n, true); });
+      // 화살표·Home·End 로 탭을 옮겨요 (선택된 탭만 Tab 키로 닿으니까 꼭 필요해요)
+      $('tab-' + n).addEventListener('keydown', function (ev) {
+        var to = ev.key === 'ArrowRight' ? (i + 1) % TABS.length
+          : ev.key === 'ArrowLeft' ? (i + TABS.length - 1) % TABS.length
+          : ev.key === 'Home' ? 0
+          : ev.key === 'End' ? TABS.length - 1 : -1;
+        if (to < 0) return;
+        if (ev.preventDefault) ev.preventDefault();
+        setTab(TABS[to], true);
+        $('tab-' + TABS[to]).focus();
+      });
+    });
     $('cart-pay').addEventListener('click', function () {
       if (!busy && canPay(view) && typeof hooks.onPay === 'function') hooks.onPay(view);
     });
@@ -384,8 +413,7 @@
       return; // 장바구니를 못 읽으면 담지 않고, ?add 도 남겨 둬서 새로고침하면 다시 해요
     }
     if (add.state !== 'none') {
-      await handleAdd(add);
-      clearAdd();
+      if (!(await handleAdd(add))) clearAdd();
     }
     render();
     await loadLikes();

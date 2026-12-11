@@ -125,6 +125,28 @@ test('stepQty: 판매 단위만큼 늘고 줄고, 최소 아래와 1000 위로�
   assert.equal(stepQty(P1, 2, 0), null);
 });
 
+test('stepQty: 단위 칸에서 벗어난 수량은 가까운 칸으로 돌아오고, 최소 아래·최소가 칸 밖인 경우도 닿을 수 있다', () => {
+  const { stepQty } = lib();
+  assert.equal(stepQty(P1, 2.3, 1), 2.5);
+  assert.equal(stepQty(P1, 2.3, -1), 2);
+  assert.equal(stepQty(P1, 2.7, 1), 3);
+  assert.equal(stepQty(P1, 2.7, -1), 2.5);
+  assert.equal(stepQty(P1, 2.1, -1), 2);
+  assert.equal(stepQty(P1, 2.1, 1), 2.5);
+  assert.equal(stepQty(P1, 999.7, 1), 1000);
+  assert.equal(stepQty(P1, 1000.2, 1), null);
+  const low = { sellUnitMa: 1, minMa: 2 };
+  assert.equal(stepQty(low, 1, 1), 2, '최소 미만에서 + 는 최소로');
+  assert.equal(stepQty(low, 1, -1), null);
+  assert.equal(stepQty(low, 0.4, 1), 2);
+  const off = { sellUnitMa: 0.5, minMa: 1.2 };
+  assert.equal(stepQty(off, 1.5, -1), null, '1.5 가 닿을 수 있는 가장 작은 양');
+  assert.equal(stepQty(off, 2, -1), 1.5);
+  assert.equal(stepQty(off, 1.2, 1), 1.5);
+  assert.equal(stepQty(off, 1.2, -1), null);
+  assert.equal(stepQty(off, 0.5, 1), 1.5);
+});
+
 test('canPay: 비어 있거나 문제 줄이 있으면 false', () => {
   const { canPay } = lib();
   const ok = { product: P1, qtyMa: 2, amount: 10000, problem: null };
@@ -151,7 +173,8 @@ test('safeImg: https:// 와 / 로 시작하는 주소만', () => {
   const { safeImg } = lib();
   assert.equal(safeImg('https://cdn.test/a.jpg'), 'https://cdn.test/a.jpg');
   assert.equal(safeImg('/images/a.jpg'), '/images/a.jpg');
-  for (const bad of ['http://x/a.jpg', '//evil.test/a.jpg', 'javascript:alert(1)', 'data:image/png;base64,AA', '', null, undefined, 5]) {
+  assert.equal(safeImg('HTTPS://cdn.test/a.jpg'), 'HTTPS://cdn.test/a.jpg', '대문자 HTTPS 도 받는다');
+  for (const bad of ['/\\evil.test/a.jpg', '/\t/evil.test/a.jpg', '/a\nb.jpg', 'https://cdn.test/a\u0000.jpg', '/a\u007f.jpg', 'http://x/a.jpg', '//evil.test/a.jpg', 'javascript:alert(1)', 'data:image/png;base64,AA', '', null, undefined, 5]) {
     assert.equal(safeImg(bad as any), null, String(bad));
   }
 });
@@ -287,13 +310,23 @@ test('문제 줄: 문제 글자를 보이고, 숨김·품절은 수량 단추가
   assert.equal(p.$('cart-total').textContent, '10,000원', '문제 줄은 합계에서 빠진 서버 값');
   assert.equal(p.$('cart-pay').disabled, true);
 
-  const o: any = { cart: { P002: 1 } };
+  const o: any = { cart: { P001: 2.3 } };
   const s2 = shop(o);
-  o.problems = { P002: '1마 단위로 살 수 있어요' };
+  o.problems = { P001: '0.5마 단위로 살 수 있어요' };
   const p2 = boot(s2.kj);
   await flush();
-  assert.ok(textOf(lines(p2)[0]).includes('1마 단위로 살 수 있어요'));
+  assert.ok(textOf(lines(p2)[0]).includes('0.5마 단위로 살 수 있어요'));
   assert.equal(act(lines(p2)[0], 'inc').disabled, false, '수량 문제는 고칠 수 있어야 한다');
+  assert.equal(act(lines(p2)[0], 'dec').disabled, false);
+  await press(act(lines(p2)[0], 'inc'));
+  await press(act(lines(p2)[0], 'dec'));
+  assert.deepEqual(puts(s2.calls).map(c => c.body), [{ qtyMa: 2.5 }, { qtyMa: 2 }], '2.3 → 2.5(위 칸) → 2(아래 칸)');
+  const o3: any = { cart: { P001: 2.3 } };
+  const s3 = shop(o3);
+  const p3 = boot(s3.kj);
+  await flush();
+  await press(act(lines(p3)[0], 'dec'));
+  assert.deepEqual(puts(s3.calls).map(c => c.body), [{ qtyMa: 2 }], '2.3 에서 − 는 아래 칸 2');
 });
 
 test('빼기: DELETE 하고 응답으로 바꾼다', async () => {
@@ -641,4 +674,107 @@ test('cart/index.html: "결제는 곧 연결돼요" 안내가 없고, kj-pay.js�
   const pay = CART_HTML.indexOf('src="/js/kj-pay.js"'), cart = CART_HTML.indexOf('src="/cart/cart.js"'), common = CART_HTML.indexOf('src="/quote/common.js"');
   assert.ok(pay > 0 && common > 0 && common < pay && pay < cart, '순서: common.js → kj-pay.js → cart.js');
   assert.ok(!KJPAY.includes('innerHTML'));
+});
+
+// ── 고침 1차 ────────────────────────────────────────────────
+
+test('탭 키보드: 좌우·Home·End 로 옮기고 포커스도 따라가며, 안 쓰는 키는 그대로 둔다', async () => {
+  const p = boot(shop().kj);
+  await flush();
+  const focused: string[] = [];
+  for (const n of ['cart', 'likes']) p.$('tab-' + n).focus = () => { focused.push(n); };
+  const key = (n: string, k: string) => { let prevented = false; p.$('tab-' + n).listeners.keydown[0]({ key: k, preventDefault() { prevented = true; } }); return prevented; };
+  assert.equal(p.$('tab-likes').attrs.tabindex, '-1');
+  assert.equal(key('cart', 'ArrowRight'), true);
+  assert.equal(p.$('tab-likes').attrs['aria-selected'], 'true');
+  assert.equal(p.$('tab-likes').attrs.tabindex, '0');
+  assert.equal(p.$('panel-likes').hidden, false);
+  assert.deepEqual(focused, ['likes']);
+  key('likes', 'ArrowLeft');
+  assert.equal(p.$('tab-cart').attrs['aria-selected'], 'true');
+  assert.deepEqual(focused, ['likes', 'cart']);
+  key('cart', 'End');
+  assert.equal(p.$('tab-likes').attrs['aria-selected'], 'true');
+  key('likes', 'Home');
+  assert.equal(p.$('tab-cart').attrs['aria-selected'], 'true');
+  key('cart', 'ArrowLeft');   // 처음에서 왼쪽은 끝으로 돈다
+  assert.equal(p.$('tab-likes').attrs['aria-selected'], 'true');
+  key('likes', 'ArrowRight'); // 끝에서 오른쪽은 처음으로 돈다
+  assert.equal(p.$('tab-cart').attrs['aria-selected'], 'true');
+  assert.equal(key('cart', 'a'), false);
+  assert.equal(p.$('tab-cart').attrs['aria-selected'], 'true');
+});
+
+test('주소에 들어가는 상품 번호는 encodeURIComponent 를 거친다', async () => {
+  const s = shop({ cart: { 'P 1': 2 }, likes: [] });
+  ALL.push({ id: 'P 1', storeId: 'S1', name: '공백', sellUnitMa: 1, minMa: 1, pricePerMa: 1000, inStock: true, status: 'visible' });
+  try {
+    const p = boot(s.kj);
+    await flush();
+    (s.kj.api as any) = ((orig: any) => async (path: string, b?: any, m?: string) => { s.calls.push({ method: m ?? 'GET', path: 'SEEN ' + path }); return orig(path.replace('P%201', 'P 1'), b, m); })(s.kj.api);
+    await press(act(lines(p)[0], 'remove'));
+    assert.ok(s.calls.some(c => c.path === 'SEEN /api/shop/cart/P%201'), s.calls.map(c => c.path).join());
+  } finally { ALL.pop(); }
+});
+
+test('설정이 비어 있으면 탭과 패널도 숨긴다', async () => {
+  const s = shop({ ready: false });
+  const p = boot(s.kj);
+  await flush();
+  assert.equal(p.$('tabs').hidden, true);
+  assert.equal(p.$('panel-cart').hidden, true);
+  assert.equal(p.$('panel-likes').hidden, true);
+});
+
+test('장바구니를 못 읽으면 ?add 를 처리하지 않고 주소도 그대로 두며 오류를 보인다', async () => {
+  const s = shop({ fail: c => c.method === 'GET' && c.path === '/api/shop/cart' ? { status: 500, message: '잠시 후 다시 시도해 주세요' } : null });
+  const p = boot(s.kj, '?add=P002');
+  await flush();
+  assert.equal(puts(s.calls).length, 0);
+  assert.equal(s.reads.length, 0);
+  assert.deepEqual(p.replaced, []);
+  assert.equal(p.$('cart-alert').textContent, '잠시 후 다시 시도해 주세요');
+});
+
+test('?add 를 담다가 네트워크 오류(상태 없음)면 주소에 add 를 남겨 새로고침이 다시 시도한다', async () => {
+  const s = shop({ fail: c => null });
+  const realApi = s.kj.api;
+  s.kj.api = async (path: string, body?: any, method?: string) => {
+    if (method === 'PUT') throw new Error('Failed to fetch');
+    return realApi(path, body, method);
+  };
+  const p = boot(s.kj, '?add=P002&x=1');
+  await flush();
+  assert.equal(p.$('cart-alert').textContent, 'Failed to fetch');
+  assert.deepEqual(p.replaced, [], '서버가 답하지 못했으니 add 를 지우지 않는다');
+});
+
+test('찜을 못 읽으면 빈 목록과 오류만 보이고, 이미 보이는 오류를 덮어쓰지 않는다', async () => {
+  const s = shop({ likes: ['P001'], fail: c => c.path === '/api/shop/likes' ? { status: 500, message: '찜을 못 읽었어요' } : null });
+  const p = boot(s.kj, '', '#likes');
+  await flush();
+  assert.equal(findAll(p.$('likes-list'), e => e.tagName === 'LI').length, 0);
+  assert.equal(p.$('cart-alert').textContent, '찜을 못 읽었어요');
+  assert.equal(p.$('likes-empty').hidden, true, '읽지 못한 것을 "찜 없음"으로 보이지 않는다');
+
+  const s2 = shop({ likes: ['P001'], fail: c => c.path === '/api/shop/likes' ? { status: 500, message: '찜을 못 읽었어요' } : c.method === 'PUT' ? { status: 409, message: '품절이에요' } : null });
+  const p2 = boot(s2.kj, '?add=P010');
+  await flush();
+  assert.equal(p2.$('cart-alert').textContent, '품절이에요', '먼저 뜬 오류가 남는다');
+});
+
+test('결제하기 클릭은 문제 줄이 있으면 아무것도 하지 않는다', async () => {
+  const s = shop({ cart: { P001: 2, P010: 1 } });
+  const p = boot(s.kj);
+  await flush();
+  p.$('cart-pay').listeners.click[0]({});
+  await flush();
+  assert.ok(!s.calls.some(c => c.path === '/api/shop/orders'));
+});
+
+test('상인 계정은 상품 읽기도 하지 않는다', async () => {
+  const s = shop({ role: 'merchant' });
+  boot(s.kj, '?add=P002', '#likes');
+  await flush();
+  assert.equal(s.reads.length, 0);
 });
