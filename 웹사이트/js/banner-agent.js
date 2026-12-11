@@ -1,0 +1,293 @@
+/*
+ * 배너 에이전트 연결: 에이전트가 올린 current.json(배너)·fabrics.json(원단)을 읽어
+ * 웹사이트 첫 화면 슬라이드와 '원단 더보기' 원단 카드로 바꾼다.
+ *
+ * current.json 모양 (배너에이전트/scripts/site.mjs 의 bannerData)
+ *   { week, searchWord, page, updatedAt,
+ *     banners: [{ slot, label, eyebrow, title, titleFont, desc[], pointColor, textSide,
+ *                 image | images{left,right}, memorial, credits, aiLabel{text,title},
+ *                 related{materials[], uses[], newOnly}, relatedIds[] }] }
+ *
+ * '원단 더보기' = 배너와 관련된 원단 전부 (2026-12-11 결정: 점수로 고르는 추천은 하지 않음)
+ *   관련 = 소재 또는 용도가 하나라도 맞는 원단 (새로 들어온 원단 칸은 그 원단들)
+ *   품절·숨김은 뺀다. 누를 때마다 원단 자료를 새로 읽어서, 상인이 품절을 누르면 바로 빠진다.
+ *   순서는 점수 없이 가게를 돌아가며, 회차마다 가게 순서를 한 칸씩 민다.
+ */
+window.BannerAgent = (() => {
+  'use strict';
+
+  /* ── 원단 견본 그림: 사진이 없는 원단은 색·무늬·소재로 그린다 ─────────────────────────────── */
+  const COLOR_HEX = {
+    크림: '#eee3c6', 아이보리: '#f2ead8', 화이트: '#f7f5f0', 그린: '#3f6b4a', 레드: '#b3262d',
+    네이비: '#26324d', 파스텔: '#e8cdd5', 블루: '#3c63a0', 민트: '#a7d6c3', 브라운: '#6b4a33',
+    버건디: '#6e1f2a', 머스타드: '#c9962e', 연두: '#a6c86a', 그레이: '#9a9792', 블랙: '#2a2725',
+    베이지: '#d9c6a5', 핑크: '#e7a9b6', 카키: '#6f6a45', 차콜: '#4a4744',
+  };
+  const FUZZY = ['뽀글이', '극세사', '플리스', '기모', '펠트', '체크 기모'];
+  const RIB = ['니트', '얇은 니트', '코듀로이'];
+
+  function hex(name) { return COLOR_HEX[name] || '#cbbfae'; }
+  function isLight(h) {
+    const n = parseInt(h.slice(1), 16);
+    return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) > 170;
+  }
+
+  /** CSS background 값. 데이터의 글자는 그대로 넣지 않고, 정해 둔 색·무늬만 쓴다 */
+  function swatchBackground(f) {
+    const colors = (f.colors || []).map(hex);
+    const c1 = colors[0] || '#cbbfae';
+    const c2 = colors[1];
+    const has = (list, words) => (list || []).some((x) => words.includes(x));
+    const pats = f.patterns || [];
+    const mats = f.materials || [];
+    const shade = 'linear-gradient(135deg, rgba(255,255,255,.16), rgba(0,0,0,.14))';
+    const ink = isLight(c1) ? 'rgba(60,40,30,.22)' : 'rgba(0,0,0,.32)';
+    const glow = isLight(c1) ? 'rgba(255,255,255,.5)' : 'rgba(255,255,255,.18)';
+    let layers;
+
+    if (has(pats, ['체크']) || has(mats, ['체크', '면 체크', '체크 기모'])) {
+      const band = c2 ? `${c2}aa` : ink;
+      layers = [
+        `repeating-linear-gradient(0deg, ${band} 0 16px, transparent 16px 32px)`,
+        `repeating-linear-gradient(90deg, ${band} 0 16px, transparent 16px 32px)`,
+        `repeating-linear-gradient(0deg, transparent 0 7px, ${glow} 7px 8px, transparent 8px 16px)`,
+      ];
+    } else if (has(pats, ['스트라이프'])) {
+      layers = [`repeating-linear-gradient(90deg, ${c2 || glow} 0 9px, transparent 9px 24px)`];
+    } else if (has(pats, ['도트'])) {
+      layers = [`radial-gradient(circle, ${c2 || glow} 3.5px, transparent 4px) 0 0 / 20px 20px`];
+    } else if (has(pats, ['잔꽃', '플라워', '캐릭터'])) {
+      layers = [
+        `radial-gradient(circle at 30% 30%, ${c2 || '#e39aa9'} 3px, transparent 4px) 0 0 / 22px 22px`,
+        `radial-gradient(circle at 70% 75%, #8fb48a 2.5px, transparent 3.5px) 0 0 / 22px 22px`,
+      ];
+    } else if (has(pats, ['헤링본'])) {
+      layers = [
+        `repeating-linear-gradient(45deg, ${ink} 0 2px, transparent 2px 7px) 0 0 / 100% 14px`,
+        `repeating-linear-gradient(-45deg, ${ink} 0 2px, transparent 2px 7px) 0 7px / 100% 14px`,
+      ];
+    } else if (has(pats, ['전통 문양'])) {
+      layers = [
+        `repeating-linear-gradient(45deg, rgba(201,150,46,.55) 0 2px, transparent 2px 18px)`,
+        `repeating-linear-gradient(-45deg, rgba(201,150,46,.55) 0 2px, transparent 2px 18px)`,
+      ];
+    } else if (has(mats, ['누빔'])) {
+      layers = [
+        `repeating-linear-gradient(45deg, ${ink} 0 1.5px, transparent 1.5px 24px)`,
+        `repeating-linear-gradient(-45deg, ${ink} 0 1.5px, transparent 1.5px 24px)`,
+      ];
+    } else if (has(mats, FUZZY)) {
+      layers = [
+        `radial-gradient(circle, ${glow} 1px, transparent 2px) 0 0 / 6px 6px`,
+        `radial-gradient(circle, ${ink} 1px, transparent 2px) 3px 3px / 6px 6px`,
+      ];
+    } else if (has(mats, RIB)) {
+      layers = [`repeating-linear-gradient(90deg, ${ink} 0 2px, transparent 2px 8px)`];
+    } else {
+      layers = [
+        `repeating-linear-gradient(0deg, ${ink} 0 1px, transparent 1px 4px)`,
+        `repeating-linear-gradient(90deg, ${ink} 0 1px, transparent 1px 4px)`,
+      ];
+    }
+    return [shade, ...layers, c1].join(', ');
+  }
+
+  /* ── 원단: 에이전트 원단 → 웹사이트 상품 카드 모양 ─────────────────────────────── */
+  const CATEGORY_BY_MATERIAL = [
+    ['notions', ['리본', '레이스', '지퍼', '단추']],
+    ['bedding', ['누빔', '극세사', '커튼 원단', '방수천']],
+    ['linen', ['린넨', '레이온', '거즈', '이중거즈', '시어서커']],
+    ['apparel', ['울', '울 혼방', '얇은 니트', '코듀로이', '새틴', '나일론', '한복 원단', '양단', '노방', '뽀글이', '플리스']],
+  ];
+  function categoryOf(f) {
+    if (f.kind === '부자재') return 'notions';
+    for (const [cat, words] of CATEGORY_BY_MATERIAL) if ((f.materials || []).some((m) => words.includes(m))) return cat;
+    return 'cotton';
+  }
+
+  function toCard(f) {
+    const mats = [...new Set(f.materials || [])].join('·');
+    return {
+      id: f.id,
+      source: 'agent',
+      category: categoryOf(f),
+      name: f.name,
+      shop: [f.store, f.floor].filter(Boolean).join(' · '),
+      spec: [f.widthCm ? `폭 ${f.widthCm}cm` : '', mats, f.thickness].filter(Boolean).join(' · '),
+      uses: f.uses || [],
+      price: null, // 에이전트 원단 자료에는 가격이 없다 → '가격 문의'
+      unit: '1마',
+      orders: null,
+      addedAt: f.addedAt || '',
+      thickness: f.thickness === '중간' ? '보통' : f.thickness,
+      widthCm: f.widthCm ?? null,
+      badge: f.soldOut ? 'soldout' : (f.kind === '부자재' ? 'notion' : null),
+      soldOut: Boolean(f.soldOut),
+      image: f.photo || null,
+      swatch: swatchBackground(f),
+      alt: `${f.name} 원단 견본`,
+    };
+  }
+
+  /* ── 관련 원단: 배너 에이전트 scripts/recommend.mjs 의 relatedFabrics 와 같은 규칙 ─────────────────────────────── */
+  const norm = (x) => String(x).replace(/\s+/g, '');
+  const same = (a, b) => { const x = norm(a); const y = norm(b); return x === y || x.includes(y) || y.includes(x); };
+  const CYCLE_ANCHOR = Date.UTC(2026, 11, 14);
+  function roundOf(week) {
+    const t = Date.parse(`${week}T00:00:00Z`);
+    return Number.isFinite(t) ? Math.floor(Math.round((t - CYCLE_ANCHOR) / 86400000) / 3) : 0;
+  }
+
+  /** 관련 원단 id 와 '왜 관련인지' (점수 아님, 맞은 조건을 그대로 보여 줌). 관련 조건이 없는 배너는 null */
+  function relatedOf(b, items, week) {
+    const rq = b && b.related;
+    if (!rq || b.memorial) return null;
+    const firstHit = (qs, vs) => (qs || []).find((q) => (vs || []).some((v) => same(q, v)));
+    const newSet = new Set(b.relatedIds || []);
+    const why = {};
+    const ok = items.filter((f) => {
+      if (!f || !f.id || f.hidden || f.soldOut) return false;
+      if (rq.newOnly) { if (!newSet.has(f.id)) return false; why[f.id] = '새로 들어온 원단'; return true; }
+      const m = firstHit(rq.materials, f.materials);
+      const u = firstHit(rq.uses, f.uses);
+      if (!m && !u) return false;
+      why[f.id] = [m ? `소재 ${m}` : '', u ? `${u}용` : ''].filter(Boolean).join(' · ') + ' 원단';
+      return true;
+    });
+    const byStore = new Map();
+    for (const f of [...ok].sort((a, c) => a.id.localeCompare(c.id))) {
+      const k = f.store || '';
+      if (!byStore.has(k)) byStore.set(k, []);
+      byStore.get(k).push(f);
+    }
+    const stores = [...byStore.keys()].sort((a, c) => a.localeCompare(c));
+    const n = stores.length;
+    const shift = n ? ((roundOf(week) % n) + n) % n : 0;
+    const order = [...stores.slice(shift), ...stores.slice(0, shift)].map((k) => byStore.get(k));
+    const ids = [];
+    for (let i = 0; order.some((l) => l[i]); i++) for (const l of order) if (l[i]) ids.push(l[i].id);
+    return { ids, why };
+  }
+
+  /* ── 배너: current.json 한 칸 → 첫 화면 슬라이드 ─────────────────────────────── */
+  function safeColor(c) { return /^#[0-9a-fA-F]{3,8}$/.test(c || '') ? c : '#8a2d2d'; }
+  function url(base, rel) { return rel ? new URL(rel, new URL(base, location.href)).href : null; }
+
+  function toSlide(b, base, cards, items, week) {
+    // 새 모양(related) 이 있으면 관련 원단 전부, 옛 모양(recommendations) 이면 그 목록
+    const rel = relatedOf(b, items, week);
+    const recs = b.memorial ? [] : (b.recommendations || []);
+    const recIds = rel ? rel.ids : recs.map((r) => r.fabricId);
+    const why = rel ? rel.why : Object.fromEntries(recs.map((r) => [r.fabricId, r.reason]));
+    const credits = Object.values(b.credits || {}).filter((c) => c && c.photographer);
+    return {
+      source: 'agent',
+      slot: b.slot,
+      label: b.label || '',
+      theme: 'light',
+      eyebrow: b.eyebrow || '',
+      titleLines: [String(b.title || '')],
+      titleFont: b.titleFont === 'serif' ? 'serif' : 'sans',
+      descLines: [].concat(b.desc || []).filter(Boolean),
+      pointColor: safeColor(b.pointColor),
+      textSide: b.images ? 'center' : (b.textSide === 'left' ? 'left' : 'right'),
+      image: url(base, b.image),
+      images: b.images ? { left: url(base, b.images.left), right: url(base, b.images.right) } : null,
+      memorial: Boolean(b.memorial),
+      ai: { text: (b.aiLabel && b.aiLabel.text) || 'AI 생성', title: (b.aiLabel && b.aiLabel.title) || '이 배너는 AI로 만들었어요' },
+      credits: credits.map((c) => ({ name: c.photographer, source: c.source || '', url: /^https:\/\//.test(c.url || '') ? c.url : '' })),
+      swatchLabel: rel ? '이 배너와 관련된 원단' : '이 배너 추천 원단',
+      swatches: recIds.map((id) => cards[id]).filter((c) => c && !c.soldOut).slice(0, 4),
+      more: recIds.length || rel ? { ids: recIds, reasons: why, title: b.title, related: Boolean(rel), banner: b } : null,
+    };
+  }
+
+  /* ── 읽기 ─────────────────────────────── */
+  async function getJson(href, timeoutMs) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      const res = await fetch(href, { cache: 'no-cache', signal: ctrl.signal });
+      return res.ok ? await res.json() : null;
+    } catch {
+      return null; // 파일로 열었거나, 아직 올린 배너가 없거나, 연결이 안 될 때
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /**
+   * 배너와 원단을 읽는다. 쓸 만한 배너가 하나도 없으면 null (→ 기본 슬라이드)
+   * @returns {Promise<null | {week, updatedAt, searchWord, slides, cards}>}
+   */
+  const usableBanners = (current) => (current && Array.isArray(current.banners) ? current.banners : [])
+    .filter((b) => b && (b.image || b.images) && b.title);
+  const fabricItems = (data) => (Array.isArray(data) ? data : (data && Array.isArray(data.items) ? data.items : []));
+
+  /**
+   * sources: 배너 묶음 주소들. 앞에서부터 시도해서 배너가 있는 첫 곳을 쓴다.
+   * fabricsUrls: 원단 자료 주소들({base} = 고른 배너 주소). 앞에서부터 시도.
+   */
+  let lastFabrics = null;
+  async function readFabrics(root, fabricsUrls, timeoutMs, fresh = false) {
+    for (const tpl of fabricsUrls) {
+      let href = new URL(tpl.replace('{base}', root), location.href).href;
+      if (fresh) href += (href.includes('?') ? '&' : '?') + 't=' + Date.now(); // 누를 때마다 '지금' 재고
+      const items = fabricItems(await getJson(href, timeoutMs)); // 올린 묶음에 없으면 html 이 와서 건너뛴다
+      if (items.length) return items;
+    }
+    return [];
+  }
+
+  /**
+   * '원단 더보기'를 누른 순간: 원단 자료를 새로 읽어 관련 원단을 다시 고른다 (품절이 바로 빠짐).
+   * 못 읽으면 null → 처음 읽은 목록을 그대로 쓴다.
+   */
+  async function relatedNow(more) {
+    if (!more || !more.related || !lastFabrics) return null;
+    const { root, fabricsUrls, timeoutMs, week } = lastFabrics;
+    const items = await readFabrics(root, fabricsUrls, timeoutMs, true);
+    if (!items.length) return null;
+    const cards = {};
+    for (const f of items) if (f && f.id && !f.hidden) cards[f.id] = toCard(f);
+    const rel = relatedOf(more.banner, items, week);
+    return rel ? { ids: rel.ids, reasons: rel.why, cards } : null;
+  }
+
+  async function load({ sources = [], fabricsUrls = ['{base}fabrics.json'], timeoutMs = 5000 }) {
+    if (new URLSearchParams(location.search).get('banner') === 'off') return null;
+    let root = null;
+    let current = null;
+    for (const base of [].concat(sources).filter(Boolean)) {
+      const r = new URL(base, location.href).href;
+      const data = await getJson(new URL('current.json', r).href, timeoutMs);
+      if (usableBanners(data).length) { root = r; current = data; break; }
+    }
+    if (!current) return null;
+    const banners = usableBanners(current);
+
+    const items = await readFabrics(root, fabricsUrls, timeoutMs);
+    lastFabrics = { root, fabricsUrls, timeoutMs, week: current.week };
+    const cards = {};
+    for (const f of items) if (f && f.id && !f.hidden) cards[f.id] = toCard(f);
+    // 원단 자료를 못 읽었으면: 추천 이유만이라도 보여 주는 빈 카드
+    for (const b of banners) {
+      for (const r of b.recommendations || []) {
+        if (!cards[r.fabricId] && !items.length) {
+          cards[r.fabricId] = { ...toCard({ id: r.fabricId, name: `추천 원단 ${r.fabricId}`, colors: [], materials: [] }), shop: '가게 정보는 상인에게 문의', spec: '' };
+        }
+      }
+    }
+    return {
+      source: root,
+      week: current.week,
+      updatedAt: current.updatedAt,
+      searchWord: current.searchWord,
+      fabricsLoaded: items.length > 0,
+      slides: banners.map((b) => toSlide(b, root, cards, items, current.week)),
+      cards,
+    };
+  }
+
+  return { load, relatedNow, swatchBackground };
+})();

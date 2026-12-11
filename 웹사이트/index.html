@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>큰장이음 · 서문시장 원단을 내 작업실까지</title>
+  <meta name="description" content="대구 서문시장 원단 상가의 원단과 부자재를 소재·용도별로 찾고, 상인과 바로 연결되는 원단 쇼핑몰(시연판).">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@600;700;900&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" type="image/png" href="images/favicon.png">
+  <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
+</head>
+<body>
+  <a class="skip-link" href="#main">본문으로 건너뛰기</a>
+
+  <!-- 머리글: 안내 문구 · 로고 · 계정 메뉴 -->
+  <header class="site-header">
+    <div class="topbar container">
+      <p class="topbar-note">대구 서문시장 2지구·4지구 원단 상가 <strong>184곳</strong> · 오늘 영업 중인 상점만 보여 드려요</p>
+      <a class="logo" href="#top" aria-label="큰장이음 첫 화면">
+        <img class="logo-img" src="images/logo.png" alt="큰장이음" width="720" height="162">
+      </a>
+      <nav class="account" aria-label="계정">
+        <a href="#" data-soon>로그인</a>
+        <a href="#" data-soon>회원가입</a>
+        <a href="#" data-soon>마이페이지</a>
+        <a href="#" data-soon>상인 입점</a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- 주 메뉴 (스크롤해도 위에 붙어 있음) -->
+  <div class="navbar" id="navbar">
+    <div class="container navbar-inner">
+      <button class="icon-btn menu-btn" type="button" aria-label="전체 메뉴 열기" aria-expanded="false" aria-controls="main-nav" id="menu-btn">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <nav class="main-nav" id="main-nav" aria-label="주 메뉴">
+        <a href="#fabrics" class="is-current" aria-current="page" data-cat="all">원단 아카이브</a>
+        <a href="#fabrics" data-cat="cotton">면·린넨</a>
+        <a href="#fabrics" data-cat="apparel">의류·다이마루</a>
+        <a href="#fabrics" data-cat="bedding">커튼·침구</a>
+        <a href="#fabrics" data-cat="notions">레이스·부자재</a>
+        <a href="#makers">작품 큐레이션</a>
+        <a href="#" data-soon>서문시장 상점</a>
+        <a href="#issue" class="is-event">오늘행사</a>
+      </nav>
+      <div class="nav-tools">
+        <form class="search" role="search" id="search-form">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+          <label class="sr-only" for="search-input">원단 검색</label>
+          <input id="search-input" type="search" placeholder="면 30수, 린넨 검색" autocomplete="off">
+        </form>
+        <button class="icon-btn cart-btn" type="button" aria-label="장바구니, 담은 원단 0개" id="cart-btn">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8h12l-1 12H7L6 8Z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg>
+          <span class="cart-count" id="cart-count" hidden>0</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <main id="main">
+    <!-- 첫 화면: 배너 에이전트가 연결되면 그 배너(6장), 아니면 기본 슬라이드(3장). main.js 가 채운다 -->
+    <section class="hero is-loading" id="top" aria-roledescription="carousel" aria-label="이번 주 배너">
+      <h1 class="sr-only">큰장이음 · 서문시장 원단을 내 작업실까지</h1>
+      <div class="hero-media" id="hero-media" aria-hidden="true"></div>
+
+      <div class="container hero-inner">
+        <div class="hero-copy">
+          <div class="hero-slides" id="hero-slides" aria-live="polite"></div>
+
+          <div class="hero-swatches">
+            <p class="hero-swatches-label" id="hero-swatches-label">이번 주 서문시장 추천 원단 스와치</p>
+            <ul class="swatch-list" id="hero-swatches"></ul>
+          </div>
+
+          <div class="hero-actions">
+            <a class="btn btn-accent" href="#quick-search" id="hero-primary">원단 빠른 검색하기 <span aria-hidden="true">→</span></a>
+            <a class="btn btn-ghost" href="#makers" id="hero-secondary">오늘의 작품 목록</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="hero-marks">
+        <span class="ai-badge" id="hero-ai" hidden></span>
+        <span class="hero-credit" id="hero-credit" hidden></span>
+      </div>
+      <button class="hero-arrow prev" type="button" aria-label="이전 배너" id="hero-prev">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg>
+      </button>
+      <button class="hero-arrow next" type="button" aria-label="다음 배너" id="hero-next">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg>
+      </button>
+      <p class="hero-counter"><span id="hero-index">1</span> / <span id="hero-total">3</span></p>
+    </section>
+
+    <!-- 숫자 요약 + 이번 주 기획전 -->
+    <section class="stats-wrap container" aria-label="큰장이음 요약">
+      <div class="stats">
+        <dl class="stat"><dt>입점 원단 상점</dt><dd>184개</dd></dl>
+        <dl class="stat"><dt>등록 원단·부자재</dt><dd>12,400+</dd></dl>
+        <dl class="stat"><dt>소량·샘플 주문 가능</dt><dd>1마부터</dd></dl>
+        <a class="stat-issue" id="issue" href="#fabrics" data-issue>
+          <span class="stat-issue-label">이번 주 이슈 픽</span>
+          <strong>레드 체크 기모 &amp; 크림 누빔 연말 기획전</strong>
+          <span class="stat-issue-meta">2지구·4지구 12개 상점 참여 <span aria-hidden="true">→</span></span>
+        </a>
+      </div>
+    </section>
+
+    <!-- 원단 종류·용도별 빠른 검색 -->
+    <section class="quick-search band-soft" id="quick-search" aria-labelledby="quick-title">
+      <div class="container">
+        <div class="section-head">
+          <h2 class="section-title" id="quick-title">원단 종류·용도별 빠른 검색</h2>
+          <button class="text-link" type="button" id="spec-toggle" aria-expanded="false" aria-controls="spec-panel">
+            상세 스펙 필터 열기
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
+          </button>
+        </div>
+        <div class="chips" role="group" aria-label="원단 종류" id="chips"><!-- main.js가 채움 --></div>
+
+        <div class="spec-panel" id="spec-panel" hidden>
+          <fieldset>
+            <legend>두께</legend>
+            <label><input type="checkbox" name="thickness" value="얇음"> 얇음</label>
+            <label><input type="checkbox" name="thickness" value="보통"> 보통</label>
+            <label><input type="checkbox" name="thickness" value="두꺼움"> 두꺼움</label>
+          </fieldset>
+          <fieldset>
+            <legend>원단 폭</legend>
+            <label><input type="checkbox" name="width" value="narrow"> 110cm 이하</label>
+            <label><input type="checkbox" name="width" value="wide"> 140cm 이상</label>
+          </fieldset>
+          <fieldset>
+            <legend>가격 (1마)</legend>
+            <label><input type="checkbox" name="price" value="under7000"> 7,000원 이하</label>
+            <label><input type="checkbox" name="price" value="over10000"> 10,000원 이상</label>
+          </fieldset>
+          <button class="btn btn-line btn-sm" type="button" id="spec-reset">필터 초기화</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 지금 가장 많이 찾는 원단 -->
+    <section class="trending" id="fabrics" aria-labelledby="trending-title">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <p class="kicker">TRENDING SWATCHES</p>
+            <h2 class="section-title" id="trending-title">지금 서문시장에서 가장 많이 찾는 원단</h2>
+          </div>
+          <label class="sort">
+            <span>정렬:</span>
+            <select id="sort">
+              <option value="popular">인기순</option>
+              <option value="new">신상순</option>
+              <option value="low">낮은 가격순</option>
+              <option value="high">높은 가격순</option>
+            </select>
+          </label>
+        </div>
+        <p class="result-note" id="result-note" hidden></p>
+        <ul class="product-grid" id="product-grid"><!-- main.js가 채움 --></ul>
+        <div class="grid-more">
+          <button class="btn btn-line" type="button" id="more-btn" hidden>원단 더 보기</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 이 원단으로 만든 작품 -->
+    <section class="makers band-soft" id="makers" aria-labelledby="makers-title">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <p class="kicker">MAKER CURATION</p>
+            <h2 class="section-title" id="makers-title">이 원단으로 만든 트렌드 작품 큐레이션</h2>
+          </div>
+          <a class="text-link" href="#" data-soon>전체 작품 보기 <span aria-hidden="true">→</span></a>
+        </div>
+        <div class="maker-grid">
+          <article class="maker-card">
+            <img src="images/make-quilt-pouch.jpg" alt="크림색 누빔 파우치와 올리브색 지퍼 필통, 자와 재봉 도구" loading="lazy">
+            <div class="maker-body">
+              <p class="maker-tag">가방·소품 DIY</p>
+              <h3 class="maker-title">크림 누빔 파우치 &amp;<br> 올리브 지퍼 필통</h3>
+              <p class="maker-desc">서문시장 3온스 누빔 반 마와 지퍼 두 개로 주말 하루 만에 완성하는 데일리 파우치 세트예요.</p>
+              <button class="btn btn-soft" type="button" data-show-materials="f02,f09">사용된 원단·부자재 목록 보기</button>
+            </div>
+          </article>
+          <article class="maker-card">
+            <img src="images/make-navy-tote.jpg" alt="네이비 누빔 토트백 옆에 펼쳐 둔 레드 체크 원단과 그린 원단" loading="lazy">
+            <div class="maker-body">
+              <p class="maker-tag">의류·리빙</p>
+              <h3 class="maker-title">네이비 누빔 토트백 &amp;<br> 체크 포켓 머플러</h3>
+              <p class="maker-desc">체크 기모 한 마로 머플러를 만들고, 남은 자투리는 토트백 포켓으로. 겨울 외출 세트로 좋아요.</p>
+              <button class="btn btn-soft" type="button" data-show-materials="f01,f08">사용된 원단·패턴 도안 보기</button>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <p class="footer-logo"><img src="images/logo-light.png" alt="큰장이음" width="720" height="162"></p>
+        <p class="footer-info">대구광역시 중구 큰장로26길 45 서문시장 · 대표번호 053-000-0000</p>
+        <p class="footer-info">시연용 사이트예요. 가게·원단·가격·숫자는 모두 가상 데이터입니다.</p>
+      </div>
+      <nav class="footer-links" aria-label="사이트 정보">
+        <a href="#" data-soon>이용약관</a>
+        <a href="#" data-soon>개인정보처리방침</a>
+        <a href="#" data-soon>상인 입점 신청</a>
+      </nav>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/banner-agent.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
