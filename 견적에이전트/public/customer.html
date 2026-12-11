@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>원단 견적 도우미 · 고객</title>
+<style>
+:root {
+  --bg: #eef0f4; --surface: #ffffff; --ink: #1b2233; --muted: #5d667a; --line: #d5d9e3;
+  --accent: #27408b; --accent-soft: #e3e8f6; --mark: #f2c14e; --good: #1f7a4d; --warn: #a8590b; --bad: #a32b2b;
+  --font: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root { color-scheme: dark; --bg: #12151d; --surface: #1b202c; --ink: #e8ebf3; --muted: #9aa3b8; --line: #323a4c;
+    --accent: #8ea6f0; --accent-soft: #263153; --mark: #d9a93a; --good: #5fc592; --warn: #e2a25a; --bad: #ee8585; }
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 15px; line-height: 1.55; display: flex; flex-direction: column; align-items: center; }
+header { width: 100%; max-width: 760px; padding: 14px 16px 8px; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; }
+h1 { font-size: 20px; margin: 0; }
+.demo-tag { background: var(--mark); color: #1b2233; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 3px; }
+header a { margin-left: auto; color: var(--accent); font-size: 13px; }
+main { flex: 1; min-height: 0; width: 100%; max-width: 760px; padding: 0 16px 16px; display: flex; flex-direction: column; }
+.pane { flex: 1; min-height: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; display: flex; flex-direction: column; }
+#log { flex: 1; min-height: 0; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.msg { max-width: 88%; padding: 8px 12px; border-radius: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg.user { align-self: flex-end; background: var(--accent); color: var(--surface); border-bottom-right-radius: 3px; }
+.msg.bot { align-self: flex-start; background: var(--accent-soft); border-bottom-left-radius: 3px; }
+.msg.err { align-self: flex-start; border: 1px solid var(--bad); color: var(--bad); }
+.card { align-self: stretch; border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 6px; padding: 12px; display: flex; flex-direction: column; gap: 8px; background: var(--surface); }
+.card h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.sub { color: var(--muted); font-size: 13px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); }
+.chip.diff { background: transparent; border: 1px dashed var(--warn); color: var(--warn); }
+.chip.note { background: transparent; border: 1px solid var(--bad); color: var(--bad); }
+.row { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; }
+.row .top { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-weight: 500; }
+.num { font-variant-numeric: tabular-nums; }
+.warn { color: var(--warn); font-size: 13px; }
+.price { color: var(--accent); font-weight: 600; }
+.fine { font-size: 12px; color: var(--muted); }
+details { font-size: 13px; color: var(--muted); }
+details ol { margin: 4px 0 0; padding-left: 20px; }
+button { font: inherit; cursor: pointer; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: var(--surface); padding: 6px 12px; }
+button.ghost { background: transparent; color: var(--accent); }
+button:disabled { opacity: .45; cursor: default; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--mark); outline-offset: 2px; }
+.btns { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+label { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+input[type="text"], input[type="number"], select { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); min-width: 0; }
+input.miss, select.miss { border-color: var(--warn); }
+.grid2 { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 10px; align-items: center; font-size: 14px; }
+.steps { display: flex; gap: 4px; flex-wrap: wrap; font-size: 12px; }
+.steps span { padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+.steps span.done { background: var(--good); border-color: var(--good); color: var(--surface); }
+.steps span.stop { background: var(--bad); border-color: var(--bad); color: var(--surface); }
+#suggest { padding: 8px 14px 0; display: flex; gap: 6px; flex-wrap: wrap; }
+#suggest button { font-size: 12px; padding: 3px 10px; border-radius: 999px; background: transparent; color: var(--accent); }
+form#send { display: flex; gap: 8px; padding: 10px 14px 14px; }
+form#send input { flex: 1; }
+</style>
+</head>
+<body>
+<header>
+  <h1>원단 견적 도우미</h1>
+  <span class="demo-tag">시연용 가상 데이터</span>
+  <a href="/merchant" target="_blank" rel="noopener">상인 화면 열기</a>
+</header>
+<main>
+  <section class="pane" aria-label="고객 화면">
+    <div id="log" aria-live="polite"></div>
+    <div id="suggest" aria-label="예시 문장"></div>
+    <form id="send" autocomplete="off">
+      <input type="text" id="text" aria-label="메시지" placeholder="만들고 싶은 것을 말해 보세요" maxlength="500">
+      <button type="submit" id="sendBtn">보내기</button>
+    </form>
+  </section>
+</main>
+<script>
+const sessionId = 's-' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+const $ = id => document.getElementById(id);
+const won = n => n.toLocaleString('ko-KR') + '원';
+const LABEL = { size: '사이즈(키)', count: '개수', widthCm: '완성 가로(cm)', heightCm: '완성 세로(cm)', windowWidthCm: '창 가로(cm)', windowHeightCm: '창 세로(cm)', pleat: '주름 정도', needCm: '필요한 양(cm)', amount: '필요한 양', unit: '단위' };
+const REQUIRED = { clothes: ['size', 'count'], flat: ['widthCm', 'heightCm', 'count'], curtain: ['windowWidthCm', 'windowHeightCm', 'pleat'], direct: ['amount', 'unit'] };
+const SHOWN = { clothes: REQUIRED.clothes, flat: REQUIRED.flat, curtain: REQUIRED.curtain, direct: ['needCm'] };
+let seq = 0;
+let selectedCount = 0;      // 화면에서 고른 원단 수
+let pendingConfirm = null;  // 원단을 고르기 전에 확인한 크기
+
+// 크기를 확인한다. 원단을 아직 안 골랐으면 값을 기억해 두고 원단을 고른 뒤에 견적을 낸다.
+async function confirmInputs(inputs) {
+  if (selectedCount === 0) {
+    pendingConfirm = inputs;
+    bot('크기는 기억해 둘게요. 원단을 고르면 바로 견적을 보여 드려요. 만들 제품을 말해 주시면 원단을 추천해 드려요.');
+    return;
+  }
+  show(await call('/api/confirm', { sessionId, inputs }));
+}
+
+// 서버에서 온 문자열은 textContent로만 넣는다
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const k in (attrs || {})) {
+    if (k === 'class') e.className = attrs[k];
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), attrs[k]);
+    else if (attrs[k] !== false && attrs[k] != null) e.setAttribute(k, attrs[k]);
+  }
+  for (const kid of kids.flat(Infinity)) if (kid != null && kid !== false) e.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  return e;
+}
+function push(node) { $('log').append(node); $('log').scrollTop = $('log').scrollHeight; return node; }
+const bot = t => t && push(h('div', { class: 'msg bot' }, t));
+const user = t => push(h('div', { class: 'msg user' }, t));
+const fail = t => push(h('div', { class: 'msg err' }, t));
+const lock = card => card.querySelectorAll('button, input, select').forEach(e => { e.disabled = true; });
+function suggest(list) { $('suggest').replaceChildren(...list.map(t => h('button', { type: 'button', onclick: () => send(t) }, t))); }
+
+async function api(path, body) {
+  const res = await fetch(path, body === undefined ? undefined : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(json.error || '요청을 처리하지 못했어요');
+  return json;
+}
+let busy = false;
+async function call(path, body) {
+  if (busy) return null;
+  busy = true; $('sendBtn').disabled = true;
+  const wait = push(h('div', { class: 'msg bot sub' }, '확인하고 있어요…'));
+  try { return await api(path, body); }
+  catch (e) { fail(e.message); return null; }
+  finally { wait.remove(); busy = false; $('sendBtn').disabled = false; }
+}
+function show(result) {
+  if (!result) return;
+  bot(result.text);
+  for (const card of result.cards || []) renderCard(card);
+}
+async function send(text) {
+  text = text.trim();
+  if (!text || busy) return;
+  user(text); $('text').value = ''; suggest([]);
+  show(await call('/api/chat', { sessionId, text }));
+}
+
+function renderCard(card) {
+  if (card.type === 'recommend') return recommendCard(card);
+  if (card.type === 'confirm') return confirmCard(card.inputs);
+  if (card.type === 'form') return formCard(card.inputs, card.missing);
+  if (card.type === 'unsupported') return push(h('div', { class: 'card' }, h('h3', null, card.message), h('div', { class: 'sub' }, '지금 필요한 양을 계산할 수 있는 제품: ' + card.supported.join(', '))));
+  if (card.type === 'quote') return quoteCard(card);
+}
+
+function recommendCard(card) {
+  const c = card.conditions;
+  const chips = [c.use && '용도: ' + c.use, c.materials && c.materials.length && '소재: ' + c.materials.join(', '), c.thickness && c.thickness.length && '두께: ' + c.thickness.join(', '), c.colors && c.colors.length && '색: ' + c.colors.join(', ')].filter(Boolean);
+  const checks = [];
+  const btn = h('button', { type: 'button', disabled: '', onclick: async () => {
+    const ids = checks.filter(x => x.checked).map(x => x.value);
+    const names = card.items.filter(i => ids.includes(i.productId)).map(i => i.name);
+    lock(el);
+    const sel = await call('/api/select', { sessionId, productIds: ids });
+    if (!sel) return;
+    selectedCount = ids.length;
+    user(names.join(', ') + '(으)로 볼게요');
+    // 이미 크기를 확인했으면 다시 묻지 않고 바로 견적을 낸다 (기획 7.6)
+    if (pendingConfirm) { const inputs = pendingConfirm; pendingConfirm = null; await confirmInputs(inputs); }
+    else if (sel.hasConfirmedInputs) show(await call('/api/confirm', { sessionId }));
+    else show(await call('/api/chat', { sessionId, text: '이 원단으로 볼게요: ' + names.join(', ') }));
+  } }, '이 원단으로 견적 보기');
+  const sync = () => {
+    const n = checks.filter(x => x.checked).length;
+    btn.disabled = n < 1;
+    checks.forEach(x => { if (!x.checked) x.disabled = n >= 3; });
+  };
+  const el = push(h('div', { class: 'card' },
+    h('h3', null, '추천 원단'),
+    h('div', { class: 'sub' }, 'AI가 고른 조건 (말로 바꿀 수 있어요)'),
+    h('div', { class: 'chips' }, chips.map(x => h('span', { class: 'chip' }, x))),
+    card.notice && h('div', { class: 'warn' }, card.notice),
+    card.items.map(i => {
+      const cb = h('input', { type: 'checkbox', value: i.productId, id: 'pick-' + (++seq), onchange: sync });
+      checks.push(cb);
+      return h('div', { class: 'row' },
+        h('label', { for: cb.id }, cb, h('strong', null, i.name)),
+        h('div', { class: 'chips' }, i.matched.map(x => h('span', { class: 'chip' }, x)), i.differs.map(x => h('span', { class: 'chip diff' }, x)), i.note && h('span', { class: 'chip note' }, i.note)));
+    }),
+    h('div', { class: 'fine' }, '최대 3개까지 고를 수 있어요. 금액은 크기를 확인한 뒤에 보여 드려요.'),
+    h('div', { class: 'btns' }, btn)));
+}
+
+function confirmCard(inputs) {
+  const rows = [['만들 제품', inputs.item]].concat(SHOWN[inputs.type].map(k => [LABEL[k], inputs[k]]));
+  const el = push(h('div', { class: 'card' },
+    h('h3', null, '이렇게 이해했어요'),
+    h('div', { class: 'grid2' }, rows.map(([a, b]) => [h('span', { class: 'sub' }, a), h('span', { class: 'num' }, b)])),
+    inputs.type === 'direct' && h('div', { class: 'fine' }, '직접 입력한 양이에요. 여유분은 포함되지 않았어요'),
+    h('div', { class: 'btns' },
+      h('button', { type: 'button', onclick: async () => { lock(el); user('맞아요'); await confirmInputs(inputs); } }, '맞아요'),
+      h('button', { type: 'button', class: 'ghost', onclick: () => {
+        lock(el); user('고칠게요');
+        formCard(inputs.type === 'direct' ? { type: 'direct', item: inputs.item, amount: inputs.needCm, unit: 'cm' } : inputs, []);
+      } }, '고칠게요'))));
+}
+
+function formCard(inputs, missing) {
+  const fields = {};
+  const err = h('div', { class: 'warn' });
+  const grid = h('div', { class: 'grid2' }, REQUIRED[inputs.type].map(k => {
+    const id = 'f-' + (++seq);
+    const options = k === 'pleat' ? ['보통', '풍성'] : k === 'unit' ? ['마', 'cm'] : null;
+    const el = options
+      ? h('select', { id, class: missing.includes(k) ? 'miss' : null }, options.map(v => h('option', { value: v, selected: inputs[k] === v ? '' : null }, v)))
+      : h('input', { id, type: 'number', min: k === 'amount' ? '0.1' : '1', step: k === 'amount' ? '0.1' : '1', value: inputs[k] != null ? inputs[k] : null, class: missing.includes(k) ? 'miss' : null });
+    fields[k] = el;
+    return [h('label', { for: id }, LABEL[k]), el];
+  }));
+  const el = push(h('div', { class: 'card' },
+    h('h3', null, '빠진 칸을 채워 주세요'),
+    h('div', { class: 'sub' }, '만들 제품: ' + inputs.item),
+    grid, err,
+    h('div', { class: 'btns' }, h('button', { type: 'button', onclick: async () => {
+      const values = {};
+      for (const k in fields) {
+        const v = fields[k].tagName === 'SELECT' ? fields[k].value : Number(fields[k].value);
+        const okNumber = k === 'amount' ? v > 0 : Number.isInteger(v) && v >= 1;
+        if (fields[k].tagName !== 'SELECT' && !okNumber) { err.textContent = LABEL[k] + '을(를) ' + (k === 'amount' ? '0보다 큰 숫자로' : '1 이상의 정수로') + ' 넣어 주세요.'; fields[k].focus(); return; }
+        values[k] = v;
+      }
+      const out = inputs.type === 'direct'
+        ? { type: 'direct', item: inputs.item, needCm: Math.ceil(values.amount * (values.unit === '마' ? 90 : 1)) }
+        : Object.assign({ type: inputs.type, item: inputs.item }, values);
+      lock(el); user('칸을 채웠어요');
+      await confirmInputs(out);
+    } }, '이대로 확인'))));
+}
+
+function quoteCard(card) {
+  const v = card.view;
+  const el = push(h('div', { class: 'card' },
+    h('h3', null, '예상 견적'),
+    v.amountRange && h('div', { class: 'price num' }, '약 ' + won(v.amountRange.min) + ' ~ ' + won(v.amountRange.max)),
+    v.amountRange && h('div', { class: 'fine' }, '가게가 다른 원단이라 금액은 범위로 보여 드려요. 원단을 누르면 그 원단의 금액이 보여요.'),
+    v.rows.map(r => quoteRow(r, card.steps[r.productId] || [], card.source)),
+    h('div', { class: 'fine' }, '사장님 확인 전 예상 금액이에요. 1마 = 90cm 기준. 시연용 가상 데이터.')));
+  return el;
+}
+function quoteRow(r, steps, source) {
+  const actions = h('div', { class: 'btns' });
+  const fill = row => {
+    const ask = h('button', { type: 'button', onclick: async () => {
+      const q = await call('/api/quotes', { sessionId, productId: row.productId });
+      if (!q) return;
+      ask.disabled = true;
+      user(row.name + ' ' + row.buyMa + '마로 견적을 요청할게요');
+      track(q);
+    } }, '견적 요청');
+    actions.replaceChildren(...[h('span', { class: 'price num' }, won(row.amount)), ask, back].filter(Boolean));
+  };
+  const back = r.belowMin ? h('button', { type: 'button', class: 'ghost', onclick: async () => {
+    user('원단 추천으로 돌아갈게요');
+    const res = await call('/api/back', { sessionId, productId: r.productId, reason: 'below_min' });
+    if (res) { selectedCount = 0; bot('같은 조건으로 다시 보여 드려요. 크기는 기억하고 있어요.'); res.cards.forEach(renderCard); }
+  } }, '원단 추천으로 돌아가기') : null;
+  if (r.amount !== undefined) fill(r);
+  else actions.replaceChildren(...[h('button', { type: 'button', class: 'ghost', onclick: async () => {
+    const d = await call('/api/quote-detail', { sessionId, productId: r.productId });
+    if (d && d.view) fill(d.view.rows[0]);
+  } }, '이 원단 금액 보기'), back].filter(Boolean));
+  return h('div', { class: 'row' },
+    h('div', { class: 'top' }, h('span', null, r.name), h('span', { class: 'num' }, '필요한 양 ' + r.needMa + '마 → 사야 하는 양 ' + r.buyMa + '마')),
+    r.direct && h('div', { class: 'fine' }, '직접 입력한 양이에요. 여유분은 포함되지 않았어요'),
+    r.belowMin && h('div', { class: 'warn' }, '최소 ' + r.minMa + '마부터 살 수 있어요. ' + r.buyMa + '마를 사면 약 ' + r.leftoverMa + '마가 남아요.'),
+    h('details', null, h('summary', null, '계산 과정 보기'), h('ol', null, steps.map(s => h('li', null, s))), h('div', null, '출처: ' + source)),
+    actions);
+}
+
+// ---------- 진행 상태 (2초마다 확인) ----------
+function track(first) {
+  const el = push(h('div', { class: 'card' }));
+  let lastJson = '', explained = null, timer = null;
+  const decide = async decision => { const q = await call('/api/quotes/' + first.id + '/customer', { decision }); if (q) draw(q); };
+  function draw(q) {
+    const json = JSON.stringify(q);
+    if (json === lastJson) return;
+    lastJson = json;
+    const stage = { requested: 0, countered: 1, preparing: 2, ready: 3 }[q.status];
+    const stopped = stage === undefined;
+    const kids = [h('h3', null, '견적 ' + q.id + ' · ' + q.productName),
+      h('div', { class: 'steps' }, ['요청', '상인 확인', '준비 중', '준비 완료'].map((s, i) => h('span', { class: !stopped && i <= stage ? 'done' : null }, s)),
+        stopped && h('span', { class: 'stop' }, q.status === 'rejected' ? '불가' : '취소'))];
+    if (q.status === 'requested') kids.push(
+      h('div', { class: 'sub' }, '사장님 확인을 기다리고 있어요. 요청 시각 ' + new Date(q.requestedAt).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })),
+      h('div', { class: 'btns' }, h('button', { type: 'button', class: 'ghost', onclick: () => decide('cancel') }, '요청 취소')));
+    if (q.status === 'countered') {
+      const text = h('div', null, explained || '사장님이 다시 제안하셨어요. 내용을 확인하고 있어요…');
+      kids.push(text, h('div', { class: 'sub' }, '사유: ' + q.merchant.reason + (q.merchant.memo ? ' · ' + q.merchant.memo : '') + ' · 준비 예상: ' + q.merchant.readyIn),
+        h('div', { class: 'btns' }, h('button', { type: 'button', onclick: () => decide('accept') }, '수락'), h('button', { type: 'button', class: 'ghost', onclick: () => decide('cancel') }, '취소')));
+      if (!explained) api('/api/quotes/' + q.id + '/explain').then(x => { explained = x.text; text.textContent = x.text; }).catch(() => { text.textContent = '사장님이 다시 제안하셨어요.'; });
+    }
+    if (q.status === 'preparing' || q.status === 'ready') kids.push(
+      h('div', null, q.final.buyMa + '마 · ', h('span', { class: 'price num' }, won(q.final.amount)), q.status === 'preparing' ? ' · 준비 예상: ' + q.final.readyIn : ' · 준비가 끝났어요'));
+    if (q.status === 'rejected') kids.push(
+      h('div', null, '사장님이 어렵다고 하셨어요. 사유: ' + q.merchant.reason),
+      h('div', { class: 'btns' }, h('button', { type: 'button', class: 'ghost', onclick: async () => {
+        user('원단 추천으로 돌아갈게요');
+        const res = await call('/api/back', { sessionId, productId: q.productId, reason: 'rejected', quoteId: q.id });
+        if (res) { selectedCount = 0; bot('같은 조건으로 다시 보여 드려요. 크기는 기억하고 있어요.'); res.cards.forEach(renderCard); }
+      } }, '원단 추천으로 돌아가기')));
+    if (q.status === 'cancelled') kids.push(h('div', { class: 'sub' }, '요청을 취소했어요.'));
+    el.replaceChildren(...kids);
+    $('log').scrollTop = $('log').scrollHeight;
+    if (['ready', 'rejected', 'cancelled'].includes(q.status)) clearInterval(timer);
+  }
+  draw(first);
+  timer = setInterval(() => { api('/api/quotes/' + first.id).then(draw).catch(() => {}); }, 2000);
+}
+
+$('send').addEventListener('submit', e => { e.preventDefault(); send($('text').value); });
+bot('안녕하세요. 만들고 싶은 것을 말해 주시면 맞는 원단을 찾고, 필요한 양과 예상 금액을 알려 드려요.');
+suggest(['아기 원피스 만들고 싶어요', '90 사이즈 아기 원피스 한 벌 만들래요', '거실 커튼 하려고요', '앞치마 만들래요']);
+</script>
+</body>
+</html>

@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>원단 견적 도우미 · 상인</title>
+<style>
+:root {
+  --bg: #eef0f4; --surface: #ffffff; --ink: #1b2233; --muted: #5d667a; --line: #d5d9e3;
+  --accent: #27408b; --accent-soft: #e3e8f6; --mark: #f2c14e; --good: #1f7a4d; --warn: #a8590b; --bad: #a32b2b;
+  --font: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root { color-scheme: dark; --bg: #12151d; --surface: #1b202c; --ink: #e8ebf3; --muted: #9aa3b8; --line: #323a4c;
+    --accent: #8ea6f0; --accent-soft: #263153; --mark: #d9a93a; --good: #5fc592; --warn: #e2a25a; --bad: #ee8585; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 15px; line-height: 1.55; }
+header, main { max-width: 760px; margin: 0 auto; padding: 14px 16px 8px; }
+header { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; }
+h1 { font-size: 20px; margin: 0; }
+.demo-tag { background: var(--mark); color: #1b2233; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 3px; }
+header p { flex-basis: 100%; margin: 0; color: var(--muted); font-size: 13px; }
+main { display: flex; flex-direction: column; gap: 12px; padding-bottom: 24px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 6px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.card.closed { border-left-color: var(--line); }
+.card h2 { margin: 0; font-size: 15px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.pill { font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); }
+.pill.good { background: var(--good); color: var(--surface); }
+.pill.bad { background: var(--bad); color: var(--surface); }
+.sub { color: var(--muted); font-size: 13px; }
+.warn { color: var(--warn); font-size: 13px; }
+.num { font-variant-numeric: tabular-nums; }
+.grid2 { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; align-items: center; font-size: 14px; }
+.panel { border-top: 1px solid var(--line); padding-top: 8px; display: flex; flex-direction: column; gap: 8px; }
+.btns { display: flex; flex-wrap: wrap; gap: 6px; }
+button { font: inherit; cursor: pointer; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: var(--surface); padding: 6px 12px; }
+button.ghost { background: transparent; color: var(--accent); }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--mark); outline-offset: 2px; }
+input, select { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); min-width: 0; }
+.empty { color: var(--muted); text-align: center; padding: 40px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>견적 요청 · 상인</h1>
+  <span class="demo-tag">시연용 가상 데이터</span>
+  <p>고객이 견적을 요청하면 여기에 요약 카드가 떠요. 금액은 사장님 확인 전 예상 금액이에요 (1마 = 90cm 기준).</p>
+</header>
+<main id="list"><div class="empty">아직 들어온 견적 요청이 없어요.</div></main>
+<script>
+const won = n => n.toLocaleString('ko-KR') + '원';
+const STATUS = { requested: '요청', countered: '다시 제안함', preparing: '준비 중', ready: '준비 완료', rejected: '불가', cancelled: '취소' };
+// 서버에서 온 문자열은 textContent로만 넣는다
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const k in (attrs || {})) {
+    if (k === 'class') e.className = attrs[k];
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), attrs[k]);
+    else if (attrs[k] !== false && attrs[k] != null) e.setAttribute(k, attrs[k]);
+  }
+  for (const kid of kids.flat(Infinity)) if (kid != null && kid !== false) e.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  return e;
+}
+async function api(path, body) {
+  const res = await fetch(path, body === undefined ? undefined : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(json.error || '요청을 처리하지 못했어요');
+  return json;
+}
+const readySelect = () => h('select', { 'aria-label': '준비 예상일' }, ['오늘', '내일', '3일 뒤', '일주일 뒤'].map(v => h('option', null, v)));
+
+const cards = new Map();   // id → { json, el }
+function card(q) {
+  const closed = ['ready', 'rejected', 'cancelled'].includes(q.status);
+  const pill = h('span', { class: 'pill' + (q.status === 'ready' ? ' good' : q.status === 'rejected' || q.status === 'cancelled' ? ' bad' : '') }, STATUS[q.status]);
+  const kids = [
+    h('h2', null, q.id + ' · ' + q.customerName, pill),
+    h('div', { class: 'grid2' }, [
+      ['원단', q.productName], ['만들 제품', q.itemText],
+      ['필요한 양', q.needMa + '마' + (q.direct ? ' (고객이 직접 입력한 양, 여유분 없음)' : ' (여유분 10% 포함)')],
+      ['사야 하는 양', q.buyMa + '마'],
+      ['최소 판매 단위', q.belowMin ? '미달이라 최소 단위로 맞췄어요' : '충족'],
+      ['예상 금액', won(q.amount) + ' (1마 ' + won(q.pricePerMa) + ')'],
+      ['요청 시각', new Date(q.requestedAt).toLocaleString('ko-KR')],
+    ].map(([a, b]) => [h('span', { class: 'sub' }, a), h('span', { class: 'num' }, b)])),
+  ];
+  if (q.status === 'requested') {
+    const panel = h('div', { class: 'panel', hidden: '' });
+    const err = h('div', { class: 'warn' });
+    const open = (...nodes) => { err.textContent = ''; panel.replaceChildren(...nodes, err); panel.hidden = false; };
+    const respond = async body => {
+      try { await api('/api/quotes/' + q.id + '/merchant', body); await refresh(); }
+      catch (e) { err.textContent = e.message; }
+    };
+    kids.push(h('div', { class: 'btns' },
+      h('button', { type: 'button', onclick: () => {
+        const r = readySelect();
+        open(h('label', null, '준비 예상일 ', r), h('div', { class: 'btns' }, h('button', { type: 'button', onclick: () => respond({ kind: 'accept', readyIn: r.value }) }, '수락 확정')));
+      } }, '수락'),
+      h('button', { type: 'button', class: 'ghost', onclick: () => {
+        const ma = h('input', { type: 'number', min: '0.5', step: '0.5', value: q.buyMa, 'aria-label': '수량(마)' });
+        const price = h('input', { type: 'number', min: '100', step: '100', value: q.pricePerMa, 'aria-label': '1마 값(원)' });
+        const why = h('select', { 'aria-label': '사유' }, ['이 제품은 원단이 더 들어요', '이 원단은 폭이 좁아요', '기타'].map(v => h('option', null, v)));
+        const memo = h('input', { type: 'text', maxlength: '100', placeholder: '한 줄 메모 (선택)', 'aria-label': '메모' });
+        const r = readySelect();
+        open(h('div', { class: 'grid2' }, h('span', null, '수량(마)'), ma, h('span', null, '1마 값(원)'), price, h('span', null, '사유'), why, h('span', null, '메모'), memo, h('span', null, '준비 예상일'), r),
+          h('div', { class: 'sub' }, '다시 제안은 한 번만 할 수 있어요.'),
+          h('div', { class: 'btns' }, h('button', { type: 'button', onclick: () => {
+            const body = { kind: 'counter', buyMa: Number(ma.value), pricePerMa: Number(price.value), reason: why.value, readyIn: r.value };
+            if (memo.value.trim()) body.memo = memo.value.trim();
+            respond(body);
+          } }, '다시 제안 보내기')));
+      } }, '다시 제안'),
+      h('button', { type: 'button', class: 'ghost', onclick: () => {
+        const why = h('select', { 'aria-label': '불가 사유' }, ['품절', '소량 판매 안 함', '기타'].map(v => h('option', null, v)));
+        open(h('label', null, '사유 ', why), h('div', { class: 'btns' }, h('button', { type: 'button', onclick: () => respond({ kind: 'reject', reason: why.value }) }, '불가 확정')));
+      } }, '불가')), panel);
+  }
+  if (q.status === 'countered') {
+    const m = q.merchant;
+    const buyMa = m.buyMa ?? q.buyMa, price = m.pricePerMa ?? q.pricePerMa;
+    kids.push(h('div', { class: 'sub' }, '다시 제안을 보냈어요: ' + buyMa + '마, ' + won(buyMa * price) + '. 고객의 답을 기다리고 있어요.'));
+  }
+  if (q.status === 'preparing') {
+    const err = h('div', { class: 'warn' });
+    kids.push(h('div', { class: 'num' }, '확정: ' + q.final.buyMa + '마 · ' + won(q.final.amount) + ' · 준비 예상 ' + q.final.readyIn),
+      h('div', { class: 'btns' }, h('button', { type: 'button', onclick: async () => { try { await api('/api/quotes/' + q.id + '/ready', {}); await refresh(); } catch (e) { err.textContent = e.message; } } }, '준비 완료')), err);
+  }
+  if (q.status === 'ready') kids.push(h('div', { class: 'sub' }, '준비 완료를 알렸어요. 확정: ' + q.final.buyMa + '마 · ' + won(q.final.amount)));
+  if (q.status === 'rejected') kids.push(h('div', { class: 'sub' }, '불가로 답했어요. 사유: ' + q.merchant.reason));
+  if (q.status === 'cancelled') kids.push(h('div', { class: 'sub' }, '고객이 취소했어요.'));
+  return h('section', { class: 'card' + (closed ? ' closed' : '') }, kids);
+}
+
+// 바뀐 요청의 카드만 다시 그린다. 그래야 입력 중인 다시 제안 폼이 지워지지 않는다.
+async function refresh() {
+  let list;
+  try { list = await api('/api/quotes'); } catch { return; }
+  const root = document.getElementById('list');
+  if (list.length && !cards.size) root.replaceChildren();
+  for (const q of list) {
+    const json = JSON.stringify(q);
+    const old = cards.get(q.id);
+    if (old && old.json === json) continue;
+    const el = card(q);
+    if (old) old.el.replaceWith(el); else root.prepend(el);
+    cards.set(q.id, { json, el });
+  }
+}
+refresh();
+setInterval(refresh, 2000);
+</script>
+</body>
+</html>

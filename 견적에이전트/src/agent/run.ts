@@ -1,0 +1,113 @@
+import type Anthropic from '@anthropic-ai/sdk';
+import type { Rules } from '../types.ts';
+import { MATERIALS, USES } from '../store/products.ts';
+import { counterDiff, type QuoteRequest } from '../store/quotes.ts';
+import { buildSystemPrompt } from './prompt.ts';
+import type { Session } from './session.ts';
+import { TOOLS, supportedItems, type Card, type ToolContext } from './tools.ts';
+
+type CreateParams = Anthropic.Beta.MessageCreateParamsNonStreaming;
+
+/** 테스트에서 가짜로 바꿔 끼우는 최소 모양 */
+export interface LlmClient {
+  beta: { messages: { create(params: object): Promise<{ stop_reason: string | null; content: any[] }> } };
+}
+export interface TurnResult { text: string; cards: Card[]; failed?: 'api_error' | 'refusal' | 'too_many_steps' }
+
+export const FAIL_TEXT = '잠시 후 다시 시도해 주세요';
+const MAX_STEPS = 8;
+const DEFAULT_MODEL = 'claude-opus-5-5';
+const modelOf = (model?: string) => model || process.env.QUOTE_AGENT_MODEL || DEFAULT_MODEL;
+
+const baseParams = (model?: string) => ({
+  model: modelOf(model),
+  max_tokens: 16000,
+  betas: ['server-side-fallback-2026-07-01'],
+  fallbacks: 'default',
+  output_config: { effort: 'medium' },
+} satisfies Partial<CreateParams>);
+
+const textOf = (content: any[]): string =>
+  content.filter(b => b?.type === 'text').map(b => b.text as string).join('').trim();
+
+export async function runTurn(a: {
+  client: LlmClient; session: Session; userText: string;
+  products: ToolContext['products']; rules: Rules; model?: string;
+}): Promise<TurnResult> {
+  const { session } = a;
+  const startLength = session.messages.length;
+  // 실패한 턴의 메시지는 되돌려서 다음 턴이 깨진 기록 위에서 시작하지 않게 한다
+  const failTurn = (failed: NonNullable<TurnResult['failed']>): TurnResult => {
+    session.messages.length = startLength;
+    return { text: FAIL_TEXT, cards: [], failed };
+  };
+
+  const ctx: ToolContext = { session, products: a.products, rules: a.rules, cards: [] };
+  const system = buildSystemPrompt({ materials: MATERIALS, uses: USES, supportedItems: supportedItems(a.rules) });
+  const tools = TOOLS.map(t => ({ name: t.name, description: t.description, input_schema: t.input_schema }));
+  session.messages.push({ role: 'user', content: a.userText });
+
+  for (let step = 0; step < MAX_STEPS; step++) {
+    let response: { stop_reason: string | null; content: any[] };
+    try {
+      response = await a.client.beta.messages.create({ ...baseParams(a.model), system, tools, messages: session.messages });
+    } catch (e) {
+      console.error('[runTurn] Claude 호출 실패:', e instanceof Error ? e.message : e);
+      return failTurn('api_error');
+    }
+    if (response.stop_reason === 'refusal') return failTurn('refusal');
+    // 잘린 응답의 도구 입력은 믿을 수 없으므로 실행하지 않는다
+    if (response.stop_reason === 'max_tokens' || response.stop_reason === 'model_context_window_exceeded') return failTurn('api_error');
+
+    session.messages.push({ role: 'assistant', content: response.content });
+    const toolUses = response.content.filter(b => b?.type === 'tool_use');
+    if (toolUses.length === 0) return { text: textOf(response.content), cards: ctx.cards };
+
+    const results = toolUses.map(use => {
+      const tool = TOOLS.find(t => t.name === use.name);
+      let result: { content: string; isError?: boolean };
+      try {
+        result = tool ? tool.run(use.input, ctx) : { content: '없는 도구예요', isError: true };
+      } catch (e) {
+        console.error(`[runTurn] 도구 ${use.name} 실행 실패:`, e);
+        result = { content: '도구 실행 중 오류가 났어요', isError: true };
+      }
+      return { type: 'tool_result' as const, tool_use_id: use.id as string, content: result.content, ...(result.isError ? { is_error: true } : {}) };
+    });
+    session.messages.push({ role: 'user', content: results });
+  }
+  return failTurn('too_many_steps');
+}
+
+const won = (n: number) => `${n.toLocaleString('ko-KR')}원`;
+
+/** 상인의 재제안을 고객에게 풀어 준다 (기획 7.3). 숫자는 코드가 계산해 넘기고, 실패하면 코드가 만든 문장을 쓴다. */
+export async function explainCounter(a: { client: LlmClient; request: QuoteRequest; model?: string }): Promise<string> {
+  const r = a.request;
+  const m = r.merchant?.kind === 'counter' ? r.merchant : undefined;
+  const diff = counterDiff(r);
+  const buyMa = r.buyMa + diff.deltaMa;
+  const fallback = `사장님이 ${buyMa}마로 다시 제안하셨어요. 예상 금액은 ${won(diff.newAmount)}이에요.`;
+  if (!m) return fallback;
+
+  const prompt = `원단 가게 사장님이 고객의 견적 요청에 다시 제안했어요. 아래 내용을 고객에게 해요체 두세 문장으로 알려 주세요. 숫자는 아래 값만 그대로 쓰고 새로 계산하지 마세요. 목록 기호 없이 문장으로만 써 주세요.
+
+원단: ${r.productName}
+만들 제품: ${r.itemText}
+처음 요청: ${r.buyMa}마, 1마 ${r.pricePerMa}원, 금액 ${r.amount}원
+사장님 제안: ${buyMa}마, 1마 ${m.pricePerMa ?? r.pricePerMa}원, 금액 ${diff.newAmount}원
+달라진 양: ${diff.deltaMa}마
+달라진 금액: ${diff.deltaAmount}원
+사유: ${m.reason}
+메모: ${m.memo || '없음'}
+준비 예상: ${m.readyIn}`;
+
+  try {
+    const response = await a.client.beta.messages.create({ ...baseParams(a.model), messages: [{ role: 'user', content: prompt }] });
+    if (response.stop_reason !== 'end_turn') return fallback;
+    return textOf(response.content) || fallback;
+  } catch (e) {
+    console.error('[explainCounter] Claude 호출 실패:', e instanceof Error ? e.message : e);
+    return fallback;
+  }
+}

@@ -1,0 +1,5 @@
+[
+  { "id": "P001", "storeId": "S01", "name": "20수 면 평직", "widthCm": 110, "sellUnitMa": 1, "minMa": 1, "pricePerMa": 5000, "material": "면", "thickness": "보통", "color": "아이보리", "uses": ["아기 옷", "옷", "소품"] },
+  { "id": "P002", "storeId": "S02", "name": "60수 면 아사", "widthCm": 150, "sellUnitMa": 0.5, "minMa": 2, "pricePerMa": 7000, "material": "면", "thickness": "얇음", "color": "하늘색", "uses": ["아기 옷", "옷"] },
+  { "id": "P003", "storeId": "S02", "name": "린넨 커튼지", "widthCm": 150, "sellUnitMa": 1, "minMa": 3, "pricePerMa": 9000, "material": "린넨", "thickness": "두꺼움", "color": "베이지", "uses": ["커튼"] }
+]
