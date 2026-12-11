@@ -198,6 +198,9 @@
   .quad.us small { color: #F1D3C5; }
   .cmp td, .cmp th { padding: 6px 8px; }
   .cmp td.c { white-space: nowrap; }
+  .crit td { vertical-align: middle; line-height: 1.5; }
+  .crit small { color: var(--sub); }
+  .crit .pill { white-space: nowrap; }
   .cmp-note { display: flex; gap: 8px; margin-top: 0.12in; }
   .cmp-note div { flex: 1; background: var(--section); border-radius: 10px; padding: 9px 12px; font-size: 10.5pt; line-height: 1.45; }
 
@@ -518,19 +521,19 @@
       </table>
       <div class="foot">상인 인터뷰 반영: "처음 시작"보다 <b>적은 시간으로 계속 올리기</b> · 비교 구간 추가는 검토 중 · mvp.md의 "사진 1장"과 입력 방식 확정 필요</div>
     </div>
-    <div class="card">
-      <div class="ck">NO MADE-UP NUMBERS</div><h2>말하지 않은 숫자는 빈칸으로</h2>
-      <table style="font-size:11pt">
-        <tr><th>칸</th><th>어디서</th><th class="c">AI 추정</th></tr>
-        <tr><td>원단 종류 · 색 · 패턴</td><td>말 + 영상</td><td class="c">가능 (표시)</td></tr>
-        <tr><td>두께감 · 신축성 · 비침</td><td>영상</td><td class="c">가능</td></tr>
-        <tr><td>혼용률 · 번수 · 폭</td><td>말로만</td><td class="c"><b class="br">불가</b></td></tr>
-        <tr><td>방염 여부 (커튼)</td><td>말로만</td><td class="c"><b class="br">불가</b></td></tr>
-        <tr><td>최소 판매 단위 · 가격</td><td>말로만</td><td class="c"><b class="br">불가</b></td></tr>
+    <div class="card" style="flex:1.35">
+      <div class="ck">INPUT CRITERIA</div><h2>꼭 필요한 건 사장님이, 보이는 건 AI가</h2>
+      <table style="font-size:10.5pt" class="crit">
+        <tr><th style="width:1.25in">구분</th><th>칸</th></tr>
+        <tr><td><span class="pill p-nv">사장님 · 필수</span></td><td><b>원단 종류</b> (AI 후보 → 눌러서 확정) · <b>폭</b> · <b>판매 단위</b> · <b>혼용률</b> · <b>가격</b> (또는 "문의") · <b>방염</b> (커튼) · 재고</td></tr>
+        <tr><td><span class="pill p-gy">사장님 · 선택</span></td><td>세탁·수축 · 번수·밀도</td></tr>
+        <tr><td><span class="pill p-br">AI · 영상에서</span></td><td>색 · 패턴 · 두께감 · 비침 · 신축성 · 촉감 <small>(정해진 보기 중에서)</small></td></tr>
+        <tr><td><span class="pill p-gy">AI 제안·확인</span></td><td>추천 용도 · 상품명 · 한 줄 소개 · 검색 태그</td></tr>
       </table>
-      <div class="foot">칸마다 출처(말 / 영상 / AI 추정 / 확인 필요)를 붙이고, 빈칸은 손님 화면에 "문의"로 표시</div>
+      <div class="idea" style="margin-top:0.12in">가이드 문구: <b>"원단 종류, 폭, 판매 단위, 가격, 혼용률, 방염, 세탁 등을 알려주시면 좋아요."</b></div>
+      <div class="foot">폭·판매 단위·가격은 <b>견적 계산</b>에 씀 · 말하지 않은 숫자는 AI가 지어내지 않음 · 가격 필수 여부는 12/15 결정</div>
     </div>
-    <div class="todo" style="flex:0.8">화면 캡처<br>(촬영 → 정보 확인 → 포스터)<br><small>화면 시안에서 캡처해 넣기</small></div>
+    <div class="todo" style="flex:0.6">화면 캡처<br>(촬영 → 정보 확인 → 포스터)<br><small>화면 시안에서 캡처해 넣기</small></div>
   </div>
   <div class="pg">11</div>
 </div>
