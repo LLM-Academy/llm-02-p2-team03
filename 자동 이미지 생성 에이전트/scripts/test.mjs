@@ -457,6 +457,46 @@ await tt('배너 기획: 트렌드 검색을 못 한 주에는 ⑤칸에 인기�
   assert.match(client.calls[1].messages[0].content, /인기/);
 });
 
+await tt('배너 기획: 지난 회차 사진 장면을 보내고, 같은 칸 장면과 다르게 쓰라고 한다', async () => {
+  const themes = pick('2026-12-21', H(['2026-12-25', '기독탄신일']));
+  const trends = { colors: ['버건디', '크림', '네이비'], materials: ['누빔', '기모', '울'], patterns: ['체크', '헤링본', '무지'], summary: '', sources: [] };
+  const client = fakeClient([reply({ banners: sixDrafts() })]);
+  const previous = { week: '2026-12-18', legacy: false, scenes: { holiday: { image: 'quilted tree ornaments on a snowy windowsill', design: ['gift wrap close-up', 'ribbon spools'] } } };
+  await planBanners({ ai: makeClaude({ client }), week: themes.week, themes, trends, searchWord: '누빔', rules, previous });
+  const sent = client.calls[0].messages[0].content;
+  assert.match(sent, /지난 회차\(2026-12-18\) 사진/);
+  assert.match(sent, /행사·이벤트 큰 사진: quilted tree ornaments on a snowy windowsill/);
+  assert.match(sent, /gift wrap close-up \/ ribbon spools/);
+  assert.match(client.calls[0].system, /지난 사진과 겹치지 않게/);
+  // 지난 회차가 없으면 아무것도 붙이지 않는다
+  const none = fakeClient([reply({ banners: sixDrafts() })]);
+  await planBanners({ ai: makeClaude({ client: none }), week: themes.week, themes, trends, searchWord: '누빔', rules });
+  assert.doesNotMatch(none.calls[0].messages[0].content, /지난 회차/);
+});
+
+await tt('지난 회차 장면 읽기: 이 컴퓨터의 plan.json → 사이트 기록 → 고정 장면 시절 순서로 찾는다', async () => {
+  const { previousScenes, describePrevious, LEGACY_SCENE } = await import('./scenes.mjs');
+  const fsx = await import('node:fs'); const pathx = await import('node:path'); const osx = await import('node:os');
+  const out = fsx.mkdtempSync(pathx.join(osx.tmpdir(), 'scenes-'));
+  const put = (rel, data) => { fsx.mkdirSync(pathx.dirname(pathx.join(out, rel)), { recursive: true }); fsx.writeFileSync(pathx.join(out, rel), JSON.stringify(data)); };
+  assert.equal(previousScenes('2026-12-17', out), null); // 걸린 회차가 없음
+  put('current.json', { week: '2026-12-14' });
+  assert.equal(previousScenes('2026-12-14', out), null); // 같은 회차를 다시 만들 때
+  // 1) 사이트 기록에 장면이 없으면 = 고정 장면 시절
+  put('history.json', [{ week: '2026-12-14', searchWord: '기모' }]);
+  const legacy = previousScenes('2026-12-17', out);
+  assert.equal(legacy.legacy, true);
+  assert.match(describePrevious(legacy), new RegExp(LEGACY_SCENE));
+  // 2) 사이트 기록에 장면이 있으면 그것
+  put('history.json', [{ week: '2026-12-14', searchWord: '기모', scenes: { baby: { image: 'pastel nursery shelf', design: [] } } }]);
+  assert.deepEqual(previousScenes('2026-12-17', out), { week: '2026-12-14', legacy: false, scenes: { baby: { image: 'pastel nursery shelf', design: [] } } });
+  // 3) 이 컴퓨터에 새 방식 plan.json 이 있으면 그것이 먼저
+  put('2026-12-14/plan.json', { freeScene: true, banners: [{ slot: 'diy', imagePrompt: 'apron on a workbench', designPrompts: ['apron pocket detail'] }] });
+  assert.deepEqual(previousScenes('2026-12-17', out).scenes, { diy: { image: 'apron on a workbench', design: ['apron pocket detail'] } });
+  assert.equal(describePrevious(null), '');
+  fsx.rmSync(out, { recursive: true, force: true });
+});
+
 await tt('원단 고르기: 후보 id 만 고를 수 있게 하고, 후보가 없으면 AI 를 부르지 않는다', async () => {
   const { items: fabrics } = readJson('data/fabrics.json');
   const cands = shortlist(fabrics, goodBaby.fabricQuery);
@@ -878,10 +918,10 @@ await tt('웹 올리기: 이번 주 페이지·쓰는 사진·배너 자료만 �
   fsx.writeFileSync(pathx.join(wk, 'images/holiday-left.jpg'), 'old');
   fsx.mkdirSync(pathx.join(wk, 'images/design'), { recursive: true });
   fsx.writeFileSync(pathx.join(wk, 'images/design/holiday-a.jpg'), 'set');
-  fsx.writeFileSync(pathx.join(wk, 'plan.json'), JSON.stringify({ searchWord: '기모', banners: [{ slot: 'holiday', title: '새해', image: 'images/holiday.jpg', photos: { a: 'images/design/holiday-a.jpg' }, showMore: true, related: { materials: ['면'], uses: [], newOnly: false }, relatedIds: ['f1'] }] }));
+  fsx.writeFileSync(pathx.join(wk, 'plan.json'), JSON.stringify({ searchWord: '기모', banners: [{ slot: 'holiday', title: '새해', imagePrompt: 'bojagi gift on a hanji screen', designPrompts: ['knot close-up'], image: 'images/holiday.jpg', photos: { a: 'images/design/holiday-a.jpg' }, showMore: true, related: { materials: ['면'], uses: [], newOnly: false }, relatedIds: ['f1'] }] }));
   // 사이트에서 받은 기록 (fetch 흉내)
   const fetchFn = async (url) => url.includes('history.json')
-    ? { ok: true, json: async () => [{ week: '2027-01-01', searchWord: '누빔' }, { week: '2026-12-29', searchWord: '뽀글이' }] }
+    ? { ok: true, json: async () => [{ week: '2027-01-01', searchWord: '누빔', scenes: { holiday: { image: 'old scene', design: [] } } }, { week: '2026-12-29', searchWord: '뽀글이' }] }
     : { ok: false, status: 404 };
   await pullSite({ siteUrl: 'https://x.pages.dev/', outDir, fetchFn, log: () => {} });
   assert.deepEqual(recentSearchWords('2027-01-04', outDir), ['누빔', '뽀글이']);
@@ -899,6 +939,9 @@ await tt('웹 올리기: 이번 주 페이지·쓰는 사진·배너 자료만 �
   assert.equal(cur.banners[0].aiLabel.text, 'AI 생성');
   const hist = JSON.parse(fsx.readFileSync(pathx.join(siteDir, 'history.json'), 'utf8'));
   assert.deepEqual(hist.map((h) => h.searchWord), ['기모', '누빔', '뽀글이']);
+  // 사진 장면은 이번 회차에만 남긴다 (다음 회차가 '저번과 다른 장면'을 고를 때 씀)
+  assert.deepEqual(hist[0].scenes, { holiday: { image: 'bojagi gift on a hanji screen', design: ['knot close-up'] } });
+  assert.ok(hist.slice(1).every((h) => !('scenes' in h)));
   fsx.rmSync(tmp, { recursive: true, force: true });
 });
 

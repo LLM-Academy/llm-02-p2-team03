@@ -10,6 +10,7 @@ import { askJson, makeAi, explainError } from './ai.mjs';
 import { same, relatedQuery, relatedFabrics } from './recommend.mjs';
 import { summarizeTrends } from './trend.mjs';
 import { PHOTO_SETS, shapeOf } from './design_photos.mjs';
+import { previousScenes, describePrevious } from './scenes.mjs';
 
 // ── 규칙 검사 (AI 없음) ───────────────────────────────
 const LIMITS = { eyebrow: 16, title: 12, desc: 20 };
@@ -133,6 +134,7 @@ const PLAN_SYSTEM = `너는 대구 서문시장 원단 가게들을 잇는 온�
 - early(미리 준비) 칸은 "미리 준비해요" 느낌으로 쓴다.
 - imagePrompt 는 영어 한 문단으로, 이 배너 사진에 그릴 것을 쉼표로 이어 자세히 적는다. 코드는 장면을 덧붙이지 않고 이 글만 그림 AI 에게 보낸다. 앞쪽에는 그 원단으로 손수 만든 완성품(예: 퀼팅 원단으로 만든 트리, 패브릭 선물 포장)과 그 칸 주제와 원단 조건에 맞는 원단(접힌 원단, 원단 두루마리, 색과 무늬까지)을 주인공으로, 이어서 실패·가위·줄자 같은 바느질 도구, 계절 소품을 적어 6~9가지로 하고, 마지막에 장소·빛·구도를 그 칸에 맞게 네가 정해 적는다. 원단·소품 부분 예: "folded red and green tartan plaid fabric, cream quilted fabric christmas tree ornaments, red thread spools, small scissors, dried orange slices, pine branches, warm fairy lights". 실제 가게는 넣지 않는다. 칸마다 장면과 소품이 겹치지 않게.
 - designPrompts 는 웹사이트 배너 디자인 틀에 들어갈 사진들이다. 칸마다 준 '웹사이트사진자리'의 수만큼, 그 순서대로 영어 한 문단씩 쓴다. 자리 크기(세로로 긴·정사각형·가로로 긴)에 어울리게 장면·빛·구도를 네가 정하고, 그 칸의 원단과 만든 물건이 잘 보이게. 큰 사진(imagePrompt)과도, 서로끼리도 다른 장면으로.
+- '지난 회차 사진'이 주어지면, imagePrompt 와 designPrompts 의 장소·빛·구도·소품 배치를 같은 칸의 지난 사진과 겹치지 않게 새로 정한다. 그 안에서 그 칸 주제에 가장 잘 어울리는 장면을 고른다.
 - 말투는 친근한 해요체.`;
 
 /** 6칸 정보를 AI 에게 보낼 글로 */
@@ -234,7 +236,7 @@ export function ruleBanners(slotThemes, season, opts = {}) {
  * 6칸 배너 초안. 규칙 검사에 걸린 칸이 있으면 문제를 알려 주고 한 번 다시 쓰게 해서,
  * 걸린 칸만 다시 쓴 것으로 바꾼다. 그래도 걸리면 errors 를 남긴다(6단계에서 기본 배너로 바꿈).
  */
-export async function planBanners({ ai, week, themes, trends, searchWord, rules, fabrics = [] }) {
+export async function planBanners({ ai, week, themes, trends, searchWord, rules, fabrics = [], previous = null }) {
   const season = seasonFor(week, rules.season);
   const label = Object.fromEntries(SLOTS.map((s) => [s.slot, s.label]));
   const slotThemes = {
@@ -243,7 +245,7 @@ export async function planBanners({ ai, week, themes, trends, searchWord, rules,
     search: { slot: 'search', label: label.search, theme: searchWord, fabrics: [searchWord], thickness: season.thickness, memorial: false, showMore: true },
     new: themes.new ?? pickNewTheme(week, fabrics, season),
   };
-  const prompt = `${week} 주 (${season.name}) 배너 ${SLOTS.length}칸을 만들어 주세요. 칸마다 하나씩, 아래 순서로.\n\n${describeSlots(slotThemes, season, trends)}`;
+  const prompt = `${week} 주 (${season.name}) 배너 ${SLOTS.length}칸을 만들어 주세요. 칸마다 하나씩, 아래 순서로.\n\n${describeSlots(slotThemes, season, trends)}${describePrevious(previous)}`;
   const structure = (d) => {
     const got = d.banners.map((b) => b.slot);
     return SLOTS.every((s) => got.filter((x) => x === s.slot).length === 1) && got.length === SLOTS.length ? [] : [`${SLOTS.length}칸(${SLOTS.map((s) => s.slot).join(', ')})을 하나씩 써 주세요. 지금: ${got.join(', ')}`];
@@ -305,7 +307,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     else console.log(`   ${{ news: '뉴스 기사 제목(AI)', 'news-words': '뉴스 기사 제목(단어표)' }[trends.via] ?? 'AI 웹 검색'}으로 찾음 · 색 ${trends.colors.join('·')} / 소재 ${trends.materials.join('·')} / 무늬 ${trends.patterns.join('·')}`);
     console.log(`2/3 배너 ${SLOTS.length}장 쓰는 중...`);
     const { items: fabrics } = readJson('data/fabrics.json');
-    const drafts = await planBanners({ ai, week, themes, trends, searchWord, rules, fabrics });
+    const previous = previousScenes(week); // 저번 회차 사진과 다른 장면을 고르게 (2026-12-11 사용자 요청)
+    if (previous) console.log(`   지난 회차(${previous.week}) 사진과 다른 장면으로 써요${previous.legacy ? ' (지난 회차는 고정 장면)' : ''}`);
+    const drafts = await planBanners({ ai, week, themes, trends, searchWord, rules, fabrics, previous });
     console.log(`3/3 '더보기' 관련 원단 모으는 중...`);
     const round = Math.floor(daysBetween(CYCLE_ANCHOR, week) / CYCLE_DAYS);
     for (const d of drafts) {
@@ -317,7 +321,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     }
     const dir = path.join(ROOT, 'out', week);
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, 'plan.json'), `${JSON.stringify({ week, ai: `${ai.name} ${ai.model}`, searchWord, trends, banners: drafts }, null, 2)}\n`);
+    fs.writeFileSync(path.join(dir, 'plan.json'), `${JSON.stringify({ week, ai: `${ai.name} ${ai.model}`, searchWord, trends, freeScene: true, previousWeek: previous?.week ?? null, banners: drafts }, null, 2)}\n`);
 
     const marks = ['①', '②', '③', '④', '⑤', '⑥', '⑦'];
     console.log('');
