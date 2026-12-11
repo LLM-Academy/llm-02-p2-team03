@@ -5,14 +5,14 @@
 <title>경쟁 서비스 포지셔닝 맵</title>
 <style>
   :root {
-    --accent: #8b3a1e; --red: #b4441f; --ink: #2b211c; --sub: #6b5d52; --muted: #a39486;
-    --line: #e4dacb; --bg: #f5f0e6; --card: #fffdf8; --green: #5a6631;
+    --accent: #A16B36; --red: #3E1B2C; --ink: #231A1F; --brand: #3E1B2C; --sub: #6B6166; --muted: #9AA1A9;
+    --line: #E8E2DF; --bg: #FFFFFF; --card: #F7F4F2; --green: #93602F;
   }
   * { box-sizing: border-box; }
   body { margin: 0; padding: 40px 48px; width: 1200px; background: var(--bg); color: var(--ink);
-         font-family: "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", sans-serif; -webkit-font-smoothing: antialiased; }
+         font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; -webkit-font-smoothing: antialiased; }
   .kicker { color: var(--accent); font-weight: 700; font-size: 13px; letter-spacing: 1.5px; margin-bottom: 8px; }
-  h1 { font-family: "AppleMyungjo", "Nanum Myeongjo", "Noto Serif KR", serif; font-size: 34px; letter-spacing: -2px; word-spacing: 2px; margin: 0 0 10px; }
+  h1 { color: #3E1B2C; font-family: "Noto Serif KR", "AppleMyungjo", "Nanum Myeongjo", serif; font-size: 34px; letter-spacing: -2px; word-spacing: 2px; margin: 0 0 10px; }
   h1 em { font-style: normal; color: var(--accent); }
   .desc { color: var(--sub); font-size: 15px; margin: 0 0 22px; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px; }
@@ -46,39 +46,39 @@ const pts = [
 ];
 
 let s = `
-  <rect x="${cx}" y="${T}" width="${W - R - cx}" height="${cy - T}" fill="#f6e8dc"/>
-  <rect x="${L}" y="${T}" width="${cx - L}" height="${cy - T}" fill="#f2efe6"/>
-  <rect x="${L}" y="${cy}" width="${cx - L}" height="${H - B - cy}" fill="#f8f5ee"/>
-  <rect x="${cx}" y="${cy}" width="${W - R - cx}" height="${H - B - cy}" fill="#f2efe6"/>
-  <line x1="${L}" x2="${W - R}" y1="${cy}" y2="${cy}" stroke="#b9a996" stroke-width="1.5"/>
-  <line x1="${cx}" x2="${cx}" y1="${T}" y2="${H - B}" stroke="#b9a996" stroke-width="1.5"/>
-  <text x="${L + 14}" y="${T + 26}" font-size="13" fill="#a39486" font-weight="700">업계 · 대행</text>
-  <text x="${W - R - 14}" y="${T + 26}" font-size="13" fill="#8b3a1e" font-weight="800" text-anchor="end">개인 DIY · AI가 대신</text>
-  <text x="${L + 14}" y="${H - B - 14}" font-size="13" fill="#a39486" font-weight="700">업계 · 상인 직접</text>
-  <text x="${W - R - 14}" y="${H - B - 14}" font-size="13" fill="#a39486" font-weight="700" text-anchor="end">개인 DIY · 상인 직접</text>
-  <text x="${L}" y="${H - B + 34}" font-size="15" fill="#2b211c" font-weight="700">◀ 업계 (디자이너·브랜드·도매)</text>
-  <text x="${W - R}" y="${H - B + 34}" font-size="15" fill="#2b211c" font-weight="700" text-anchor="end">개인 DIY 고객 ▶</text>
-  <text x="${L - 30}" y="${T + 6}" font-size="15" fill="#2b211c" font-weight="700" transform="rotate(-90 ${L - 30} ${T + 6})" text-anchor="end">플랫폼·AI가 대신 ▲</text>
-  <text x="${L - 30}" y="${H - B}" font-size="15" fill="#2b211c" font-weight="700" transform="rotate(-90 ${L - 30} ${H - B})" text-anchor="start">▼ 상인이 직접</text>
+  <rect x="${cx}" y="${T}" width="${W - R - cx}" height="${cy - T}" fill="#F3ECEF"/>
+  <rect x="${L}" y="${T}" width="${cx - L}" height="${cy - T}" fill="#F7F4F2"/>
+  <rect x="${L}" y="${cy}" width="${cx - L}" height="${H - B - cy}" fill="#FFFFFF"/>
+  <rect x="${cx}" y="${cy}" width="${W - R - cx}" height="${H - B - cy}" fill="#F7F4F2"/>
+  <line x1="${L}" x2="${W - R}" y1="${cy}" y2="${cy}" stroke="#B9BEC5" stroke-width="1.5"/>
+  <line x1="${cx}" x2="${cx}" y1="${T}" y2="${H - B}" stroke="#B9BEC5" stroke-width="1.5"/>
+  <text x="${L + 14}" y="${T + 26}" font-size="13" fill="#9AA1A9" font-weight="700">업계 · 대행</text>
+  <text x="${W - R - 14}" y="${T + 26}" font-size="13" fill="#A16B36" font-weight="800" text-anchor="end">개인 DIY · AI가 대신</text>
+  <text x="${L + 14}" y="${H - B - 14}" font-size="13" fill="#9AA1A9" font-weight="700">업계 · 상인 직접</text>
+  <text x="${W - R - 14}" y="${H - B - 14}" font-size="13" fill="#9AA1A9" font-weight="700" text-anchor="end">개인 DIY · 상인 직접</text>
+  <text x="${L}" y="${H - B + 34}" font-size="15" fill="#3E1B2C" font-weight="700">◀ 업계 (디자이너·브랜드·도매)</text>
+  <text x="${W - R}" y="${H - B + 34}" font-size="15" fill="#3E1B2C" font-weight="700" text-anchor="end">개인 DIY 고객 ▶</text>
+  <text x="${L - 30}" y="${T + 6}" font-size="15" fill="#3E1B2C" font-weight="700" transform="rotate(-90 ${L - 30} ${T + 6})" text-anchor="end">플랫폼·AI가 대신 ▲</text>
+  <text x="${L - 30}" y="${H - B}" font-size="15" fill="#3E1B2C" font-weight="700" transform="rotate(-90 ${L - 30} ${H - B})" text-anchor="start">▼ 상인이 직접</text>
 `;
 
 pts.forEach(p => {
   const x = X(p.x), y = Y(p.y);
   s += p.hollow
-    ? `<circle cx="${x}" cy="${y}" r="9" fill="#fffdf8" stroke="#6b5d52" stroke-width="2.5"/>`
-    : `<circle cx="${x}" cy="${y}" r="9" fill="#2b211c" stroke="#fff" stroke-width="2.5"/>`;
-  s += `<text x="${x + 16}" y="${y - 2}" font-size="16" font-weight="700" fill="#2b211c">${p.n}</text>
-        <text x="${x + 16}" y="${y + 17}" font-size="12.5" fill="#6b5d52">${p.s}</text>`;
+    ? `<circle cx="${x}" cy="${y}" r="9" fill="#F7F4F2" stroke="#6B6166" stroke-width="2.5"/>`
+    : `<circle cx="${x}" cy="${y}" r="9" fill="#3E1B2C" stroke="#fff" stroke-width="2.5"/>`;
+  s += `<text x="${x + 16}" y="${y - 2}" font-size="16" font-weight="700" fill="#3E1B2C">${p.n}</text>
+        <text x="${x + 16}" y="${y + 17}" font-size="12.5" fill="#6B6166">${p.s}</text>`;
 });
 
 // 우리 서비스
 const ox = X(0.58), oy = Y(0.56);
 s += `
-  <circle cx="${ox}" cy="${oy}" r="130" fill="none" stroke="#b4441f" stroke-width="2" stroke-dasharray="7 7" opacity="0.7"/>
-  <path d="${star(ox, oy, 22, 10)}" fill="#b4441f" stroke="#fff" stroke-width="2.5"/>
-  <text x="${ox}" y="${oy - 36}" font-size="20" font-weight="800" fill="#8b3a1e" text-anchor="middle">우리 서비스</text>
-  <text x="${ox}" y="${oy + 46}" font-size="13.5" fill="#5a6631" font-weight="700" text-anchor="middle">사진 + 말 → AI가 상품 등록</text>
-  <text x="${ox}" y="${oy + 66}" font-size="13.5" fill="#5a6631" font-weight="700" text-anchor="middle">만들 것 → AI가 원단·가게 안내</text>
+  <circle cx="${ox}" cy="${oy}" r="130" fill="none" stroke="#3E1B2C" stroke-width="2" stroke-dasharray="7 7" opacity="0.7"/>
+  <path d="${star(ox, oy, 22, 10)}" fill="#3E1B2C" stroke="#fff" stroke-width="2.5"/>
+  <text x="${ox}" y="${oy - 36}" font-size="20" font-weight="800" fill="#A16B36" text-anchor="middle">우리 서비스</text>
+  <text x="${ox}" y="${oy + 46}" font-size="13.5" fill="#93602F" font-weight="700" text-anchor="middle">사진 + 말 → AI가 상품 등록</text>
+  <text x="${ox}" y="${oy + 66}" font-size="13.5" fill="#93602F" font-weight="700" text-anchor="middle">만들 것 → AI가 원단·가게 안내</text>
 `;
 
 function star(x, y, R, r) {

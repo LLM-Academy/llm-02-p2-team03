@@ -6,49 +6,49 @@
 <style>
   @page { size: A4; margin: 10mm 11mm; }
   * { box-sizing: border-box; }
-  body { font-family: "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", sans-serif; color: #1f2328; font-size: 8.4pt; line-height: 1.45; margin: 0; }
-  h1 { font-size: 15pt; margin: 0; letter-spacing: -0.3px; }
+  body { font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; color: #231A1F; font-size: 8.4pt; line-height: 1.45; margin: 0; }
+  h1 { color: #3E1B2C; font-size: 15pt; margin: 0; letter-spacing: -0.3px; }
   h2 { font-size: 10.2pt; margin: 0 0 5px; display: flex; align-items: center; gap: 6px; }
-  h2 .num { display: inline-block; width: 18px; height: 18px; border-radius: 50%; background: #1f2328; color: #fff; font-size: 8.5pt; text-align: center; line-height: 18px; }
+  h2 .num { display: inline-block; width: 18px; height: 18px; border-radius: 50%; background: #231A1F; color: #fff; font-size: 8.5pt; text-align: center; line-height: 18px; }
   p { margin: 2px 0 4px; }
-  .head { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #1f2328; padding-bottom: 4px; margin-bottom: 6px; }
-  .meta { color: #57606a; font-size: 7.8pt; text-align: right; }
-  .core { border-left: 4px solid #0969da; background: #eef5ff; padding: 5px 10px; margin-bottom: 7px; font-size: 8.6pt; }
+  .head { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #231A1F; padding-bottom: 4px; margin-bottom: 6px; }
+  .meta { color: #6B6166; font-size: 7.8pt; text-align: right; }
+  .core { border-left: 4px solid #A16B36; background: #F3ECEF; padding: 5px 10px; margin-bottom: 7px; font-size: 8.6pt; }
   .row { display: flex; gap: 10px; margin-bottom: 7px; }
   .col { flex: 1; min-width: 0; }
-  .card { border: 1px solid #d0d7de; border-radius: 6px; padding: 7px 9px; }
+  .card { border: 1px solid #E8E2DF; border-radius: 6px; padding: 7px 9px; }
   table { width: 100%; border-collapse: collapse; font-size: 7.9pt; }
-  th, td { border: 1px solid #d0d7de; padding: 2.5px 4px; vertical-align: middle; text-align: left; }
-  th { background: #f0f3f6; font-weight: 700; }
+  th, td { border: 1px solid #E8E2DF; padding: 2.5px 4px; vertical-align: middle; text-align: left; }
+  th { background: #F7F4F2; font-weight: 700; }
   td.n, th.n { text-align: center; white-space: nowrap; }
-  .note { color: #57606a; font-size: 7.2pt; margin-top: 3px; }
+  .note { color: #6B6166; font-size: 7.2pt; margin-top: 3px; }
   /* 흐름 */
   .flow { display: flex; align-items: stretch; gap: 0; margin: 4px 0 5px; }
-  .step { flex: 1; border: 1.3px solid #1f2328; border-radius: 5px; padding: 4px 5px; text-align: center; background: #fff; }
+  .step { flex: 1; border: 1.3px solid #231A1F; border-radius: 5px; padding: 4px 5px; text-align: center; background: #fff; }
   .step b { display: block; font-size: 10pt; }
-  .step span { font-size: 7.2pt; color: #3d444d; }
-  .step.out { background: #eef5ff; border-color: #0969da; }
-  .ar { align-self: center; padding: 0 3px; color: #57606a; font-size: 9pt; }
+  .step span { font-size: 7.2pt; color: #3E1B2C; }
+  .step.out { background: #F3ECEF; border-color: #A16B36; }
+  .ar { align-self: center; padding: 0 3px; color: #6B6166; font-size: 9pt; }
   .kpi { display: flex; gap: 6px; margin-top: 4px; }
-  .kpi div { flex: 1; background: #f6f8fa; border-radius: 4px; padding: 3px 6px; font-size: 7.6pt; }
+  .kpi div { flex: 1; background: #F7F4F2; border-radius: 4px; padding: 3px 6px; font-size: 7.6pt; }
   .kpi b { font-size: 9.5pt; }
   /* 채점표 */
   .score th { font-size: 7.4pt; text-align: center; white-space: nowrap; }
   .score td.t { font-weight: 700; }
-  .score tr.top td { background: #eef9f0; }
-  .score tr.out td { color: #6e7781; }
+  .score tr.top td { background: #F6EEE4; }
+  .score tr.out td { color: #9AA1A9; }
   .total { font-weight: 700; font-size: 8.6pt; }
-  .who { display: inline-block; font-size: 6.8pt; padding: 0 4px; border-radius: 3px; border: 1px solid #d0d7de; color: #57606a; margin-left: 2px; }
-  .m { background: #fff1e5; border-color: #f5c08f; color: #8a4600; }
-  .c { background: #eef5ff; border-color: #9ec5fe; color: #0b4f9c; }
-  .b { background: #eef9f0; border-color: #8fd19e; color: #1a7f37; }
+  .who { display: inline-block; font-size: 6.8pt; padding: 0 4px; border-radius: 3px; border: 1px solid #E8E2DF; color: #6B6166; margin-left: 2px; }
+  .m { background: #F6EEE4; border-color: #E2B47F; color: #93602F; }
+  .c { background: #F3ECEF; border-color: #B58BA0; color: #3E1B2C; }
+  .b { background: #F6EEE4; border-color: #E2B47F; color: #93602F; }
   /* MVP 흐름 */
   .mvp { display: flex; align-items: stretch; margin: 3px 0 5px; }
   .mvp .step { text-align: left; padding: 5px 6px; }
   .mvp .step b { font-size: 8.6pt; }
   ul { margin: 2px 0; padding-left: 14px; }
   li { margin: 1px 0; }
-  .ask { background: #fff8e5; border: 1px solid #e3c46d; }
+  .ask { background: #F6EEE4; border: 1px solid #E2B47F; }
 </style>
 </head>
 <body>
@@ -113,9 +113,9 @@
     <tr>
       <th>해결책</th><th>대상</th><th>① 2주<br>가능</th><th>② 협업<br>적음</th><th>③ 상인<br>불편</th><th>④ 고객<br>불편</th><th>⑤ 데이터</th><th>⑥ 방향<br>(연결)</th><th>⑦ 차별성</th><th>⑧ 지속성</th><th>⑨ 에이<br>전트</th><th>합계</th>
     </tr>
-    <tr class="top"><td class="t">1. 상품 등록<br><span style="font-weight:400;color:#57606a">사진 + 말로 설명 → 상품 정보·홍보 포스터</span></td><td><span class="who m">상인</span></td><td class="n">3</td><td class="n">4</td><td class="n">5</td><td class="n">3</td><td class="n">3</td><td class="n">5</td><td class="n">3</td><td class="n">4</td><td class="n">5</td><td class="n total">35</td></tr>
-    <tr class="top"><td class="t">2. 주문 도우미<br><span style="font-weight:400;color:#57606a">만들 제품 검색 → 원단 추천·영상·매장 위치</span></td><td><span class="who c">고객</span></td><td class="n">3</td><td class="n">3</td><td class="n">3</td><td class="n">5</td><td class="n">3</td><td class="n">5</td><td class="n">4</td><td class="n">3</td><td class="n">5</td><td class="n total">34</td></tr>
-    <tr class="top"><td class="t">4. 견적과 진행 알림<br><span style="font-weight:400;color:#57606a">필요한 양 vs 최소 판매 단위 → 견적</span></td><td><span class="who c">고객</span></td><td class="n">4</td><td class="n">4</td><td class="n">3</td><td class="n">5</td><td class="n">2</td><td class="n">4</td><td class="n">4</td><td class="n">3</td><td class="n">4</td><td class="n total">33</td></tr>
+    <tr class="top"><td class="t">1. 상품 등록<br><span style="font-weight:400;color:#6B6166">사진 + 말로 설명 → 상품 정보·홍보 포스터</span></td><td><span class="who m">상인</span></td><td class="n">3</td><td class="n">4</td><td class="n">5</td><td class="n">3</td><td class="n">3</td><td class="n">5</td><td class="n">3</td><td class="n">4</td><td class="n">5</td><td class="n total">35</td></tr>
+    <tr class="top"><td class="t">2. 주문 도우미<br><span style="font-weight:400;color:#6B6166">만들 제품 검색 → 원단 추천·영상·매장 위치</span></td><td><span class="who c">고객</span></td><td class="n">3</td><td class="n">3</td><td class="n">3</td><td class="n">5</td><td class="n">3</td><td class="n">5</td><td class="n">4</td><td class="n">3</td><td class="n">5</td><td class="n total">34</td></tr>
+    <tr class="top"><td class="t">4. 견적과 진행 알림<br><span style="font-weight:400;color:#6B6166">필요한 양 vs 최소 판매 단위 → 견적</span></td><td><span class="who c">고객</span></td><td class="n">4</td><td class="n">4</td><td class="n">3</td><td class="n">5</td><td class="n">2</td><td class="n">4</td><td class="n">4</td><td class="n">3</td><td class="n">4</td><td class="n total">33</td></tr>
     <tr class="out"><td class="t">5. 택배<br><span style="font-weight:400">빈 점포를 택배 허브로 (추후 구현)</span></td><td><span class="who b">둘 다</span></td><td class="n">1</td><td class="n">1</td><td class="n">5</td><td class="n">2</td><td class="n">2</td><td class="n">4</td><td class="n">4</td><td class="n">2</td><td class="n">1</td><td class="n total">22</td></tr>
     <tr class="out"><td class="t">3. 추천<br><span style="font-weight:400">비슷한 원단, 색 트렌드·잘 나가는 품목</span></td><td><span class="who b">둘 다</span></td><td class="n">2</td><td class="n">2</td><td class="n">3</td><td class="n">2</td><td class="n">2</td><td class="n">3</td><td class="n">3</td><td class="n">2</td><td class="n">3</td><td class="n total">21</td></tr>
   </table>

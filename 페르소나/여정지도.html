@@ -6,24 +6,24 @@
 <title>고객·상인 여정지도</title>
 <style>
   :root {
-    --blue: #8b3a1e;        /* 포인트: 테라코타 */
-    --blue-dark: #6e2c15;
-    --stage: #2b211c;       /* 단계 머리: 짙은 갈색 */
-    --ink: #2b211c;
-    --sub: #6b5d52;
-    --muted: #a39486;
-    --line: #e4dacb;
-    --bg: #f5f0e6;
-    --card: #fffdf8;
-    --plus-bg: #ecebdc;     /* + 구간: 세이지 베이지 */
-    --minus-bg: #f6e8dc;    /* − 구간: 살구 베이지 */
-    --red: #b4441f;
-    --red-bg: #f7e1d3;
-    --green: #5a6631;       /* 기회: 올리브 */
-    --amber: #9a6a1c;
-    --amber-bg: #f6ead0;
-    --itv: #4a3a2f;
-    --itv-bg: #ebe2d6;
+    --blue: #A16B36;        /* 포인트: 테라코타 */
+    --blue-dark: #93602F;
+    --stage: #3E1B2C;       /* 단계 머리: 짙은 갈색 */
+    --ink: #231A1F; --brand: #3E1B2C;
+    --sub: #6B6166;
+    --muted: #9AA1A9;
+    --line: #E8E2DF;
+    --bg: #FFFFFF;
+    --card: #F7F4F2;
+    --plus-bg: #F6EEE4;     /* + 구간: 세이지 베이지 */
+    --minus-bg: #F3ECEF;    /* − 구간: 살구 베이지 */
+    --red: #3E1B2C;
+    --red-bg: #F3ECEF;
+    --green: #93602F;       /* 기회: 올리브 */
+    --amber: #A16B36;
+    --amber-bg: #F6EEE4;
+    --itv: #3E1B2C;
+    --itv-bg: #EAD9C6;
   }
   * { box-sizing: border-box; }
   body {
@@ -31,12 +31,12 @@
     padding: 40px 32px 60px;
     background: var(--bg);
     color: var(--ink);
-    font-family: "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", sans-serif;
+    font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
     -webkit-font-smoothing: antialiased;
   }
   .map { max-width: 1320px; min-width: 1180px; margin: 0 auto 56px; }
   .kicker { color: var(--blue); font-weight: 700; font-size: 13px; letter-spacing: 1.5px; margin-bottom: 8px; }
-  h1 { font-family: "AppleMyungjo", "Nanum Myeongjo", "Noto Serif KR", serif; font-weight: 700; font-size: 34px; margin: 0 0 10px; letter-spacing: -2px; word-spacing: 2px; }
+  h1 { color: #3E1B2C; font-family: "Noto Serif KR", "AppleMyungjo", "Nanum Myeongjo", serif; font-weight: 700; font-size: 34px; margin: 0 0 10px; letter-spacing: -2px; word-spacing: 2px; }
   h1 em { font-style: normal; color: var(--blue); }
   .desc { color: var(--sub); font-size: 15px; margin: 0 0 22px; }
   .card {
@@ -223,19 +223,19 @@ function drawCurve(m, idx) {
   let html = `
     <rect x="0" y="0" width="${W}" height="${y0}" fill="var(--plus-bg)"/>
     <rect x="0" y="${y0}" width="${W}" height="${H - y0}" fill="var(--minus-bg)" opacity="0.8"/>
-    <line x1="0" x2="${W}" y1="${y0}" y2="${y0}" stroke="#b9a996" stroke-dasharray="5 5"/>
-    <text x="10" y="22" font-size="16" fill="#6b5d52" font-weight="700">+</text>
-    <text x="10" y="${H - 10}" font-size="16" fill="#6b5d52" font-weight="700">−</text>
-    <text x="${W - 8}" y="${y0 - 6}" font-size="11" fill="#a39486" text-anchor="end">0 보통</text>
-    <path d="${smoothPath(pts)}" fill="none" stroke="#2b211c" stroke-width="3.5" stroke-linecap="round"/>`;
+    <line x1="0" x2="${W}" y1="${y0}" y2="${y0}" stroke="#B9BEC5" stroke-dasharray="5 5"/>
+    <text x="10" y="22" font-size="16" fill="#6B6166" font-weight="700">+</text>
+    <text x="10" y="${H - 10}" font-size="16" fill="#6B6166" font-weight="700">−</text>
+    <text x="${W - 8}" y="${y0 - 6}" font-size="11" fill="#9AA1A9" text-anchor="end">0 보통</text>
+    <path d="${smoothPath(pts)}" fill="none" stroke="#3E1B2C" stroke-width="3.5" stroke-linecap="round"/>`;
   pts.forEach(p => {
     const low = p.s.low;
     const above = p.s.score >= 0 ? true : !low ? true : true;
     const ly = p.y - 16;
     html += `
-      <circle cx="${p.x}" cy="${p.y}" r="${low ? 10 : 7.5}" fill="${low ? "var(--red)" : "#2b211c"}" stroke="#fff" stroke-width="2.5"/>
+      <circle cx="${p.x}" cy="${p.y}" r="${low ? 10 : 7.5}" fill="${low ? "var(--red)" : "#3E1B2C"}" stroke="#fff" stroke-width="2.5"/>
       <text x="${p.x}" y="${ly}" text-anchor="middle" font-size="13.5" font-weight="${low ? 800 : 600}"
-            fill="${low ? "var(--red)" : "#3a2e26"}" paint-order="stroke" stroke="${p.s.score >= 0 ? "#ecebdc" : "#f8eee5"}" stroke-width="5">${p.s.emo}</text>`;
+            fill="${low ? "var(--red)" : "#231A1F"}" paint-order="stroke" stroke="${p.s.score >= 0 ? "#F6EEE4" : "#F6EEE4"}" stroke-width="5">${p.s.emo}</text>`;
   });
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   svg.innerHTML = html;

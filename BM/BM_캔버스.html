@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>비즈니스 모델 캔버스 · 서문시장 섬유 상인 × DIY 고객</title>
+<style>
+  :root {
+    --accent:#A16B36; --red:#3E1B2C; --ink: #231A1F; --brand: #3E1B2C; --sub:#6B6166; --muted:#9AA1A9;
+    --line:#E8E2DF; --bg:#FFFFFF; --card:#F7F4F2; --green:#93602F; --green-bg:#F6EEE4; --amber-bg:#F3ECEF;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; -webkit-font-smoothing:antialiased; }
+  .wrap { width:1400px; padding:36px 40px 30px; }
+  .kicker { color:var(--accent); font-weight:700; font-size:13px; letter-spacing:1.6px; }
+  h1 { color: #3E1B2C; font-family:"Noto Serif KR", "AppleMyungjo", "Nanum Myeongjo", serif; font-size:36px; letter-spacing:-2px; margin:4px 0 6px; }
+  h1 em { font-style:normal; color:var(--accent); }
+  .lead { color:var(--sub); font-size:14.5px; margin:0 0 18px; }
+  .grid { display:grid; grid-template-columns:repeat(10,1fr); grid-template-rows:auto auto auto; gap:10px; }
+  .b { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 15px; font-size:13px; line-height:1.55; }
+  .b h2 { margin:0 0 8px; font-size:14px; display:flex; align-items:center; gap:6px; }
+  .b h2 .n { display:inline-flex; width:20px; height:20px; border-radius:50%; background: var(--brand); color:#fff; font-size:11px; align-items:center; justify-content:center; }
+  .b ul { margin:0; padding-left:15px; }
+  .b li { margin:3px 0; }
+  .tag { display:inline-block; font-size:10.5px; font-weight:700; border-radius:999px; padding:0 7px; margin-right:3px; }
+  .t-m { background:#EAD9C6; color:#3E1B2C; } .t-c { background:var(--amber-bg); color:var(--red); }
+  .t-x { background:var(--green-bg); color:var(--green); }
+  .sub { color:var(--muted); font-size:11.5px; }
+  .kp { grid-column:1/3; grid-row:1/3; }
+  .ka { grid-column:3/5; grid-row:1/2; }
+  .kr { grid-column:3/5; grid-row:2/3; }
+  .vp { grid-column:5/7; grid-row:1/3; background: var(--brand); color:#FFFFFF; border-color:var(--ink); }
+  .vp h2 .n { background:#E2B47F; color:var(--ink); }
+  .vp .who { color:#E2B47F; font-weight:800; font-size:12px; margin-top:8px; }
+  .cr { grid-column:7/9; grid-row:1/2; }
+  .ch { grid-column:7/9; grid-row:2/3; }
+  .cs { grid-column:9/11; grid-row:1/3; }
+  .cost { grid-column:1/6; grid-row:3/4; }
+  .rev { grid-column:6/11; grid-row:3/4; }
+  .rev table { width:100%; border-collapse:collapse; font-size:12.5px; }
+  .rev td { padding:4px 6px 4px 0; border-bottom:1px solid var(--line); vertical-align:top; }
+  .rev tr:last-child td { border-bottom:0; }
+  .rev td:first-child { font-weight:800; white-space:nowrap; width:120px; }
+  .step { display:inline-block; background:var(--accent); color:#fff; border-radius:4px; padding:0 6px; font-size:11px; font-weight:800; }
+  .cs .seg { border-top:1px dashed var(--line); padding-top:8px; margin-top:8px; }
+  .cs .seg:first-of-type { border-top:0; padding-top:0; margin-top:0; }
+  .cs b { font-size:13.5px; }
+  .foot { display:flex; justify-content:space-between; color:var(--muted); font-size:11px; margin-top:14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="kicker">BUSINESS MODEL CANVAS · 비즈니스 모델 캔버스</div>
+  <h1>상인은 <em>말로 올리고</em>, 고객은 <em>말로 찾는다</em></h1>
+  <p class="lead">서문시장 섬유 상인과 20~30대 DIY 고객을 AI 에이전트로 잇는 양면 중개 플랫폼. 수익원·비용은 가설이고 금액은 정하지 않았어요.</p>
+
+  <div class="grid">
+    <div class="b kp"><h2><span class="n">8</span>핵심 파트너</h2>
+      <ul>
+        <li>서문시장 상인회 <span class="sub">상인 모집·신뢰</span></li>
+        <li>PG사 <span class="sub">결제·정산 (지급대행)</span></li>
+        <li>소진공·대구시 <span class="sub">디지털 전환·온라인 판로 지원사업</span></li>
+        <li>AI·음성 인식·이미지 생성 API</li>
+        <li>택배사 <span class="tag t-x">확장</span></li>
+      </ul></div>
+
+    <div class="b ka"><h2><span class="n">7</span>핵심 활동</h2>
+      <ul>
+        <li>상인 온보딩 (첫 등록 돕기)</li>
+        <li>에이전트 정확도 관리 · 사람 확인 단계 유지</li>
+        <li>소요량 기준표 보강</li>
+        <li>고객 유입 (배너·SNS)</li>
+      </ul></div>
+
+    <div class="b kr"><h2><span class="n">6</span>핵심 자원</h2>
+      <ul>
+        <li>AI 에이전트 3개: 상품 등록 · 주문 도우미와 견적 · 배너</li>
+        <li>상품 데이터 · 칸 형식</li>
+        <li>원단 소요량 기준표</li>
+        <li>서문시장 상인과의 관계</li>
+      </ul></div>
+
+    <div class="b vp"><h2><span class="n">2</span>가치 제안</h2>
+      <div class="who">상인에게</div>
+      <ul>
+        <li>사진 1장 + 말로 상품 등록</li>
+        <li>홍보 포스터 자동 생성</li>
+        <li>견적 요청을 정리된 카드로</li>
+        <li>온라인에서 새 손님</li>
+      </ul>
+      <div class="who">고객에게</div>
+      <ul>
+        <li>만들 것만 말하면 원단 추천</li>
+        <li>필요한 양·금액을 미리</li>
+        <li>소량 구매 가능 여부를 주문 전에</li>
+        <li>가게를 찾아 헤매지 않기</li>
+      </ul></div>
+
+    <div class="b cr"><h2><span class="n">4</span>고객 관계</h2>
+      <ul>
+        <li><span class="tag t-m">상인</span>AI가 채우고 상인은 확인만</li>
+        <li><span class="tag t-m">상인</span>첫 등록 현장 지원 <span class="tag t-x">확장</span></li>
+        <li><span class="tag t-c">고객</span>대화형 셀프 서비스</li>
+        <li><span class="tag t-c">고객</span>진행 상태로 기다림 줄이기</li>
+      </ul></div>
+
+    <div class="b ch"><h2><span class="n">3</span>채널</h2>
+      <ul>
+        <li>설치 없는 웹 (고객·상인 페이지)</li>
+        <li>시즌별 자동 배너</li>
+        <li>포스터 SNS·문자 공유 <span class="tag t-x">확장</span></li>
+        <li>시장 현장 등록 도우미 <span class="tag t-x">확장</span></li>
+      </ul></div>
+
+    <div class="b cs"><h2><span class="n">1</span>고객 세그먼트</h2>
+      <div class="seg"><span class="tag t-m">공급</span><b>서문시장 섬유 상인</b>
+        <ul><li>60대 이상 많음, 혼자 운영</li><li>온라인 판매를 이어 가지 못함</li><li class="sub">페르소나 "박 사장"</li></ul></div>
+      <div class="seg"><span class="tag t-c">수요</span><b>20~30대 DIY 고객</b>
+        <ul><li>아기 옷·소품·커튼을 직접 만듦</li><li>검색·SNS·앱으로 원단을 찾음</li><li class="sub">페르소나 "수진"</li></ul></div></div>
+
+    <div class="b cost"><h2><span class="n">9</span>비용 구조</h2>
+      <ul>
+        <li>AI API 이용료: LLM · 음성 인식 · 이미지 생성</li>
+        <li>호스팅: Vercel · Supabase</li>
+        <li>PG 결제 수수료</li>
+        <li>상인 온보딩 인력 · 마케팅</li>
+      </ul></div>
+
+    <div class="b rev"><h2><span class="n">5</span>수익원 (가설)</h2>
+      <table>
+        <tr><td><span class="step">1단계</span> C. 지원사업</td><td>디지털 전환·온라인 판로 사업과 연계해 상인 부담 없이 시작</td></tr>
+        <tr><td><span class="step">2단계</span> A. 중개 수수료</td><td>결제 금액의 일부. 상인별 가맹점 또는 PG 지급대행으로 정산</td></tr>
+        <tr><td><span class="step">3단계</span> B. 상인 구독</td><td>포스터·배너·견적 관리를 묶은 월정액, 효과를 본 상인에게 선택으로</td></tr>
+        <tr><td>D. 배너 광고 <span class="tag t-x">확장</span></td><td>첫 화면 배너에 상인 원단 노출</td></tr>
+      </table></div>
+  </div>
+
+  <div class="foot"><span>서문시장 섬유 상인 × DIY 고객 연결 · 2026-12-11 초안</span><span>근거: 문제정의 · VOC 페인포인트 · 페르소나 · 경쟁 분석 · 법률 최소 체크 · mvp.md</span></div>
+</div>
+</body>
+</html>
