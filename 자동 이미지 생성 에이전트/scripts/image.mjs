@@ -157,6 +157,7 @@ export async function pickPhotos({ ai, banner, candidates, fetchFn = fetch }) {
     if (!r.ok) continue;
     images.push({ id: c.id, mimeType: 'image/jpeg', data: Buffer.from(await r.arrayBuffer()).toString('base64') });
   }
+  if (!images.length) throw new Error(`${banner.label}: 후보 사진을 하나도 내려받지 못했어요`);
   const ids = images.map((im) => String(im.id));
   const schema = {
     type: 'object',
@@ -177,7 +178,9 @@ export async function pickPhotos({ ai, banner, candidates, fetchFn = fetch }) {
     ],
   });
   // 같은 사진을 두 번 고르면 오른쪽은 다른 후보로 바꾼다 (멈추지 않게)
-  const right = d.right === d.left ? ids.find((id) => id !== d.left) : d.right;
+  // (미리보기를 1장만 받았으면 내려받지 못한 후보 중에서라도 다른 것을, 2026-12-11 점검: 없으면 멈췄음)
+  const right = d.right !== d.left ? d.right
+    : (ids.find((id) => id !== d.left) ?? candidates.map((c) => String(c.id)).find((id) => id !== d.left) ?? d.left);
   return { left: Number(d.left), right: Number(right), reason: d.reason };
 }
 
@@ -380,6 +383,7 @@ export async function drawBanners({ imageAi, banners, dir, force = false, log = 
       b.imageCredits = {};
       for (const side of ['left', 'right']) {
         const c = cands.find((x) => x.id === choice[side]);
+        if (!c) { log(`  ⚠ 고른 사진(${choice[side]})이 후보에 없어요`); break; }
         const img = await fetchFn(c.imageURL).catch(() => ({ ok: false, status: 0 }));
         if (!img.ok) { log(`  ⚠ 사진을 내려받지 못했어요 (${img.status})`); break; }
         fs.writeFileSync(path.join(dir, rels[side]), Buffer.from(await img.arrayBuffer()));

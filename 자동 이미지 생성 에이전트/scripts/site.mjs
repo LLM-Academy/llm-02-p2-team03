@@ -11,20 +11,27 @@ import { scenesOf } from './scenes.mjs';
 
 export const HISTORY_KEEP = 12;
 
-/** 올려 둔 사이트에서 current.json·history.json 을 받아 out/ 에 둔다. 처음이라 없으면 그냥 넘어간다. */
+/**
+ * 올려 둔 사이트에서 current.json·history.json 을 받아 out/ 에 둔다. 처음이라 없으면(404) 그냥 넘어간다.
+ * 그 밖에 못 받으면(인터넷 오류·서버 오류·깨진 글) 멈춘다: 그대로 가면 기록이 지워진 채 올라가고,
+ * 이미 만든 회차를 다시 만들어 또 승인을 받게 된다 (2026-12-11 점검).
+ */
 export async function pullSite({ siteUrl, outDir = path.join(ROOT, 'out'), fetchFn = fetch, log = console.log }) {
   fs.mkdirSync(outDir, { recursive: true });
   const base = siteUrl.replace(/\/+$/, '');
   for (const name of ['current.json', 'history.json']) {
+    let res;
     try {
-      const res = await fetchFn(`${base}/${name}?t=${Date.now()}`);
-      if (!res.ok) { log(`  ${name}: 아직 없어요 (${res.status})`); continue; }
-      const data = await res.json();
-      fs.writeFileSync(path.join(outDir, name), `${JSON.stringify(data, null, 2)}\n`);
-      log(`  ${name}: 받음`);
+      res = await fetchFn(`${base}/${name}?t=${Date.now()}`);
     } catch (err) {
-      log(`  ${name}: 못 받음 (${err.message})`);
+      throw new Error(`${name} 을 받지 못했어요 (${err.message}). 기록이 지워지지 않게 이번 실행은 멈춰요`);
     }
+    if (res.status === 404) { log(`  ${name}: 아직 없어요 (처음)`); continue; }
+    if (!res.ok) throw new Error(`${name} 을 받지 못했어요 (${res.status}). 기록이 지워지지 않게 이번 실행은 멈춰요`);
+    let data;
+    try { data = await res.json(); } catch (err) { throw new Error(`${name} 이 깨져 있어요 (${err.message}). 이번 실행은 멈춰요`); }
+    fs.writeFileSync(path.join(outDir, name), `${JSON.stringify(data, null, 2)}\n`);
+    log(`  ${name}: 받음`);
   }
 }
 

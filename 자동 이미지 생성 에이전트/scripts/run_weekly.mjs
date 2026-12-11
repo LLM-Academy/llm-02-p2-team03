@@ -56,10 +56,16 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const week = periodStart(arg ?? todayKst());
   // 웹(GitHub Actions)에서 돌 때: SITE_URL 이 있으면 올려 둔 사이트에서 지난 정보를 먼저 받는다
   const siteUrl = process.env.SITE_URL?.trim();
-  if (siteUrl) { console.log('올려 둔 사이트에서 지난 정보 받기'); await pullSite({ siteUrl }); }
+  let pulled = true;
+  if (siteUrl) {
+    console.log('올려 둔 사이트에서 지난 정보 받기');
+    try { await pullSite({ siteUrl }); } catch (err) { console.error(`✗ ${err.message}`); pulled = false; process.exitCode = 1; }
+  }
   // 자동 실행은 매일 새벽부터 2시간마다 불린다(새 회차 첫날 + 제미나이 무료 양이 모자랄 때 대비). 이미 만든 회차는 건너뛴다.
   const cur = path.join(ROOT, 'out', 'current.json');
-  if (!arg && fs.existsSync(cur) && JSON.parse(fs.readFileSync(cur, 'utf8')).week === week) {
+  if (!pulled) {
+    // 지난 정보를 못 받으면 만들지 않는다 (웹 배너는 그대로, 2시간 뒤 다시)
+  } else if (!arg && fs.existsSync(cur) && JSON.parse(fs.readFileSync(cur, 'utf8')).week === week) {
     console.log(`${week} 주 배너는 이미 만들었어요. 건너뜀`);
   } else {
     const { ok } = runWeekly({ week });
