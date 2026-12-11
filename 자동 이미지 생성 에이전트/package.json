@@ -16,7 +16,8 @@
     "images": "node scripts/image.mjs",
     "render": "node scripts/render.mjs",
     "serve": "node scripts/serve.mjs",
-    "weekly": "node scripts/run_weekly.mjs"
+    "weekly": "node scripts/run_weekly.mjs",
+    "check-keys": "node scripts/check_keys.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.19.0"
