@@ -30,10 +30,6 @@ h1{font-size:22px;margin:0 0 4px;letter-spacing:-.01em}
 .btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:50px;border-radius:99px;border:0;background:var(--accent);color:#fff;font-weight:700;cursor:pointer}
 .btn:hover{background:var(--accent-dark)}
 .btn[disabled]{opacity:.6;cursor:default}
-.btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
-.btn.ghost:hover{background:var(--bg-soft)}
-.or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px;margin:16px 0}
-.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
 .msg{margin:0 0 14px;padding:10px 12px;border-radius:10px;font-size:14px}
 .msg.error{background:var(--red-bg);color:var(--red)}
 .msg.info{background:var(--ok-bg);color:var(--ok)}
@@ -85,8 +81,6 @@ h1{font-size:22px;margin:0 0 4px;letter-spacing:-.01em}
     <button type="submit" class="btn">가입하기</button>
   </form>
 
-  <div class="or" aria-hidden="true">또는</div>
-  <button type="button" class="btn ghost" id="google">구글로 계속하기</button>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -97,10 +91,11 @@ h1{font-size:22px;margin:0 0 4px;letter-spacing:-.01em}
   var KJ = window.KJ;
   var params = new URLSearchParams(location.search);
   var rawNext = params.get('next');
-  var hasNext = KJ.safeNext(rawNext) !== '/' || rawNext === '/';
+  var hasNext = rawNext !== null && KJ.safeNext(rawNext) === rawNext;
   var next = KJ.safeNext(rawNext);
 
   var $ = function (id) { return document.getElementById(id); };
+  var PROFILE_FAIL = '회원 정보를 읽지 못했어요. 잠시 뒤에 다시 시도해 주세요';
   var errorEl = $('error'), noticeEl = $('notice'), setupEl = $('setup');
 
   function showError(text) { noticeEl.hidden = true; errorEl.textContent = text; errorEl.hidden = false; }
@@ -110,7 +105,7 @@ h1{font-size:22px;margin:0 0 4px;letter-spacing:-.01em}
   function goAfterLogin() {
     return KJ.user().then(function (u) {
       location.replace(hasNext ? next : KJ.homeFor(u && u.role));
-    });
+    }).catch(function () { showError(PROFILE_FAIL); });
   }
 
   function friendly(err, fallback) {
@@ -127,7 +122,7 @@ h1{font-size:22px;margin:0 0 4px;letter-spacing:-.01em}
 
   // 이미 로그인돼 있으면 바로 보내요.
   if (KJ.ready) {
-    KJ.user().then(function (u) { if (u) location.replace(hasNext ? next : KJ.homeFor(u.role)); }).catch(function () {});
+    KJ.user().then(function (u) { if (u) location.replace(hasNext ? next : KJ.homeFor(u.role)); }).catch(function () { showError(PROFILE_FAIL); });
   }
 
   // 탭
@@ -195,17 +190,6 @@ h1{font-size:22px;margin:0 0 4px;letter-spacing:-.01em}
       }
       return goAfterLogin();
     }).catch(function () { busy(form, false); showError('가입하지 못했어요. 잠시 후 다시 시도해 주세요'); });
-  });
-
-  $('google').addEventListener('click', function () {
-    clearMessages();
-    if (!KJ.ready) return showError('설정이 필요해요');
-    KJ.sb.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: location.origin + next }
-    }).then(function (r) {
-      if (r && r.error) showError('구글 로그인을 시작하지 못했어요: ' + r.error.message);
-    }).catch(function () { showError('구글 로그인을 시작하지 못했어요'); });
   });
 })();
 </script>

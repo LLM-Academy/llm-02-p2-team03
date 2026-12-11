@@ -77,6 +77,7 @@
     var s = await session();
     if (!s) return null;
     var r = await sb.from('profiles').select('id, role, store_id, name').eq('id', s.user.id).maybeSingle();
+    if (r && r.error) throw r.error; // 읽기 실패를 '행 없음'으로 오해하지 않아요
     var p = r && r.data;
     if (!p) return { id: s.user.id, role: 'customer', storeId: null, name: '' };
     return { id: p.id, role: p.role, storeId: p.store_id || null, name: p.name || '' };
@@ -103,6 +104,7 @@
 
   KJ.api = async function (path, body, method) {
     if (!sb) throw new Error(NEED_SETUP);
+    if (KJ.safeNext(path) !== path) throw new Error('주소가 올바르지 않아요'); // 토큰이 다른 사이트로 가지 않게
     var s = await session();
     if (!s) {
       await KJ.requireLogin(true);

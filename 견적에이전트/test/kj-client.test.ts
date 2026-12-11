@@ -32,7 +32,7 @@ const plain = (v: unknown) => JSON.parse(JSON.stringify(v));
 
 const FULL = { supabaseUrl: 'https://x.supabase.co', supabaseKey: 'pk', tossClientKey: '' };
 
-function fakeSupabase(token: string | null, profile: any = null) {
+function fakeSupabase(token: string | null, profile: any = null, profileError: any = null) {
   const removed: unknown[] = [];
   const channels: any[] = [];
   const client = {
@@ -41,7 +41,7 @@ function fakeSupabase(token: string | null, profile: any = null) {
       signOut: async () => ({}),
     },
     from: () => ({
-      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: profile, error: null }) }) }),
+      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: profile, error: profileError }) }) }),
     }),
     channel: (name: string) => {
       const ch: any = {
@@ -194,4 +194,27 @@ test('onChange: postgres_changes로 구독하고 해제 함수가 채널을 없�
   assert.deepEqual(sb.removed, [ch]);
   KJ.onChange('orders', null, cb);
   assert.deepEqual(plain(sb.channels[1].args.filter), { event: '*', schema: 'public', table: 'orders' });
+});
+
+test('user: profiles 읽기가 실패하면 customer로 둘러대지 않고 던진다', async () => {
+  const sb = fakeSupabase('t', null, { message: 'permission denied' });
+  const { KJ } = load({ config: FULL, supabase: sb });
+  await assert.rejects(() => KJ.user(), { message: 'permission denied' });
+});
+
+test('user: 행이 정말 없으면(오류 없음) customer로 본다', async () => {
+  const { KJ } = load({ config: FULL, supabase: fakeSupabase('t', null, null) });
+  assert.deepEqual(plain(await KJ.user()), { id: 'u1', role: 'customer', storeId: null, name: '' });
+});
+
+test('api: /로 시작하는 한 사이트 경로가 아니면 토큰을 보내지 않고 거절한다', async () => {
+  let fetched = 0;
+  const { KJ } = load({
+    config: FULL, supabase: fakeSupabase('tok'),
+    fetch: async () => { fetched++; return { ok: true, status: 200, json: async () => ({}) }; },
+  });
+  for (const bad of ['https://evil.com/x', '//evil.com', '/\\evil.com', 'api/x', '']) {
+    await assert.rejects(() => KJ.api(bad), { message: '주소가 올바르지 않아요' });
+  }
+  assert.equal(fetched, 0);
 });
