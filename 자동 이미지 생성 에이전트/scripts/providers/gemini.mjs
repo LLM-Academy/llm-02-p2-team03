@@ -53,7 +53,9 @@ export function makeGemini({
   const dailyError = (m) => Object.assign(new GeminiError({ httpStatus: 429, apiStatus: 'RESOURCE_EXHAUSTED', message: `${m} 오늘 무료 양을 다 썼어요`, model: m }), { daily: true });
 
   /** retry: 바쁨(429·500·503)이면 기다렸다 다시. 검색은 무료 등급에서 늘 429라 다시 묻지 않는다. */
-  async function call(m, body, { retry = true } = {}) {
+  // markDead: 하루 양 끝이면 이 모델을 이번 실행에서 다시 안 부른다. 웹 검색은 따로 세는 양이 있어(무료는 자주 막힘)
+  // 검색이 막혔다고 글 쓰기까지 막으면 안 된다 (2026-12-11 점검: 검색 실패 한 번에 기본 모델이 꺼졌음)
+  async function call(m, body, { retry = true, markDead = true } = {}) {
     for (let i = 0; ; i++) {
       const res = await fetchFn(`${BASE}/models/${encodeURIComponent(m)}:generateContent`, {
         method: 'POST',
@@ -65,7 +67,7 @@ export function makeGemini({
       try { data = JSON.parse(raw); } catch { /* 아래에서 원문 일부를 오류로 보여 준다 */ }
       if (res.ok) return data;
       const daily = res.status === 429 && isDailyQuota(data.error);
-      if (daily) dead.add(m);
+      if (daily && markDead) dead.add(m);
       if (retry && !daily && RETRY_STATUS.has(res.status) && i < retryDelays.length) {
         await sleep(retryDelayOf(data.error) ?? retryDelays[i]);
         continue;
@@ -108,7 +110,7 @@ export function makeGemini({
     },
     /** 구글 검색을 켜고 묻는다. 출처는 groundingMetadata 에서 모은다. */
     async search({ system, prompt }) {
-      const data = await call(searchModel, { ...userTurn(system, prompt), tools: [{ googleSearch: {} }] }, { retry: false });
+      const data = await call(searchModel, { ...userTurn(system, prompt), tools: [{ googleSearch: {} }] }, { retry: false, markDead: false });
       const { text, cand } = read(data);
       const sources = new Map();
       for (const chunk of cand.groundingMetadata?.groundingChunks ?? []) {

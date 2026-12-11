@@ -1267,4 +1267,44 @@ await tt('사이트 기록 받기: 처음(404)은 넘어가고, 인터넷·서�
   await assert.rejects(pullSite({ siteUrl: 'https://x', outDir, fetchFn: async () => new Response('<html>', { status: 200 }), log: () => {} }), /깨져/);
 });
 
+await tt('⑥칸: 검색 자료가 오래돼 계절로 고르면 \'손님이 많이 찾는\' 이라고 하지 않고, 계절 소재를 고루 돌린다', async () => {
+  const { searchWordInfo, seasonWord } = await import('./search_rank.mjs');
+  const { checkDraft, ruleBanner } = await import('./plan.mjs');
+  const { seasonFor } = await import('./calendar.mjs');
+  const data = { weeks: ['2026-11-16', '2026-11-23', '2026-11-30', '2026-12-07', '2026-12-14'], rows: [{ word: '누빔', counts: [1, 2, 3, 4, 5] }] };
+  assert.equal(searchWordInfo('2026-12-14', { data }).from, 'search');
+  assert.equal(searchWordInfo('2027-07-05', { data }).from, 'season');
+  const winter = rules.season.seasons.find((x) => x.name === '겨울');
+  const seen = new Set([0, 1, 2, 3, 4].map((r) => seasonWord(winter, [], r)));
+  assert.equal(seen.size, winter.materials.length); // 앞쪽 몇 개만 나오지 않음
+  const season = seasonFor('2027-07-05', rules.season);
+  const th = { slot: 'search', label: '이맘때 많이 쓰는 원단', theme: '린넨', fabrics: ['린넨'], fromSeason: true };
+  const rule = ruleBanner('search', th, season, { searchWord: '린넨' });
+  assert.equal(rule.eyebrow, '이맘때 많이 쓰는');
+  assert.deepEqual(checkDraft(rule, { theme: th, season }).errors, []);
+  assert.ok(checkDraft({ ...rule, eyebrow: '손님들이 자주 찾는' }, { theme: th, season }).errors.some((e) => /계절로 고른/.test(e)));
+});
+
+await tt('칸끼리 제목: 처음 답과 다시 쓴 답을 섞어도 같은 제목이 남지 않는다', async () => {
+  const themes = pick('2026-12-21', H(['2026-12-25', '기독탄신일']));
+  const trends = { colors: ['버건디', '크림', '네이비'], materials: ['누빔', '기모', '울'], patterns: ['체크', '헤링본', '무지'], summary: '', sources: [] };
+  // 처음: holiday·season 이 같은 제목 → season 만 문제. 다시 쓴 답: holiday 를 바꾸고 season 은 그대로
+  const first = sixDrafts({ season: { title: SLOT_TITLES.holiday } });
+  const second = sixDrafts({ holiday: { title: '다른 성탄 제목' }, season: { title: SLOT_TITLES.holiday } });
+  const client = fakeClient([reply({ banners: first }), reply({ banners: second })]);
+  const drafts = await planBanners({ ai: makeClaude({ client }), week: themes.week, themes, trends, searchWord: '누빔', rules });
+  const titles = drafts.map((d) => d.title.replace(/\s/g, ''));
+  assert.equal(new Set(titles).size, titles.length);
+});
+
+await tt('제미나이: 웹 검색이 하루 양 끝으로 막혀도 글 쓰기는 기본 모델로 계속한다', async () => {
+  const daily = [429, { error: { code: 429, status: 'RESOURCE_EXHAUSTED', message: 'quota', details: [
+    { '@type': 'type.googleapis.com/google.rpc.QuotaFailure', violations: [{ quotaId: 'GenerateRequestsPerDayPerProjectPerModel-FreeTier' }] }] } }];
+  const f = fakeFetch([daily, gem('{"a":1}')]);
+  const ai = makeGemini({ key: 'k', fetchFn: f, sleep: async () => {} });
+  await assert.rejects(ai.search({ system: 's', prompt: 'p' }));
+  assert.equal(await ask(ai), '{"a":1}');
+  assert.deepEqual(f.calls.map((c) => c.url.match(/models\/(.+):/)[1]), ['gemini-3.8-flash', 'gemini-3.8-flash']);
+});
+
 console.log(`\n${n}개 통과`);
