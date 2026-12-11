@@ -7,7 +7,7 @@ import { askJson, makeAi, explainError } from './ai.mjs';
 import { makeClaude } from './providers/claude.mjs';
 import { makeGemini } from './providers/gemini.mjs';
 import { summarizeTrends } from './trend.mjs';
-import { renderPage } from './render.mjs';
+import { renderPage, designPhotosHtml } from './render.mjs';
 import { pickSearchWord, recentSearchWords } from './search_rank.mjs';
 import { runWeekly } from './run_weekly.mjs';
 import { makeImageSource, makePixabayCandidates, searchTerms, isFabricPhoto, sideQueries, sidePrompts, drawBanners, explainImageError } from './image.mjs';
@@ -1071,6 +1071,17 @@ await tt('사진 검수: 통과·다시 그려 통과·두 번 떨어지면 글�
   await reviewBanners({ ai: fakeAi([]), banners: [none], dir, readFile });
   assert.equal(none.review, undefined);
   assert.ok(saferSubject('a red blanket.').startsWith('a red blanket. Only folded fabrics'));
+});
+
+t('승인 미리보기: 웹사이트 디자인 사진과 검수 결과를 보여 주고, 빠진 자리는 기본 사진으로 적는다', () => {
+  const b = { slot: 'season', photos: { a: 'images/design/season-a.jpg', c: 'images/design/season-c.jpg' },
+    review: { photos: { 'photo-a': { ok: true, problems: [], note: '좋아요' }, 'photo-b': { ok: false, problems: ['사람'], note: '손이 보여요' } } } };
+  const html = designPhotosHtml(b);
+  assert.ok(html.includes('웹사이트에 들어갈 사진 3장'));
+  assert.ok(html.includes('src="images/design/season-a.jpg"'));
+  assert.ok(html.includes('검수 떨어짐(사람)') && html.includes('웹사이트 기본 사진'));
+  assert.ok(html.includes('c · 검수 안 함'));
+  assert.equal(designPhotosHtml({ slot: 'new' }), '');
 });
 
 console.log(`\n${n}개 통과`);
