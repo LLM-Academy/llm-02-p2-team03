@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>큰장이음 · 장바구니</title>
+<link rel="icon" href="/images/favicon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;700;800&display=swap">
+<link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/quote/quote.css">
+<link rel="stylesheet" href="/cart/cart.css">
+</head>
+<body>
+<header class="q-head">
+  <a class="brand" href="/">큰장이음</a>
+  <h1>장바구니</h1>
+  <nav aria-label="바로가기"><a href="/quote/">견적 도우미</a></nav>
+</header>
+
+<main class="q-main c-main">
+  <div id="setup" class="notice setup" role="status" hidden></div>
+  <p id="cart-alert" class="notice error" aria-live="polite"></p>
+
+  <div id="merchant-note" class="notice lock" hidden>
+    <p id="merchant-msg"></p>
+    <a id="merchant-link" href="/quote/merchant.html">상인 화면으로 가기</a>
+  </div>
+
+  <div id="tabs" class="c-tabs" role="tablist" aria-label="장바구니와 찜">
+    <button type="button" id="tab-cart" role="tab" aria-selected="true" aria-controls="panel-cart">장바구니</button>
+    <button type="button" id="tab-likes" role="tab" aria-selected="false" aria-controls="panel-likes" tabindex="-1">찜</button>
+  </div>
+
+  <section id="panel-cart" role="tabpanel" aria-labelledby="tab-cart">
+    <p id="cart-empty" class="empty-list" hidden></p>
+    <ul id="cart-list" class="c-list" aria-label="담은 상품"></ul>
+    <div id="cart-foot" class="c-foot">
+      <div class="c-total"><span>합계</span><strong id="cart-total" class="price num">0원</strong></div>
+      <button type="button" id="cart-pay" disabled>결제하기</button>
+      <p id="cart-pay-hint" class="fine">결제는 곧 연결돼요</p>
+    </div>
+  </section>
+
+  <section id="panel-likes" role="tabpanel" aria-labelledby="tab-likes" hidden>
+    <p id="likes-empty" class="empty-list" hidden></p>
+    <ul id="likes-list" class="c-list" aria-label="찜한 상품"></ul>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/js/kj-config.js"></script>
+<script src="/js/kj-client.js"></script>
+<script src="/quote/common.js"></script>
+<script src="/cart/cart.js"></script>
+</body>
+</html>

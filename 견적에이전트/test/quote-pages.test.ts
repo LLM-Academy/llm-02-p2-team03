@@ -3,51 +3,13 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync, readdirSync } from 'node:fs';
 import { STATUS_LABEL } from '../src/quote/transitions.ts';
+import { plain, flush, fakeDom, textOf, findAll, button, click } from './fake-dom.ts';
 
 const read = (name: string) => readFileSync(new URL(`../../웹사이트/quote/${name}`, import.meta.url), 'utf8');
 const COMMON = read('common.js');
 const CUSTOMER = read('customer.js');
 const MERCHANT = read('merchant.js');
 const PAY = readFileSync(new URL('../../웹사이트/pay/pay.js', import.meta.url), 'utf8');
-
-const plain = (v: unknown) => JSON.parse(JSON.stringify(v));
-const flush = async () => { for (let i = 0; i < 12; i++) await new Promise(r => setImmediate(r)); };
-
-// ── 가짜 브라우저 ────────────────────────────────────────────
-
-function fakeDom() {
-  const els = new Map<string, any>();
-  const mk = (tag = 'div'): any => {
-    const e: any = {
-      nodeType: 1, tagName: String(tag).toUpperCase(), children: [], style: {}, hidden: false, textContent: '', value: '',
-      className: '', disabled: false, listeners: {} as Record<string, any[]>, attrs: {} as Record<string, string>,
-      addEventListener(t: string, f: any) { (e.listeners[t] ??= []).push(f); },
-      append(...n: any[]) { e.children.push(...n); },
-      replaceChildren(...n: any[]) { e.children = n; },
-      setAttribute(k: string, v: string) { e.attrs[k] = v; },
-      removeAttribute(k: string) { delete e.attrs[k]; },
-      getAttribute(k: string) { return k in e.attrs ? e.attrs[k] : null; },
-      querySelectorAll: () => [], focus() {}, remove() {},
-    };
-    return e;
-  };
-  const document = {
-    getElementById(id: string) { if (!els.has(id)) els.set(id, mk()); return els.get(id); },
-    createElement: mk,
-    createTextNode: (t: string) => ({ nodeType: 3, textContent: t }),
-    body: mk('body'),
-  };
-  return { document, els };
-}
-
-const textOf = (n: any): string => (n.nodeType === 3 ? n.textContent : (n.children ?? []).map(textOf).join(''));
-function findAll(root: any, pred: (e: any) => boolean, out: any[] = []) {
-  if (root.nodeType === 1 && pred(root)) out.push(root);
-  for (const c of root.children ?? []) findAll(c, pred, out);
-  return out;
-}
-const button = (root: any, label: string) => findAll(root, e => e.tagName === 'BUTTON' && textOf(e) === label)[0];
-const click = (el: any) => el.listeners.click[0]({ preventDefault() {} });
 
 const UUID = '3f2b8c1e-9d4a-4b6f-8a7e-1c2d3e4f5a6b';
 const NEW_UUID = '0a1b2c3d-4e5f-4a6b-9c7d-8e9f0a1b2c3d';

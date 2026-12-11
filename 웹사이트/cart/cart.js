@@ -1,0 +1,388 @@
+/*
+ * 장바구니·찜 화면 (cart/index.html) → 전역 KJCart
+ * 불러오는 순서: supabase-js → kj-config.js → kj-client.js → quote/common.js → cart.js
+ * 서버·상품에서 온 글자는 모두 textContent / DOM 만들기로만 넣어요 (마크업 해석 없음).
+ * 장바구니와 찜은 서버가 진실이에요: 바꿀 때마다 서버가 돌려준 장바구니로 화면 전체를 다시 그려요.
+ *
+ * 결제 연결(Task 16): KJCart.hooks.onPay = function (view) { ... } 를 넣으면 "결제하기"가 켜져요.
+ */
+(function () {
+  'use strict';
+
+  var KJ = window.KJ;
+  var Q = window.KJQuote;
+  var h = Q.h, msgOf = Q.msgOf;
+  var SHOP = '/api/shop';
+  var MAX_MA = 1000;
+  var ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+  var HIDDEN_PROBLEM = '지금은 살 수 없어요';
+  var SOLD_OUT_PROBLEM = '품절이에요';
+  var BAD_ADD = '상품 주소가 올바르지 않아요';
+  var PAY_HINT = '결제는 곧 연결돼요';
+
+  // ── 순수 함수 (브라우저 없이 시험할 수 있어요) ──────────────────
+
+  function decimals(n) {
+    var s = String(n);
+    if (/e/i.test(s)) return 6;
+    var i = s.indexOf('.');
+    return i < 0 ? 0 : Math.min(6, s.length - i - 1);
+  }
+
+  // 판매 단위만큼 늘리고(dir=1) 줄여서(dir=-1) 새 수량을 돌려줘요. 못 가면 null.
+  // 0.1 + 0.2 같은 어긋남이 없게 소수 자릿수만큼 곱한 정수끼리 계산해요 (보통 10배, 즉 십분의 일 마).
+  function stepQty(product, qtyMa, dir) {
+    if (!product || (dir !== 1 && dir !== -1)) return null;
+    var unit = Number(product.sellUnitMa), min = Number(product.minMa), qty = Number(qtyMa);
+    if (!(unit > 0) || !(min > 0) || !isFinite(qty)) return null;
+    var scale = Math.pow(10, Math.max(decimals(unit), decimals(min), decimals(qty)));
+    var next = Math.round(qty * scale) + dir * Math.round(unit * scale);
+    if (next > MAX_MA * scale) return null;
+    if (next < Math.round(min * scale)) return null;
+    return next / scale;
+  }
+
+  // 결제할 수 있는 장바구니: 줄이 있고, 문제 있는 줄이 하나도 없어야 해요.
+  function canPay(view) {
+    if (!view || !Array.isArray(view.items) || view.items.length === 0) return false;
+    for (var i = 0; i < view.items.length; i++) if (view.items[i].problem) return false;
+    return true;
+  }
+
+  // 주소의 ?add= 를 읽어요. state: none(없음) / ok / bad(모양이 틀림)
+  function parseAdd(search) {
+    if (typeof search !== 'string') return { state: 'none', id: null };
+    var parts = search.replace(/^\?/, '').split('#')[0].split('&');
+    for (var i = 0; i < parts.length; i++) {
+      var eq = parts[i].indexOf('=');
+      if ((eq < 0 ? parts[i] : parts[i].slice(0, eq)) !== 'add') continue;
+      var v;
+      try { v = decodeURIComponent((eq < 0 ? '' : parts[i].slice(eq + 1)).replace(/\+/g, ' ')); } catch (e) { return { state: 'bad', id: null }; }
+      return ID_RE.test(v) ? { state: 'ok', id: v } : { state: 'bad', id: null };
+    }
+    return { state: 'none', id: null };
+  }
+
+  // 사진 주소는 https:// 나 / 로 시작할 때만 써요 (// 로 시작하는 다른 사이트 주소와 javascript: 는 막아요).
+  function safeImg(url) {
+    if (typeof url !== 'string') return null;
+    if (/^https:\/\//.test(url)) return url;
+    if (url.charAt(0) === '/' && url.charAt(1) !== '/' && url.charAt(1) !== '\\') return url;
+    return null;
+  }
+
+  function formatWon(n) { return Number(n).toLocaleString('ko-KR') + '원'; }
+  function formatQty(n) { return String(Math.round(Number(n) * 1e6) / 1e6) + '마'; }
+
+  // 공개 읽기(products)의 줄(밑줄 이름)을 서버 응답과 같은 이름으로 바꿔요.
+  function fromRow(r) {
+    return {
+      id: r.id, storeId: r.store_id, name: r.name, sellUnitMa: Number(r.sell_unit_ma), minMa: Number(r.min_ma),
+      pricePerMa: Number(r.price_per_ma), thumbPath: r.thumb_path || undefined, inStock: !!r.in_stock, status: r.status,
+    };
+  }
+
+  // ── 화면 상태 ──────────────────────────────────────────────
+
+  var hooks = { onPay: null };
+  var view = null;          // 서버가 준 장바구니 { items, total }
+  var likeIds = [];
+  var likeRows = {};        // 찜한 상품 번호 → 공개 읽기에서 읽힌 상품 (숨긴 상품은 없음)
+  var likesLoaded = false;
+  var storeNames = {};
+  var busy = false;
+  var merchant = false;
+  var tab = 'cart';
+
+  function $(id) { return document.getElementById(id); }
+  function setAlert(text) { $('cart-alert').textContent = text || ''; }
+
+  function showMerchant() {
+    merchant = true;
+    $('merchant-msg').textContent = '손님 계정으로 이용해 주세요';
+    $('merchant-note').hidden = false;
+    $('tabs').hidden = true;
+    $('panel-cart').hidden = true;
+    $('panel-likes').hidden = true;
+  }
+
+  // 서버 호출. 403은 상인 계정이라는 뜻이라 안내로 바꾸고, 호출한 쪽에는 handled 오류로 알려요.
+  async function api(path, body, method) {
+    try {
+      return await KJ.api(path, body, method);
+    } catch (e) {
+      if (e && e.status === 403) { showMerchant(); e.handled = true; }
+      throw e;
+    }
+  }
+  function fail(e) { if (!(e && e.handled)) setAlert(msgOf(e)); }
+
+  function client() { return KJ && KJ.sb; }
+
+  // 공개 읽기: 숨긴 상품은 돌아오지 않아요.
+  async function readProducts(ids) {
+    var r = await client().from('products').select('id, store_id, name, sell_unit_ma, min_ma, price_per_ma, thumb_path, in_stock, status').in('id', ids);
+    if (r.error) throw r.error;
+    return (r.data || []).map(fromRow);
+  }
+
+  async function ensureStores(storeIds) {
+    var need = storeIds.filter(function (id, i) { return id && !(id in storeNames) && storeIds.indexOf(id) === i; });
+    if (!need.length) return;
+    try {
+      var r = await client().from('stores').select('id, name').in('id', need);
+      (r.data || []).forEach(function (s) { storeNames[s.id] = s.name; });
+    } catch (e) { /* 가게 이름만 비어요 */ }
+  }
+
+  function thumbOf(product) {
+    if (!product || !product.thumbPath) return null;
+    try {
+      var r = client().storage.from('thumbs').getPublicUrl(product.thumbPath);
+      return safeImg(r && r.data && r.data.publicUrl);
+    } catch (e) { return null; }
+  }
+
+  function thumb(product) {
+    var src = thumbOf(product);
+    if (src) return h('img', { class: 'c-thumb', src: src, alt: '', loading: 'lazy', width: '64', height: '64' });
+    return h('div', { class: 'c-thumb c-thumb-empty', 'aria-hidden': 'true' });
+  }
+
+  function btn(label, action, id, onclick, opts) {
+    var b = h('button', { type: 'button', class: (opts && opts.ghost) ? 'ghost' : null, 'data-action': action, 'data-id': id, 'aria-label': opts && opts.aria, onclick: onclick }, label);
+    b.disabled = busy || !!(opts && opts.disabled);
+    return b;
+  }
+
+  function inCart(id) {
+    return !!view && view.items.some(function (it) { return it.product && it.product.id === id; });
+  }
+
+  // ── 그리기 ─────────────────────────────────────────────────
+
+  function cartLine(item) {
+    var p = item.product;
+    var blocked = item.problem === HIDDEN_PROBLEM || item.problem === SOLD_OUT_PROBLEM;
+    var dec = stepQty(p, item.qtyMa, -1), inc = stepQty(p, item.qtyMa, 1);
+    return h('li', { class: 'c-line' + (item.problem ? ' has-problem' : '') },
+      thumb(p),
+      h('div', { class: 'c-info' },
+        h('strong', { class: 'c-name' }, p.name),
+        h('span', { class: 'sub' }, storeNames[p.storeId] || ''),
+        h('span', { class: 'sub num' }, '1마 ' + formatWon(p.pricePerMa)),
+        item.problem ? h('span', { class: 'c-problem' }, item.problem) : null),
+      h('div', { class: 'c-side' },
+        h('div', { class: 'c-step' },
+          btn('−', 'dec', p.id, function () { changeQty(item, -1); }, { aria: '수량 줄이기', disabled: blocked || dec === null, ghost: true }),
+          h('span', { class: 'c-qty num' }, formatQty(item.qtyMa)),
+          btn('+', 'inc', p.id, function () { changeQty(item, 1); }, { aria: '수량 늘리기', disabled: blocked || inc === null, ghost: true })),
+        h('span', { class: 'price num' }, formatWon(item.amount)),
+        btn('빼기', 'remove', p.id, function () { removeLine(p.id); }, { ghost: true })));
+  }
+
+  function renderCart() {
+    var items = view ? view.items : [];
+    $('cart-list').replaceChildren.apply($('cart-list'), items.map(cartLine));
+    var empty = $('cart-empty');
+    empty.textContent = '장바구니가 비어 있어요';
+    empty.hidden = !view || items.length > 0;
+    $('cart-total').textContent = formatWon(view ? view.total : 0);
+    var wired = typeof hooks.onPay === 'function';
+    $('cart-pay').disabled = busy || !wired || !canPay(view);
+    var hint = $('cart-pay-hint');
+    hint.textContent = PAY_HINT;
+    hint.hidden = wired;
+  }
+
+  function likeLine(id) {
+    var p = likeRows[id];
+    if (!p) {
+      return h('li', { class: 'c-line dim' },
+        h('div', { class: 'c-thumb c-thumb-empty', 'aria-hidden': 'true' }),
+        h('div', { class: 'c-info' },
+          h('strong', { class: 'c-name' }, '볼 수 없는 상품'),
+          h('span', { class: 'c-problem' }, HIDDEN_PROBLEM)),
+        h('div', { class: 'c-side' }, btn('찜 빼기', 'unlike', id, function () { unlike(id); }, { ghost: true })));
+    }
+    var add;
+    if (inCart(id)) add = h('span', { class: 'sub' }, '이미 담겨 있어요');
+    else if (!p.inStock) add = h('span', { class: 'c-problem' }, SOLD_OUT_PROBLEM);
+    else add = btn('장바구니에 담기', 'add-cart', id, function () { addFromLike(id); });
+    return h('li', { class: 'c-line' },
+      thumb(p),
+      h('div', { class: 'c-info' },
+        h('strong', { class: 'c-name' }, p.name),
+        h('span', { class: 'sub' }, storeNames[p.storeId] || ''),
+        h('span', { class: 'sub num' }, '1마 ' + formatWon(p.pricePerMa) + ' · 최소 ' + formatQty(p.minMa))),
+      h('div', { class: 'c-side' }, add, btn('찜 빼기', 'unlike', id, function () { unlike(id); }, { ghost: true })));
+  }
+
+  function renderLikes() {
+    $('likes-list').replaceChildren.apply($('likes-list'), likeIds.map(likeLine));
+    var empty = $('likes-empty');
+    empty.textContent = '찜한 상품이 없어요';
+    empty.hidden = !likesLoaded || likeIds.length > 0;
+  }
+
+  function render() {
+    if (merchant) return;
+    renderCart();
+    renderLikes();
+  }
+
+  // ── 탭 ─────────────────────────────────────────────────────
+
+  function setTab(name, updateUrl) {
+    tab = name === 'likes' ? 'likes' : 'cart';
+    ['cart', 'likes'].forEach(function (n) {
+      var on = n === tab;
+      $('tab-' + n).setAttribute('aria-selected', on ? 'true' : 'false');
+      $('tab-' + n).setAttribute('tabindex', on ? '0' : '-1');
+      $('panel-' + n).hidden = !on;
+    });
+    if (updateUrl && typeof history !== 'undefined') {
+      history.replaceState(null, '', location.pathname + location.search + (tab === 'likes' ? '#likes' : ''));
+    }
+  }
+
+  // ── 바꾸기 ─────────────────────────────────────────────────
+
+  async function applyView(v) {
+    await ensureStores((v.items || []).map(function (it) { return it.product && it.product.storeId; }));
+    view = v;
+  }
+
+  async function loadCart() {
+    await applyView(await api(SHOP + '/cart'));
+  }
+
+  // 한 번에 하나만: 요청 중에는 단추가 꺼지고, 겹쳐 눌러도 무시해요.
+  async function mutate(fn, rereadOnError) {
+    if (busy || merchant) return;
+    busy = true;
+    setAlert('');
+    render();
+    try {
+      await fn();
+    } catch (e) {
+      fail(e);
+      if (rereadOnError && !(e && e.handled)) { try { await loadCart(); } catch (e2) { /* 오류 문구는 위에서 보였어요 */ } }
+    } finally {
+      busy = false;
+      render();
+    }
+  }
+
+  function putQty(id, qtyMa) {
+    return api(SHOP + '/cart/' + id, { qtyMa: qtyMa }, 'PUT').then(applyView);
+  }
+
+  function changeQty(item, dir) {
+    var next = stepQty(item.product, item.qtyMa, dir);
+    if (next === null) return;
+    mutate(function () { return putQty(item.product.id, next); }, true);
+  }
+
+  function removeLine(id) {
+    mutate(function () { return api(SHOP + '/cart/' + id, undefined, 'DELETE').then(applyView); }, true);
+  }
+
+  function addFromLike(id) {
+    var p = likeRows[id];
+    if (!p || inCart(id)) return;
+    mutate(function () { return putQty(id, p.minMa); }, true);
+  }
+
+  function unlike(id) {
+    mutate(async function () {
+      var r = await api(SHOP + '/likes/' + id, undefined, 'DELETE');
+      likeIds = Array.isArray(r && r.productIds) ? r.productIds : likeIds.filter(function (x) { return x !== id; });
+    }, false);
+  }
+
+  async function loadLikes() {
+    try {
+      var r = await api(SHOP + '/likes');
+      var ids = Array.isArray(r && r.productIds) ? r.productIds : [];
+      var rows = ids.length ? await readProducts(ids) : [];
+      likeRows = {};
+      rows.forEach(function (p) { likeRows[p.id] = p; });
+      await ensureStores(rows.map(function (p) { return p.storeId; }));
+      likeIds = ids;
+      likesLoaded = true;
+    } catch (e) {
+      fail(e); // 읽지 못했을 때 모든 상품을 "살 수 없어요"로 보이지 않게, 목록은 비워 둬요
+    }
+  }
+
+  // ?add= 로 온 상품을 담아요. 이미 담겨 있으면 수량을 건드리지 않아요.
+  async function handleAdd(add) {
+    if (add.state === 'bad') { setAlert(BAD_ADD); return; }
+    if (inCart(add.id)) return;
+    try {
+      var rows = await readProducts([add.id]);
+      if (!rows.length) { setAlert(HIDDEN_PROBLEM); return; }
+      await putQty(add.id, rows[0].minMa);
+    } catch (e) {
+      fail(e);
+    }
+  }
+
+  // 새로고침해도 또 담지 않게 주소에서 add 만 지워요 (다른 값과 #likes 는 그대로).
+  function clearAdd() {
+    var keep = location.search.replace(/^\?/, '').split('&').filter(function (p) { return p && p.split('=')[0] !== 'add'; });
+    history.replaceState(null, '', location.pathname + (keep.length ? '?' + keep.join('&') : '') + (location.hash || ''));
+  }
+
+  async function init() {
+    if (!KJ || !KJ.ready) {
+      if (KJ && KJ.showSetupNotice) KJ.showSetupNotice($('setup'));
+      $('tabs').hidden = true;
+      $('panel-cart').hidden = true;
+      $('panel-likes').hidden = true;
+      return;
+    }
+    $('tab-cart').addEventListener('click', function () { setTab('cart', true); });
+    $('tab-likes').addEventListener('click', function () { setTab('likes', true); });
+    $('cart-pay').addEventListener('click', function () {
+      if (!busy && canPay(view) && typeof hooks.onPay === 'function') hooks.onPay(view);
+    });
+    $('tabs').setAttribute('role', 'tablist');
+    ['cart', 'likes'].forEach(function (n) {
+      $('tab-' + n).setAttribute('role', 'tab');
+      $('tab-' + n).setAttribute('aria-controls', 'panel-' + n);
+      $('panel-' + n).setAttribute('role', 'tabpanel');
+      $('panel-' + n).setAttribute('aria-labelledby', 'tab-' + n);
+    });
+    $('cart-alert').setAttribute('aria-live', 'polite');
+    setTab(location.hash === '#likes' ? 'likes' : 'cart', false);
+    var me = await KJ.requireLogin();
+    if (!me) return; // 로그인 화면으로 보내는 중이에요 (?add 는 돌아올 주소에 실려 가요)
+    if (me.role === 'merchant') { showMerchant(); return; }
+    var add = parseAdd(location.search);
+    try {
+      await loadCart();
+    } catch (e) {
+      fail(e);
+      render();
+      return; // 장바구니를 못 읽으면 담지 않고, ?add 도 남겨 둬서 새로고침하면 다시 해요
+    }
+    if (add.state !== 'none') {
+      await handleAdd(add);
+      clearAdd();
+    }
+    render();
+    await loadLikes();
+    render();
+  }
+
+  window.KJCart = {
+    stepQty: stepQty, canPay: canPay, parseAdd: parseAdd, safeImg: safeImg,
+    formatWon: formatWon, formatQty: formatQty,
+    hooks: hooks,
+    getView: function () { return view; },
+  };
+
+  init().catch(function (e) { fail(e); });
+})();

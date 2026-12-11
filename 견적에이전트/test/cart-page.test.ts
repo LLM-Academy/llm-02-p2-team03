@@ -1,0 +1,491 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import { readFileSync, readdirSync } from 'node:fs';
+import { plain, flush, fakeDom, textOf, findAll } from './fake-dom.ts';
+
+const webDir = new URL('../../웹사이트/', import.meta.url);
+const read = (p: string) => readFileSync(new URL(p, webDir), 'utf8');
+const COMMON = read('quote/common.js');
+const CART = read('cart/cart.js');
+
+// ── 가짜 서버 ───────────────────────────────────────────────
+
+const P1 = { id: 'P001', storeId: 'S1', name: '리넨 내추럴', sellUnitMa: 0.5, minMa: 2, pricePerMa: 5000, thumbPath: 'S1/a.jpg', inStock: true, status: 'visible' };
+const P2 = { id: 'P002', storeId: 'S2', name: '새틴 아이보리', sellUnitMa: 1, minMa: 1, pricePerMa: 3000, inStock: true, status: 'visible' };
+const PH = { id: 'P009', storeId: 'S1', name: '숨긴 원단', sellUnitMa: 1, minMa: 1, pricePerMa: 4000, inStock: true, status: 'hidden' };
+const PO = { id: 'P010', storeId: 'S1', name: '품절 원단', sellUnitMa: 1, minMa: 1, pricePerMa: 2000, inStock: false, status: 'visible' };
+const ALL: any[] = [P1, P2, PH, PO];
+const STORES = [{ id: 'S1', name: '한결원단' }, { id: 'S2', name: '다온상회' }];
+
+const snake = (p: any) => ({ id: p.id, store_id: p.storeId, name: p.name, sell_unit_ma: p.sellUnitMa, min_ma: p.minMa, price_per_ma: p.pricePerMa, thumb_path: p.thumbPath ?? null, in_stock: p.inStock, status: p.status });
+
+type Call = { method: string; path: string; body?: any };
+function shop(o: { cart?: Record<string, number>; likes?: string[]; role?: string; fail?: (c: Call) => { status: number; message: string } | null; ready?: boolean; user?: any } = {}) {
+  const cart = new Map<string, number>(Object.entries(o.cart ?? {}));
+  let likes = [...(o.likes ?? [])];
+  const calls: Call[] = [];
+  const reads: { table: string; ids: string[] }[] = [];
+  const byId = (id: string) => ALL.find(p => p.id === id);
+  const view = () => {
+    const items = [...cart].map(([id, qtyMa]) => {
+      const product = byId(id);
+      const problem = product.status === 'hidden' ? '지금은 살 수 없어요' : !product.inStock ? '품절이에요' : (o as any).problems?.[id] ?? null;
+      return { product, qtyMa, amount: Math.round(qtyMa * product.pricePerMa), problem };
+    });
+    return { items, total: items.filter(i => i.problem === null).reduce((s, i) => s + i.amount, 0) };
+  };
+  const err = (status: number, message: string) => Object.assign(new Error(message), { status });
+  const kj: any = {
+    ready: o.ready ?? true, showSetupNotice() {},
+    requireLogin: async () => o.user === undefined ? { id: 'u1', role: o.role ?? 'customer' } : o.user,
+    api: async (path: string, body?: any, method?: string) => {
+      const call: Call = { method: method ?? (body !== undefined ? 'POST' : 'GET'), path, body };
+      calls.push(call);
+      const f = o.fail?.(call);
+      if (f) throw err(f.status, f.message);
+      if (o.role === 'merchant') throw err(403, '손님 계정으로 이용해 주세요');
+      let m = /^\/api\/shop\/cart(?:\/([^/]+))?$/.exec(path);
+      if (m) {
+        if (call.method === 'GET') return view();
+        if (call.method === 'PUT') { cart.set(m[1], body.qtyMa); return view(); }
+        if (call.method === 'DELETE') { cart.delete(m[1]); return view(); }
+      }
+      m = /^\/api\/shop\/likes(?:\/([^/]+))?$/.exec(path);
+      if (m) {
+        if (call.method === 'GET') return { productIds: [...likes] };
+        if (call.method === 'DELETE') { likes = likes.filter(x => x !== m![1]); return { productIds: [...likes] }; }
+      }
+      throw new Error('예상 못한 호출 ' + call.method + ' ' + path);
+    },
+    sb: {
+      from: (table: string) => ({
+        select: () => ({
+          in: async (_col: string, ids: string[]) => {
+            reads.push({ table, ids });
+            if (table === 'products') return { data: ALL.filter(p => ids.includes(p.id) && p.status === 'visible').map(snake), error: null };
+            return { data: STORES.filter(s => ids.includes(s.id)), error: null };
+          },
+        }),
+      }),
+      storage: { from: () => ({ getPublicUrl: (p: string) => ({ data: { publicUrl: 'https://cdn.test/thumbs/' + p } }) }) },
+    },
+  };
+  return { kj, calls, reads, cart, likes: () => likes };
+}
+
+function boot(kj: any, search = '', hash = '') {
+  const { document, els } = fakeDom();
+  const replaced: string[] = [];
+  const location = { pathname: '/cart/', search, hash, href: '' };
+  const history = { replaceState: (_a: unknown, _b: unknown, url: string) => { replaced.push(url); } };
+  const win: any = { KJ: kj, location };
+  const ctx = vm.createContext({ window: win, document, location, history, console, setTimeout, clearTimeout, setInterval, clearInterval });
+  vm.runInContext(COMMON, ctx);
+  vm.runInContext(CART, ctx);
+  return { els, replaced, win, location, $: (id: string) => document.getElementById(id) };
+}
+
+const act = (root: any, action: string, id?: string) => findAll(root, e => e.tagName === 'BUTTON' && e.attrs['data-action'] === action && (id === undefined || e.attrs['data-id'] === id))[0];
+const press = async (el: any) => { el.listeners.click[0]({ preventDefault() {} }); await flush(); };
+const lines = (p: any) => findAll(p.$('cart-list'), e => e.tagName === 'LI');
+const puts = (calls: Call[]) => calls.filter(c => c.method === 'PUT').map(c => ({ ...c, body: plain(c.body) }));
+
+// ── 순수 함수 ───────────────────────────────────────────────
+
+function lib() {
+  const ctx = vm.createContext({ window: {}, document: fakeDom().document });
+  vm.runInContext(COMMON, ctx);
+  vm.runInContext(CART, ctx);
+  return (ctx as any).window.KJCart;
+}
+
+test('stepQty: 판매 단위만큼 늘고 줄고, 최소 아래와 1000 위로는 가지 않는다 (정수 계산)', () => {
+  const { stepQty } = lib();
+  assert.equal(stepQty(P1, 2, 1), 2.5);
+  assert.equal(stepQty(P1, 2, -1), null, '최소 2마 아래로는 못 내려간다');
+  assert.equal(stepQty(P1, 2.5, -1), 2);
+  assert.equal(stepQty(P1, 999.5, 1), 1000);
+  assert.equal(stepQty(P1, 1000, 1), null);
+  assert.equal(stepQty(P2, 1, -1), null);
+  assert.equal(stepQty(P2, 1, 1), 2);
+  const tenth = { sellUnitMa: 0.1, minMa: 0.1 };
+  assert.equal(stepQty(tenth, 0.7, 1), 0.8, '0.7 + 0.1 이 0.7999999 가 되지 않는다');
+  assert.equal(stepQty(tenth, 0.3, -1), 0.2);
+  assert.equal(stepQty(tenth, 0.1, -1), null);
+  assert.equal(stepQty(null, 1, 1), null);
+  assert.equal(stepQty(P1, 2, 0), null);
+});
+
+test('canPay: 비어 있거나 문제 줄이 있으면 false', () => {
+  const { canPay } = lib();
+  const ok = { product: P1, qtyMa: 2, amount: 10000, problem: null };
+  assert.equal(canPay({ items: [ok], total: 10000 }), true);
+  assert.equal(canPay({ items: [], total: 0 }), false);
+  assert.equal(canPay({ items: [ok, { ...ok, problem: '품절이에요' }], total: 10000 }), false);
+  assert.equal(canPay(null), false);
+  assert.equal(canPay({}), false);
+});
+
+test('parseAdd: 없음 / 올바름 / 잘못됨', () => {
+  const { parseAdd } = lib();
+  assert.deepEqual(plain(parseAdd('')), { state: 'none', id: null });
+  assert.deepEqual(plain(parseAdd('?x=1')), { state: 'none', id: null });
+  assert.deepEqual(plain(parseAdd('?add=P002')), { state: 'ok', id: 'P002' });
+  assert.deepEqual(plain(parseAdd('?a=1&add=P-0_2&b=2')), { state: 'ok', id: 'P-0_2' });
+  for (const bad of ['?add=', '?add=a/b', '?add=..%2Fx', '?add=%E0%A4%A', '?add=a%20b', '?add=' + 'x'.repeat(65)]) {
+    assert.deepEqual(plain(parseAdd(bad)), { state: 'bad', id: null }, bad);
+  }
+  assert.equal(parseAdd('?add=' + 'x'.repeat(64)).state, 'ok');
+});
+
+test('safeImg: https:// 와 / 로 시작하는 주소만', () => {
+  const { safeImg } = lib();
+  assert.equal(safeImg('https://cdn.test/a.jpg'), 'https://cdn.test/a.jpg');
+  assert.equal(safeImg('/images/a.jpg'), '/images/a.jpg');
+  for (const bad of ['http://x/a.jpg', '//evil.test/a.jpg', 'javascript:alert(1)', 'data:image/png;base64,AA', '', null, undefined, 5]) {
+    assert.equal(safeImg(bad as any), null, String(bad));
+  }
+});
+
+test('형식: 금액은 ko-KR 천 단위 + 원, 양은 .0 없이 + 마', () => {
+  const { formatWon, formatQty } = lib();
+  assert.equal(formatWon(1234567), '1,234,567원');
+  assert.equal(formatWon(0), '0원');
+  assert.equal(formatQty(2), '2마');
+  assert.equal(formatQty(2.5), '2.5마');
+  assert.equal(formatQty(0.1 + 0.2), '0.3마');
+});
+
+// ── 화면 ────────────────────────────────────────────────────
+
+test('설정이 비어 있으면 안내만 보이고 서버를 부르지 않는다', async () => {
+  const s = shop({ ready: false });
+  let notice: unknown = null;
+  s.kj.showSetupNotice = (el: unknown) => { notice = el; };
+  const p = boot(s.kj);
+  await flush();
+  assert.equal(notice, p.$('setup'));
+  assert.equal(s.calls.length, 0);
+});
+
+test('로그아웃이면 아무것도 담지 않는다 (주소의 ?add는 KJ.requireLogin이 로그인 주소에 실어 보낸다)', async () => {
+  const s = shop({ user: null });
+  const p = boot(s.kj, '?add=P002');
+  await flush();
+  assert.equal(s.calls.length, 0);
+  assert.deepEqual(p.replaced, [], '로그인 뒤에 다시 와야 하니 주소를 지우지 않는다');
+});
+
+test('실제 KJ.requireLogin은 ?add 를 next 에 담아 로그인으로 보낸다', async () => {
+  const src = readFileSync(new URL('../../웹사이트/js/kj-client.js', import.meta.url), 'utf8');
+  const location: any = { pathname: '/cart/', search: '?add=P002', hash: '#likes', href: '' };
+  const win: any = { location, KJ_CONFIG: {} };
+  vm.runInContext(src, vm.createContext({ window: win, document: { getElementById: () => null, createElement: () => ({ style: {}, setAttribute() {} }) }, location, console, encodeURIComponent }));
+  await win.KJ.requireLogin();
+  assert.equal(location.href, '/login/?next=' + encodeURIComponent('/cart/?add=P002#likes'));
+});
+
+test('빈 장바구니: 안내 문구, 합계 0원, 결제하기 꺼짐', async () => {
+  const s = shop();
+  const p = boot(s.kj);
+  await flush();
+  assert.equal(p.$('cart-empty').textContent, '장바구니가 비어 있어요');
+  assert.equal(p.$('cart-empty').hidden, false);
+  assert.equal(lines(p).length, 0);
+  assert.equal(p.$('cart-total').textContent, '0원');
+  assert.equal(p.$('cart-pay').disabled, true);
+  assert.equal(p.$('cart-pay-hint').textContent, '결제는 곧 연결돼요');
+});
+
+test('줄: 사진·이름·가게·단가·수량·금액, 사진 없으면 빈 블록, 합계는 서버 값', async () => {
+  const s = shop({ cart: { P001: 2, P002: 3 } });
+  const p = boot(s.kj);
+  await flush();
+  const ls = lines(p);
+  assert.equal(ls.length, 2);
+  const t = textOf(ls[0]);
+  for (const w of ['리넨 내추럴', '한결원단', '5,000원', '2마', '10,000원']) assert.ok(t.includes(w), w);
+  const img = findAll(ls[0], e => e.tagName === 'IMG')[0];
+  assert.equal(img.attrs.src, 'https://cdn.test/thumbs/S1/a.jpg');
+  assert.equal(findAll(ls[1], e => e.tagName === 'IMG').length, 0);
+  assert.equal(findAll(ls[1], e => /thumb-empty/.test(e.className)).length, 1);
+  assert.ok(textOf(ls[1]).includes('다온상회'));
+  assert.equal(p.$('cart-total').textContent, '19,000원');
+  assert.equal(p.$('cart-empty').hidden, true);
+});
+
+test('+ 는 판매 단위만큼 PUT 하고 응답으로 화면을 바꾼다. 최소에서는 −가 꺼져 있고 1000에서는 +가 꺼져 있다', async () => {
+  const s = shop({ cart: { P001: 2, P002: 1000 } });
+  const p = boot(s.kj);
+  await flush();
+  assert.equal(act(lines(p)[0], 'dec').disabled, true);
+  assert.equal(act(lines(p)[0], 'inc').disabled, false);
+  assert.equal(act(lines(p)[1], 'inc').disabled, true);
+  assert.equal(act(lines(p)[1], 'dec').disabled, false);
+  await press(act(lines(p)[0], 'inc'));
+  assert.deepEqual(puts(s.calls).map(c => [c.path, c.body]), [['/api/shop/cart/P001', { qtyMa: 2.5 }]]);
+  assert.ok(textOf(lines(p)[0]).includes('2.5마'));
+  assert.ok(textOf(lines(p)[0]).includes('12,500원'));
+  assert.equal(act(lines(p)[0], 'dec').disabled, false);
+  await press(act(lines(p)[0], 'dec'));
+  assert.deepEqual(puts(s.calls).map(c => c.body.qtyMa), [2.5, 2]);
+});
+
+test('요청 중에는 모든 단추가 꺼지고, 끝나면 켜진다. 겹쳐 누르면 한 번만 보낸다', async () => {
+  const s = shop({ cart: { P001: 4 } });
+  const p = boot(s.kj);
+  await flush();
+  const realApi = s.kj.api;
+  let release: any;
+  s.kj.api = (path: string, body?: any, method?: string) => method === 'PUT' ? new Promise(r => { release = () => r(realApi(path, body, method)); }) : realApi(path, body, method);
+  const inc = act(lines(p)[0], 'inc');
+  inc.listeners.click[0]({});
+  inc.listeners.click[0]({});
+  await flush();
+  for (const a of ['inc', 'dec', 'remove']) assert.equal(act(lines(p)[0], a).disabled, true, a);
+  assert.equal(p.$('cart-pay').disabled, true);
+  release();
+  await flush();
+  assert.equal(act(lines(p)[0], 'inc').disabled, false);
+  assert.equal(s.cart.get('P001'), 4.5, '한 번만 늘어난다');
+});
+
+test('수량 변경이 실패하면 서버 문구를 보이고 장바구니를 다시 읽는다', async () => {
+  const s = shop({ cart: { P001: 2 }, fail: c => c.method === 'PUT' ? { status: 409, message: '품절이에요' } : null });
+  const p = boot(s.kj);
+  await flush();
+  const before = s.calls.filter(c => c.method === 'GET').length;
+  await press(act(lines(p)[0], 'inc'));
+  assert.equal(p.$('cart-alert').textContent, '품절이에요');
+  assert.equal(p.$('cart-alert').attrs['aria-live'], 'polite');
+  assert.equal(s.calls.filter(c => c.method === 'GET').length, before + 1);
+  assert.equal(act(lines(p)[0], 'inc').disabled, false);
+});
+
+test('문제 줄: 문제 글자를 보이고, 숨김·품절은 수량 단추가 꺼지며 빼기는 켜져 있고, 수량 문제는 조절할 수 있다. 결제 불가', async () => {
+  const s = shop({ cart: { P001: 2, P009: 1, P010: 1 } });
+  const p = boot(s.kj);
+  await flush();
+  const [a, hidden, out] = lines(p);
+  assert.ok(textOf(hidden).includes('지금은 살 수 없어요'));
+  assert.ok(textOf(out).includes('품절이에요'));
+  assert.ok(!textOf(a).includes('살 수 없어요'));
+  for (const l of [hidden, out]) {
+    assert.equal(act(l, 'inc').disabled, true);
+    assert.equal(act(l, 'dec').disabled, true);
+    assert.equal(act(l, 'remove').disabled, false);
+    assert.equal(findAll(l, e => e.attrs.role === 'alert').length, 0, '줄마다 role=alert를 쓰지 않는다');
+  }
+  assert.equal(p.$('cart-total').textContent, '10,000원', '문제 줄은 합계에서 빠진 서버 값');
+  assert.equal(p.$('cart-pay').disabled, true);
+
+  const o: any = { cart: { P002: 1 } };
+  const s2 = shop(o);
+  o.problems = { P002: '1마 단위로 살 수 있어요' };
+  const p2 = boot(s2.kj);
+  await flush();
+  assert.ok(textOf(lines(p2)[0]).includes('1마 단위로 살 수 있어요'));
+  assert.equal(act(lines(p2)[0], 'inc').disabled, false, '수량 문제는 고칠 수 있어야 한다');
+});
+
+test('빼기: DELETE 하고 응답으로 바꾼다', async () => {
+  const s = shop({ cart: { P001: 2, P002: 1 } });
+  const p = boot(s.kj);
+  await flush();
+  await press(act(lines(p)[0], 'remove'));
+  assert.ok(s.calls.some(c => c.method === 'DELETE' && c.path === '/api/shop/cart/P001'));
+  assert.equal(lines(p).length, 1);
+  assert.equal(p.$('cart-total').textContent, '3,000원');
+  await press(act(lines(p)[0], 'remove'));
+  assert.equal(p.$('cart-empty').hidden, false);
+});
+
+test('결제하기: 연결 전에는 항상 꺼져 있고, hooks.onPay 가 있으면 담을 수 있는 장바구니에서만 켜진다', async () => {
+  const s = shop({ cart: { P001: 2 } });
+  const p = boot(s.kj);
+  await flush();
+  assert.equal(p.$('cart-pay').disabled, true);
+  assert.equal(p.$('cart-pay-hint').hidden, false);
+  let got: any = null;
+  p.win.KJCart.hooks.onPay = (view: any) => { got = view; };
+  await press(act(lines(p)[0], 'inc'));
+  assert.equal(p.$('cart-pay').disabled, false);
+  assert.equal(p.$('cart-pay-hint').hidden, true);
+  p.$('cart-pay').listeners.click[0]({});
+  assert.equal(got.total, 12500);
+  assert.equal(p.win.KJCart.getView().total, 12500);
+});
+
+test('?add=: 장바구니에 없으면 최소 판매 단위만큼 담고 주소에서 add를 지운다', async () => {
+  const s = shop();
+  const p = boot(s.kj, '?add=P002&x=1', '#likes');
+  await flush();
+  assert.deepEqual(puts(s.calls).map(c => [c.path, c.body]), [['/api/shop/cart/P002', { qtyMa: 1 }]]);
+  assert.deepEqual(plain(s.reads.filter(r => r.table === 'products')[0].ids), ['P002']);
+  assert.deepEqual(p.replaced, ['/cart/?x=1#likes']);
+  assert.ok(textOf(lines(p)[0]).includes('새틴 아이보리'));
+  const s1 = shop();
+  const p1 = boot(s1.kj, '?add=P001');
+  await flush();
+  assert.equal(puts(s1.calls)[0].body.qtyMa, 2, '최소 판매 단위(2마)');
+  assert.deepEqual(p1.replaced, ['/cart/']);
+});
+
+test('?add=: 이미 담겨 있으면 수량을 건드리지 않고 주소만 지운다', async () => {
+  const s = shop({ cart: { P001: 5 } });
+  const p = boot(s.kj, '?add=P001');
+  await flush();
+  assert.equal(puts(s.calls).length, 0);
+  assert.equal(s.cart.get('P001'), 5);
+  assert.deepEqual(p.replaced, ['/cart/']);
+});
+
+test('?add=: 올바르지 않은 번호는 무시하고 안내한다 (서버도 상품도 부르지 않는다)', async () => {
+  const s = shop();
+  const p = boot(s.kj, '?add=..%2Fetc');
+  await flush();
+  assert.equal(puts(s.calls).length, 0);
+  assert.equal(s.reads.length, 0);
+  assert.equal(p.$('cart-alert').textContent, '상품 주소가 올바르지 않아요');
+  assert.deepEqual(p.replaced, ['/cart/']);
+});
+
+test('?add=: 서버가 409면 그 문구를 보이고 다시 담지 않는다', async () => {
+  const s = shop({ fail: c => c.method === 'PUT' ? { status: 409, message: '품절이에요' } : null });
+  const p = boot(s.kj, '?add=P010');
+  await flush();
+  assert.equal(p.$('cart-alert').textContent, '품절이에요');
+  assert.equal(puts(s.calls).length, 1);
+  assert.deepEqual(p.replaced, ['/cart/']);
+});
+
+test('?add=: 보이지 않는 상품(숨김·없음)은 담지 않고 안내한다', async () => {
+  const s = shop();
+  const p = boot(s.kj, '?add=P009');
+  await flush();
+  assert.equal(puts(s.calls).length, 0);
+  assert.equal(p.$('cart-alert').textContent, '지금은 살 수 없어요');
+});
+
+test('상인 계정: 안내와 상인 화면 링크만 보이고 탭은 숨긴다 (역할로도, 403으로도)', async () => {
+  const s = shop({ role: 'merchant' });
+  const p = boot(s.kj, '?add=P002');
+  await flush();
+  assert.equal(p.$('merchant-msg').textContent, '손님 계정으로 이용해 주세요');
+  assert.equal(p.$('merchant-note').hidden, false);
+  assert.equal(p.$('tabs').hidden, true);
+  assert.equal(p.$('panel-cart').hidden, true);
+  assert.equal(p.$('panel-likes').hidden, true);
+  assert.equal(puts(s.calls).length, 0);
+
+  // 역할을 customer 로 알려 줬는데 서버가 403 이면 똑같이 처리한다
+  const s2 = shop({ fail: () => ({ status: 403, message: '손님 계정으로 이용해 주세요' }) });
+  const p2 = boot(s2.kj);
+  await flush();
+  assert.equal(p2.$('merchant-note').hidden, false);
+  assert.equal(p2.$('tabs').hidden, true);
+});
+
+// ── 찜 탭 ──────────────────────────────────────────────────
+
+test('탭: role 과 aria-selected, #likes 로 찜 탭이 열린다', async () => {
+  const s = shop();
+  const p = boot(s.kj);
+  await flush();
+  assert.equal(p.$('tab-cart').attrs.role, 'tab');
+  assert.equal(p.$('tab-likes').attrs.role, 'tab');
+  assert.equal(p.$('panel-cart').attrs.role, 'tabpanel');
+  assert.equal(p.$('panel-likes').attrs.role, 'tabpanel');
+  assert.equal(p.$('tab-cart').attrs['aria-selected'], 'true');
+  assert.equal(p.$('panel-likes').hidden, true);
+  await press(p.$('tab-likes'));
+  assert.equal(p.$('tab-likes').attrs['aria-selected'], 'true');
+  assert.equal(p.$('tab-cart').attrs['aria-selected'], 'false');
+  assert.equal(p.$('panel-likes').hidden, false);
+  assert.equal(p.$('panel-cart').hidden, true);
+  assert.deepEqual(p.replaced, ['/cart/#likes']);
+  await press(p.$('tab-cart'));
+  assert.equal(p.$('panel-cart').hidden, false);
+  assert.deepEqual(p.replaced.at(-1), '/cart/');
+
+  const q = boot(shop().kj, '', '#likes');
+  await flush();
+  assert.equal(q.$('tab-likes').attrs['aria-selected'], 'true');
+  assert.equal(q.$('panel-likes').hidden, false);
+});
+
+test('찜 목록: 보이는 상품은 정보와 담기/빼기, 숨긴 상품은 흐리게 + 찜 빼기만', async () => {
+  const s = shop({ likes: ['P009', 'P002', 'P001'], cart: { P002: 1 } });
+  const p = boot(s.kj, '', '#likes');
+  await flush();
+  const read = s.reads.find(r => r.table === 'products')!;
+  assert.deepEqual(plain([...read.ids]).sort(), ['P001', 'P002', 'P009']);
+  const items = findAll(p.$('likes-list'), e => e.tagName === 'LI');
+  assert.equal(items.length, 3, '서버가 준 순서(최근 찜 먼저) 그대로');
+  const [hidden, inCart, fresh] = items;
+  assert.ok(textOf(hidden).includes('지금은 살 수 없어요'));
+  assert.ok(/dim/.test(hidden.className));
+  assert.equal(act(hidden, 'add-cart'), undefined);
+  assert.ok(act(hidden, 'unlike'));
+  assert.equal(textOf(act(hidden, 'unlike')), '찜 빼기');
+  assert.ok(textOf(inCart).includes('이미 담겨 있어요'));
+  assert.equal(act(inCart, 'add-cart'), undefined);
+  assert.ok(textOf(fresh).includes('리넨 내추럴') && textOf(fresh).includes('한결원단') && textOf(fresh).includes('5,000원'));
+  assert.equal(textOf(act(fresh, 'add-cart')), '장바구니에 담기');
+});
+
+test('찜에서 담기: 최소 판매 단위로 PUT 하고 응답으로 장바구니·찜 탭이 같이 바뀐다', async () => {
+  const s = shop({ likes: ['P001'] });
+  const p = boot(s.kj, '', '#likes');
+  await flush();
+  await press(act(p.$('likes-list'), 'add-cart', 'P001'));
+  assert.deepEqual(puts(s.calls).map(c => [c.path, c.body]), [['/api/shop/cart/P001', { qtyMa: 2 }]]);
+  assert.ok(textOf(p.$('likes-list')).includes('이미 담겨 있어요'));
+  assert.equal(lines(p).length, 1);
+});
+
+test('찜 빼기: DELETE 하고 목록에서 사라진다. 비면 안내', async () => {
+  const s = shop({ likes: ['P001', 'P009'] });
+  const p = boot(s.kj, '', '#likes');
+  await flush();
+  await press(act(p.$('likes-list'), 'unlike', 'P009'));
+  assert.ok(s.calls.some(c => c.method === 'DELETE' && c.path === '/api/shop/likes/P009'));
+  assert.equal(findAll(p.$('likes-list'), e => e.tagName === 'LI').length, 1);
+  await press(act(p.$('likes-list'), 'unlike', 'P001'));
+  assert.equal(p.$('likes-empty').textContent, '찜한 상품이 없어요');
+  assert.equal(p.$('likes-empty').hidden, false);
+});
+
+test('찜이 하나도 없으면 상품을 읽지 않고 안내만 보인다', async () => {
+  const s = shop();
+  const p = boot(s.kj, '', '#likes');
+  await flush();
+  assert.equal(s.reads.length, 0);
+  assert.equal(p.$('likes-empty').hidden, false);
+});
+
+test('찜 목록의 품절 상품은 담기 단추 대신 품절 글자', async () => {
+  const s = shop({ likes: ['P010'] });
+  const p = boot(s.kj, '', '#likes');
+  await flush();
+  assert.equal(act(p.$('likes-list'), 'add-cart'), undefined);
+  assert.ok(textOf(p.$('likes-list')).includes('품절이에요'));
+});
+
+test('찜 담기가 실패하면 서버 문구를 보인다', async () => {
+  const s = shop({ likes: ['P002'], fail: c => c.method === 'PUT' ? { status: 409, message: '품절이에요' } : null });
+  const p = boot(s.kj, '', '#likes');
+  await flush();
+  await press(act(p.$('likes-list'), 'add-cart', 'P002'));
+  assert.equal(p.$('cart-alert').textContent, '품절이에요');
+});
+
+test('화면 코드는 innerHTML 등 마크업 해석을 쓰지 않는다 (cart/*.js 모두)', () => {
+  const dir = new URL('cart/', webDir);
+  const files = readdirSync(dir).filter(f => f.endsWith('.js'));
+  assert.ok(files.length >= 1, 'cart/*.js를 찾았다');
+  for (const f of files) {
+    assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write/.test(readFileSync(new URL(f, dir), 'utf8')), f);
+  }
+});

@@ -1,0 +1,31 @@
+/* 장바구니·찜 화면. 색과 글씨체는 css/style.css 와 quote/quote.css 의 변수를 그대로 써요. 작은 화면부터 짰어요. */
+.c-main { max-width: 720px; }
+.notice:empty { display: none; }
+.c-tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--line); }
+.c-tabs button { background: transparent; color: var(--ink); border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: 8px 16px; min-height: 44px; font-weight: 700; }
+.c-tabs button[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+.c-tabs button:hover { background: var(--accent-soft); }
+
+.c-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.c-line { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 4px 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+.c-line.has-problem { border-color: var(--bad); }
+.c-line.dim { opacity: .6; background: var(--bg-soft); }
+.c-thumb { width: 64px; height: 64px; border-radius: 8px; object-fit: cover; background: var(--accent-soft); }
+.c-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.c-name { font-size: 15px; }
+.c-problem { color: var(--bad); font-weight: 700; font-size: 13px; }
+.c-side { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
+.c-step { display: inline-flex; align-items: center; gap: 4px; }
+.c-step button { min-width: 44px; min-height: 44px; padding: 0; font-size: 18px; }
+.c-qty { min-width: 56px; text-align: center; font-weight: 700; }
+
+.c-foot { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+.c-total { display: flex; justify-content: space-between; align-items: baseline; font-size: 16px; }
+.c-total strong { font-size: 20px; }
+.c-foot #cart-pay { min-height: 48px; font-size: 16px; font-weight: 700; }
+.c-foot p { margin: 0; text-align: center; }
+
+@media (min-width: 560px) {
+  .c-line { grid-template-columns: 64px minmax(0, 1fr) auto; align-items: center; }
+  .c-side { grid-column: auto; flex-direction: column; align-items: flex-end; justify-content: center; }
+}
