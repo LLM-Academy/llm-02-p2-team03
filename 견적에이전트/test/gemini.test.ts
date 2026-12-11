@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createGeminiClient, DEFAULT_GEMINI_MODEL } from '../src/agent/gemini.ts';
-import { createLlmClient } from '../src/agent/client.ts';
+import { createGeminiClient, DEFAULT_GEMINI_MODELS } from '../src/agent/gemini.ts';
+import { createLlmClient, geminiModels } from '../src/agent/client.ts';
 import { runTurn } from '../src/agent/run.ts';
 import { newSession } from '../src/agent/session.ts';
 import { createProductStore } from '../src/store/products.ts';
@@ -24,15 +24,15 @@ const callReply = (name: string, args: unknown, extra: object = {}) =>
   ({ body: { candidates: [{ content: { role: 'model', parts: [{ functionCall: { name, args }, ...extra }] }, finishReason: 'STOP' }] } });
 const tools = [{ name: 'quote', description: '견적', input_schema: {
   type: 'object', properties: { productIds: { type: 'array', items: { type: 'string' }, minItems: 1 } }, required: ['productIds'], additionalProperties: false } }];
-const mk = (f: typeof fetch) => createGeminiClient({ apiKey: KEY, fetch: f, sleep: async () => {} });
+const mk = (f: typeof fetch) => createGeminiClient({ apiKey: KEY, models: DEFAULT_GEMINI_MODELS, fetch: f });
 
 test('요청 모양: 주소, 키 헤더, 시스템 프롬프트, 도구', async () => {
   const f = fakeFetch([textReply('네')]);
   const r = await mk(f).beta.messages.create({ model: 'claude-opus-5-5', max_tokens: 16000, system: '규칙', tools, messages: [{ role: 'user', content: '안녕' }] });
   assert.deepEqual(r, { stop_reason: 'end_turn', content: [{ type: 'text', text: '네' }] });
   const c = f.calls[0];
-  assert.equal(c.url, `https://generativelanguage.googleapis.com/v1beta/models/${DEFAULT_GEMINI_MODEL}:generateContent`);
-  assert.equal(DEFAULT_GEMINI_MODEL, 'gemini-3.5-flash-lite');
+  assert.equal(c.url, `https://generativelanguage.googleapis.com/v1beta/models/${DEFAULT_GEMINI_MODELS[0]}:generateContent`);
+  assert.deepEqual(DEFAULT_GEMINI_MODELS, ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.8-flash']);
   assert.equal(c.headers['x-goog-api-key'], KEY);
   assert.ok(!c.url.includes(KEY));
   assert.deepEqual(c.body.systemInstruction, { parts: [{ text: '규칙' }] });
@@ -100,20 +100,42 @@ test('HTTP 오류는 던지고 키를 흘리지 않는다', async () => {
   await assert.rejects(mk(f).beta.messages.create({ messages: [{ role: 'user', content: 'x' }] }), (e: Error) => e.message.includes('400') && !e.message.includes(KEY));
   assert.equal(f.calls.length, 1);
 });
-test('429와 503은 기다렸다 다시 시도한다', async () => {
-  const f = fakeFetch([{ status: 429, body: {} }, { status: 503, body: {} }, textReply('네')]);
-  const waits: number[] = [];
-  const client = createGeminiClient({ apiKey: KEY, fetch: f, sleep: async ms => { waits.push(ms); } });
-  assert.equal((await client.beta.messages.create({ messages: [{ role: 'user', content: 'x' }] })).stop_reason, 'end_turn');
+test('Gemini: 첫 모델이 429면 기다리지 않고 둘째 모델을 부른다', async () => {
+  const f = fakeFetch([{ status: 429, body: {} }, textReply('네')]);
+  const t0 = Date.now();
+  const r = await mk(f).beta.messages.create({ messages: [{ role: 'user', content: 'x' }] });
+  assert.ok(Date.now() - t0 < 50);
+  assert.equal(r.stop_reason, 'end_turn');
+  assert.deepEqual(f.calls.map(c => c.url.split('/models/')[1].split(':')[0]), DEFAULT_GEMINI_MODELS.slice(0, 2));
+});
+test('Gemini: 503 다음 429여도 세 번째 모델이 성공하면 돌려준다', async () => {
+  const f = fakeFetch([{ status: 503, body: {} }, { status: 429, body: {} }, textReply('네')]);
+  assert.equal((await mk(f).beta.messages.create({ messages: [{ role: 'user', content: 'x' }] })).stop_reason, 'end_turn');
   assert.equal(f.calls.length, 3);
-  assert.equal(waits.length, 2);
-  const always = fakeFetch([{ status: 429, body: {} }]);
-  await assert.rejects(mk(always).beta.messages.create({ messages: [{ role: 'user', content: 'x' }] }), /429/);
-  assert.equal(always.calls.length, 4);
+});
+test('Gemini: 모든 모델이 429면 던진다', async () => {
+  const f = fakeFetch([{ status: 429, body: {} }]);
+  await assert.rejects(mk(f).beta.messages.create({ messages: [{ role: 'user', content: 'x' }] }), /429/);
+  assert.equal(f.calls.length, 3);
+});
+test('Gemini: 400이면 다음 모델을 부르지 않는다', async () => {
+  const f = fakeFetch([{ status: 400, body: {} }, textReply('네')]);
+  await assert.rejects(mk(f).beta.messages.create({ messages: [{ role: 'user', content: 'x' }] }), /400/);
+  assert.equal(f.calls.length, 1);
+});
+test('Gemini: 모델 목록이 비면 기본 목록을 쓴다', async () => {
+  const f = fakeFetch([{ status: 429, body: {} }, textReply('네')]);
+  await createGeminiClient({ apiKey: KEY, models: [], fetch: f }).beta.messages.create({ messages: [{ role: 'user', content: 'x' }] });
+  assert.equal(f.calls.length, 2);
+});
+test('GEMINI_MODELS는 쉼표로 나누고 다듬는다', () => {
+  assert.deepEqual(geminiModels({ GEMINI_MODELS: ' a, b ,,c', GEMINI_MODEL: 'z' }), ['a', 'b', 'c']);
+  assert.deepEqual(geminiModels({ GEMINI_MODEL: 'z' }), ['z']);
+  assert.deepEqual(geminiModels({ GEMINI_MODELS: ' , ' }), DEFAULT_GEMINI_MODELS);
 });
 test('runTurn과 함께: 원단 찾기 도구를 돌리고 글로 끝난다', async () => {
   const f = fakeFetch([callReply('find_fabrics', { use: '아기 옷' }), textReply('이 원단들을 추천해요')]);
-  const session = newSession('g');
+  const session = newSession('g', 'U1', new Date('2026-12-11T00:00:00Z'));
   const r = await runTurn({ client: mk(f), session, userText: '아기 원피스 만들고 싶어요', products: createProductStore(list), rules });
   assert.deepEqual([r.text, r.cards[0]?.type, r.failed], ['이 원단들을 추천해요', 'recommend', undefined]);
   assert.equal(f.calls[1].body.contents[2].parts[0].functionResponse.name, 'find_fabrics');

@@ -35,7 +35,7 @@ export function fromRow(r: DbRow): ProductRow {
 }
 
 // Task 10: 견적 표가 생기면 진짜 쿼리로 바꾼다
-const quotesLater = (): never => { throw new Error('견적 저장은 Task 10에서 붙여요'); };
+const quotesLater = (): never => { throw new Error('견적·세션 저장은 Task 10에서 붙여요'); };
 
 const UNIQUE_VIOLATION = '23505';
 
@@ -103,5 +103,9 @@ export function supabaseRepo(sb: SupabaseClient): Repo {
     async getQuote() { return quotesLater(); },         // Task 10
     async listQuotes() { return quotesLater(); },       // Task 10
     async updateQuote() { return quotesLater(); },      // Task 10
+    async getSession() { return quotesLater(); },       // Task 10
+    async saveSession() { return quotesLater(); },      // Task 10
+    async listSessions() { return quotesLater(); },     // Task 10
+    async logSearch() { return quotesLater(); },        // Task 10
   };
 }

@@ -1,18 +1,15 @@
-import type Anthropic from '@anthropic-ai/sdk';
 import type { Rules } from '../types.ts';
 import { MATERIALS, USES } from '../store/products.ts';
 import { counterDiff, type QuoteRequest } from '../quote/transitions.ts';
 import { buildSystemPrompt } from './prompt.ts';
-import type { Session } from './session.ts';
-import { TOOLS, supportedItems, type Card, type ToolContext } from './tools.ts';
-
-type CreateParams = Anthropic.Beta.MessageCreateParamsNonStreaming;
+import type { ChatBlock, ChatMessage, Session } from './session.ts';
+import { TOOLS, supportedItems, type Card, type SearchWord, type ToolContext } from './tools.ts';
 
 /** 테스트에서 가짜로 바꿔 끼우는 최소 모양 */
 export interface LlmClient {
-  beta: { messages: { create(params: object): Promise<{ stop_reason: string | null; content: any[] }> } };
+  beta: { messages: { create(params: { messages: ChatMessage[] } & Record<string, unknown>): Promise<{ stop_reason: string | null; content: any[] }> } };
 }
-export interface TurnResult { text: string; cards: Card[]; failed?: 'api_error' | 'refusal' | 'too_many_steps' }
+export interface TurnResult { text: string; cards: Card[]; searches: SearchWord[]; failed?: 'api_error' | 'refusal' | 'too_many_steps' }
 
 export const FAIL_TEXT = '잠시 후 다시 시도해 주세요';
 const MAX_STEPS = 8;
@@ -25,7 +22,11 @@ const baseParams = (model?: string) => ({
   betas: ['server-side-fallback-2026-07-01'],
   fallbacks: 'default',
   output_config: { effort: 'medium' },
-} satisfies Partial<CreateParams>);
+});
+
+/** 저장하기 전에 text·tool_use·tool_result만 남긴다 (thinking 같은 다른 블록은 버린다) */
+const keepBlocks = (content: any[]): ChatBlock[] =>
+  content.filter(b => b?.type === 'text' || b?.type === 'tool_use' || b?.type === 'tool_result');
 
 const textOf = (content: any[]): string =>
   content.filter(b => b?.type === 'text').map(b => b.text as string).join('').trim();
@@ -39,10 +40,10 @@ export async function runTurn(a: {
   // 실패한 턴의 메시지는 되돌려서 다음 턴이 깨진 기록 위에서 시작하지 않게 한다
   const failTurn = (failed: NonNullable<TurnResult['failed']>): TurnResult => {
     session.messages.length = startLength;
-    return { text: FAIL_TEXT, cards: [], failed };
+    return { text: FAIL_TEXT, cards: [], searches: [], failed };
   };
 
-  const ctx: ToolContext = { session, products: a.products, rules: a.rules, cards: [] };
+  const ctx: ToolContext = { session, products: a.products, rules: a.rules, cards: [], searches: [] };
   const system = buildSystemPrompt({ materials: MATERIALS, uses: USES, supportedItems: supportedItems(a.rules) });
   const tools = TOOLS.map(t => ({ name: t.name, description: t.description, input_schema: t.input_schema }));
   session.messages.push({ role: 'user', content: a.userText });
@@ -59,9 +60,9 @@ export async function runTurn(a: {
     // 잘린 응답의 도구 입력은 믿을 수 없으므로 실행하지 않는다
     if (response.stop_reason === 'max_tokens' || response.stop_reason === 'model_context_window_exceeded') return failTurn('api_error');
 
-    session.messages.push({ role: 'assistant', content: response.content });
+    session.messages.push({ role: 'assistant', content: keepBlocks(response.content) });
     const toolUses = response.content.filter(b => b?.type === 'tool_use');
-    if (toolUses.length === 0) return { text: textOf(response.content), cards: ctx.cards };
+    if (toolUses.length === 0) return { text: textOf(response.content), cards: ctx.cards, searches: ctx.searches };
 
     const results = toolUses.map(use => {
       const tool = TOOLS.find(t => t.name === use.name);

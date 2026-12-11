@@ -9,9 +9,9 @@ import { products, rules } from './helpers.ts';
 const store = createProductStore(products);
 const confirmed90: Inputs = { type: 'clothes', item: '아기 원피스', size: 90, count: 1 };
 const mkCtx = (confirmed?: Inputs): ToolContext => {
-  const session = newSession('t');
+  const session = newSession('t', 'U1', new Date('2026-12-11T00:00:00Z'));
   if (confirmed) session.confirmedInputs = confirmed;
-  return { session, products: store, rules, cards: [] };
+  return { session, products: store, rules, cards: [], searches: [] };
 };
 const run = (name: string, input: unknown, ctx: ToolContext) => TOOLS.find(t => t.name === name)!.run(input, ctx);
 
@@ -130,4 +130,12 @@ test('quote: 도구 결과에 쉼표가 들어간 금액 글자가 있다', () =
   const mixed = mkCtx(confirmed90);
   const r = run('quote', { productIds: ['P001', 'P002'] }, mixed).content;
   assert.ok(r.includes('"amountRangeText":"10,000원 ~ 14,000원"') && !r.includes('amountText'));
+});
+test('find_fabrics는 searches에 단어를 넣고 recommend 직접 호출은 넣지 않는다', () => {
+  const ctx = mkCtx();
+  run('find_fabrics', { use: '아기 옷', materials: ['면', '면', ' 린넨 '] }, ctx);
+  assert.deepEqual(ctx.searches, [{ word: '아기 옷', kind: 'use' }, { word: '면', kind: 'material' }, { word: '린넨', kind: 'material' }]);
+  const other = mkCtx();
+  recommend(other, { use: '아기 옷' });
+  assert.deepEqual(other.searches, []);
 });

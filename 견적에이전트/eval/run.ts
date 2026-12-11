@@ -22,7 +22,7 @@ const rules = loadRules();
 let failures = 0;
 
 for (const c of cases) {
-  const session = newSession(`eval-${c.id}`);
+  const session = newSession(`eval-${c.id}`, 'eval', new Date());
   const results: TurnResult[] = [];
   const say = async (userText: string) => { results.push(await runTurn({ client, session, userText, products, rules })); };
   let problem: string | null;

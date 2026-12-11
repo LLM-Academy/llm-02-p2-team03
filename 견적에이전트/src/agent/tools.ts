@@ -14,7 +14,8 @@ export type Card =
   | { type: 'unsupported'; message: string; supported: string[] }
   | { type: 'quote'; view: QuoteView; steps: Record<string, string[]>; source: string };
 
-export interface ToolContext { session: Session; products: ProductStore; rules: Rules; cards: Card[] }
+export type SearchWord = { word: string; kind: 'material' | 'use' };
+export interface ToolContext { session: Session; products: ProductStore; rules: Rules; cards: Card[]; searches: SearchWord[] }
 export interface ToolResult { content: string; isError?: boolean }
 export interface ToolDef {
   name: 'find_fabrics' | 'check_inputs' | 'quote';
@@ -94,6 +95,15 @@ const findFabrics: ToolDef = {
     const notice = item && !supportedItems(ctx.rules).includes(item)
       ? `${NO_RULE_TEXT}. 원단을 고른 뒤 필요한 양을 마나 cm로 알려 주시면 견적을 낼 수 있어요.` : undefined;
     if (item) ctx.session.itemText = item;
+    // 검색 기록은 검증된 조건 단어만 남긴다. 같은 턴의 같은 단어는 한 번만
+    const words: SearchWord[] = [
+      ...(cond.use ? [{ word: cond.use, kind: 'use' as const }] : []),
+      ...(cond.materials ?? []).map(word => ({ word, kind: 'material' as const })),
+    ];
+    for (const w of words) {
+      const word = w.word.trim();
+      if (word && !ctx.searches.some(s => s.word === word && s.kind === w.kind)) ctx.searches.push({ word, kind: w.kind });
+    }
     const found = recommend(ctx, cond as FabricConditions, notice);
     if (found.length === 0) return ok({ items: [], message: NO_FABRIC_TEXT, registeredUses: ctx.products.registeredUses() });
     return ok({ items: found.map(m => ({ productId: m.product.id, name: m.product.name, matched: m.matched, differs: m.differs })), ...(notice ? { notice } : {}) });

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import type { Repo } from '../src/repo/repo.ts';
 import type { ProductRow } from '../src/types.ts';
 import type { QuoteRequest } from '../src/quote/transitions.ts';
+import { newSession, type Session } from '../src/agent/session.ts';
 
 /**
  * Repo 계약 테스트. 메모리 판(repo.memory.test.ts)과 Supabase 판(repo.db.ts)이 같이 돌린다.
@@ -39,6 +40,10 @@ export const contractQuote = (id: string, o: Partial<QuoteRequest> = {}): QuoteR
   itemText: '아기 원피스', inputs: { type: 'clothes', item: '아기 원피스', size: 90, count: 1 },
   needMa: 1.5, buyMa: 2, pricePerMa: 5000, amount: 10000, belowMin: false, direct: false,
   status: 'requested', requestedAt: '2026-12-15T01:00:00.000Z', ...o,
+});
+
+const contractSession = (id: string, o: Partial<Session> = {}): Session => ({
+  ...newSession(id, 'U1', new Date('2026-12-11T00:00:00Z')), ...o,
 });
 
 export function repoContract(name: string, make: () => Promise<ContractWorld & { done?: () => Promise<void> }>): void {
@@ -128,5 +133,28 @@ export function repoContract(name: string, make: () => Promise<ContractWorld & {
     assert.deepEqual(await ids({ storeId: 'S01' }), ['Q2', 'Q1']);
     assert.deepEqual(await ids({ userId: 'U1', storeId: 'S01' }), ['Q1']);
     assert.deepEqual(await ids({ userId: 'U9' }), []);
+  });
+
+  withWorld('saveSession은 같은 id면 덮어쓰고 userId는 바뀌지 않는다', async w => {
+    await w.repo.saveSession(contractSession('sess1', { title: '처음' }));
+    await w.repo.saveSession(contractSession('sess1', { title: '나중', messages: [{ role: 'user', content: '안녕' }] }));
+    const got = await w.repo.getSession('sess1');
+    assert.equal(got?.title, '나중');
+    assert.equal(got?.userId, 'U1');
+    assert.deepEqual(got?.messages, [{ role: 'user', content: '안녕' }]);
+    await assert.rejects(w.repo.saveSession(contractSession('sess1', { userId: 'U2', title: '가로채기' })));
+    assert.equal((await w.repo.getSession('sess1'))?.userId, 'U1');
+    assert.equal(await w.repo.getSession('nope'), undefined);
+  });
+
+  withWorld('listSessions는 제목이 빈 세션을 빼고 최근 것부터 준다', async w => {
+    await w.repo.saveSession(contractSession('a', { title: '오래된', updatedAt: '2026-12-11T01:00:00.000Z' }));
+    await w.repo.saveSession(contractSession('b', { title: '최근', updatedAt: '2026-12-11T03:00:00.000Z', quoteRequestId: 'Q1' }));
+    await w.repo.saveSession(contractSession('c', { title: '', updatedAt: '2026-12-11T04:00:00.000Z' }));
+    await w.repo.saveSession(contractSession('d', { title: '남의 것', userId: 'U2', updatedAt: '2026-12-11T05:00:00.000Z' }));
+    assert.deepEqual(await w.repo.listSessions('U1'), [
+      { id: 'b', title: '최근', updatedAt: '2026-12-11T03:00:00.000Z', quoteRequestId: 'Q1' },
+      { id: 'a', title: '오래된', updatedAt: '2026-12-11T01:00:00.000Z' },
+    ]);
   });
 }

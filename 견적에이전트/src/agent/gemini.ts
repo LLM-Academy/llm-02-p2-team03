@@ -2,10 +2,9 @@
 // runTurn은 Claude 형식(메시지, tool_use, tool_result)으로 말하고, 이 파일이 Gemini 형식으로 바꿔 보낸 뒤 응답을 되돌려 바꾼다.
 import type { LlmClient } from './run.ts';
 
-export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+export const DEFAULT_GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.8-flash'];
 const BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
-const RETRY_STATUS = [429, 503];
-const RETRY_WAITS_MS = [5000, 15000, 30000];   // 무료 등급의 분당 한도에 걸렸을 때 기다리는 시간
+const NEXT_MODEL_STATUS = [429, 503];   // 한도·과부하면 기다리지 않고 다음 모델로 간다
 const REFUSAL_REASONS = ['SAFETY', 'RECITATION', 'BLOCKLIST', 'PROHIBITED_CONTENT', 'SPII'];
 
 type Part = Record<string, any>;
@@ -53,15 +52,15 @@ function toContents(messages: { role: string; content: unknown }[]): { role: str
 }
 
 export function createGeminiClient(a: {
-  apiKey: string; model?: string; fetch?: typeof fetch; sleep?: (ms: number) => Promise<void>;
+  apiKey: string; models: string[]; fetch?: typeof fetch;
 }): LlmClient {
   const doFetch = a.fetch ?? fetch;
-  const sleep = a.sleep ?? ((ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms)));
+  const models = a.models.length > 0 ? a.models : DEFAULT_GEMINI_MODELS;
   let callSeq = 0;
 
   async function create(params: any): Promise<{ stop_reason: string | null; content: any[] }> {
-    // runTurn이 Claude 모델 이름을 넘기면 Gemini 기본 모델을 쓴다
-    const model = typeof params.model === 'string' && params.model.startsWith('gemini') ? params.model : (a.model || DEFAULT_GEMINI_MODEL);
+    // runTurn이 Claude 모델 이름을 넘기면 무시하고 목록을 쓴다. gemini 이름을 넘기면 그 모델만 쓴다
+    const order = typeof params.model === 'string' && params.model.startsWith('gemini') ? [params.model] : models;
     const body: Record<string, unknown> = { contents: toContents(params.messages ?? []) };
     if (params.system) body.systemInstruction = { parts: [{ text: String(params.system) }] };
     if (Array.isArray(params.tools) && params.tools.length > 0) {
@@ -69,21 +68,22 @@ export function createGeminiClient(a: {
     }
     if (params.max_tokens) body.generationConfig = { maxOutputTokens: params.max_tokens };
 
-    let res: Response;
-    for (let attempt = 0; ; attempt++) {
-      res = await doFetch(`${BASE_URL}/${encodeURIComponent(model)}:generateContent`, {
+    // 모델을 차례로 시도한다. 429·503이면 바로 다음 모델로, 다른 오류는 바로 던진다(잘못된 키로 목록을 다 돌지 않게)
+    let json: any;
+    let lastError: Error | undefined;
+    for (const model of order) {
+      const res = await doFetch(`${BASE_URL}/${encodeURIComponent(model)}:generateContent`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-goog-api-key': a.apiKey },   // 키는 주소가 아니라 헤더에 넣는다
         body: JSON.stringify(body),
       });
-      if (!RETRY_STATUS.includes(res.status) || attempt >= RETRY_WAITS_MS.length) break;
-      await sleep(RETRY_WAITS_MS[attempt]);
+      const data: any = await res.json().catch(() => ({}));
+      if (res.ok) { json = data; break; }
+      const detail = String(data?.error?.message ?? '').split(a.apiKey).join('***').slice(0, 300);
+      lastError = new Error(`Gemini 요청 실패 (HTTP ${res.status}) ${detail}`.trim());
+      if (!NEXT_MODEL_STATUS.includes(res.status)) throw lastError;
     }
-    const json: any = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      const detail = String(json?.error?.message ?? '').split(a.apiKey).join('***').slice(0, 300);
-      throw new Error(`Gemini 요청 실패 (HTTP ${res.status}) ${detail}`.trim());
-    }
+    if (json === undefined) throw lastError ?? new Error('Gemini 요청 실패');
 
     if (json.promptFeedback?.blockReason) return { stop_reason: 'refusal', content: [] };
     const candidate = json.candidates?.[0];

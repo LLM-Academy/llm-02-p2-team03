@@ -37,3 +37,13 @@ test('seed를 바깥에서 바꿔도 저장소는 영향이 없다', async () =>
   seed[0].name = '바뀜';
   assert.equal((await repo.getProduct('P001'))?.name, 'P001');
 });
+test('logSearch는 단어와 종류와 시각만 남기고, 빈 목록은 아무것도 안 한다', async () => {
+  const repo = memoryRepo();
+  await repo.logSearch([], new Date('2026-12-11T00:00:00Z'));
+  assert.deepEqual(repo.searchLog(), []);
+  await repo.logSearch([{ word: '면', kind: 'material' }, { word: '아기 옷', kind: 'use' }], new Date('2026-12-11T00:00:00Z'));
+  assert.deepEqual(repo.searchLog(), [
+    { word: '면', kind: 'material', at: '2026-12-11T00:00:00.000Z' },
+    { word: '아기 옷', kind: 'use', at: '2026-12-11T00:00:00.000Z' },
+  ]);
+});

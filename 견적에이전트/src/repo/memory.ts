@@ -1,11 +1,14 @@
 import type { ProductRow } from '../types.ts';
 import type { QuoteRequest } from '../quote/transitions.ts';
+import type { Session } from '../agent/session.ts';
 import type { Repo } from './repo.ts';
 
-export function memoryRepo(seed: { products?: ProductRow[] } = {}, now: () => Date = () => new Date()): Repo {
+export function memoryRepo(seed: { products?: ProductRow[] } = {}, now: () => Date = () => new Date()): Repo & { searchLog(): { word: string; kind: 'material' | 'use'; at: string }[] } {
   const products = new Map<string, ProductRow>((seed.products ?? []).map(p => [p.id, structuredClone(p)]));
 
   const quotes = new Map<string, QuoteRequest>();
+  const sessions = new Map<string, Session>();
+  const searches: { word: string; kind: 'material' | 'use'; at: string }[] = [];
 
   const nextId = (): string => {
     let max = 0;
@@ -62,5 +65,24 @@ export function memoryRepo(seed: { products?: ProductRow[] } = {}, now: () => Da
       quotes.set(id, structuredClone(next));
       return true;
     },
+    async getSession(id) {
+      const s = sessions.get(id);
+      return s && structuredClone(s);
+    },
+    async saveSession(s) {
+      const cur = sessions.get(s.id);
+      if (cur && cur.userId !== s.userId) throw new Error('다른 회원의 세션은 덮어쓸 수 없어요: ' + s.id);
+      sessions.set(s.id, structuredClone(s));
+    },
+    async listSessions(userId) {
+      return [...sessions.values()]
+        .filter(s => s.userId === userId && s.title !== '')
+        .sort((a, b) => (a.updatedAt === b.updatedAt ? 0 : a.updatedAt < b.updatedAt ? 1 : -1) || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0))
+        .map(s => ({ id: s.id, title: s.title, updatedAt: s.updatedAt, ...(s.quoteRequestId ? { quoteRequestId: s.quoteRequestId } : {}) }));
+    },
+    async logSearch(rows, at) {
+      for (const r of rows) searches.push({ word: r.word, kind: r.kind, at: at.toISOString() });
+    },
+    searchLog() { return structuredClone(searches); },
   };
 }

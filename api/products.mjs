@@ -42329,7 +42329,7 @@ function fromRow(r) {
   return out;
 }
 var quotesLater = () => {
-  throw new Error("\uACAC\uC801 \uC800\uC7A5\uC740 Task 10\uC5D0\uC11C \uBD99\uC5EC\uC694");
+  throw new Error("\uACAC\uC801\xB7\uC138\uC158 \uC800\uC7A5\uC740 Task 10\uC5D0\uC11C \uBD99\uC5EC\uC694");
 };
 var UNIQUE_VIOLATION = "23505";
 function fail(what, e) {
@@ -42404,6 +42404,22 @@ function supabaseRepo(sb) {
     },
     // Task 10
     async updateQuote() {
+      return quotesLater();
+    },
+    // Task 10
+    async getSession() {
+      return quotesLater();
+    },
+    // Task 10
+    async saveSession() {
+      return quotesLater();
+    },
+    // Task 10
+    async listSessions() {
+      return quotesLater();
+    },
+    // Task 10
+    async logSearch() {
       return quotesLater();
     }
     // Task 10
