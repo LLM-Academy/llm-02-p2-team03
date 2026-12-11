@@ -329,4 +329,81 @@ export function repoContract(name: string, make: () => Promise<ContractWorld & {
     await w.repo.addRefund('OCT0000000001', 10000);
     assert.deepEqual([(await w.repo.getPayment('OCT0000000001'))?.refundedAmount, (await w.repo.getPayment('OCT0000000001'))?.status], [13000, 'cancelled']);
   });
+
+  // ───────── 장바구니·찜 (Task 14) ─────────
+
+  withWorld('장바구니: 비어 있으면 [], 담은 순서(오래된 것이 먼저)로 {productId, qtyMa}를 돌려준다', async w => {
+    assert.deepEqual(await w.repo.listCart(ids.u1), []);
+    await w.repo.setCartItem(ids.u1, w.ids.visible2, 3);
+    await w.repo.setCartItem(ids.u1, w.ids.visible1, 2.5);
+    assert.deepEqual(await w.repo.listCart(ids.u1), [
+      { productId: w.ids.visible2, qtyMa: 3 }, { productId: w.ids.visible1, qtyMa: 2.5 },
+    ]);
+  });
+
+  withWorld('장바구니: 같은 상품을 다시 담으면 수량만 바뀌고 자리(담은 순서)와 줄 수는 그대로다', async w => {
+    await w.repo.setCartItem(ids.u1, w.ids.visible1, 1);
+    await w.repo.setCartItem(ids.u1, w.ids.visible2, 2);
+    await w.repo.setCartItem(ids.u1, w.ids.visible1, 4.5);
+    assert.deepEqual(await w.repo.listCart(ids.u1), [
+      { productId: w.ids.visible1, qtyMa: 4.5 }, { productId: w.ids.visible2, qtyMa: 2 },
+    ]);
+  });
+
+  withWorld('장바구니: 손님마다 따로이고, 빼기·비우기는 그 손님 것만 건드린다', async w => {
+    await w.repo.setCartItem(ids.u1, w.ids.visible1, 1);
+    await w.repo.setCartItem(ids.u1, w.ids.visible2, 2);
+    await w.repo.setCartItem(ids.u2, w.ids.visible1, 7);
+    assert.deepEqual(await w.repo.listCart(ids.u2), [{ productId: w.ids.visible1, qtyMa: 7 }]);
+    await w.repo.removeCartItem(ids.u1, w.ids.visible1);
+    assert.deepEqual(await w.repo.listCart(ids.u1), [{ productId: w.ids.visible2, qtyMa: 2 }]);
+    assert.deepEqual(await w.repo.listCart(ids.u2), [{ productId: w.ids.visible1, qtyMa: 7 }]);
+    await w.repo.clearCart(ids.u1);
+    assert.deepEqual(await w.repo.listCart(ids.u1), []);
+    assert.deepEqual(await w.repo.listCart(ids.u2), [{ productId: w.ids.visible1, qtyMa: 7 }]);
+  });
+
+  withWorld('장바구니: 맞는 줄이 없을 때 removeCartItem·clearCart는 아무 일도 없다(오류 아님)', async w => {
+    await w.repo.removeCartItem(ids.u1, w.ids.visible1);
+    await w.repo.clearCart(ids.u1);
+    await w.repo.setCartItem(ids.u1, w.ids.visible1, 1);
+    await w.repo.removeCartItem(ids.u1, w.ids.visible2);   // 담지 않은 상품
+    await w.repo.clearCart(ids.u2);                        // 비어 있는 다른 손님
+    assert.deepEqual(await w.repo.listCart(ids.u1), [{ productId: w.ids.visible1, qtyMa: 1 }]);
+  });
+
+  withWorld('장바구니: 뺐다가 다시 담으면 맨 뒤로 간다', async w => {
+    await w.repo.setCartItem(ids.u1, w.ids.visible1, 1);
+    await w.repo.setCartItem(ids.u1, w.ids.visible2, 1);
+    await w.repo.removeCartItem(ids.u1, w.ids.visible1);
+    await w.repo.setCartItem(ids.u1, w.ids.visible1, 1);
+    assert.deepEqual((await w.repo.listCart(ids.u1)).map(r => r.productId), [w.ids.visible2, w.ids.visible1]);
+  });
+
+  withWorld('찜: 비어 있으면 [], 최근에 찜한 것이 먼저다', async w => {
+    assert.deepEqual(await w.repo.listLikes(ids.u1), []);
+    await w.repo.setLike(ids.u1, w.ids.visible1, true);
+    await w.repo.setLike(ids.u1, w.ids.visible2, true);
+    assert.deepEqual(await w.repo.listLikes(ids.u1), [w.ids.visible2, w.ids.visible1]);
+  });
+
+  withWorld('찜: 두 번 눌러도 한 줄이고 처음 시각(자리)이 그대로다', async w => {
+    await w.repo.setLike(ids.u1, w.ids.visible1, true);
+    await w.repo.setLike(ids.u1, w.ids.visible2, true);
+    await w.repo.setLike(ids.u1, w.ids.visible1, true);
+    assert.deepEqual(await w.repo.listLikes(ids.u1), [w.ids.visible2, w.ids.visible1]);
+  });
+
+  withWorld('찜: 풀기는 그 손님 것만 지우고, 찜하지 않은 것을 풀어도 오류가 아니다. 풀었다 다시 찜하면 맨 앞으로 간다', async w => {
+    await w.repo.setLike(ids.u1, w.ids.visible1, true);
+    await w.repo.setLike(ids.u1, w.ids.visible2, true);
+    await w.repo.setLike(ids.u2, w.ids.visible1, true);
+    await w.repo.setLike(ids.u1, w.ids.hidden1, false);   // 찜하지 않은 상품
+    await w.repo.setLike(ids.u1, w.ids.visible1, false);
+    assert.deepEqual(await w.repo.listLikes(ids.u1), [w.ids.visible2]);
+    assert.deepEqual(await w.repo.listLikes(ids.u2), [w.ids.visible1]);
+    await w.repo.setLike(ids.u1, w.ids.visible1, false);   // 두 번 풀어도 같다
+    await w.repo.setLike(ids.u1, w.ids.visible1, true);
+    assert.deepEqual(await w.repo.listLikes(ids.u1), [w.ids.visible1, w.ids.visible2]);
+  });
 }

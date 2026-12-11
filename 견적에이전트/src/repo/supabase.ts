@@ -385,5 +385,46 @@ export function supabaseRepo(sb: SupabaseClient): Repo {
       const { error } = await sb.rpc('add_refund', { p_order_id: orderId, p_amount: amount });
       if (error) fail('환불 기록 실패', error);
     },
+
+    // ───────── 장바구니·찜 (db/004_cart.sql) ─────────
+    async listCart(userId) {
+      // 담은 시각이 같으면 상품 번호로 가른다(순서가 매번 같게)
+      const { data, error } = await sb.from('cart_items').select('product_id,qty_ma').eq('user_id', userId)
+        .order('added_at', { ascending: true }).order('product_id', { ascending: true });
+      if (error) fail('장바구니 읽기 실패', error);
+      return ((data ?? []) as DbRow[]).map(r => ({ productId: r.product_id as string, qtyMa: Number(r.qty_ma) }));
+    },
+    async setCartItem(userId, productId, qtyMa) {
+      // 보내는 칸이 user_id, product_id, qty_ma뿐이라 새 줄은 added_at이 기본값(now())이고,
+      // 이미 있는 줄은 qty_ma만 바뀐다(added_at을 보내지 않으므로 덮어쓰지 않는다)
+      const { error } = await sb.from('cart_items')
+        .upsert({ user_id: userId, product_id: productId, qty_ma: qtyMa }, { onConflict: 'user_id,product_id' });
+      if (error) fail('장바구니 저장 실패', error);
+    },
+    async removeCartItem(userId, productId) {
+      const { error } = await sb.from('cart_items').delete().eq('user_id', userId).eq('product_id', productId);
+      if (error) fail('장바구니 빼기 실패', error);
+    },
+    async clearCart(userId) {
+      const { error } = await sb.from('cart_items').delete().eq('user_id', userId);
+      if (error) fail('장바구니 비우기 실패', error);
+    },
+    async listLikes(userId) {
+      const { data, error } = await sb.from('likes').select('product_id').eq('user_id', userId)
+        .order('created_at', { ascending: false }).order('product_id', { ascending: false });
+      if (error) fail('찜 읽기 실패', error);
+      return ((data ?? []) as DbRow[]).map(r => r.product_id as string);
+    },
+    async setLike(userId, productId, on) {
+      if (on) {
+        // 이미 있으면 아무것도 하지 않는다(on conflict do nothing): created_at이 그대로다
+        const { error } = await sb.from('likes')
+          .upsert({ user_id: userId, product_id: productId }, { onConflict: 'user_id,product_id', ignoreDuplicates: true });
+        if (error) fail('찜 저장 실패', error);
+      } else {
+        const { error } = await sb.from('likes').delete().eq('user_id', userId).eq('product_id', productId);
+        if (error) fail('찜 풀기 실패', error);
+      }
+    },
   };
 }

@@ -1,4 +1,4 @@
-// 실제 Supabase 프로젝트에 계약 테스트를 돌린다: npm run test:db  (.env에 SUPABASE_* 필요, db/001·002·003 적용과 db:seed 이후)
+// 실제 Supabase 프로젝트에 계약 테스트를 돌린다: npm run test:db  (.env에 SUPABASE_* 필요, db/001~004 적용과 db:seed 이후)
 // npm test에는 들어가지 않는다(파일 이름이 .test.ts가 아니다).
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -248,6 +248,57 @@ test('supabase: orders·payments는 주문한 손님에게만, order_items는 �
   } finally {
     await admin.auth.admin.deleteUser(mA.id); // profiles.store_id가 가게를 쥐고 있어 가게보다 먼저 지운다
     await admin.auth.admin.deleteUser(mB.id);
+    await cleanup();
+  }
+});
+
+// ───────── 장바구니·찜 표의 읽기 권한 (db/004의 RLS와 revoke) ─────────
+
+test('supabase: cart_items·likes는 본인 줄만 보이고(남의 것·공개 열쇠는 0줄), 브라우저 열쇠로는 쓸 수 없다', async () => {
+  await seedWorld();
+  const a = await createUser('시험손님A');
+  const b = await createUser('시험손님B');
+  try {
+    const repo = supabaseRepo(admin);
+    await repo.setCartItem(a.id, IDS.visible1, 2.5);
+    await repo.setCartItem(a.id, IDS.visible2, 1);
+    await repo.setLike(a.id, IDS.visible1, true);
+    await repo.setCartItem(b.id, IDS.visible1, 4);
+    await repo.setLike(b.id, IDS.visible2, true);
+
+    const rows = async (c: SupabaseClient, table: 'cart_items' | 'likes') => {
+      const r = await c.from(table).select('user_id,product_id').in('product_id', [IDS.visible1, IDS.visible2]);
+      return (r.data ?? []).map(x => `${(x as { user_id: string }).user_id}/${(x as { product_id: string }).product_id}`).sort(); // 권한 오류로 막혀도 0줄로 본다
+    };
+    const clientA = await signedIn(a);
+    const clientB = await signedIn(b);
+    assert.deepEqual(await rows(clientA, 'cart_items'), [`${a.id}/${IDS.visible1}`, `${a.id}/${IDS.visible2}`].sort());
+    assert.deepEqual(await rows(clientA, 'likes'), [`${a.id}/${IDS.visible1}`]);
+    assert.deepEqual(await rows(clientB, 'cart_items'), [`${b.id}/${IDS.visible1}`]);
+    assert.deepEqual(await rows(clientB, 'likes'), [`${b.id}/${IDS.visible2}`]);
+    // 남의 줄을 user_id로 콕 집어 물어도 0줄
+    const peek = await clientA.from('cart_items').select('product_id').eq('user_id', b.id);
+    assert.equal(peek.data?.length ?? 0, 0);
+    // 공개 열쇠만: 0줄
+    const anon = createClient(url, process.env.SUPABASE_PUBLISHABLE_KEY!, opts);
+    assert.deepEqual(await rows(anon, 'cart_items'), []);
+    assert.deepEqual(await rows(anon, 'likes'), []);
+
+    // 쓰기: 어느 브라우저 열쇠로도 못 한다 (revoke 때문에 오류가 나고, 값은 그대로다)
+    for (const c of [clientA, anon]) {
+      assert.ok((await c.from('cart_items').insert({ user_id: a.id, product_id: IDS.hidden1, qty_ma: 1 })).error);
+      assert.ok((await c.from('likes').insert({ user_id: a.id, product_id: IDS.hidden1 })).error);
+      const upd = await c.from('cart_items').update({ qty_ma: 99 }).eq('user_id', a.id).select('product_id');
+      assert.ok(upd.error || (upd.data?.length ?? 0) === 0);
+      const del = await c.from('likes').delete().eq('user_id', a.id).select('product_id');
+      assert.ok(del.error || (del.data?.length ?? 0) === 0);
+    }
+    assert.deepEqual(await repo.listCart(a.id), [{ productId: IDS.visible1, qtyMa: 2.5 }, { productId: IDS.visible2, qtyMa: 1 }]);
+    assert.deepEqual(await repo.listLikes(a.id), [IDS.visible1]);
+    // 범위 검사: 0이나 1000 초과 수량은 서버 열쇠로도 들어가지 않는다
+    assert.ok((await admin.from('cart_items').update({ qty_ma: 0 }).eq('user_id', a.id)).error);
+    assert.ok((await admin.from('cart_items').update({ qty_ma: 1001 }).eq('user_id', a.id)).error);
+  } finally {
     await cleanup();
   }
 });

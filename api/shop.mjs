@@ -70630,6 +70630,109 @@ function nodeHandler(app, prefix) {
   };
 }
 
+// src/shop/rules.ts
+var show = (n) => String(Math.round(n * 1e6) / 1e6);
+function decimals(n) {
+  for (let d = 0; d <= 6; d++) if (Math.abs(n * 10 ** d - Math.round(n * 10 ** d)) < 1e-9) return d;
+  return 6;
+}
+function qtyProblem(p, qtyMa) {
+  if (typeof qtyMa !== "number" || !Number.isFinite(qtyMa) || qtyMa <= 0 || qtyMa > 1e3) return "\uC218\uB7C9\uC744 \uB2E4\uC2DC \uD655\uC778\uD574 \uC8FC\uC138\uC694";
+  if (qtyMa < p.minMa - 1e-12) return `\uCD5C\uC18C ${show(p.minMa)}\uB9C8\uBD80\uD130 \uC0B4 \uC218 \uC788\uC5B4\uC694`;
+  if (p.sellUnitMa > 0) {
+    const scale = 10 ** decimals(p.sellUnitMa);
+    const q = Math.round(qtyMa * scale);
+    const unit = Math.round(p.sellUnitMa * scale);
+    if (Math.abs(qtyMa - q / scale) > 1e-12 || q % unit !== 0) return `${show(p.sellUnitMa)}\uB9C8 \uB2E8\uC704\uB85C \uC0B4 \uC218 \uC788\uC5B4\uC694`;
+  }
+  return null;
+}
+
+// src/apps/shop-cart.ts
+var CART_LIMIT = 50;
+var LIKES_LIMIT = 200;
+var NOT_BUYABLE = "\uC9C0\uAE08\uC740 \uC0B4 \uC218 \uC5C6\uC5B4\uC694";
+var SOLD_OUT = "\uD488\uC808\uC774\uC5D0\uC694";
+var NOT_FOUND = "\uC0C1\uD488\uC744 \uCC3E\uC9C0 \uBABB\uD588\uC5B4\uC694";
+var qtyBody = external_exports.object({ qtyMa: external_exports.number() });
+function needCustomer(user) {
+  if (user.role !== "customer") throw new HttpError(403, "\uC190\uB2D8 \uACC4\uC815\uC73C\uB85C \uC774\uC6A9\uD574 \uC8FC\uC138\uC694");
+}
+function publicProduct(p) {
+  if (p.status !== "hidden") return p;
+  const { pattern: _a4, touch: _b, sheer: _c, stretch: _d, blend: _e, fireproof: _f, wash: _g, yarn: _h, intro: _i, tags: _j, sources: _k, ...rest } = p;
+  return rest;
+}
+function cartRoutes(deps) {
+  const { repo } = deps;
+  const productMap = async () => new Map((await repo.listProducts({ includeHidden: true })).map((p) => [p.id, p]));
+  const cartView = async (userId) => {
+    const [rows, byId] = await Promise.all([repo.listCart(userId), productMap()]);
+    const items = [];
+    for (const row of rows) {
+      const p = byId.get(row.productId);
+      if (!p) {
+        await repo.removeCartItem(userId, row.productId).catch((e) => {
+          console.error("[shop] \uC5C6\uC5B4\uC9C4 \uC0C1\uD488\uC758 \uC7A5\uBC14\uAD6C\uB2C8 \uC904\uC744 \uC9C0\uC6B0\uC9C0 \uBABB\uD588\uC5B4\uC694:", row.productId, e instanceof Error ? e.message : e);
+        });
+        continue;
+      }
+      const problem = p.status === "hidden" ? NOT_BUYABLE : !p.inStock ? SOLD_OUT : qtyProblem(p, row.qtyMa);
+      items.push({ product: publicProduct(p), qtyMa: row.qtyMa, amount: Math.round(row.qtyMa * p.pricePerMa), problem });
+    }
+    return { items, total: items.reduce((s, i) => s + (i.problem === null ? i.amount : 0), 0) };
+  };
+  const likesView = async (userId) => {
+    const [ids, byId] = await Promise.all([repo.listLikes(userId), productMap()]);
+    return { productIds: ids.filter((id) => byId.has(id)) };
+  };
+  return {
+    "GET /cart": async ({ user }) => {
+      needCustomer(user);
+      return cartView(user.id);
+    },
+    "PUT /cart/:productId": async ({ req, user, params }) => {
+      needCustomer(user);
+      const { qtyMa } = parse3(qtyBody, req.body);
+      const p = await repo.getProduct(params.productId);
+      if (!p || p.status === "hidden") throw new HttpError(409, NOT_BUYABLE);
+      if (!p.inStock) throw new HttpError(409, SOLD_OUT);
+      const problem = qtyProblem(p, qtyMa);
+      if (problem) throw new HttpError(400, problem);
+      const cart = await repo.listCart(user.id);
+      if (cart.length >= CART_LIMIT && !cart.some((r) => r.productId === p.id)) throw new HttpError(400, `\uC7A5\uBC14\uAD6C\uB2C8\uC5D0\uB294 ${CART_LIMIT}\uAC1C\uAE4C\uC9C0 \uB2F4\uC744 \uC218 \uC788\uC5B4\uC694`);
+      await repo.setCartItem(user.id, p.id, qtyMa);
+      return cartView(user.id);
+    },
+    "DELETE /cart/:productId": async ({ user, params }) => {
+      needCustomer(user);
+      await repo.removeCartItem(user.id, params.productId);
+      return cartView(user.id);
+    },
+    "GET /likes": async ({ user }) => {
+      needCustomer(user);
+      return likesView(user.id);
+    },
+    "PUT /likes/:productId": async ({ user, params }) => {
+      needCustomer(user);
+      const p = await repo.getProduct(params.productId);
+      if (!p || p.status === "hidden") throw new HttpError(404, NOT_FOUND);
+      const liked = await repo.listLikes(user.id);
+      if (!liked.includes(p.id)) {
+        if (liked.length >= LIKES_LIMIT) throw new HttpError(400, `\uCC1C\uC740 ${LIKES_LIMIT}\uAC1C\uAE4C\uC9C0 \uD560 \uC218 \uC788\uC5B4\uC694`);
+        await repo.setLike(user.id, p.id, true);
+      }
+      return likesView(user.id);
+    },
+    // 숨긴 상품이어도, 이미 없어진 상품이어도 풀 수 있다
+    "DELETE /likes/:productId": async ({ user, params }) => {
+      needCustomer(user);
+      await repo.setLike(user.id, params.productId, false);
+      return likesView(user.id);
+    }
+  };
+}
+
 // src/apps/shop.ts
 var bodies = {
   confirm: external_exports.object({
@@ -70714,6 +70817,7 @@ function createShopApp(deps) {
   };
   return route(deps.auth, {
     "GET /health": () => ({ ok: true, app: "shop" }),
+    ...cartRoutes(deps),
     "GET /orders": async ({ user }) => {
       if (user.role === "merchant") {
         needMerchant(user);
@@ -79734,6 +79838,38 @@ function supabaseRepo(sb) {
       if (!Number.isInteger(amount) || amount <= 0) throw new Error("\uD658\uBD88 \uAE08\uC561\uC740 \uC591\uC758 \uC815\uC218\uC5EC\uC57C \uD574\uC694");
       const { error: error62 } = await sb.rpc("add_refund", { p_order_id: orderId, p_amount: amount });
       if (error62) fail("\uD658\uBD88 \uAE30\uB85D \uC2E4\uD328", error62);
+    },
+    // ───────── 장바구니·찜 (db/004_cart.sql) ─────────
+    async listCart(userId) {
+      const { data, error: error62 } = await sb.from("cart_items").select("product_id,qty_ma").eq("user_id", userId).order("added_at", { ascending: true }).order("product_id", { ascending: true });
+      if (error62) fail("\uC7A5\uBC14\uAD6C\uB2C8 \uC77D\uAE30 \uC2E4\uD328", error62);
+      return (data ?? []).map((r) => ({ productId: r.product_id, qtyMa: Number(r.qty_ma) }));
+    },
+    async setCartItem(userId, productId, qtyMa) {
+      const { error: error62 } = await sb.from("cart_items").upsert({ user_id: userId, product_id: productId, qty_ma: qtyMa }, { onConflict: "user_id,product_id" });
+      if (error62) fail("\uC7A5\uBC14\uAD6C\uB2C8 \uC800\uC7A5 \uC2E4\uD328", error62);
+    },
+    async removeCartItem(userId, productId) {
+      const { error: error62 } = await sb.from("cart_items").delete().eq("user_id", userId).eq("product_id", productId);
+      if (error62) fail("\uC7A5\uBC14\uAD6C\uB2C8 \uBE7C\uAE30 \uC2E4\uD328", error62);
+    },
+    async clearCart(userId) {
+      const { error: error62 } = await sb.from("cart_items").delete().eq("user_id", userId);
+      if (error62) fail("\uC7A5\uBC14\uAD6C\uB2C8 \uBE44\uC6B0\uAE30 \uC2E4\uD328", error62);
+    },
+    async listLikes(userId) {
+      const { data, error: error62 } = await sb.from("likes").select("product_id").eq("user_id", userId).order("created_at", { ascending: false }).order("product_id", { ascending: false });
+      if (error62) fail("\uCC1C \uC77D\uAE30 \uC2E4\uD328", error62);
+      return (data ?? []).map((r) => r.product_id);
+    },
+    async setLike(userId, productId, on) {
+      if (on) {
+        const { error: error62 } = await sb.from("likes").upsert({ user_id: userId, product_id: productId }, { onConflict: "user_id,product_id", ignoreDuplicates: true });
+        if (error62) fail("\uCC1C \uC800\uC7A5 \uC2E4\uD328", error62);
+      } else {
+        const { error: error62 } = await sb.from("likes").delete().eq("user_id", userId).eq("product_id", productId);
+        if (error62) fail("\uCC1C \uD480\uAE30 \uC2E4\uD328", error62);
+      }
     }
   };
 }

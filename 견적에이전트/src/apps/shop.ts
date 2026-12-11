@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { route, needMerchant, parse, HttpError, type App, type Deps } from '../http/app.ts';
 import type { Order, OrderItem, Payment, User } from '../types.ts';
+import { cartRoutes } from './shop-cart.ts';
 import { cancelUnpaid, markPaid, markReady, markSoldOut, type QuoteRequest, type Status } from '../quote/transitions.ts';
 
 const bodies = {
@@ -111,6 +112,8 @@ export function createShopApp(deps: Deps): App {
 
   return route(deps.auth, {
     'GET /health': () => ({ ok: true, app: 'shop' }),
+
+    ...cartRoutes(deps),
 
     'GET /orders': async ({ user }) => {
       if (user.role === 'merchant') {

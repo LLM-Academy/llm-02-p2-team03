@@ -75,4 +75,18 @@ export interface Repo {
    * 결제가 없거나 결제 금액을 넘게 되면 던지고 아무것도 바꾸지 않는다. 한 문장(원자적)으로 한다.
    */
   addRefund(orderId: string, amount: number): Promise<void>;
+
+  // ───────── 장바구니·찜 (Task 14) ─────────
+  /** 담은 순서(오래된 것이 먼저). 상품이 지워졌는지는 보지 않는다 */
+  listCart(userId: string): Promise<{ productId: string; qtyMa: number }[]>;
+  /** (userId, productId)로 넣거나 수량만 바꾼다. 바꿔도 처음 담은 시각(순서)은 그대로다 */
+  setCartItem(userId: string, productId: string, qtyMa: number): Promise<void>;
+  /** 없으면 아무 일도 없다 */
+  removeCartItem(userId: string, productId: string): Promise<void>;
+  /** 그 손님 장바구니를 모두 비운다. 비어 있어도 오류가 아니다 */
+  clearCart(userId: string): Promise<void>;
+  /** 찜한 상품 번호, 최근에 찜한 것이 먼저 */
+  listLikes(userId: string): Promise<string[]>;
+  /** on이면 찜한다(이미 찜했으면 그대로, 처음 시각 유지). off면 푼다(없어도 오류 아님) */
+  setLike(userId: string, productId: string, on: boolean): Promise<void>;
 }

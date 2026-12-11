@@ -79569,6 +79569,38 @@ function supabaseRepo(sb) {
       if (!Number.isInteger(amount) || amount <= 0) throw new Error("\uD658\uBD88 \uAE08\uC561\uC740 \uC591\uC758 \uC815\uC218\uC5EC\uC57C \uD574\uC694");
       const { error: error62 } = await sb.rpc("add_refund", { p_order_id: orderId, p_amount: amount });
       if (error62) fail("\uD658\uBD88 \uAE30\uB85D \uC2E4\uD328", error62);
+    },
+    // ───────── 장바구니·찜 (db/004_cart.sql) ─────────
+    async listCart(userId) {
+      const { data, error: error62 } = await sb.from("cart_items").select("product_id,qty_ma").eq("user_id", userId).order("added_at", { ascending: true }).order("product_id", { ascending: true });
+      if (error62) fail("\uC7A5\uBC14\uAD6C\uB2C8 \uC77D\uAE30 \uC2E4\uD328", error62);
+      return (data ?? []).map((r) => ({ productId: r.product_id, qtyMa: Number(r.qty_ma) }));
+    },
+    async setCartItem(userId, productId, qtyMa) {
+      const { error: error62 } = await sb.from("cart_items").upsert({ user_id: userId, product_id: productId, qty_ma: qtyMa }, { onConflict: "user_id,product_id" });
+      if (error62) fail("\uC7A5\uBC14\uAD6C\uB2C8 \uC800\uC7A5 \uC2E4\uD328", error62);
+    },
+    async removeCartItem(userId, productId) {
+      const { error: error62 } = await sb.from("cart_items").delete().eq("user_id", userId).eq("product_id", productId);
+      if (error62) fail("\uC7A5\uBC14\uAD6C\uB2C8 \uBE7C\uAE30 \uC2E4\uD328", error62);
+    },
+    async clearCart(userId) {
+      const { error: error62 } = await sb.from("cart_items").delete().eq("user_id", userId);
+      if (error62) fail("\uC7A5\uBC14\uAD6C\uB2C8 \uBE44\uC6B0\uAE30 \uC2E4\uD328", error62);
+    },
+    async listLikes(userId) {
+      const { data, error: error62 } = await sb.from("likes").select("product_id").eq("user_id", userId).order("created_at", { ascending: false }).order("product_id", { ascending: false });
+      if (error62) fail("\uCC1C \uC77D\uAE30 \uC2E4\uD328", error62);
+      return (data ?? []).map((r) => r.product_id);
+    },
+    async setLike(userId, productId, on) {
+      if (on) {
+        const { error: error62 } = await sb.from("likes").upsert({ user_id: userId, product_id: productId }, { onConflict: "user_id,product_id", ignoreDuplicates: true });
+        if (error62) fail("\uCC1C \uC800\uC7A5 \uC2E4\uD328", error62);
+      } else {
+        const { error: error62 } = await sb.from("likes").delete().eq("user_id", userId).eq("product_id", productId);
+        if (error62) fail("\uCC1C \uD480\uAE30 \uC2E4\uD328", error62);
+      }
     }
   };
 }

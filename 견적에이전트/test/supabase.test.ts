@@ -11,7 +11,7 @@ import type { QuoteRequest } from '../src/quote/transitions.ts';
 
 type Result = { data: unknown; error: { message: string; code?: string } | null };
 
-/** select/eq/neq/is/or/order/insert/update/maybeSingle/single만 흉내 내는 손으로 쓴 가짜. 부른 순서를 calls에 남긴다. */
+/** select/eq/neq/is/or/order/insert/update/upsert/delete/maybeSingle/single만 흉내 내는 손으로 쓴 가짜. 부른 순서를 calls에 남긴다. */
 function stubClient(results: Result[]) {
   const calls: { table: string; ops: [string, unknown[]][] }[] = [];
   const sb = {
@@ -19,7 +19,7 @@ function stubClient(results: Result[]) {
       const rec = { table, ops: [] as [string, unknown[]][] };
       calls.push(rec);
       const q: Record<string, unknown> = {};
-      for (const m of ['select', 'eq', 'neq', 'is', 'or', 'order', 'insert', 'update']) {
+      for (const m of ['select', 'eq', 'neq', 'is', 'or', 'order', 'insert', 'update', 'upsert', 'delete']) {
         q[m] = (...a: unknown[]) => { rec.ops.push([m, a]); return q; };
       }
       const finish = async () => results.shift() ?? { data: null, error: { message: '결과 없음' } };
@@ -581,4 +581,57 @@ test('addRefund: add_refund 함수 한 번으로 더한다 (읽지 않는다). �
     await assert.rejects(supabaseRepo(none.sb).addRefund('O1', bad), /양의 정수/);
     assert.equal(none.calls.length, 0);
   }
+});
+
+// ───────── 장바구니·찜 (db/004_cart.sql) ─────────
+
+test('listCart: 그 손님 줄을 담은 시각 오래된 순(같으면 상품 번호 순)으로 읽고 qty_ma를 수로 바꾼다', async () => {
+  const { sb, calls } = stubClient([{ data: [{ product_id: 'P002', qty_ma: '2.5' }, { product_id: 'P001', qty_ma: 3 }], error: null }]);
+  assert.deepEqual(await supabaseRepo(sb).listCart('U1'), [{ productId: 'P002', qtyMa: 2.5 }, { productId: 'P001', qtyMa: 3 }]);
+  assert.equal(calls[0].table, 'cart_items');
+  assert.deepEqual(opsOf(calls[0]), ['select:"product_id,qty_ma"', 'eq:"user_id":"U1"', 'order:"added_at":{"ascending":true}', 'order:"product_id":{"ascending":true}']);
+  assert.deepEqual(await supabaseRepo(stubClient([{ data: null, error: null }]).sb).listCart('U1'), []);
+  await assert.rejects(supabaseRepo(stubClient([{ data: null, error: { message: '망가짐' } }]).sb).listCart('U1'), /망가짐/);
+});
+
+test('setCartItem: (user_id, product_id) 충돌 기준 upsert 한 번, 보내는 칸은 qty_ma뿐이라 added_at을 덮어쓰지 않는다', async () => {
+  const { sb, calls } = stubClient([{ data: null, error: null }]);
+  await supabaseRepo(sb).setCartItem('U1', 'P001', 2.5);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].table, 'cart_items');
+  assert.deepEqual(opsOf(calls[0]), ['upsert:{"user_id":"U1","product_id":"P001","qty_ma":2.5}:{"onConflict":"user_id,product_id"}']);
+  await assert.rejects(supabaseRepo(stubClient([{ data: null, error: { message: '망가짐' } }]).sb).setCartItem('U1', 'P001', 1), /망가짐/);
+});
+
+test('removeCartItem·clearCart: 그 손님(과 그 상품) 조건으로만 지운다', async () => {
+  const a = stubClient([{ data: null, error: null }]);
+  await supabaseRepo(a.sb).removeCartItem('U1', 'P001');
+  assert.equal(a.calls[0].table, 'cart_items');
+  assert.deepEqual(opsOf(a.calls[0]), ['delete', 'eq:"user_id":"U1"', 'eq:"product_id":"P001"']);
+  const b = stubClient([{ data: null, error: null }]);
+  await supabaseRepo(b.sb).clearCart('U1');
+  assert.deepEqual(opsOf(b.calls[0]), ['delete', 'eq:"user_id":"U1"']);
+  await assert.rejects(supabaseRepo(stubClient([{ data: null, error: { message: '망가짐' } }]).sb).clearCart('U1'), /망가짐/);
+  await assert.rejects(supabaseRepo(stubClient([{ data: null, error: { message: '망가짐' } }]).sb).removeCartItem('U1', 'P001'), /망가짐/);
+});
+
+test('listLikes: 그 손님 것을 최근 찜 순(같으면 상품 번호 큰 것 먼저)으로 읽는다', async () => {
+  const { sb, calls } = stubClient([{ data: [{ product_id: 'P002' }, { product_id: 'P001' }], error: null }]);
+  assert.deepEqual(await supabaseRepo(sb).listLikes('U1'), ['P002', 'P001']);
+  assert.equal(calls[0].table, 'likes');
+  assert.deepEqual(opsOf(calls[0]), ['select:"product_id"', 'eq:"user_id":"U1"', 'order:"created_at":{"ascending":false}', 'order:"product_id":{"ascending":false}']);
+  await assert.rejects(supabaseRepo(stubClient([{ data: null, error: { message: '망가짐' } }]).sb).listLikes('U1'), /망가짐/);
+});
+
+test('setLike: 찜은 충돌 시 아무것도 하지 않는 upsert(created_at 유지), 풀기는 그 손님·그 상품만 지운다', async () => {
+  const on = stubClient([{ data: null, error: null }]);
+  await supabaseRepo(on.sb).setLike('U1', 'P001', true);
+  assert.equal(on.calls.length, 1);
+  assert.equal(on.calls[0].table, 'likes');
+  assert.deepEqual(opsOf(on.calls[0]), ['upsert:{"user_id":"U1","product_id":"P001"}:{"onConflict":"user_id,product_id","ignoreDuplicates":true}']);
+  const off = stubClient([{ data: null, error: null }]);
+  await supabaseRepo(off.sb).setLike('U1', 'P001', false);
+  assert.deepEqual(opsOf(off.calls[0]), ['delete', 'eq:"user_id":"U1"', 'eq:"product_id":"P001"']);
+  await assert.rejects(supabaseRepo(stubClient([{ data: null, error: { message: '망가짐' } }]).sb).setLike('U1', 'P001', true), /망가짐/);
+  await assert.rejects(supabaseRepo(stubClient([{ data: null, error: { message: '망가짐' } }]).sb).setLike('U1', 'P001', false), /망가짐/);
 });

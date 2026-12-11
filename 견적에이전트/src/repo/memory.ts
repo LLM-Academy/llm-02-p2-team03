@@ -11,6 +11,9 @@ export function memoryRepo(seed: { products?: ProductRow[] } = {}, now: () => Da
   const searches: { word: string; kind: 'material' | 'use'; at: string }[] = [];
   const orders = new Map<string, Order>();
   const payments = new Map<string, Payment>();
+  // Map은 넣은 순서를 지킨다. 같은 키를 다시 set하면 자리가 그대로이고, 지웠다 넣으면 맨 뒤로 간다.
+  const carts = new Map<string, Map<string, number>>();
+  const likes = new Map<string, Set<string>>();
   const orderOfItem = (itemId: string): Order | undefined => [...orders.values()].find(o => o.items.some(i => i.id === itemId));
 
   const nextId = (): string => {
@@ -146,6 +149,28 @@ export function memoryRepo(seed: { products?: ProductRow[] } = {}, now: () => Da
       if (p.refundedAmount + amount > p.amount) throw new Error('결제 금액보다 많이 환불할 수 없어요: ' + orderId);
       p.refundedAmount += amount;
       p.status = p.refundedAmount >= p.amount ? 'cancelled' : 'partial_cancelled';
+    },
+    async listCart(userId) {
+      return [...(carts.get(userId) ?? [])].map(([productId, qtyMa]) => ({ productId, qtyMa }));
+    },
+    async setCartItem(userId, productId, qtyMa) {
+      const cart = carts.get(userId) ?? new Map<string, number>();
+      cart.set(productId, qtyMa);
+      carts.set(userId, cart);
+    },
+    async removeCartItem(userId, productId) {
+      carts.get(userId)?.delete(productId);
+    },
+    async clearCart(userId) {
+      carts.delete(userId);
+    },
+    async listLikes(userId) {
+      return [...(likes.get(userId) ?? [])].reverse();
+    },
+    async setLike(userId, productId, on) {
+      const set = likes.get(userId) ?? new Set<string>();
+      if (on) set.add(productId); else set.delete(productId);   // add는 이미 있으면 자리를 바꾸지 않는다
+      likes.set(userId, set);
     },
     searchLog() { return structuredClone(searches); },
   };
