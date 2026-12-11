@@ -50729,6 +50729,20 @@ var require_main3 = __commonJS({
   }
 });
 
+// src/repo/repo.ts
+var SessionConflict = class extends Error {
+  constructor(sessionId) {
+    super("\uACAC\uC801\uC744 \uC694\uCCAD\uD55C \uB300\uD654\uB294 \uBC14\uAFC0 \uC218 \uC5C6\uC5B4\uC694: " + sessionId);
+    this.name = "SessionConflict";
+  }
+};
+var DuplicateQuoteForSession = class extends Error {
+  constructor(sessionId) {
+    super("\uC774 \uB300\uD654\uB85C \uB0B8 \uACAC\uC801 \uC694\uCCAD\uC774 \uC774\uBBF8 \uC788\uC5B4\uC694: " + sessionId);
+    this.name = "DuplicateQuoteForSession";
+  }
+};
+
 // node_modules/zod/v4/classic/external.js
 var external_exports = {};
 __export(external_exports, {
@@ -70477,6 +70491,7 @@ var HttpError = class extends Error {
     this.status = status;
   }
 };
+var READ_ONLY = "\uACAC\uC801\uC744 \uC694\uCCAD\uD55C \uB300\uD654\uB294 \uC774\uC5B4 \uC4F8 \uC218 \uC5C6\uC5B4\uC694";
 var quoteStatus = { not_found: 404, bad_state: 409, invalid: 400 };
 function compile2(key) {
   const space = key.indexOf(" ");
@@ -70517,6 +70532,7 @@ function route(auth, routes, opts = {}) {
     } catch (e) {
       if (e instanceof HttpError) return { status: e.status, json: { error: e.message } };
       if (e instanceof QuoteError) return { status: quoteStatus[e.code], json: { error: e.message } };
+      if (e instanceof SessionConflict || e instanceof DuplicateQuoteForSession) return { status: 409, json: { error: READ_ONLY } };
       console.error("[app]", e);
       return { status: 500, json: { error: "\uC11C\uBC84\uC5D0\uC11C \uBB38\uC81C\uAC00 \uC0DD\uACBC\uC5B4\uC694" } };
     }
@@ -79214,6 +79230,8 @@ function sessionFromRow(r) {
   return s;
 }
 var UNIQUE_VIOLATION = "23505";
+var QUOTE_SESSION_UNIQUE = "quote_requests_session_id_key";
+var SAFE_QUOTE_ID = /^[A-Za-z0-9_-]+$/;
 function fail(what, e) {
   throw new Error(`${what}: ${e.message}`);
 }
@@ -79275,7 +79293,18 @@ function supabaseRepo(sb) {
     },
     async insertQuote(q) {
       const { error: error62 } = await sb.from("quote_requests").insert(quoteToRow(q));
-      if (error62) fail("\uACAC\uC801 \uC694\uCCAD \uC800\uC7A5 \uC2E4\uD328", error62);
+      if (!error62) return;
+      if (error62.code === UNIQUE_VIOLATION) {
+        const e = error62;
+        const text = `${e.message} ${e.details ?? ""}`;
+        if (text.includes(QUOTE_SESSION_UNIQUE)) throw new DuplicateQuoteForSession(q.sessionId);
+        if (!text.includes("quote_requests_pkey")) {
+          const { data, error: re2 } = await sb.from("quote_requests").select("id").eq("session_id", q.sessionId).neq("id", q.id);
+          if (re2) fail("\uACAC\uC801 \uC694\uCCAD \uC77D\uAE30 \uC2E4\uD328", re2);
+          if ((data ?? []).length > 0) throw new DuplicateQuoteForSession(q.sessionId);
+        }
+      }
+      fail("\uACAC\uC801 \uC694\uCCAD \uC800\uC7A5 \uC2E4\uD328", error62);
     },
     async getQuote(id) {
       const { data, error: error62 } = await sb.from("quote_requests").select("*").eq("id", id).maybeSingle();
@@ -79302,17 +79331,24 @@ function supabaseRepo(sb) {
       return data ? sessionFromRow(data) : void 0;
     },
     async saveSession(s) {
+      if (s.quoteRequestId !== void 0 && !SAFE_QUOTE_ID.test(s.quoteRequestId)) throw new Error("\uACAC\uC801 \uBC88\uD638 \uBAA8\uC591\uC774 \uC544\uB2C8\uC5D0\uC694: " + s.quoteRequestId);
       const { id: _id, user_id: _user, ...fields } = sessionToRow(s);
       const update = async () => {
-        const { data, error: error63 } = await sb.from("chat_sessions").update(fields).eq("id", s.id).eq("user_id", s.userId).select("id");
+        let q = sb.from("chat_sessions").update(fields).eq("id", s.id).eq("user_id", s.userId);
+        q = s.quoteRequestId !== void 0 ? q.or(`quote_request_id.is.null,quote_request_id.eq.${s.quoteRequestId}`) : q.is("quote_request_id", null);
+        const { data: data2, error: error63 } = await q.select("id");
         if (error63) fail("\uB300\uD654 \uC800\uC7A5 \uC2E4\uD328", error63);
-        return (data ?? []).length > 0;
+        return (data2 ?? []).length > 0;
       };
       if (await update()) return;
       const { error: error62 } = await sb.from("chat_sessions").insert(sessionToRow(s));
       if (!error62) return;
       if (error62.code !== UNIQUE_VIOLATION) fail("\uB300\uD654 \uC800\uC7A5 \uC2E4\uD328", error62);
       if (await update()) return;
+      const { data, error: re2 } = await sb.from("chat_sessions").select("user_id,quote_request_id").eq("id", s.id).maybeSingle();
+      if (re2) fail("\uB300\uD654 \uC77D\uAE30 \uC2E4\uD328", re2);
+      const row = data;
+      if (row && row.user_id === s.userId) throw new SessionConflict(s.id);
       throw new Error("\uB2E4\uB978 \uD68C\uC6D0\uC758 \uB300\uD654\uB294 \uB36E\uC5B4\uC4F8 \uC218 \uC5C6\uC5B4\uC694: " + s.id);
     },
     async listSessions(userId) {

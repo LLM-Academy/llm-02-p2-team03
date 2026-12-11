@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { DuplicateQuoteForSession, SessionConflict } from '../src/repo/repo.ts';
 import { supabaseRepo, toRow, fromRow, quoteToRow, quoteFromRow, sessionToRow, sessionFromRow } from '../src/repo/supabase.ts';
 import { supabaseAuth } from '../src/auth/auth.ts';
 import { realDeps } from '../src/api/deps.ts';
@@ -10,7 +11,7 @@ import type { QuoteRequest } from '../src/quote/transitions.ts';
 
 type Result = { data: unknown; error: { message: string; code?: string } | null };
 
-/** select/eq/neq/order/insert/update/maybeSingle/single만 흉내 내는 손으로 쓴 가짜. 부른 순서를 calls에 남긴다. */
+/** select/eq/neq/is/or/order/insert/update/maybeSingle/single만 흉내 내는 손으로 쓴 가짜. 부른 순서를 calls에 남긴다. */
 function stubClient(results: Result[]) {
   const calls: { table: string; ops: [string, unknown[]][] }[] = [];
   const sb = {
@@ -18,7 +19,7 @@ function stubClient(results: Result[]) {
       const rec = { table, ops: [] as [string, unknown[]][] };
       calls.push(rec);
       const q: Record<string, unknown> = {};
-      for (const m of ['select', 'eq', 'neq', 'order', 'insert', 'update']) {
+      for (const m of ['select', 'eq', 'neq', 'is', 'or', 'order', 'insert', 'update']) {
         q[m] = (...a: unknown[]) => { rec.ops.push([m, a]); return q; };
       }
       const finish = async () => results.shift() ?? { data: null, error: { message: '결과 없음' } };
@@ -226,14 +227,33 @@ test('sessionToRow: 찾고 정렬하는 칸은 따로, 나머지는 state와 mes
   assert.equal((r.messages as unknown[]).length, 2);
 });
 
-test('insertQuote: quote_requests에 넣고, 중복(23505)을 포함한 모든 오류는 던진다', async () => {
+test('insertQuote: quote_requests에 넣고, 대화별 중복이 아닌 오류(같은 id 23505 포함)는 그대로 던진다', async () => {
   const q = contractQuote('Q1');
   const ok = stubClient([{ data: null, error: null }]);
   await supabaseRepo(ok.sb).insertQuote(q);
   assert.equal(ok.calls[0].table, 'quote_requests');
   assert.deepEqual(ok.calls[0].ops[0], ['insert', [quoteToRow(q)]]);
-  await assert.rejects(supabaseRepo(stubClient([{ data: null, error: { message: 'dup', code: '23505' } }]).sb).insertQuote(q), /dup/);
+  const pkey = { data: null, error: { message: 'duplicate key value violates unique constraint "quote_requests_pkey"', code: '23505' } };
+  const idDup = stubClient([pkey]);
+  await assert.rejects(supabaseRepo(idDup.sb).insertQuote(q), (e: unknown) => !(e instanceof DuplicateQuoteForSession) && /quote_requests_pkey/.test(String(e)));
+  assert.equal(idDup.calls.length, 1);
   await assert.rejects(supabaseRepo(stubClient([{ data: null, error: { message: '망가짐' } }]).sb).insertQuote(q), /망가짐/);
+});
+test('insertQuote: 대화별 유일 제약(quote_requests_session_id_key)에 걸리면 DuplicateQuoteForSession', async () => {
+  const q = contractQuote('Q1');
+  const bySession = stubClient([{ data: null, error: { message: 'duplicate key value violates unique constraint "quote_requests_session_id_key"', code: '23505' } }]);
+  await assert.rejects(supabaseRepo(bySession.sb).insertQuote(q), DuplicateQuoteForSession);
+  assert.equal(bySession.calls.length, 1);
+  // 제약 이름이 details에만 있어도 알아본다
+  await assert.rejects(supabaseRepo(stubClient([{ data: null, error: { message: 'dup', details: 'Key (session_id)=(x) already exists. constraint quote_requests_session_id_key', code: '23505' } as never }]).sb).insertQuote(q), DuplicateQuoteForSession);
+});
+test('insertQuote: 23505인데 제약 이름이 없으면 대화 번호로 한 번 읽어서 가린다', async () => {
+  const q = contractQuote('Q1', { sessionId: 'sess1' });
+  const other = stubClient([{ data: null, error: { message: 'dup', code: '23505' } }, { data: [{ id: 'Q9' }], error: null }]);
+  await assert.rejects(supabaseRepo(other.sb).insertQuote(q), DuplicateQuoteForSession);
+  assert.deepEqual(opsOf(other.calls[1]), ['select:"id"', 'eq:"session_id":"sess1"', 'neq:"id":"Q1"']);
+  const none = stubClient([{ data: null, error: { message: 'dup', code: '23505' } }, { data: [], error: null }]);
+  await assert.rejects(supabaseRepo(none.sb).insertQuote(q), (e: unknown) => !(e instanceof DuplicateQuoteForSession) && /dup/.test(String(e)));
 });
 test('getQuote: id로 한 줄 읽고, 없으면 undefined, 오류는 던진다', async () => {
   const q = fullQuote();
@@ -281,13 +301,31 @@ test('getSession: id로만 읽고(주인 확인은 앱), 없으면 undefined', a
   assert.equal(await supabaseRepo(stubClient([{ data: null, error: null }]).sb).getSession(s.id), undefined);
   await assert.rejects(supabaseRepo(stubClient([{ data: null, error: { message: '망가짐' } }]).sb).getSession(s.id), /망가짐/);
 });
-test('saveSession: 내 줄이 있으면 user_id는 건드리지 않고 고친다 (insert 없음)', async () => {
-  const s = fullSession();
+test('saveSession: 내 줄이 있으면 user_id는 건드리지 않고, 같은 견적 번호이거나 아직 없는 줄만 고친다 (insert 없음)', async () => {
+  const s = fullSession();   // quoteRequestId: QAB234
   const { sb, calls } = stubClient([{ data: [{ id: s.id }], error: null }]);
   await supabaseRepo(sb).saveSession(s);
   assert.equal(calls.length, 1);
   const { id: _i, user_id: _u, ...rest } = sessionToRow(s);
-  assert.deepEqual(calls[0].ops, [['update', [rest]], ['eq', ['id', s.id]], ['eq', ['user_id', 'u1']], ['select', ['id']]]);
+  assert.deepEqual(calls[0].ops, [
+    ['update', [rest]], ['eq', ['id', s.id]], ['eq', ['user_id', 'u1']],
+    ['or', ['quote_request_id.is.null,quote_request_id.eq.QAB234']], ['select', ['id']],
+  ]);
+});
+test('saveSession: 견적 번호가 없는 세션은 DB에도 번호가 없는 줄만 고친다', async () => {
+  const s = { ...fullSession(), quoteRequestId: undefined };
+  delete s.quoteRequestId;
+  const { sb, calls } = stubClient([{ data: [{ id: s.id }], error: null }]);
+  await supabaseRepo(sb).saveSession(s);
+  const { id: _i, user_id: _u, ...rest } = sessionToRow(s);
+  assert.deepEqual(calls[0].ops, [
+    ['update', [rest]], ['eq', ['id', s.id]], ['eq', ['user_id', 'u1']], ['is', ['quote_request_id', null]], ['select', ['id']],
+  ]);
+});
+test('saveSession: 견적 번호에 PostgREST 필터 글자가 있으면 DB를 부르기 전에 던진다', async () => {
+  const { sb, calls } = stubClient([]);
+  await assert.rejects(supabaseRepo(sb).saveSession({ ...fullSession(), quoteRequestId: 'Q1,id.neq.x' }), /견적 번호/);
+  assert.equal(calls.length, 0);
 });
 test('saveSession: 줄이 없으면 insert한다', async () => {
   const s = fullSession();
@@ -296,23 +334,32 @@ test('saveSession: 줄이 없으면 insert한다', async () => {
   assert.equal(calls.length, 2);
   assert.deepEqual(calls[1].ops, [['insert', [sessionToRow(s)]]]);
 });
-test('saveSession: 다른 회원의 id면 던진다 (insert 중복 뒤 내 줄이 여전히 없을 때)', async () => {
+const dup = { data: null, error: { message: 'dup', code: '23505' } };
+test('saveSession: 다른 회원의 id면 던진다 (insert 중복 뒤 다시 고쳐도 없고, 읽어 보니 주인이 다를 때)', async () => {
   const s = fullSession();
-  const dup = { data: null, error: { message: 'dup', code: '23505' } };
-  const { sb, calls } = stubClient([{ data: [], error: null }, dup, { data: [], error: null }]);
-  await assert.rejects(supabaseRepo(sb).saveSession(s), /다른 회원/);
-  assert.equal(calls.length, 3);
+  const { sb, calls } = stubClient([{ data: [], error: null }, dup, { data: [], error: null }, { data: { user_id: 'u2', quote_request_id: null }, error: null }]);
+  await assert.rejects(supabaseRepo(sb).saveSession(s), (e: unknown) => !(e instanceof SessionConflict) && /다른 회원/.test(String(e)));
+  assert.equal(calls.length, 4);
+  assert.deepEqual(opsOf(calls[3]), ['select:"user_id,quote_request_id"', `eq:"id":"${s.id}"`]);
+});
+test('saveSession: 내 줄인데 다른 견적 번호가 이미 있으면 SessionConflict', async () => {
+  const s = { ...fullSession() };
+  delete s.quoteRequestId;
+  const { sb, calls } = stubClient([{ data: [], error: null }, dup, { data: [], error: null }, { data: { user_id: 'u1', quote_request_id: 'QZZZZZZ' }, error: null }]);
+  await assert.rejects(supabaseRepo(sb).saveSession(s), SessionConflict);
+  assert.equal(calls.length, 4);
 });
 test('saveSession: 같은 회원이 동시에 처음 저장해 insert가 겹치면 한 번 더 고쳐서 끝낸다', async () => {
   const s = fullSession();
-  const dup = { data: null, error: { message: 'dup', code: '23505' } };
-  const { sb } = stubClient([{ data: [], error: null }, dup, { data: [{ id: s.id }], error: null }]);
+  const { sb, calls } = stubClient([{ data: [], error: null }, dup, { data: [{ id: s.id }], error: null }]);
   await supabaseRepo(sb).saveSession(s);
+  assert.equal(calls.length, 3);
 });
 test('saveSession: 중복이 아닌 오류는 그대로 던진다', async () => {
   const s = fullSession();
   await assert.rejects(supabaseRepo(stubClient([{ data: null, error: { message: '망가짐' } }]).sb).saveSession(s), /망가짐/);
   await assert.rejects(supabaseRepo(stubClient([{ data: [], error: null }, { data: null, error: { message: '권한 없음', code: '42501' } }]).sb).saveSession(s), /권한 없음/);
+  await assert.rejects(supabaseRepo(stubClient([{ data: [], error: null }, dup, { data: [], error: null }, { data: null, error: { message: '읽기 망가짐' } }]).sb).saveSession(s), /읽기 망가짐/);
 });
 
 test('listSessions: 내 것 중 제목이 있는 것만, updated_at 내림차순 다음 id 내림차순, 네 칸만', async () => {

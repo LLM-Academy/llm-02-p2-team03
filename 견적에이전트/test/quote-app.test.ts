@@ -7,6 +7,7 @@ import { lazyLlm, realDeps } from '../src/api/deps.ts';
 import { HttpError, type App, type Deps } from '../src/http/app.ts';
 import type { LlmClient } from '../src/agent/run.ts';
 import type { ProductRow } from '../src/types.ts';
+import { newSession } from '../src/agent/session.ts';
 import type { QuoteRequest } from '../src/quote/transitions.ts';
 import { products, rules } from './helpers.ts';
 import { contractQuote } from './repo.contract.ts';
@@ -408,7 +409,7 @@ test('동시에 두 번 응답해도 하나만 바뀐다 (조건부 갱신이 fa
   assert.deepEqual([r.status, r.json.error], [409, '이미 처리된 요청이에요']);
   assert.equal((await repo.getQuote(q.id))?.status, 'rejected');
   // 손님 결정도 같다
-  const c = contractQuote('QBBBBBB', { userId: 'c1', storeId: 'S01', status: 'countered', merchant: { kind: 'counter', buyMa: 3, reason: 'x', readyIn: '오늘' } });
+  const c = contractQuote('QBBBBBB', { userId: 'c1', storeId: 'S01', sessionId: 'sess2', status: 'countered', merchant: { kind: 'counter', buyMa: 3, reason: 'x', readyIn: '오늘' } });
   await repo.insertQuote(c);
   await repo.updateQuote(c.id, 'countered', { ...c, status: 'cancelled' });
   racing.getQuote = async () => structuredClone(c);
@@ -453,7 +454,7 @@ test('번호가 겹치면 새 번호로 다시 넣는다', async () => {
   const clashing = {
     ...repo,
     insertQuote: async (q: QuoteRequest) => {
-      if (clashes < 2) { clashes++; await repo.insertQuote({ ...q, sessionId: 'someone-else', userId: 'c2' }); }
+      if (clashes < 2) { clashes++; await repo.insertQuote({ ...q, sessionId: 'someone-else-' + clashes, userId: 'c2' }); }
       return repo.insertQuote(q);
     },
   };
@@ -470,7 +471,7 @@ test('번호가 네 번(처음 + 다시 3번) 모두 겹치면 500', async () =>
   let tries = 0;
   const app = createQuoteApp({ ...deps, repo: { ...repo, insertQuote: async (q: QuoteRequest) => {
     tries++;
-    await repo.insertQuote({ ...q, sessionId: 'someone-else', userId: 'c2' });
+    await repo.insertQuote({ ...q, sessionId: 'someone-else-' + tries, userId: 'c2' });
     return repo.insertQuote(q);
   } } });
   const c: Call = (method, path, token, body) => call(app, method, path, body, token);
@@ -506,9 +507,9 @@ test('lazyLlm은 처음 부를 때 한 번만 만들고, 만들지 못하면 503
   await quiet(() => assert.rejects(broken.ready(), (e: unknown) => e instanceof HttpError && e.status === 503 && e.message === '서버 설정이 아직 끝나지 않았어요'));
 });
 
-test('LLM 열쇠가 없어도 health와 대화가 아닌 경로는 돌고, 대화는 503', async () => {
+test('LLM 열쇠가 없으면 대화만 503이고, health·확인·설명 등은 옛 서버처럼 코드로 답한다', async () => {
   const deps = realDeps({ LLM_PROVIDER: 'gemini' });
-  const { deps: mem } = setup();
+  const { deps: mem, call: memCall } = setup();
   const app = createQuoteApp({ ...mem, llm: deps.llm });
   const c: Call = (method, path, token, body) => call(app, method, path, body, token);
   assert.equal((await c('GET', '/health', undefined)).status, 200);
@@ -517,8 +518,112 @@ test('LLM 열쇠가 없어도 health와 대화가 아닌 경로는 돌고, 대�
   assert.equal((await c('POST', '/select', 'c1', { sessionId, productIds: ['P001'] })).status, 200);
   const r = await quiet(() => c('POST', '/chat', 'c1', { sessionId, text: '안녕' }));
   assert.deepEqual([r.status, r.json.error], [503, '서버 설정이 아직 끝나지 않았어요']);
-  assert.equal((await quiet(() => c('POST', '/confirm', 'c1', { sessionId, inputs: dress90 }))).status, 503);
-  assert.equal((await mem.repo.getSession(sessionId))?.confirmedInputs, undefined);
+  // 확인은 코드가 견적 카드를 만든다
+  const conf = await quiet(() => c('POST', '/confirm', 'c1', { sessionId, inputs: dress90 }));
+  assert.equal(conf.status, 200);
+  assert.equal(conf.json.cards[0].view.rows[0].amount, 10000);
+  assert.deepEqual((await mem.repo.getSession(sessionId))?.confirmedInputs, dress90);
+  // 설명은 코드가 만든 문장으로 답한다
+  const q = await c('POST', '/quotes', 'c1', { sessionId, productId: 'P001' });
+  await memCall('POST', `/quotes/${q.json.id}/merchant`, 'm1', { kind: 'counter', buyMa: 3, reason: '더 들어요', readyIn: '오늘' });
+  const ex = await quiet(() => c('GET', `/quotes/${q.json.id}/explain`, 'c1'));
+  assert.equal(ex.status, 200);
+  assert.match(ex.json.text, /3마/);
   // 열쇠가 있으면 만들어진다 (네트워크는 쓰지 않는다)
   await realDeps({ LLM_PROVIDER: 'gemini', GEMINI_API_KEY: 'k' }).llm.ready();
+});
+
+test('검색 기록 저장이 실패해도 대화는 저장되고 200이다 (로그만 남긴다)', async () => {
+  const { repo, deps } = setup();
+  const app = createQuoteApp({ ...deps, repo: { ...repo, logSearch: async () => { throw new Error('log down'); } } });
+  const sessionId = sid();
+  const logged: unknown[][] = [];
+  const orig = console.error;
+  console.error = (...a: unknown[]) => { logged.push(a); };
+  let r;
+  try {
+    r = await call(app, 'POST', '/chat', { sessionId, text: '아기 원피스 만들고 싶어요' }, 'c1');
+  } finally { console.error = orig; }
+  assert.equal(r.status, 200);
+  assert.equal(r.json.cards[0].type, 'recommend');
+  assert.equal((await repo.getSession(sessionId))?.title, '아기 원피스');
+  assert.equal(logged.length, 1);
+});
+
+// ---------- 동시에 들어온 요청 (저장 계층이 막는다) ----------
+
+test('대화가 LLM을 기다리는 동안 같은 대화로 견적을 요청하면, 대화 저장은 409이고 견적 번호가 남는다', async () => {
+  let during: (() => Promise<void>) | undefined;
+  const slow: LlmClient = { beta: { messages: { create: async params => {
+    const hook = during;
+    during = undefined;
+    if (hook) await hook();
+    return client.beta.messages.create(params);
+  } } } };
+  const { repo, call } = setup({ llm: slow });
+  const sessionId = sid();
+  await call('POST', '/select', 'c1', { sessionId, productIds: ['P001'] });
+  await call('POST', '/confirm', 'c1', { sessionId, inputs: dress90 });
+  let quoteId = '';
+  during = async () => {
+    const q = await call('POST', '/quotes', 'c1', { sessionId, productId: 'P001' });
+    assert.equal(q.status, 200);
+    quoteId = q.json.id;
+  };
+  const r = await call('POST', '/chat', 'c1', { sessionId, text: '아기 원피스 만들고 싶어요' });
+  assert.deepEqual([r.status, r.json.error], [409, '견적을 요청한 대화는 이어 쓸 수 없어요']);
+  assert.ok(quoteId);
+  assert.equal((await repo.getSession(sessionId))?.quoteRequestId, quoteId);
+  assert.deepEqual(repo.searchLog(), []);
+  // 계속 읽기 전용이다
+  assert.equal((await call('POST', '/chat', 'c1', { sessionId, text: '안녕' })).status, 409);
+});
+
+test('한 대화로 견적 요청 두 개가 동시에 오면 하나만 200, 다른 하나는 409이고 견적은 하나다', async () => {
+  const { repo, deps, call: c } = setup();
+  const sessionId = sid();
+  await c('POST', '/select', 'c1', { sessionId, productIds: ['P001'] });
+  await c('POST', '/confirm', 'c1', { sessionId, inputs: dress90 });
+  // 두 요청이 모두 세션을 읽은 뒤에야 진행하게 한다 (둘 다 아직 견적 번호가 없는 세션을 본다)
+  let waiting = 0;
+  let release!: () => void;
+  const bothRead = new Promise<void>(r => { release = r; });
+  const racing = { ...repo, getSession: async (id: string) => {
+    const s = await repo.getSession(id);
+    if (++waiting === 2) release();
+    await bothRead;
+    return s;
+  } };
+  const app = createQuoteApp({ ...deps, repo: racing });
+  const rs = await Promise.all([1, 2].map(() => call(app, 'POST', '/quotes', { sessionId, productId: 'P001' }, 'c1')));
+  assert.deepEqual(rs.map(r => r.status).sort(), [200, 409]);
+  const loser = rs.find(r => r.status === 409)!;
+  assert.equal(loser.json.error, '견적을 요청한 대화는 이어 쓸 수 없어요');
+  const quotes = await repo.listQuotes({ userId: 'c1' });
+  assert.equal(quotes.length, 1);
+  assert.equal((await repo.getSession(sessionId))?.quoteRequestId, quotes[0].id);
+});
+
+test('대화별 중복으로 거절되면 새 번호로 다시 넣지 않는다', async () => {
+  const { repo, deps } = setup();
+  let tries = 0;
+  const app = createQuoteApp({ ...deps, repo: { ...repo, insertQuote: async (q: QuoteRequest) => { tries++; return repo.insertQuote(q); } } });
+  const c: Call = (method, path, token, body) => call(app, method, path, body, token);
+  const sessionId = sid();
+  await c('POST', '/select', 'c1', { sessionId, productIds: ['P001'] });
+  await c('POST', '/confirm', 'c1', { sessionId, inputs: dress90 });
+  // 다른 곳에서 이미 이 대화로 견적을 넣었다 (세션 저장 전)
+  await repo.insertQuote(contractQuote('QOTHER1', { userId: 'c1', sessionId }));
+  const r = await c('POST', '/quotes', 'c1', { sessionId, productId: 'P001' });
+  assert.deepEqual([r.status, r.json.error], [409, '견적을 요청한 대화는 이어 쓸 수 없어요']);
+  assert.equal(tries, 1);
+});
+
+test('GET /sessions/:id는 한 메시지의 글 블록을 줄바꿈으로 잇는다', async () => {
+  const { repo, call } = setup();
+  const id = sid();
+  await repo.saveSession({ ...newSession(id, 'c1', NOW), title: 't', messages: [
+    { role: 'assistant', content: [{ type: 'text', text: '첫 줄' }, { type: 'tool_use', id: 't1', name: 'x', input: {} }, { type: 'text', text: '둘째 줄' }] },
+  ] });
+  assert.deepEqual((await call('GET', '/sessions/' + id, 'c1')).json.messages, [{ role: 'assistant', text: '첫 줄\n둘째 줄' }]);
 });

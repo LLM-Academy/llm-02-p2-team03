@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { route, needMerchant, parse, HttpError } from '../src/http/app.ts';
 import { fakeAuth } from '../src/auth/auth.ts';
 import { QuoteError } from '../src/quote/transitions.ts';
+import { SessionConflict, DuplicateQuoteForSession } from '../src/repo/repo.ts';
 
 const auth = fakeAuth([{ id: 'u1', role: 'customer', name: '손님' }, { id: 'm1', role: 'merchant', storeId: 'S01', name: '사장' }]);
 const app = route(auth, {
@@ -16,6 +17,8 @@ const app = route(auth, {
   'GET /q/bs': () => { throw new QuoteError('bad_state', '상태가 달라요'); },
   'GET /q/inv': () => { throw new QuoteError('invalid', '값이 틀려요'); },
   'GET /boom': () => { throw new Error('secret detail'); },
+  'GET /sc': () => { throw new SessionConflict('s1'); },
+  'GET /dq': () => { throw new DuplicateQuoteForSession('s1'); },
 }, { public: ['GET /health'] });
 
 const get = (path: string, token?: string) => app({ method: 'GET', path, body: undefined, token });
@@ -48,6 +51,17 @@ test('QuoteError는 not_found 404, bad_state 409, invalid 400', async () => {
   const r = await get('/q/inv', 'u1');
   assert.equal(r.status, 400);
   assert.deepEqual(r.json, { error: '값이 틀려요' });
+});
+test('SessionConflict와 DuplicateQuoteForSession은 409 읽기 전용 문구이고 로그를 남기지 않는다', async () => {
+  const orig = console.error;
+  let logged = 0;
+  console.error = () => { logged++; };
+  try {
+    for (const p of ['/sc', '/dq']) {
+      assert.deepEqual(await get(p, 'u1'), { status: 409, json: { error: '견적을 요청한 대화는 이어 쓸 수 없어요' } }, p);
+    }
+    assert.equal(logged, 0);
+  } finally { console.error = orig; }
 });
 test('parse가 틀리면 400', async () => {
   const r = await app({ method: 'POST', path: '/echo', body: { n: 'x' }, token: 'u1' });

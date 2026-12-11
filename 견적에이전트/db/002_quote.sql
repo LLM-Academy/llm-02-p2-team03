@@ -8,7 +8,8 @@
 -- id·user_id·title·quote_request_id·updated_at은 목록을 JSON을 읽지 않고 거르고 정렬하려고 따로 둔 칸이에요.
 -- 나머지(만들 것, 고른 원단, 제외 이유, 확인 전·후 입력값 등)는 state에, 대화 기록은 messages에 JSON으로 둬요.
 -- quote_request_id에는 외래 키를 걸지 않아요. quote_requests.session_id가 이미 이 표를 가리켜서 서로 가리키면
--- 어느 쪽을 먼저 만들 수 없기 때문이에요. 값이 있으면 그 대화는 읽기만 돼요(앱이 지켜요).
+-- 어느 쪽을 먼저 만들 수 없기 때문이에요. 값이 있으면 그 대화는 읽기만 돼요. 서버는 이 칸이 비었거나 같은 번호일 때만
+-- 줄을 고쳐서(조건부 update), 낡은 사본이 번호를 지워 대화를 다시 여는 일을 막아요.
 
 create table if not exists public.chat_sessions (
   id uuid primary key,
@@ -55,6 +56,19 @@ create table if not exists public.quote_requests (
   order_id text,
   requested_at timestamptz not null
 );
+
+-- 대화 하나에 견적 요청 하나. 동시에 두 번 요청해도 하나만 들어가요.
+-- 서버(src/repo/supabase.ts)가 이 제약 이름으로 "같은 대화의 두 번째 견적"을 알아보므로 이름을 바꾸지 마세요.
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'quote_requests_session_id_key' and conrelid = 'public.quote_requests'::regclass
+  ) then
+    alter table public.quote_requests add constraint quote_requests_session_id_key unique (session_id);
+  end if;
+end;
+$$;
 
 -- 내 견적 목록(손님)과 가게 견적 목록(상인): 최근 것부터
 create index if not exists quote_requests_user_requested_idx

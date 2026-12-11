@@ -112,16 +112,17 @@ test('supabase: quote_requests는 손님 본인과 그 가게 상인에게만 �
   try {
     const m = await admin.from('profiles').update({ role: 'merchant', store_id: STORES.a }).eq('id', merchant.id);
     assert.equal(m.error, null);
-    const sA = randomUUID(), sB = randomUUID();
+    const sA = randomUUID(), sA2 = randomUUID(), sB = randomUUID();
     const sess = await admin.from('chat_sessions').insert([
-      { id: sA, user_id: a.id, title: 'A의 대화' }, { id: sB, user_id: b.id, title: 'B의 대화' },
+      { id: sA, user_id: a.id, title: 'A의 대화' }, { id: sA2, user_id: a.id, title: 'A의 둘째 대화' },
+      { id: sB, user_id: b.id, title: 'B의 대화' },
     ]);
     assert.equal(sess.error, null);
     const repo = supabaseRepo(admin);
     const mk = (id: string, userId: string, storeId: string, sessionId: string) =>
       contractQuote(id, { userId, storeId, sessionId, productId: IDS.visible1 });
     await repo.insertQuote(mk('QPERM1', a.id, STORES.a, sA)); // A → 가게 a
-    await repo.insertQuote(mk('QPERM2', a.id, STORES.b, sA)); // A → 가게 b
+    await repo.insertQuote(mk('QPERM2', a.id, STORES.b, sA2)); // A → 가게 b (대화마다 견적 하나)
     await repo.insertQuote(mk('QPERM3', b.id, STORES.b, sB)); // B → 가게 b
 
     const ids = async (c: SupabaseClient) => {

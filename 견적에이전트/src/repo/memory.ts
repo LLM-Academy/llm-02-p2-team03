@@ -1,7 +1,7 @@
 import type { ProductRow } from '../types.ts';
 import type { QuoteRequest } from '../quote/transitions.ts';
 import type { Session } from '../agent/session.ts';
-import type { Repo } from './repo.ts';
+import { DuplicateQuoteForSession, SessionConflict, type Repo } from './repo.ts';
 
 export function memoryRepo(seed: { products?: ProductRow[] } = {}, now: () => Date = () => new Date()): Repo & { searchLog(): { word: string; kind: 'material' | 'use'; at: string }[] } {
   const products = new Map<string, ProductRow>((seed.products ?? []).map(p => [p.id, structuredClone(p)]));
@@ -46,6 +46,7 @@ export function memoryRepo(seed: { products?: ProductRow[] } = {}, now: () => Da
     },
     async insertQuote(q) {
       if (quotes.has(q.id)) throw new Error('이미 있는 견적 요청이에요: ' + q.id);
+      for (const other of quotes.values()) if (other.sessionId === q.sessionId) throw new DuplicateQuoteForSession(q.sessionId);
       quotes.set(q.id, structuredClone(q));
     },
     async getQuote(id) {
@@ -72,6 +73,7 @@ export function memoryRepo(seed: { products?: ProductRow[] } = {}, now: () => Da
     async saveSession(s) {
       const cur = sessions.get(s.id);
       if (cur && cur.userId !== s.userId) throw new Error('다른 회원의 세션은 덮어쓸 수 없어요: ' + s.id);
+      if (cur?.quoteRequestId && cur.quoteRequestId !== s.quoteRequestId) throw new SessionConflict(s.id);
       sessions.set(s.id, structuredClone(s));
     },
     async listSessions(userId) {

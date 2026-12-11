@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ProductRow } from '../types.ts';
 import type { QuoteRequest, Status } from '../quote/transitions.ts';
 import type { Session } from '../agent/session.ts';
-import type { Repo } from './repo.ts';
+import { DuplicateQuoteForSession, SessionConflict, type Repo } from './repo.ts';
 
 type DbRow = Record<string, unknown>;
 
@@ -108,6 +108,10 @@ export function sessionFromRow(r: DbRow): Session {
 }
 
 const UNIQUE_VIOLATION = '23505';
+/** db/002_quote.sql에서 이름을 붙인 "대화 하나에 견적 하나" 제약 */
+const QUOTE_SESSION_UNIQUE = 'quote_requests_session_id_key';
+/** PostgREST 필터 글자(쉼표, 점, 괄호 등)가 섞이면 or() 필터가 깨지므로 견적 번호 모양만 받는다 */
+const SAFE_QUOTE_ID = /^[A-Za-z0-9_-]+$/;
 
 function fail(what: string, e: { message: string }): never {
   throw new Error(`${what}: ${e.message}`);
@@ -171,8 +175,21 @@ export function supabaseRepo(sb: SupabaseClient): Repo {
     },
     async insertQuote(q) {
       // 같은 id가 이미 있으면(23505) 그대로 던진다. 앱이 새 id로 다시 시도한다.
+      // 같은 대화의 견적이 이미 있으면(대화별 유일 제약) DuplicateQuoteForSession. 앱은 다시 시도하지 않는다.
       const { error } = await sb.from('quote_requests').insert(quoteToRow(q));
-      if (error) fail('견적 요청 저장 실패', error);
+      if (!error) return;
+      if (error.code === UNIQUE_VIOLATION) {
+        const e = error as { message: string; details?: string };
+        const text = `${e.message} ${e.details ?? ''}`;
+        if (text.includes(QUOTE_SESSION_UNIQUE)) throw new DuplicateQuoteForSession(q.sessionId);
+        if (!text.includes('quote_requests_pkey')) {
+          // 제약 이름을 알 수 없으면 이 대화로 낸 다른 견적이 있는지 한 번 읽어 본다
+          const { data, error: re } = await sb.from('quote_requests').select('id').eq('session_id', q.sessionId).neq('id', q.id);
+          if (re) fail('견적 요청 읽기 실패', re);
+          if ((data ?? []).length > 0) throw new DuplicateQuoteForSession(q.sessionId);
+        }
+      }
+      fail('견적 요청 저장 실패', error);
     },
     async getQuote(id) {
       const { data, error } = await sb.from('quote_requests').select('*').eq('id', id).maybeSingle();
@@ -199,10 +216,16 @@ export function supabaseRepo(sb: SupabaseClient): Repo {
       return data ? sessionFromRow(data as DbRow) : undefined;
     },
     async saveSession(s) {
+      if (s.quoteRequestId !== undefined && !SAFE_QUOTE_ID.test(s.quoteRequestId)) throw new Error('견적 번호 모양이 아니에요: ' + s.quoteRequestId);
       const { id: _id, user_id: _user, ...fields } = sessionToRow(s);
       // 내 줄만 고친다(주인은 바뀌지 않는다). blind upsert는 쓰지 않는다.
+      // 견적을 요청한 줄(quote_request_id가 있는 줄)은 같은 번호일 때만 고친다. 낡은 사본이 번호를 지우지 못하게.
       const update = async (): Promise<boolean> => {
-        const { data, error } = await sb.from('chat_sessions').update(fields).eq('id', s.id).eq('user_id', s.userId).select('id');
+        let q = sb.from('chat_sessions').update(fields).eq('id', s.id).eq('user_id', s.userId);
+        q = s.quoteRequestId !== undefined
+          ? q.or(`quote_request_id.is.null,quote_request_id.eq.${s.quoteRequestId}`)
+          : q.is('quote_request_id', null);
+        const { data, error } = await q.select('id');
         if (error) fail('대화 저장 실패', error);
         return (data ?? []).length > 0;
       };
@@ -210,8 +233,13 @@ export function supabaseRepo(sb: SupabaseClient): Repo {
       const { error } = await sb.from('chat_sessions').insert(sessionToRow(s));
       if (!error) return;
       if (error.code !== UNIQUE_VIOLATION) fail('대화 저장 실패', error);
-      // 같은 회원이 동시에 처음 저장해 겹쳤을 수 있다. 한 번 더 고쳐 보고, 그래도 없으면 다른 회원의 id다.
+      // 같은 회원이 동시에 처음 저장해 겹쳤을 수 있다. 한 번 더 고쳐 본다.
       if (await update()) return;
+      // 그래도 안 되면 줄을 한 번 읽어 까닭을 가린다: 다른 회원의 id이거나, 견적 번호가 이미 다르게 들어 있다.
+      const { data, error: re } = await sb.from('chat_sessions').select('user_id,quote_request_id').eq('id', s.id).maybeSingle();
+      if (re) fail('대화 읽기 실패', re);
+      const row = data as { user_id: string; quote_request_id: string | null } | null;
+      if (row && row.user_id === s.userId) throw new SessionConflict(s.id);
       throw new Error('다른 회원의 대화는 덮어쓸 수 없어요: ' + s.id);
     },
     async listSessions(userId) {

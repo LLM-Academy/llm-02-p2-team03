@@ -8,6 +8,8 @@ import { TOOLS, supportedItems, type Card, type SearchWord, type ToolContext } f
 /** 테스트에서 가짜로 바꿔 끼우는 최소 모양 */
 export interface LlmClient {
   beta: { messages: { create(params: { messages: ChatMessage[] } & Record<string, unknown>): Promise<{ stop_reason: string | null; content: any[] }> } };
+  /** 처음 쓸 때 만들어지는 클라이언트(api/deps.ts의 lazyLlm)면 미리 만들어 본다. 설정이 없으면 던진다 */
+  ready?(): Promise<void>;
 }
 export interface TurnResult { text: string; cards: Card[]; searches: SearchWord[]; failed?: 'api_error' | 'refusal' | 'too_many_steps' }
 

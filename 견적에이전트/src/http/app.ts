@@ -1,7 +1,7 @@
 import type { z } from 'zod';
 import type { Auth } from '../auth/auth.ts';
 import type { Rules, User } from '../types.ts';
-import type { Repo } from '../repo/repo.ts';
+import { DuplicateQuoteForSession, SessionConflict, type Repo } from '../repo/repo.ts';
 import type { LlmClient } from '../agent/run.ts';
 import { QuoteError } from '../quote/transitions.ts';
 
@@ -18,6 +18,8 @@ export class HttpError extends Error {
 }
 
 export type Handler = (c: { req: Req; user: User; params: Record<string, string> }) => Promise<unknown> | unknown;
+
+export const READ_ONLY = '견적을 요청한 대화는 이어 쓸 수 없어요';
 
 const quoteStatus = { not_found: 404, bad_state: 409, invalid: 400 } as const;
 
@@ -61,6 +63,8 @@ export function route(auth: Auth, routes: Record<string, Handler>, opts: { publi
     } catch (e) {
       if (e instanceof HttpError) return { status: e.status, json: { error: e.message } };
       if (e instanceof QuoteError) return { status: quoteStatus[e.code], json: { error: e.message } };
+      // 저장 계층이 막은 동시 쓰기: 견적을 요청한 대화를 다시 열거나 두 번째 견적을 내려 했다
+      if (e instanceof SessionConflict || e instanceof DuplicateQuoteForSession) return { status: 409, json: { error: READ_ONLY } };
       console.error('[app]', e);
       return { status: 500, json: { error: '서버에서 문제가 생겼어요' } };
     }

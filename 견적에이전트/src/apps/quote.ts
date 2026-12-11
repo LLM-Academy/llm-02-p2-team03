@@ -1,12 +1,13 @@
 import { randomInt } from 'node:crypto';
 import { z } from 'zod';
-import { route, needMerchant, parse, HttpError, type App, type Deps } from '../http/app.ts';
+import { route, needMerchant, parse, HttpError, READ_ONLY, type App, type Deps } from '../http/app.ts';
+import { DuplicateQuoteForSession } from '../repo/repo.ts';
 import type { Inputs, User } from '../types.ts';
 import { buildQuoteView } from '../calc/view.ts';
 import { createProductStore, MAX_RECOMMEND, type ProductStore } from '../store/products.ts';
 import { newSession, type ChatMessage, type Session } from '../agent/session.ts';
 import { quoteItems, recommend, supportedItems, type Card, type ToolContext } from '../agent/tools.ts';
-import { explainCounter, runTurn, type LlmClient, type TurnResult } from '../agent/run.ts';
+import { explainCounter, runTurn, type TurnResult } from '../agent/run.ts';
 import { counterDiff, customerDecide, merchantRespond, newRequest, type QuoteRequest } from '../quote/transitions.ts';
 
 const sessionId = z.uuid();
@@ -31,7 +32,6 @@ const bodies = {
 
 const SESSION_NOT_FOUND = '대화를 찾지 못했어요';
 const QUOTE_NOT_FOUND = '견적 요청을 찾지 못했어요';
-const READ_ONLY = '견적을 요청한 대화는 이어 쓸 수 없어요';
 const ALREADY = '이미 처리된 요청이에요';
 const TITLE_LENGTH = 20;
 
@@ -58,7 +58,7 @@ function messagesForView(messages: ChatMessage[]): { role: ChatMessage['role']; 
       role: m.role,
       text: typeof m.content === 'string'
         ? m.content
-        : m.content.flatMap(b => (b.type === 'text' ? [b.text] : [])).join('').trim(),
+        : m.content.flatMap(b => (b.type === 'text' ? [b.text] : [])).join('\n').trim(),
     }))
     .filter(m => m.text !== '');
 }
@@ -70,11 +70,6 @@ export function createQuoteApp(deps: Deps): App {
   const productStore = async (): Promise<ProductStore> =>
     createProductStore((await repo.listProducts()).filter(p => p.inStock));
 
-  /** LLM이 처음 쓰일 때 만들어지는 클라이언트면 미리 만들어 본다. 설정이 없으면 503 */
-  const llmReady = async (): Promise<void> => {
-    const ready = (deps.llm as LlmClient & { ready?: () => Promise<void> }).ready;
-    if (ready) await ready.call(deps.llm);
-  };
 
   /** 남의 세션은 없는 것과 같다(404) */
   const loadSession = async (id: string, user: User): Promise<Session | undefined> => {
@@ -132,6 +127,7 @@ export function createQuoteApp(deps: Deps): App {
         await repo.insertQuote(q);
         return q;
       } catch (e) {
+        if (e instanceof DuplicateQuoteForSession) throw e;                              // 409. 새 번호로도 안 된다
         const existing = await repo.getQuote(q.id).catch(() => undefined);
         if (!existing) throw e;                                                        // 겹친 것이 아니다
         if (existing.sessionId === q.sessionId && existing.userId === q.userId) return q; // 실은 들어갔다
@@ -147,13 +143,18 @@ export function createQuoteApp(deps: Deps): App {
       const b = parse(bodies.chat, req.body);
       const session = await openSession(b.sessionId, user);
       writable(session);
-      await llmReady();
+      // 처음 쓸 때 만드는 LLM이면 미리 만들어 본다. 설정이 없으면 503 (확인·설명은 코드로 답할 수 있어 부르지 않는다)
+      await deps.llm.ready?.();
       const hadItemText = session.itemText !== undefined;
       const result = await turn(session, b.text, await productStore());
-      // 실패한 턴은 저장하지도 기록하지도 않는다
+      // 실패한 턴은 저장하지도 기록하지도 않는다. 저장이 막히면(SessionConflict → 409) 기록도 하지 않는다
       if (!result.failed) {
         await save(session, hadItemText, b.text);
-        if (result.searches.length > 0) await repo.logSearch(result.searches, deps.now());
+        // 검색 기록은 덤이다. 실패해도 대화는 이미 저장됐으니 로그만 남긴다
+        if (result.searches.length > 0) {
+          await repo.logSearch(result.searches, deps.now())
+            .catch((e: unknown) => console.error('[quote] 검색 기록 저장 실패:', e instanceof Error ? e.message : e));
+        }
       }
       return reply(result);
     },
@@ -201,7 +202,6 @@ export function createQuoteApp(deps: Deps): App {
       if (session.selectedProductIds.length === 0) throw new HttpError(400, '원단을 먼저 골라 주세요');
       const inputs = b.inputs ?? session.confirmedInputs;
       if (!inputs) throw new HttpError(400, '크기를 먼저 알려 주세요');
-      await llmReady();
       const hadItemText = session.itemText !== undefined;
       session.confirmedInputs = inputs;
       session.itemText = inputs.item;
@@ -237,7 +237,9 @@ export function createQuoteApp(deps: Deps): App {
       const { product, quote } = r.items[0];
       const inputs = session.confirmedInputs;
       const now = deps.now();
-      // 견적 요청을 먼저 넣고 세션을 읽기 전용으로 저장한다. 둘은 한 트랜잭션이 아니다
+      // 견적 요청을 먼저 넣고(대화 하나에 하나: 두 번째는 DuplicateQuoteForSession → 409) 세션을 읽기 전용으로 저장한다.
+      // 세션 줄은 confirm이 이미 저장했으므로(confirmedInputs가 있다) 견적의 session_id 외래 키가 맞는다.
+      // 둘은 한 트랜잭션이 아니다: 세션 저장이 실패하면 500이고 견적은 남는다(대화별 유일 제약 때문에 다시 요청하면 409)
       const q = await insertWithNewId(id => newRequest({
         id, user, sessionId: session.id, product, itemText: session.itemText ?? inputs.item, inputs, quote, now,
       }));
@@ -278,7 +280,6 @@ export function createQuoteApp(deps: Deps): App {
     'GET /quotes/:id/explain': async ({ user, params }) => {
       const q = await visibleQuote(params.id, user);
       if (q.status !== 'countered') throw new HttpError(409, '다시 제안을 받은 요청이 아니에요');
-      await llmReady();
       return { text: await explainCounter({ client: deps.llm, request: q }), diff: counterDiff(q) };
     },
 

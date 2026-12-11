@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { Repo } from '../src/repo/repo.ts';
+import { DuplicateQuoteForSession, SessionConflict, type Repo } from '../src/repo/repo.ts';
 import type { ProductRow } from '../src/types.ts';
 import type { QuoteRequest } from '../src/quote/transitions.ts';
 import { newSession, type Session } from '../src/agent/session.ts';
@@ -118,9 +118,17 @@ export function repoContract(name: string, make: () => Promise<ContractWorld & {
     assert.equal(await w.repo.getQuote('Q404'), undefined);
   });
 
-  withWorld('같은 id로 insertQuote하면 거절된다', async w => {
+  withWorld('같은 id로 insertQuote하면 거절된다 (대화별 중복과는 다른 오류)', async w => {
+    await w.repo.saveSession(session(ids.sessions.a));
     await w.repo.insertQuote(quote('Q1'));
-    await assert.rejects(w.repo.insertQuote(quote('Q1', { buyMa: 5 })));
+    await assert.rejects(w.repo.insertQuote(quote('Q1', { buyMa: 5, sessionId: ids.sessions.a })), (e: unknown) => !(e instanceof DuplicateQuoteForSession));
+    assert.equal((await w.repo.getQuote('Q1'))?.buyMa, 2);
+  });
+
+  withWorld('한 대화에 견적 요청은 하나뿐: 두 번째는 DuplicateQuoteForSession', async w => {
+    await w.repo.insertQuote(quote('Q1'));
+    await assert.rejects(w.repo.insertQuote(quote('Q2', { buyMa: 5 })), DuplicateQuoteForSession);
+    assert.equal(await w.repo.getQuote('Q2'), undefined);
     assert.equal((await w.repo.getQuote('Q1'))?.buyMa, 2);
   });
 
@@ -144,9 +152,11 @@ export function repoContract(name: string, make: () => Promise<ContractWorld & {
   });
 
   withWorld('listQuotes는 userId나 storeId로 거르고 최근 것이 위다', async w => {
+    // 견적 요청은 대화마다 하나뿐이라 대화를 따로 만든다
+    for (const sid of [ids.sessions.a, ids.sessions.b]) await w.repo.saveSession(session(sid));
     await w.repo.insertQuote(quote('Q1', { userId: ids.u1, storeId: ids.storeA, requestedAt: '2026-12-15T01:00:00.000Z' }));
-    await w.repo.insertQuote(quote('Q2', { userId: ids.u2, storeId: ids.storeA, requestedAt: '2026-12-15T03:00:00.000Z' }));
-    await w.repo.insertQuote(quote('Q3', { userId: ids.u1, storeId: ids.storeB, requestedAt: '2026-12-15T02:00:00.000Z' }));
+    await w.repo.insertQuote(quote('Q2', { userId: ids.u2, storeId: ids.storeA, sessionId: ids.sessions.a, requestedAt: '2026-12-15T03:00:00.000Z' }));
+    await w.repo.insertQuote(quote('Q3', { userId: ids.u1, storeId: ids.storeB, sessionId: ids.sessions.b, requestedAt: '2026-12-15T02:00:00.000Z' }));
     const listed = async (f: { userId?: string; storeId?: string }) => (await w.repo.listQuotes(f)).map(q => q.id);
     assert.deepEqual(await listed({}), ['Q2', 'Q3', 'Q1']);
     assert.deepEqual(await listed({ userId: ids.u1 }), ['Q3', 'Q1']);
@@ -165,6 +175,20 @@ export function repoContract(name: string, make: () => Promise<ContractWorld & {
     await assert.rejects(w.repo.saveSession(session(ids.session, { userId: ids.u2, title: '가로채기' })));
     assert.equal((await w.repo.getSession(ids.session))?.userId, ids.u1);
     assert.equal(await w.repo.getSession(ids.missingSession), undefined);
+  });
+
+  withWorld('견적을 요청한 대화를 quoteRequestId 없이(또는 다른 값으로) 저장하면 SessionConflict이고 값이 그대로다', async w => {
+    await w.repo.saveSession(session(ids.session, { title: '처음' }));
+    const stale = await w.repo.getSession(ids.session);
+    await w.repo.saveSession(session(ids.session, { title: '요청함', quoteRequestId: 'Q1' }));
+    const before = await w.repo.getSession(ids.session);
+    await assert.rejects(w.repo.saveSession({ ...stale!, title: '낡은 사본' }), SessionConflict);
+    await assert.rejects(w.repo.saveSession({ ...before!, title: '다른 요청', quoteRequestId: 'Q2' }), SessionConflict);
+    assert.deepEqual(await w.repo.getSession(ids.session), before);
+    // 같은 quoteRequestId로는 다시 저장할 수 있다
+    await w.repo.saveSession({ ...before!, title: '다시' });
+    assert.equal((await w.repo.getSession(ids.session))?.title, '다시');
+    assert.equal((await w.repo.getSession(ids.session))?.quoteRequestId, 'Q1');
   });
 
   withWorld('listSessions는 제목이 빈 세션을 빼고 최근 것부터 준다', async w => {
