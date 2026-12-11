@@ -313,7 +313,7 @@ function payPage(o: { quote?: any; orders?: any[]; posts?: { path: string; body:
       }
       reads.push(path);
       if (path === '/api/quote/sessions') return [{ id: UUID, title: '아기 원피스', updatedAt: 'x', quoteRequestId: quote.id }];
-      if (path === '/api/quote/sessions/' + UUID) return { id: UUID, title: 't', quoteRequestId: quote.id, messages: [] };
+      if (path === '/api/quote/sessions/' + UUID) return { id: UUID, title: 't', quoteRequestId: quote.id, messages: [{ role: 'user', text: '[고객 확인 완료] 고른 원단: 리넨' }, { role: 'user', text: '원피스요' }, { role: 'assistant', text: '추천해 드려요' }] };
       if (path === '/api/quote/quotes/' + quote.id) return quote;
       if (path === '/api/shop/orders') return o.orders ?? [PAY_ORDER];
       throw new Error('예상 못한 호출 ' + path);
@@ -332,6 +332,8 @@ test('손님: 견적을 요청한 대화를 열면 잠그고 견적 카드를 �
   assert.equal(p.$('lockNote').textContent, '견적을 요청한 대화는 이어 쓸 수 없어요');
   const log = p.$('log');
   const texts = log.children.map(textOf);
+  assert.ok(!texts.some((t: string) => t.includes('[고객 확인 완료]')), '서버가 넣은 확인 표시 글은 다시 그릴 때 감춘다');
+  assert.ok(texts.includes('원피스요') && texts.includes('추천해 드려요'), '지난 글은 다시 그린다');
   assert.ok(texts.some((t: string) => t.includes('결제를 기다리고 있어요')));
   const pay = payButton(p);
   assert.ok(pay, '결제하기 버튼');
@@ -677,7 +679,7 @@ test('상인: 품절로 취소는 "환불돼요. 취소할까요?"를 묻고, �
 });
 
 test('상인: 409·502 문구는 알림에 보이고 목록을 다시 읽고 버튼이 다시 켜진다', async () => {
-  for (const [status, msg] of [[409, '준비 중인 주문 줄이 아니에요'], [502, '카드사에서 취소하지 못했어요']] as const) {
+  for (const [status, msg] of [[409, '이미 처리된 요청이에요'], [502, '카드사에서 취소하지 못했어요']] as const) {
     const { p, reads } = orderPage({ orders: () => [mOrder([mItem('IAB2C3D4E5F6', 'preparing')])], fail: Object.assign(new Error(msg), { status }) });
     await flush();
     p.win.confirm = () => true;

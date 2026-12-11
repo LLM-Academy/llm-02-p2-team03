@@ -49,6 +49,10 @@ create index if not exists order_items_store_order_idx on public.order_items (st
 -- order_id의 unique가 "같은 주문의 두 번째 결제"를 막아요. 서버(src/repo/supabase.ts)가 이 제약 이름으로 알아보므로
 -- 이름을 바꾸지 마세요. payment_key도 unique라서 다른 주문에 같은 결제 열쇠가 들어가면 오류가 나요(그건 false가 아니라 오류예요).
 -- 설계(5.3)와 다른 점: 결제 번호 칸(id)을 두지 않았어요(주문 번호가 곧 결제의 열쇠예요).
+-- payments.order_id에는 on delete 동작을 일부러 주지 않아요(orders.user_id는 회원 삭제 때 따라 지워지는 cascade인데도).
+-- 그래서 결제 기록이 있는 회원을 auth.users에서 지우면 orders 삭제가 막혀 회원 삭제가 실패해요. 의도한 동작이에요:
+-- 결제 기록이 회원 삭제에 딸려 조용히 사라지지 않게 하려는 것이에요. 지우려면 사람이 payments를 먼저 정리해야 해요
+-- (순서: payments → orders → 회원). 시험 정리(test/repo.db.ts)도 이 순서를 따라요.
 -- refunded_amount는 환불한 누적 금액이고 0 이상 결제 금액 이하예요. raw는 토스 응답 원문이에요.
 
 create table if not exists public.payments (
