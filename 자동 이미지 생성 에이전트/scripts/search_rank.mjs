@@ -3,7 +3,7 @@
 // 데이터: data/search_counts.json (시연용 가상 데이터)
 import fs from 'node:fs';
 import path from 'node:path';
-import { ROOT, readJson, CYCLE_DAYS } from './lib.mjs';
+import { ROOT, readJson, CYCLE_DAYS, CYCLE_ANCHOR, daysBetween } from './lib.mjs';
 import { seasonFor } from './calendar.mjs';
 
 export const DEFAULT_SEARCH_WORD = '누빔';
@@ -35,10 +35,16 @@ export function pickSearchWord(rows, recentlyUsed = [], { season = null, seasons
   return seasonWord(season, recentlyUsed);
 }
 
-/** 검색 자료가 없거나 오래됐을 때: 이번 계절 소재를 돌아가며 (지난 2회차에 쓴 것은 빼고) */
-export function seasonWord(season, recentlyUsed = []) {
+/**
+ * 검색 자료가 없거나 오래됐을 때: 이번 계절 소재를 회차마다 돌아가며 (지난 2회차에 쓴 것은 빼고).
+ * round 로 시작 자리를 옮겨 앞쪽 몇 개만 계속 나오지 않게 한다 (2026-12-11 점검: 기모·면 20수만 반복).
+ */
+export function seasonWord(season, recentlyUsed = [], round = 0) {
   const list = season?.materials ?? [];
-  return list.find((w) => !recentlyUsed.includes(w)) ?? list[0] ?? DEFAULT_SEARCH_WORD;
+  if (!list.length) return DEFAULT_SEARCH_WORD;
+  const start = ((round % list.length) + list.length) % list.length;
+  const turned = [...list.slice(start), ...list.slice(0, start)];
+  return turned.find((w) => !recentlyUsed.includes(w)) ?? turned[0];
 }
 
 /** 검색 자료의 마지막 주가 이번 회차보다 이만큼 넘게 오래되면 믿지 않는다 */
@@ -73,22 +79,34 @@ export function recentSearchWords(week, outDir = path.join(ROOT, 'out')) {
  * 이번 주 ⑥칸 단어. 이번 회차 이후의 주는 보지 않고, 자료가 4주 넘게 오래됐거나 없으면 이번 계절 소재를 돌아가며 쓴다.
  * (2026-12-11 점검: 고정된 시연 자료라서 1년 내내 누빔·뽀글이·체크만 나옴)
  */
-export function searchWordFor(week, { data, seasons, avoid = [] } = {}) {
+export function searchWordFor(week, opts = {}) {
+  return searchWordInfo(week, opts).word;
+}
+
+/**
+ * ⑥칸 단어와 어디서 골랐는지. from: 'search'(손님 검색 자료) | 'season'(자료가 없거나 오래돼 계절 소재로).
+ * 'season' 이면 배너에 '손님들이 자주 찾는'이라고 쓰면 사실이 아니다 (2026-12-11 점검).
+ */
+export function searchWordInfo(week, { data, seasons, avoid = [] } = {}) {
+  const fromSeason = (season, used) => ({ word: seasonWord(season, used, Math.floor(daysBetween(CYCLE_ANCHOR, week) / CYCLE_DAYS)), from: 'season' });
+  const fromSearch = (rows, used, season) => {
+    const word = pickSearchWord(rows, used, { season, seasons });
+    return { word, from: rows.some((r) => r.word === word) ? 'search' : 'season' };
+  };
   const rules = readJson('rules/season.json');
   seasons ??= rules.seasons;
   const season = seasonFor(week, { ...rules, seasons }); // 바뀌기 2주 전부터 다음 계절 (calendar.mjs 와 같은 규칙)
   const used = [...recentSearchWords(week), ...avoid]; // avoid: 이번 회차 다른 칸의 주인공 원단 (plan.mjs busyWords)
   const file = path.join(ROOT, 'data', 'search_counts.json');
   data ??= fs.existsSync(file) ? readJson('data/search_counts.json') : null;
-  if (!data?.rows?.length) return seasonWord(season, used);
+  if (!data?.rows?.length) return fromSeason(season, used);
   const weeks = data.weeks ?? [];
   if (weeks.length) {
     const upto = weeks.filter((w) => w <= week).length; // 이번 회차까지의 주만
     const lastWeek = weeks[upto - 1];
     const stale = !lastWeek || (new Date(`${week}T00:00:00Z`) - new Date(`${lastWeek}T00:00:00Z`)) / 86400000 > STALE_DAYS;
-    if (stale) return seasonWord(season, used);
-    const rows = data.rows.map((r) => ({ ...r, counts: r.counts.slice(0, upto) }));
-    return pickSearchWord(rows, used, { season, seasons });
+    if (stale) return fromSeason(season, used);
+    return fromSearch(data.rows.map((r) => ({ ...r, counts: r.counts.slice(0, upto) })), used, season);
   }
-  return pickSearchWord(data.rows, used, { season, seasons });
+  return fromSearch(data.rows, used, season);
 }

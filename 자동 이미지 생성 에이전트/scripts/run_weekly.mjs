@@ -7,7 +7,6 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { ROOT, periodStart, todayKst } from './lib.mjs';
-import { searchWordFor } from './search_rank.mjs';
 import { pullSite, buildSite } from './site.mjs';
 
 /** 실제로 단계 하나를 실행한다: node scripts/<file> ...args. 성공이면 true */
@@ -20,18 +19,19 @@ function runNode(file, args) {
  * steps 를 순서대로 부르고, 모두 성공하면 current.json 을 바꾼다.
  * run(file, args) -> boolean 은 시험할 때 바꿔 끼울 수 있다.
  */
-export function runWeekly({ week, searchWord = searchWordFor(week), run = runNode, outDir = path.join(ROOT, 'out'), log = console.log, now = () => new Date() }) {
+// searchWord 를 주지 않으면 plan.mjs 가 고른다(다른 칸과 겹침·검색 자료가 오래됨까지 보고). 고른 단어는 plan.json 에 남는다
+export function runWeekly({ week, searchWord, run = runNode, outDir = path.join(ROOT, 'out'), log = console.log, now = () => new Date() }) {
   const year = Number(week.slice(0, 4));
   const holidayFiles = [year, year + 1].filter((y) => !fs.existsSync(path.join(ROOT, 'rules', `holidays_${y}.json`)));
   const steps = [
     ...(holidayFiles.length ? [['공휴일 받기', 'holidays.mjs', holidayFiles.map(String)]] : []),
-    ['배너 글과 더보기 원단', 'plan.mjs', [week, searchWord]],
+    ['배너 글과 더보기 원단', 'plan.mjs', searchWord ? [week, searchWord] : [week]],
     ['배너 사진', 'image.mjs', [week]],
     ['웹사이트 디자인 사진', 'design_photos.mjs', [week]], // 실패해도 멈추지 않음(웹사이트 기본 사진)
     ['사진 검수', 'review.mjs', [week]], // AI 가 사진을 보고 확인. 떨어지면 다시 그리기 → 그래도 안 되면 글만
     ['미리보기 만들기', 'render.mjs', [week]],
   ];
-  log(`${week} 주 배너 만들기 시작 · ⑥칸 단어: ${searchWord}`);
+  log(`${week} 주 배너 만들기 시작${searchWord ? ` · ⑥칸 단어: ${searchWord}` : ''}`);
   for (const [i, [name, file, args]] of steps.entries()) {
     log(`\n[${i + 1}/${steps.length}] ${name}`);
     if (!run(file, args)) {
@@ -43,6 +43,7 @@ export function runWeekly({ week, searchWord = searchWordFor(week), run = runNod
   // plan.mjs 가 다른 칸과 겹쳐 ⑥칸 단어를 바꿨을 수 있으니 plan.json 의 단어를 쓴다
   const planFile = path.join(outDir, week, 'plan.json');
   if (fs.existsSync(planFile)) searchWord = JSON.parse(fs.readFileSync(planFile, 'utf8')).searchWord ?? searchWord;
+  searchWord ??= null;
   const current = { week, searchWord, page: `${week}/banners.html`, updatedAt: now().toISOString() };
   fs.writeFileSync(path.join(outDir, 'current.json'), `${JSON.stringify(current, null, 2)}\n`);
   log(`\n✓ 끝! 이번 주 배너: out/${current.page} (out/current.json 바꿈)`);

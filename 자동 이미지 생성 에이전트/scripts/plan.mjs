@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ROOT, readJson, loadEnv, periodStart, todayKst, daysBetween, CYCLE_ANCHOR, CYCLE_DAYS } from './lib.mjs';
-import { searchWordFor } from './search_rank.mjs';
+import { searchWordInfo } from './search_rank.mjs';
 import { SLOTS, seasonFor, loadRules, loadHolidays, pickCalendarThemes, pickNewTheme } from './calendar.mjs';
 import { askJson, makeAi, explainError } from './ai.mjs';
 import { same, relatedQuery, relatedFabrics } from './recommend.mjs';
@@ -98,6 +98,12 @@ export function checkDraft(draft, { theme, season }) {
     if (w) errors.push(`${label}: 기리는 날에는 판매 말('${w}')을 쓰지 않아요`);
   }
 
+  // 계절로 고른 ⑥칸 단어에 '손님이 많이 찾는' 이라고 쓰면 거짓말
+  if (theme.fromSeason) {
+    const w = text.match(/검색|자주 찾|많이 찾|인기|손님들이/)?.[0];
+    if (w) errors.push(`${label}: 이번엔 손님 검색 자료가 아니라 계절로 고른 원단이라 '${w}'라고 쓸 수 없어요`);
+  }
+
   // 새 원단이 없는 주에 '새로·방금·신상·입고' 라고 쓰면 거짓말
   if (theme.stale) {
     const w = text.match(/새로|방금|신상|입고|새 원단/)?.[0];
@@ -185,6 +191,7 @@ function describeSlots(slotThemes, season, trends) {
     new: '가게에 새로 들어온 원단 소개. 새 원단 이름 목록(scene)을 참고',
   };
   // 새 원단이 없어 예전 원단으로 채운 주: '새로·방금·신상' 이라고 쓰면 거짓말
+  if (slotThemes.search?.fromSeason) ROLE.search = '이맘때 많이 쓰는 원단(theme) 소개. 손님 검색 자료가 아니라 계절로 고른 것이니 "검색·자주 찾는·많이 찾는·인기" 같은 말은 쓰지 않는다';
   if (slotThemes.new?.stale) ROLE.new = '최근에 가게에 들어온 원단 소개. 이번 달 새 원단은 없으니 "새로·방금·신상·입고" 같은 말은 쓰지 않는다. 원단 이름 목록(scene)을 참고';
   return SLOTS.map(({ slot, label }) => {
     const t = slotThemes[slot];
@@ -255,7 +262,7 @@ export function ruleBanner(slot, theme, season, { searchWord } = {}) {
     trend: { eyebrow: '이번 시즌 눈여겨볼', title: cut(`${season.name} 감성 컬러`, 12),
       desc: [cut(`${(query.colors ?? []).slice(0, 2).join('·') || '차분한'} 색 원단으로`, 20), '멋스럽게 완성해요'], pointColor: '#24324A',
       imagePrompt: `folded fashion fabrics in ${(query.colors ?? []).length ? 'seasonal colors' : 'calm colors'}, ${enFabrics(f.length ? f : season.materials)}, a handmade fabric tote bag, ${props}.` },
-    search: { eyebrow: '손님들이 자주 찾는', title: cut(`${searchWord ?? short} 원단`, 12),
+    search: { eyebrow: theme.fromSeason ? '이맘때 많이 쓰는' : '손님들이 자주 찾는', title: cut(`${searchWord ?? short} 원단`, 12),
       desc: [cut(`${searchWord ?? short} 원단을`, 20), '여러 가게에서 한눈에'], pointColor: '#7A3E2E',
       imagePrompt: `stacked ${enFabrics([searchWord])}, a fabric swatch book, ${props}.` },
     new: { eyebrow: theme.stale ? '최근에 들어왔어요' : '새로 들어왔어요', title: theme.stale ? '요즘 들인 원단' : '이번에 온 원단', desc: [fitJoin(Array.isArray(theme.scene) ? theme.scene : String(theme.scene ?? '').split(','), 20) || cut(two, 20), theme.stale ? '가게에서 직접 만나요' : '새 원단을 먼저 만나요'], pointColor: '#5A3D6B',
@@ -282,14 +289,15 @@ export function ruleBanners(slotThemes, season, opts = {}) {
  * 6칸 배너 초안. 규칙 검사에 걸린 칸이 있으면 문제를 알려 주고 한 번 다시 쓰게 해서,
  * 걸린 칸만 다시 쓴 것으로 바꾼다. 그래도 걸리면 errors 를 남긴다(6단계에서 기본 배너로 바꿈).
  */
-export async function planBanners({ ai, week, themes, trends, searchWord, rules, fabrics = [], previous = null }) {
+export async function planBanners({ ai, week, themes, trends, searchWord, searchFrom = 'search', rules, fabrics = [], previous = null }) {
   const season = seasonFor(week, rules.season);
   const label = Object.fromEntries(SLOTS.map((s) => [s.slot, s.label]));
   const slotThemes = {
     holiday: themes.holiday, season: themes.season, diy: themes.diy, baby: themes.baby,
     // 찾은 트렌드 소재(벨벳·레더 등)도 쓸 수 있게 (2026-12-11 점검: 계절표에 없으면 막혀서 트렌드를 못 씀). 못 찾은 주는 계절표만
     trend: { slot: 'trend', label: label.trend, theme: '이번 주 트렌드', fabrics: trends?.fallback ? [] : [...(trends?.materials ?? [])], thickness: season.thickness, memorial: false, showMore: true },
-    search: { slot: 'search', label: label.search, theme: searchWord, fabrics: [searchWord], thickness: season.thickness, memorial: false, showMore: true },
+    // 검색 자료가 없거나 오래돼 계절 소재로 고른 회차: '손님이 많이 찾는'이라고 하지 않는다
+    search: { slot: 'search', label: searchFrom === 'season' ? '이맘때 많이 쓰는 원단' : label.search, theme: searchWord, fabrics: [searchWord], thickness: season.thickness, memorial: false, showMore: true, fromSeason: searchFrom === 'season' },
     new: themes.new ?? pickNewTheme(week, fabrics, season),
   };
   const prompt = `${week} 주 (${season.name}) 배너 ${SLOTS.length}칸을 만들어 주세요. 칸마다 하나씩, 아래 순서로.\n\n${describeSlots(slotThemes, season, trends)}${describePrevious(previous)}`;
@@ -328,6 +336,9 @@ export async function planBanners({ ai, week, themes, trends, searchWord, rules,
     const second = retry ? check(retry.banners) : {};
     chosen = Object.fromEntries(SLOTS.map(({ slot }) => [slot, first[slot].errors.length ? (second[slot] ?? first[slot]) : first[slot]]));
   }
+  // 처음 답과 다시 쓴 답을 섞으면 칸끼리 제목이 다시 겹칠 수 있어 한 번 더 본다 (2026-12-11 점검)
+  const mixedDup = sameTitleErrors(SLOTS.map(({ slot }) => chosen[slot]).filter(Boolean));
+  for (const [slot, errs] of Object.entries(mixedDup)) chosen[slot] = { ...chosen[slot], errors: [...(chosen[slot].errors ?? []), ...errs] };
   // 그래도 규칙에 걸린 칸은 규칙표 문구로 바꾼다
   for (const { slot } of SLOTS) {
     if (chosen[slot]?.errors?.length) chosen[slot] = check([{ ...ruleBanner(slot, slotThemes[slot], season, { searchWord }), ruleCopy: true }])[slot];
@@ -344,7 +355,9 @@ export async function planBanners({ ai, week, themes, trends, searchWord, rules,
 // ── 명령줄: 트렌드 → 배너 6장 → '더보기' 원단, out/<주>/plan.json 에 저장 ──
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const week = periodStart(process.argv[2] ?? todayKst());
-  let searchWord = process.argv[3] ?? searchWordFor(week); // ⑥칸: 지난 4주 검색이 가장 많이 는 단어 (search_rank.mjs)
+  // ⑥칸: 지난 4주 검색이 가장 많이 는 단어 (search_rank.mjs). 명령줄로 주면 그 단어(검색 자료로 봄)
+  const given = process.argv[3];
+  let { word: searchWord, from: searchFrom } = given ? { word: given, from: 'search' } : searchWordInfo(week);
   try {
     loadEnv();
     const ai = makeAi({ log: (m) => console.log(`   ⚠ ${m}`) });
@@ -352,10 +365,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const season = seasonFor(week, rules.season);
     const themes = pickCalendarThemes(week, loadHolidays(week).items, rules);
     const avoid = busyWords(themes);
-    if (avoid.includes(searchWord)) { // ⑥칸 단어가 ①·③칸 주인공 원단과 같으면 다른 단어로
-      const other = searchWordFor(week, { avoid });
-      if (other !== searchWord) { console.log(`⑥칸 단어 '${searchWord}'는 다른 칸과 겹쳐서 '${other}'로 바꿔요`); searchWord = other; }
+    if (!given && avoid.includes(searchWord)) { // ⑥칸 단어가 ①·③칸 주인공 원단과 같으면 다른 단어로 (손으로 준 단어는 그대로)
+      const other = searchWordInfo(week, { avoid });
+      if (other.word !== searchWord) { console.log(`⑥칸 단어 '${searchWord}'는 다른 칸과 겹쳐서 '${other.word}'로 바꿔요`); ({ word: searchWord, from: searchFrom } = other); }
     }
+    if (searchFrom === 'season') console.log(`⑥칸: 손님 검색 자료가 없거나 오래돼서 계절 소재 '${searchWord}'로 정해요 (칸 이름: 이맘때 많이 쓰는 원단)`);
     console.log(`${week} 주 · ${ai.name} ${ai.model}\n1/3 트렌드 찾는 중...`);
     const trends = await summarizeTrends({ ai, week, season, log: (m) => console.log(`   ⚠ ${m}`) });
     if (trends.fallback) console.log(`   ⚠ 검색 못 함 → 계절 기본값 사용 (${trends.searchError})`);
@@ -364,7 +378,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const { items: fabrics } = readJson('data/fabrics.json');
     const previous = previousScenes(week); // 저번 회차 사진과 다른 장면을 고르게 (2026-12-11 사용자 요청)
     if (previous) console.log(`   지난 회차(${previous.week}) 사진과 다른 장면으로 써요${previous.legacy ? ' (지난 회차는 고정 장면)' : ''}`);
-    const drafts = await planBanners({ ai, week, themes, trends, searchWord, rules, fabrics, previous });
+    const drafts = await planBanners({ ai, week, themes, trends, searchWord, searchFrom, rules, fabrics, previous });
     console.log(`3/3 '더보기' 관련 원단 모으는 중...`);
     const round = Math.floor(daysBetween(CYCLE_ANCHOR, week) / CYCLE_DAYS);
     for (const d of drafts) {
@@ -376,7 +390,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     }
     const dir = path.join(ROOT, 'out', week);
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, 'plan.json'), `${JSON.stringify({ week, ai: `${ai.name} ${ai.model}`, searchWord, trends, freeScene: true, previousWeek: previous?.week ?? null, banners: drafts }, null, 2)}\n`);
+    fs.writeFileSync(path.join(dir, 'plan.json'), `${JSON.stringify({ week, ai: `${ai.name} ${ai.model}`, searchWord, searchFrom, trends, freeScene: true, previousWeek: previous?.week ?? null, banners: drafts }, null, 2)}\n`);
 
     const marks = ['①', '②', '③', '④', '⑤', '⑥', '⑦'];
     console.log('');

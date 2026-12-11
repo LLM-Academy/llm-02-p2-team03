@@ -477,7 +477,12 @@
     agentIds = Object.keys(agent.cards);
     const prevSlot = slides[current] && slides[current].slot;
     const designs = window.BANNER_DESIGNS || {};
-    for (const s of agent.slides) s.design = designs[s.slot] || null; // 칸마다 잡지형 디자인
+    for (const s of agent.slides) {
+      s.design = designs[s.slot] || null; // 칸마다 잡지형 디자인
+      // 잡지형 디자인은 AI 가 그린 디자인 사진·기본 사진만 쓰고 에이전트의 큰 사진(Pixabay 일 수 있음)은 안 쓴다.
+      // 그래서 표시는 늘 'AI 생성', 화면에 없는 사진의 작가 표시는 뺀다 (2026-12-11 점검: 'AI 생성 문구'로 잘못 표시됨)
+      if (s.design) { s.ai = { text: 'AI 생성', title: '이 배너의 사진과 문구는 AI로 만들었어요' }; s.credits = []; }
+    }
     setSlides(agent.slides, 'agent');
     const keep = agent.slides.findIndex((s) => s.slot === prevSlot);
     if (keep > 0) showSlide(keep);
