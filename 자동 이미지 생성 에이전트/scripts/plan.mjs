@@ -298,8 +298,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const season = seasonFor(week, rules.season);
     const themes = pickCalendarThemes(week, loadHolidays(week).items, rules);
     console.log(`${week} 주 · ${ai.name} ${ai.model}\n1/3 트렌드 찾는 중...`);
-    const trends = await summarizeTrends({ ai, week, season });
+    const trends = await summarizeTrends({ ai, week, season, log: (m) => console.log(`   ⚠ ${m}`) });
     if (trends.fallback) console.log(`   ⚠ 검색 못 함 → 계절 기본값 사용 (${trends.searchError})`);
+    else console.log(`   ${{ news: '뉴스 기사 제목(AI)', 'news-words': '뉴스 기사 제목(단어표)' }[trends.via] ?? 'AI 웹 검색'}으로 찾음 · 색 ${trends.colors.join('·')} / 소재 ${trends.materials.join('·')} / 무늬 ${trends.patterns.join('·')}`);
     console.log(`2/3 배너 ${SLOTS.length}장 쓰는 중...`);
     const { items: fabrics } = readJson('data/fabrics.json');
     const drafts = await planBanners({ ai, week, themes, trends, searchWord, rules, fabrics });

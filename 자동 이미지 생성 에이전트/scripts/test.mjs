@@ -783,7 +783,8 @@ await tt('사진 그리기(Cloudflare): 열쇠를 Bearer 머리글로 보내고 
 await tt('트렌드: 검색이 막히거나 출처가 없으면 계절 기본값, 되면 출처를 붙인다', async () => {
   const never = async () => { throw new Error('부르면 안 돼요'); };
   const blocked = { name: 'fake', model: 'fake', json: never, search: async () => { throw new Error('검색 막힘'); } };
-  const fb = await summarizeTrends({ ai: blocked, week: '2026-12-21', season: winter });
+  const noNews = async () => { throw new Error('뉴스 막힘'); };
+  const fb = await summarizeTrends({ ai: blocked, week: '2026-12-21', season: winter, fetchFn: noNews });
   assert.equal(fb.fallback, true);
   assert.deepEqual(fb.colors, ['레드', '그린', '네이비']);
   assert.deepEqual(fb.patterns, ['체크', '헤링본', '무지']);
@@ -791,7 +792,7 @@ await tt('트렌드: 검색이 막히거나 출처가 없으면 계절 기본값
   assert.match(fb.searchError, /검색 막힘/);
 
   const noSource = { ...blocked, search: async () => ({ text: '요즘은 버건디래요', sources: [] }) };
-  assert.equal((await summarizeTrends({ ai: noSource, week: '2026-12-21', season: winter })).fallback, true);
+  assert.equal((await summarizeTrends({ ai: noSource, week: '2026-12-21', season: winter, fetchFn: noNews })).fallback, true);
 
   const found = {
     name: 'fake', model: 'fake',
@@ -802,6 +803,47 @@ await tt('트렌드: 검색이 막히거나 출처가 없으면 계절 기본값
   assert.equal(tr.fallback, false);
   assert.deepEqual(tr.colors, ['버건디', '크림', '네이비']);
   assert.deepEqual(tr.sources, [{ title: 'A', url: 'https://example.com/a' }]);
+});
+
+await tt('트렌드: AI 검색이 막히면 뉴스 기사 제목으로 고르고, 근거 기사를 출처로 남긴다', async () => {
+  const item = (title, src, day) => `<item><title>${title} - ${src}</title><link>https://news.example/${day}</link><pubDate>${new Date(Date.UTC(2026, 11, day)).toUTCString()}</pubDate><source url="x">${src}</source></item>`;
+  const rss = `<rss><channel>${item('올겨울 버건디 &amp; 코듀로이 유행', '보그', 5)}${item('겨울 니트 트렌드 컬러는 크림', '엘르', 3)}${item('헤링본 코트가 돌아왔다', '바자', 1)}${item('아주 옛날 기사', '옛신문', 1).replace('2026', '2025')}</channel></rss>`;
+  const urls = [];
+  const fetchFn = async (u) => { urls.push(u); return { ok: true, text: async () => rss }; };
+  let prompt = '';
+  const ai = {
+    name: 'fake', model: 'fake',
+    search: async () => { throw new Error('429 막힘'); },
+    json: async ({ prompt: p }) => { prompt = p; return JSON.stringify({ colors: ['버건디', '크림', '네이비'], materials: ['코듀로이', '울', '기모'], patterns: ['헤링본', '체크', '무지'], summary: '버건디와 코듀로이', used: [1, 3] }); },
+  };
+  const logs = [];
+  const tr = await summarizeTrends({ ai, week: '2026-12-11', season: winter, fetchFn, now: new Date(Date.UTC(2026, 11, 11)), log: (m) => logs.push(m) });
+  assert.equal(tr.fallback, false);
+  assert.equal(tr.via, 'news');
+  assert.deepEqual(tr.materials, ['코듀로이', '울', '기모']);
+  assert.equal(tr.used, undefined);
+  assert.deepEqual(tr.sources.map((s) => s.title), ['올겨울 버건디 & 코듀로이 유행 - 보그', '헤링본 코트가 돌아왔다 - 바자']);
+  assert.match(prompt, /1\. 올겨울 버건디 & 코듀로이 유행 \(보그\)/);
+  assert.doesNotMatch(prompt, /옛날 기사/);
+  assert.match(urls[0], /news\.google\.com\/rss\/search\?q=.*when%3A60d/);
+  assert.match(logs[0], /뉴스 기사 제목/);
+});
+
+await tt('트렌드: AI 가 기사 제목도 못 읽는 날은 단어표로 고르고, 서울의 울 같은 건 안 센다', async () => {
+  const item = (title, day) => `<item><title>${title} - 잡지</title><link>https://news.example/${day}</link><pubDate>${new Date(Date.UTC(2026, 11, day)).toUTCString()}</pubDate><source url="x">잡지</source></item>`;
+  const rss = `<rss><channel>${item('올겨울 골덴 바지와 버건디 니트', 5)}${item('서울 겨울 여행 트렌드', 4)}${item('코듀로이 재킷, 체크 머플러와 함께', 3)}</channel></rss>`;
+  const ai = { name: 'fake', model: 'fake', search: async () => { throw new Error('429'); }, json: async () => { throw new Error('429 오늘 다 씀'); } };
+  const logs = [];
+  const tr = await summarizeTrends({ ai, week: '2026-12-11', season: winter, fetchFn: async () => ({ ok: true, text: async () => rss }), now: new Date(Date.UTC(2026, 11, 11)), log: (m) => logs.push(m) });
+  assert.equal(tr.fallback, false);
+  assert.equal(tr.via, 'news-words');
+  assert.deepEqual(tr.colors, ['버건디', '레드', '그린']);
+  assert.equal(tr.materials[0], '코듀로이');
+  assert.ok(tr.materials.includes('니트'));
+  assert.ok(!tr.materials.includes('울'));
+  assert.equal(tr.patterns[0], '체크');
+  assert.equal(tr.sources.length, 2);
+  assert.match(logs.at(-1), /단어표/);
 });
 
 await tt('웹 올리기: 이번 주 페이지·쓰는 사진·배너 자료만 모으고 참고 배너(compare)는 빼며, 지난 단어 기록을 이어 간다', async () => {
