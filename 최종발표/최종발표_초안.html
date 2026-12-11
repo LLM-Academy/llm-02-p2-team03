@@ -183,6 +183,8 @@
   .ef li::marker { color: var(--brown); }
 
   /* 포지셔닝 맵 */
+  .mapimg { flex: none; height: 100%; aspect-ratio: 2400 / 1880; border-radius: 14px; overflow: hidden; }
+  .mapimg img { width: 100%; height: 100%; display: block; }
   .pmap { flex: 1; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr auto auto; gap: 7px; min-height: 0; }
   .pmap .ax-y { grid-row: 1 / 3; grid-column: 1; display: flex; flex-direction: column; justify-content: space-between; align-items: center; font-size: 9pt; color: var(--sub); writing-mode: vertical-rl; transform: rotate(180deg); padding: 4px 0; }
   .pmap .ax-y span:first-child { order: 2; } .pmap .ax-y span:last-child { order: 1; }
@@ -195,6 +197,7 @@
   .quad.us b { color: #fff; font-family: var(--serif); font-size: 15pt; letter-spacing: -1px; }
   .quad.us small { color: #F1D3C5; }
   .cmp td, .cmp th { padding: 6px 8px; }
+  .cmp td.c { white-space: nowrap; }
   .cmp-note { display: flex; gap: 8px; margin-top: 0.12in; }
   .cmp-note div { flex: 1; background: var(--section); border-radius: 10px; padding: 9px 12px; font-size: 10.5pt; line-height: 1.45; }
 
@@ -357,33 +360,22 @@
 <div class="slide">
   <div class="top"><div><div class="kicker">04 · 기존 서비스 비교</div><h1>아직 비어 있는 자리</h1></div><div class="meta">가장 가까운 경쟁자: Weavo (업계용 · 동대문)</div></div>
   <div class="cols">
-    <div class="card" style="flex:0.82">
-      <div class="ck">POSITIONING MAP</div><h2>누구를 위한 것인가, 누가 수고하는가</h2>
-      <div class="pmap">
-                <div class="quad q1"><b>업계 + 대행</b>Weavo · KIWI · 스와치온<small>동대문 중심, 이미 경쟁 있음</small></div>
-        <div class="quad q2 us"><b>⭐ 큰장이음</b>찍고 말하면 AI가 등록<br>만들 것을 말하면 원단·견적<small>지금 비어 있는 자리</small></div>
-        <div class="quad q3"><b>업계 + 직접</b>신상마켓 · 원패브릭<small>업체가 직접 입점·관리</small></div>
-        <div class="quad q4"><b>개인 + 직접</b>스마트스토어 · 동네시장 장보기 · 인스타그램 DM<small>"만들어 놨지만 꾸준히 못 함"</small></div>
-        <div class="ax-x"><span>◀ 업계 (디자이너·브랜드·도매)</span><span>개인 DIY 고객 ▶</span></div>
-        <div class="ax-x" style="grid-row:4"><span>세로: ▲ 위 = 플랫폼·AI가 대신 · ▼ 아래 = 상인이 직접</span></div>
-      </div>
-      <div class="foot">위치는 앱스토어 설명과 리뷰를 보고 팀이 판단한 값(추정) · 대구 서문시장을 다루는 원단 서비스는 <b>찾지 못함</b></div>
-    </div>
-    <div class="card w" style="flex:1.18">
-      <div class="ck">COMPARISON</div><h2>기존 서비스는 '이미 원단을 아는 사람'용</h2>
+    <div class="mapimg"><img src="img/포지셔닝맵.png" alt="경쟁 서비스 포지셔닝 맵"></div>
+    <div class="card w" style="flex:1">
+      <div class="ck">COMPARISON</div><h2>'이미 원단을 아는 사람'용</h2>
       <table style="font-size:10pt" class="cmp">
-        <tr><th>서비스</th><th>고객</th><th>상인 쪽 등록</th><th class="c">개인 소량</th><th class="c">연결 시장</th><th class="c">앱 리뷰</th></tr>
-        <tr><td class="k">KIWI</td><td>디자이너·브랜드</td><td>원단 목록 매일 업데이트, 담당자 요청</td><td class="c">❓</td><td class="c">동대문</td><td class="c">212건 ★3.07</td></tr>
-        <tr><td class="k">Weavo</td><td>디자이너·브랜드</td><td>업체용 앱으로 등록, AI 사진 검색</td><td class="c">❓</td><td class="c">동대문</td><td class="c">28건 ★4.54</td></tr>
-        <tr><td class="k">스와치온</td><td>해외 디자이너</td><td>원단 스와치 디지털화</td><td class="c">✕</td><td class="c">동대문→해외</td><td class="c">—</td></tr>
-        <tr><td class="k">천가게</td><td>개인</td><td>자체 재고 (상인 입점 아님)</td><td class="c">○</td><td class="c">✕</td><td class="c">200건 ★3.70</td></tr>
-        <tr><td class="k">원패브릭</td><td>개인·제작자</td><td>업체 100곳 이상 입점, 직접 관리</td><td class="c">○</td><td class="c">동대문</td><td class="c">46건 ★4.28</td></tr>
-        <tr><td class="k">스마트스토어 등</td><td>누구나</td><td><b>상인이 직접</b> 등록·응대</td><td class="c">○</td><td class="c">일부 시장</td><td class="c">—</td></tr>
-        <tr class="us"><td class="k" style="color:var(--brown)">큰장이음</td><td>개인 DIY</td><td><b>찍고 말하면 AI가</b> 채움, 상인은 확인만</td><td class="c">○ 견적</td><td class="c"><b>서문시장</b></td><td class="c">—</td></tr>
+        <tr><th>서비스</th><th>상인 쪽 등록</th><th class="c">개인 소량</th><th class="c">시장</th><th class="c">리뷰 ★</th></tr>
+        <tr><td class="k">KIWI</td><td>목록 매일 업데이트 · 업계용</td><td class="c">❓</td><td class="c">동대문</td><td class="c">3.07</td></tr>
+        <tr><td class="k">Weavo</td><td>업체용 앱 · AI 사진 검색 · 업계용</td><td class="c">❓</td><td class="c">동대문</td><td class="c">4.54</td></tr>
+        <tr><td class="k">스와치온</td><td>스와치 디지털화 · 해외 B2B</td><td class="c">✕</td><td class="c">동대문</td><td class="c">—</td></tr>
+        <tr><td class="k">천가게</td><td>자체 재고 (상인 입점 아님)</td><td class="c">○</td><td class="c">✕</td><td class="c">3.70</td></tr>
+        <tr><td class="k">원패브릭</td><td>업체 100곳+ 입점, 직접 관리</td><td class="c">○</td><td class="c">동대문</td><td class="c">4.28</td></tr>
+        <tr><td class="k">스마트스토어 등</td><td><b>상인이 직접</b> 등록·응대</td><td class="c">○</td><td class="c">일부</td><td class="c">—</td></tr>
+        <tr class="us"><td class="k" style="color:var(--brown)">큰장이음</td><td><b>찍고 말하면 AI가</b> 채움</td><td class="c">○ 견적</td><td class="c"><b>서문</b></td><td class="c">—</td></tr>
       </table>
       <div class="cmp-note">
-        <div><b class="br">불만 1순위는 원단이 아니라 앱</b><br>키위 123건 · 천가게 68건이 멈춤·로딩·장바구니 오류 → 우리는 <b>설치 없는 웹</b></div>
-        <div><b class="nv">평점 높은 곳의 칭찬 이유</b><br>위보·원패브릭: "사람이 대신 찾아 줌", "여러 업체를 한곳에서" → 주문 도우미와 같은 방향</div>
+        <div><b class="br">불만 1순위는 앱 오류</b><br>키위 123건 · 천가게 68건 → <b>설치 없는 웹</b></div>
+        <div><b class="nv">칭찬 이유는 "대신 찾아 줌"</b><br>위보·원패브릭 → 주문 도우미와 같은 방향</div>
       </div>
       <div class="src">서비스 설명은 앱스토어·기사 기준 (직접 써 보지는 않음) · 앱 리뷰는 팀 수집 데이터</div>
     </div>
