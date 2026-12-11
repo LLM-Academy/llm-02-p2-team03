@@ -107,3 +107,21 @@ test('전이 함수는 받은 객체를 고치지 않는다', () => {
 test('상태 이름표', () => {
   assert.equal(STATUS_LABEL.preparing, '준비 중');
 });
+// 홀수 단가 × 반 마(1.5마 × 3,333원 = 4,999.5원): 견적에 저장되고 양쪽에 보이는 금액은 모두 lineAmount 정수다
+const oddProduct = { ...P('P001'), pricePerMa: 3333, sellUnitMa: 0.5, minMa: 0.5 };
+const oddReq = (): QuoteRequest => newRequest({
+  id: 'Q2', user, sessionId: 'S2', product: oddProduct, itemText: '아기 원피스', inputs,
+  quote: calcQuote(135, oddProduct, { direct: true }), now: new Date('2026-12-15T01:00:00Z'),
+});
+test('홀수 단가 × 반 마: 요청 금액과 상인 수락 금액이 정수다', () => {
+  const r = oddReq();
+  assert.deepEqual([r.buyMa, r.pricePerMa, r.amount], [1.5, 3333, 5000]);
+  assert.deepEqual(merchantRespond(r, { kind: 'accept', readyIn: '내일' }).final, { buyMa: 1.5, pricePerMa: 3333, amount: 5000, readyIn: '내일' });
+  // 정수가 아닌 금액이 저장된 옛 요청도 수락하면 정수로 다시 계산한다
+  assert.equal(merchantRespond({ ...r, amount: 4999.5 }, { kind: 'accept', readyIn: '내일' }).final?.amount, 5000);
+});
+test('홀수 단가 × 반 마: 재제안 차이와 손님 수락 금액이 정수다', () => {
+  const c = merchantRespond(mk(), { kind: 'counter', buyMa: 1.5, pricePerMa: 3333, reason: '기타', readyIn: '오늘' });
+  assert.deepEqual(counterDiff(c), { deltaMa: -0.5, deltaAmount: -5000, newAmount: 5000 });
+  assert.deepEqual(customerDecide(c, 'accept').final, { buyMa: 1.5, pricePerMa: 3333, amount: 5000, readyIn: '오늘' });
+});

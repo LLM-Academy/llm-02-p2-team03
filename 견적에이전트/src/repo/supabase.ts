@@ -174,11 +174,11 @@ export function paymentFromRow(r: DbRow): Payment {
 const UNIQUE_VIOLATION = '23505';
 /** db/002_quote.sql에서 이름을 붙인 "대화 하나에 견적 하나" 제약 */
 const QUOTE_SESSION_UNIQUE = 'quote_requests_session_id_key';
-/** PostgREST 필터 글자(쉼표, 점, 괄호 등)가 섞이면 or() 필터가 깨지므로 견적 번호 모양만 받는다 */
 /** db/003_orders.sql에서 이름을 붙인 "주문 하나에 결제 하나" 제약. 다른 unique(payment_key)와 가르는 데 쓴다 */
 const PAYMENT_ORDER_UNIQUE = 'payments_order_id_key';
 /** db/005에서 이름을 붙인 "손님마다 결제 대기 장바구니 주문 하나" 부분 유일 인덱스 */
 const PENDING_CART_UNIQUE = 'orders_one_pending_cart';
+/** PostgREST 필터 글자(쉼표, 점, 괄호 등)가 섞이면 or() 필터가 깨지므로 견적 번호 모양만 받는다 */
 const SAFE_QUOTE_ID = /^[A-Za-z0-9_-]+$/;
 
 function fail(what: string, e: { message: string }): never {

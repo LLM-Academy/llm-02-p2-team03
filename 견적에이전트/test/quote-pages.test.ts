@@ -557,6 +557,19 @@ test('상인: 수락 요청 본문 모양, 그리고 409 "이미 처리된 요�
   assert.equal(listReads, 2, '409 뒤에 목록을 다시 읽는다');
 });
 
+test('상인: 재제안 카드의 금액은 서버가 준 counterAmount다 (화면에서 곱하지 않는다)', async () => {
+  const q = { ...QUOTE_ROW, status: 'countered', merchant: { kind: 'counter', buyMa: 1.5, pricePerMa: 3333, reason: '기타', readyIn: '오늘' }, counterAmount: 5000 };
+  const kj = {
+    ready: true, user: async () => MERCHANT_USER, requireLogin: async () => MERCHANT_USER, onChange: () => () => {},
+    api: async (path: string) => (path === '/api/shop/orders' ? [] : [q]),
+  };
+  const p = boot('merchant', kj);
+  await flush();
+  const t = textOf(p.$('list'));
+  assert.ok(t.includes('다시 제안을 보냈어요: 1.5마, 5,000원'), t);
+  assert.ok(!t.includes('4,999'), t);
+});
+
 // ── 상인: 결제된 주문 ────────────────────────────────────────
 
 const mItem = (id: string, prepStatus: string, o: Record<string, unknown> = {}) =>

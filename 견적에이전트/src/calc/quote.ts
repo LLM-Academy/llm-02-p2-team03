@@ -1,4 +1,5 @@
 import type { Product } from '../types.ts';
+import { lineAmount } from './amount.ts';
 
 export interface Quote {
   needCm: number;       // 입력 그대로
@@ -6,7 +7,7 @@ export interface Quote {
   buyMa: number;        // 사야 하는 양
   belowMin: boolean;    // 판매 단위로 올린 값이 최소 판매 단위보다 작았는지
   leftoverMa: number;   // buyMa - 필요량, 소수 첫째 자리 반올림
-  amount: number;       // buyMa × pricePerMa
+  amount: number;       // buyMa × pricePerMa를 원 단위로 반올림(lineAmount)
   direct: boolean;      // 고객이 직접 입력한 양이면 true (여유분 없음)
   steps: string[];
 }
@@ -32,5 +33,5 @@ export function calcQuote(needCm: number, product: Product, opts: { direct?: boo
   steps.push(`${product.sellUnitMa}마 단위 올림 ${rounded}마`);
   if (belowMin) steps.push(`최소 판매 단위 ${product.minMa}마 → ${buyMa}마`);
 
-  return { needCm, needMa, buyMa, belowMin, leftoverMa, amount: buyMa * product.pricePerMa, direct, steps };
+  return { needCm, needMa, buyMa, belowMin, leftoverMa, amount: lineAmount(buyMa, product.pricePerMa), direct, steps };
 }

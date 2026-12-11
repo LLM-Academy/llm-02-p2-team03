@@ -70466,6 +70466,11 @@ function date4(params) {
   return _coercedDate(ZodDate, params);
 }
 
+// src/calc/amount.ts
+function lineAmount(qtyMa, pricePerMa) {
+  return Math.round(Number((qtyMa * pricePerMa).toFixed(6)));
+}
+
 // src/quote/transitions.ts
 var QuoteError = class extends Error {
   code;
@@ -70503,7 +70508,7 @@ var countered = (r) => {
 };
 function counterDiff(r) {
   const c = countered(r);
-  const newAmount = c.buyMa * c.pricePerMa;
+  const newAmount = lineAmount(c.buyMa, c.pricePerMa);
   return { deltaMa: c.buyMa - r.buyMa, deltaAmount: newAmount - r.amount, newAmount };
 }
 var mustBe = (r, ...allowed) => {
@@ -70545,7 +70550,7 @@ function merchantRespond(r, response) {
       ...r,
       status: "awaiting_payment",
       merchant: m,
-      final: { buyMa: r.buyMa, pricePerMa: r.pricePerMa, amount: r.amount, readyIn: m.readyIn }
+      final: { buyMa: r.buyMa, pricePerMa: r.pricePerMa, amount: lineAmount(r.buyMa, r.pricePerMa), readyIn: m.readyIn }
     };
   }
   return { ...r, status: "rejected", merchant: m };
@@ -70559,7 +70564,7 @@ function customerDecide(r, decision) {
   mustBe(r, "countered");
   const c = countered(r);
   const readyIn = r.merchant?.kind === "counter" ? r.merchant.readyIn : "";
-  return { ...r, status: "awaiting_payment", final: { ...c, amount: c.buyMa * c.pricePerMa, readyIn } };
+  return { ...r, status: "awaiting_payment", final: { ...c, amount: lineAmount(c.buyMa, c.pricePerMa), readyIn } };
 }
 
 // src/http/app.ts
@@ -70838,7 +70843,7 @@ function calcQuote(needCm, product, opts = {}) {
   const steps = direct ? ["\uC9C1\uC811 \uC785\uB825\uD55C \uC591\uC774\uC5D0\uC694. \uC5EC\uC720\uBD84\uC740 \uD3EC\uD568\uB418\uC9C0 \uC54A\uC558\uC5B4\uC694", `1\uB9C8 = 90cm \uAE30\uC900 ${needMa}\uB9C8`] : [`\uC5EC\uC720\uBD84 10% \uD3EC\uD568 ${num / 10}cm`, `1\uB9C8 = 90cm \uAE30\uC900 ${needMa}\uB9C8`];
   steps.push(`${product.sellUnitMa}\uB9C8 \uB2E8\uC704 \uC62C\uB9BC ${rounded}\uB9C8`);
   if (belowMin) steps.push(`\uCD5C\uC18C \uD310\uB9E4 \uB2E8\uC704 ${product.minMa}\uB9C8 \u2192 ${buyMa}\uB9C8`);
-  return { needCm, needMa, buyMa, belowMin, leftoverMa, amount: buyMa * product.pricePerMa, direct, steps };
+  return { needCm, needMa, buyMa, belowMin, leftoverMa, amount: lineAmount(buyMa, product.pricePerMa), direct, steps };
 }
 
 // src/agent/tools.ts
@@ -71246,7 +71251,7 @@ var ID_RETRIES = 3;
 var newQuoteId = () => randomId("Q", 6);
 function forMerchant(q) {
   const { userId: _u, sessionId: _s, ...rest } = q;
-  return rest;
+  return q.status === "countered" ? { ...rest, counterAmount: counterDiff(q).newAmount } : rest;
 }
 function messagesForView(messages) {
   return messages.map((m) => ({

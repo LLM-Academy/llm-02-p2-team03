@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Inputs, Product, User } from '../types.ts';
 import type { Quote } from '../calc/quote.ts';
+import { lineAmount } from '../calc/amount.ts';
 
 export type Status = 'requested' | 'countered' | 'awaiting_payment' | 'preparing' | 'ready' | 'rejected' | 'cancelled';
 export type MerchantResponse =
@@ -45,7 +46,7 @@ const responseSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('reject'), reason: z.enum(['품절', '소량 판매 안 함', '기타']) }),
 ]);
 
-// 재제안에서 빠진 값은 원래 값으로 본다
+// 재제안에서 빠진 값은 원래 값으로 본다. 금액은 모두 lineAmount(원 단위 정수)로 만든다(1.5마 × 3,333원 → 5,000원)
 const countered = (r: QuoteRequest) => {
   const m = r.merchant?.kind === 'counter' ? r.merchant : undefined;
   return { buyMa: m?.buyMa ?? r.buyMa, pricePerMa: m?.pricePerMa ?? r.pricePerMa };
@@ -53,7 +54,7 @@ const countered = (r: QuoteRequest) => {
 
 export function counterDiff(r: QuoteRequest): { deltaMa: number; deltaAmount: number; newAmount: number } {
   const c = countered(r);
-  const newAmount = c.buyMa * c.pricePerMa;
+  const newAmount = lineAmount(c.buyMa, c.pricePerMa);
   return { deltaMa: c.buyMa - r.buyMa, deltaAmount: newAmount - r.amount, newAmount };
 }
 
@@ -88,7 +89,7 @@ export function merchantRespond(r: QuoteRequest, response: unknown): QuoteReques
   if (m.kind === 'accept') {
     return {
       ...r, status: 'awaiting_payment', merchant: m,
-      final: { buyMa: r.buyMa, pricePerMa: r.pricePerMa, amount: r.amount, readyIn: m.readyIn },
+      final: { buyMa: r.buyMa, pricePerMa: r.pricePerMa, amount: lineAmount(r.buyMa, r.pricePerMa), readyIn: m.readyIn },
     };
   }
   return { ...r, status: 'rejected', merchant: m };
@@ -103,7 +104,7 @@ export function customerDecide(r: QuoteRequest, decision: 'accept' | 'cancel'): 
   mustBe(r, 'countered');
   const c = countered(r);
   const readyIn = r.merchant?.kind === 'counter' ? r.merchant.readyIn : '';
-  return { ...r, status: 'awaiting_payment', final: { ...c, amount: c.buyMa * c.pricePerMa, readyIn } };
+  return { ...r, status: 'awaiting_payment', final: { ...c, amount: lineAmount(c.buyMa, c.pricePerMa), readyIn } };
 }
 
 export function markPaid(r: QuoteRequest): QuoteRequest {

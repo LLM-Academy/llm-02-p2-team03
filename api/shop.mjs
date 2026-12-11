@@ -70466,6 +70466,11 @@ function date4(params) {
   return _coercedDate(ZodDate, params);
 }
 
+// src/calc/amount.ts
+function lineAmount(qtyMa, pricePerMa) {
+  return Math.round(Number((qtyMa * pricePerMa).toFixed(6)));
+}
+
 // src/quote/transitions.ts
 var QuoteError = class extends Error {
   code;
@@ -70646,11 +70651,6 @@ function randomId(prefix, length) {
   let id = prefix;
   for (let i = 0; i < length; i++) id += ID_CHARS[randomInt(ID_CHARS.length)];
   return id;
-}
-
-// src/calc/amount.ts
-function lineAmount(qtyMa, pricePerMa) {
-  return Math.round(Number((qtyMa * pricePerMa).toFixed(6)));
 }
 
 // src/shop/rules.ts
@@ -70976,10 +70976,11 @@ function createShopApp(deps) {
         if (saved2?.paymentKey !== b.paymentKey) throw new HttpError(409, ALREADY_PAID);
         return settle2(order.id, saved2, false);
       }
-      if (order.status !== "pending_payment") throw new HttpError(409, NOT_PENDING);
+      const late = order.status === "cancelled" && !await repo.getPayment(order.id);
+      if (order.status !== "pending_payment" && !late) throw new HttpError(409, NOT_PENDING);
       if (b.amount !== order.totalAmount) throw new HttpError(400, AMOUNT_MISMATCH);
-      if (order.source === "quote" && (await quoteOf(order))?.status !== "awaiting_payment") throw new HttpError(409, NOT_PENDING);
-      if (order.source === "cart" && !await repo.getPayment(order.id)) {
+      if (!late && order.source === "quote" && (await quoteOf(order))?.status !== "awaiting_payment") throw new HttpError(409, NOT_PENDING);
+      if (!late && order.source === "cart" && !await repo.getPayment(order.id)) {
         const problems = await cartOrderProblems(order);
         if (problems.length) {
           console.error("[shop] \uACB0\uC81C \uC804 \uD655\uC778\uC5D0\uC11C \uB9C9\uD798", order.id);
@@ -70988,7 +70989,11 @@ function createShopApp(deps) {
       }
       const r = await toss.confirm({ paymentKey: b.paymentKey, orderId: order.id, amount: order.totalAmount, idempotencyKey: `confirm-${order.id}-${b.paymentKey}` });
       if (!r.ok) {
-        if (UNCERTAIN.has(r.code)) console.error("[shop] \uC2B9\uC778 \uACB0\uACFC\uB97C \uC54C \uC218 \uC5C6\uC5B4\uC694", order.id, r.code);
+        if (UNCERTAIN.has(r.code)) {
+          console.error("[shop] \uC2B9\uC778 \uACB0\uACFC\uB97C \uC54C \uC218 \uC5C6\uC5B4\uC694", order.id, r.code);
+          throw new HttpError(402, r.message);
+        }
+        if (late) throw new HttpError(409, NOT_PENDING);
         throw new HttpError(402, r.message);
       }
       const payment = {
@@ -71035,13 +71040,13 @@ function createShopApp(deps) {
       }
       const cancel = toss.cancel;
       if (!await repo.updateOrderItem(item.id, "preparing", "cancelled")) throw new HttpError(409, ALREADY);
-      const undo = async (why) => {
+      const undo = async (why, refundUnknown = false) => {
         const reverted = await repo.updateOrderItem(item.id, "cancelled", "preparing").catch((e) => {
           why += ` / \uB418\uB3CC\uB9AC\uAE30 \uC624\uB958: ${errText(e)}`;
           return false;
         });
         if (!reverted) {
-          console.error("[shop] \uD488\uC808 \uCDE8\uC18C\uB97C \uB418\uB3CC\uB9AC\uC9C0 \uBABB\uD588\uC5B4\uC694. \uC904\uC740 \uCDE8\uC18C, \uD658\uBD88\uC740 \uC548 \uB410\uC5B4\uC694:", where, why);
+          console.error(`[shop] \uD488\uC808 \uCDE8\uC18C\uB97C \uB418\uB3CC\uB9AC\uC9C0 \uBABB\uD588\uC5B4\uC694. \uC904\uC740 \uCDE8\uC18C, ${refundUnknown ? "\uD658\uBD88 \uACB0\uACFC\uB294 \uBAB0\uB77C\uC694" : "\uD658\uBD88\uC740 \uC548 \uB410\uC5B4\uC694"}:`, where, why);
           throw new HttpError(500, SOLDOUT_UNDONE);
         }
       };
@@ -71053,7 +71058,8 @@ function createShopApp(deps) {
         throw e;
       }
       if (!r.ok) {
-        await undo(`\uD1A0\uC2A4 \uCDE8\uC18C \uC2E4\uD328 ${r.code}`);
+        if (UNCERTAIN.has(r.code)) console.error("[shop] \uD488\uC808 \uD658\uBD88 \uACB0\uACFC\uB97C \uC54C \uC218 \uC5C6\uC5B4\uC694", where, r.code);
+        await undo(`\uD1A0\uC2A4 \uCDE8\uC18C \uC2E4\uD328 ${r.code}`, UNCERTAIN.has(r.code));
         throw new HttpError(502, r.message);
       }
       try {

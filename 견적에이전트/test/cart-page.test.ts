@@ -834,6 +834,14 @@ test('orderHistory: 장바구니 주문만, 결제 안 된 취소는 빼고, 결
   assert.deepEqual(plain(orderHistory(null, {})), []);
 });
 
+test('orderHistory: 결제 전 줄(pending)만 있어도 환불 금액이 있는 취소 주문(늦게 승인돼 전액 취소됨)은 보인다', () => {
+  const { orderHistory } = lib();
+  const LATE_REFUNDED = cartOrd('OLATE0000001', 'cancelled', '2026-12-14T05:00:00.000Z', [item('I9', 'P001', 'pending', 10000, { productName: '리넨 내추럴' })], { refundedAmount: 10000 });
+  const out = plain(orderHistory([NEVER_PAID, LATE_REFUNDED], {}));
+  assert.deepEqual(out.map((o: any) => o.id), ['OLATE0000001'], '결제 안 된 취소는 여전히 빠진다');
+  assert.deepEqual([out[0].pending, out[0].total, out[0].refunded], [false, 10000, 10000]);
+});
+
 const ordersTab = async (o: any = {}) => {
   const s = shop({ cart: { P001: 2 }, ...o });
   const p = boot(s.kj, '', '#orders');

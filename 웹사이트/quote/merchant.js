@@ -97,8 +97,9 @@
     }
     if (q.status === 'countered') {
       var m = q.merchant || {};
-      var buyMa = m.buyMa != null ? m.buyMa : q.buyMa, price = m.pricePerMa != null ? m.pricePerMa : q.pricePerMa;
-      kids.push(h('div', { class: 'sub' }, '다시 제안을 보냈어요: ' + buyMa + '마, ' + won(buyMa * price) + '. 손님의 답을 기다리고 있어요.'));
+      var buyMa = m.buyMa != null ? m.buyMa : q.buyMa;
+      // 금액은 서버가 계산한 counterAmount만 쓴다(손님에게 보이고 결제되는 금액과 같다)
+      kids.push(h('div', { class: 'sub' }, '다시 제안을 보냈어요: ' + buyMa + '마' + (q.counterAmount != null ? ', ' + won(q.counterAmount) : '') + '. 손님의 답을 기다리고 있어요.'));
     }
     if (q.status === 'awaiting_payment' && q.final) {
       kids.push(h('div', { class: 'num' }, '확정: ' + q.final.buyMa + '마 · ' + won(q.final.amount) + ' · 준비 예상 ' + q.final.readyIn),

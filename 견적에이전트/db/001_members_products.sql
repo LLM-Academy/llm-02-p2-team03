@@ -96,6 +96,9 @@ alter table public.stores enable row level security;
 alter table public.profiles enable row level security;
 alter table public.products enable row level security;
 
+-- 새 Supabase 표는 anon·authenticated에 기본 권한이 붙어 있어요. 쓰기가 RLS에만 기대지 않게 먼저 모두 거두고, 읽기만 다시 줘요.
+revoke all on public.stores, public.profiles, public.products from anon, authenticated;
+
 drop policy if exists stores_read_all on public.stores;
 create policy stores_read_all on public.stores
   for select to anon, authenticated using (true);

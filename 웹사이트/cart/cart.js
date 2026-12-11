@@ -97,13 +97,13 @@
   }
 
   // 주문 내역에 보일 장바구니 주문. names 는 상품 번호 → 이름(주문 줄에 이름이 없을 때만 써요).
-  // 결제되지 않고 취소된 주문(줄이 모두 pending)은 빼고, 결제 대기 주문은 가장 새것 하나만 남겨요. 새것이 위.
+  // 결제되지 않고 취소된 주문(줄이 모두 pending이고 환불도 없음)은 빼고, 결제 대기 주문은 가장 새것 하나만 남겨요. 새것이 위.
   function orderHistory(orders, names) {
     if (!Array.isArray(orders)) return [];
     names = names || {};
     var shown = orders.filter(function (o) {
       if (!o || o.source !== 'cart' || !Array.isArray(o.items)) return false;
-      if (o.status === 'cancelled') return !o.items.every(function (i) { return i.prepStatus === 'pending'; });
+      if (o.status === 'cancelled') return Number(o.refundedAmount) > 0 || !o.items.every(function (i) { return i.prepStatus === 'pending'; });
       return o.status === 'paid' || o.status === 'pending_payment';
     }).sort(function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); });
     var out = [], waiting = false;

@@ -20,6 +20,12 @@ const fake = (responses: { stop_reason: string; content: any[] }[]) => {
   return Object.assign(client, { calls });
 };
 const boom: LlmClient = { beta: { messages: { create: async () => { throw new Error('boom'); } } } };
+/** 일부러 낸 오류의 로그를 화면에 찍지 않는다 */
+async function muted<T>(fn: () => Promise<T>): Promise<T> {
+  const orig = console.error;
+  console.error = () => {};
+  try { return await fn(); } finally { console.error = orig; }
+}
 
 test('도구를 실행하고 결과를 한 메시지로 돌려보낸 뒤 텍스트로 끝난다', async () => {
   const c = fake([
@@ -77,7 +83,7 @@ test('도구 호출이 8번을 넘으면 멈춘다', async () => {
 });
 test('API 오류 뒤에도 세션이 다음 턴에 쓸 수 있는 상태다', async () => {
   const session = newSession('s', 'U1', NOW);
-  const r = await runTurn({ client: boom, session, userText: 'x', products, rules });
+  const r = await muted(() => runTurn({ client: boom, session, userText: 'x', products, rules }));
   assert.deepEqual([r.failed, r.text], ['api_error', FAIL_TEXT]);
   assert.equal(session.messages.length, 0);
 });
@@ -92,7 +98,7 @@ test('재제안 설명: 실패하면 코드가 만든 문장', async () => {
     inputs: { type: 'clothes', item: '아기 원피스', size: 90, count: 1 }, quote: calcQuote(110, P('P001')), now: new Date('2026-12-15T01:00:00Z'),
   });
   const counteredTo3Ma = merchantRespond(q, { kind: 'counter', buyMa: 3, reason: '이 제품은 원단이 더 들어요', readyIn: '오늘' });
-  const text = await explainCounter({ client: boom, request: counteredTo3Ma });
+  const text = await muted(() => explainCounter({ client: boom, request: counteredTo3Ma }));
   assert.ok(text.includes('3마') && text.includes('15,000원'));
   const c = fake([{ stop_reason: 'end_turn', content: [{ type: 'text', text: '사장님이 1마 더 필요하다고 하셨어요.' }] }]);
   assert.equal(await explainCounter({ client: c, request: counteredTo3Ma }), '사장님이 1마 더 필요하다고 하셨어요.');

@@ -41,3 +41,9 @@ test('잘못된 길이는 던진다', () => {
   assert.throws(() => q(0, 'P001'), RangeError);
   assert.throws(() => q(12.5, 'P001'), RangeError);
 });
+test('홀수 단가 × 반 마: 금액은 원 단위 정수(lineAmount)다', () => {
+  const odd = { ...P('P001'), pricePerMa: 3333, sellUnitMa: 0.5, minMa: 0.5 };
+  const a = calcQuote(135, odd, { direct: true });          // 1.5마 × 3,333원 = 4,999.5원
+  assert.deepEqual([a.buyMa, a.amount], [1.5, 5000]);
+  assert.ok(Number.isInteger(calcQuote(100, odd).amount));   // 1.5마(여유분 포함)
+});

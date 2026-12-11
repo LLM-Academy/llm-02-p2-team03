@@ -41,10 +41,13 @@ const ID_RETRIES = 3;
 /** 'Q' + 헷갈리는 글자(I, O, 0, 1)를 뺀 대문자·숫자 6자 */
 export const newQuoteId = (): string => randomId('Q', 6);
 
-/** 상인에게는 손님 이름만 보인다. 회원 번호와 대화 번호는 뺀다 */
-function forMerchant(q: QuoteRequest): Omit<QuoteRequest, 'userId' | 'sessionId'> {
+/**
+ * 상인에게는 손님 이름만 보인다. 회원 번호와 대화 번호는 뺀다.
+ * 재제안 중이면 그 금액(counterAmount)을 서버가 계산해 준다. 화면이 곱하지 않게 한다(손님이 보는 금액과 같다)
+ */
+function forMerchant(q: QuoteRequest): Omit<QuoteRequest, 'userId' | 'sessionId'> & { counterAmount?: number } {
   const { userId: _u, sessionId: _s, ...rest } = q;
-  return rest;
+  return q.status === 'countered' ? { ...rest, counterAmount: counterDiff(q).newAmount } : rest;
 }
 
 /** 화면용 대화 기록: 글만 남기고 도구 블록만 있던 메시지는 뺀다 */

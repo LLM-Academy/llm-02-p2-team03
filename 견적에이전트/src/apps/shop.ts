@@ -232,16 +232,19 @@ export function createShopApp(deps: Deps): App {
         if (saved?.paymentKey !== b.paymentKey) throw new HttpError(409, ALREADY_PAID);
         return settle(order.id, saved, false);
       }
-      // ③ 결제 대기가 아님
-      if (order.status !== 'pending_payment') throw new HttpError(409, NOT_PENDING);
+      // ③ 결제 대기가 아님. 다만 결제 줄 없이 취소된 주문은 앞선 승인이 돈을 받고 저장하지 못했을 수 있다(늦은 승인).
+      // 같은 키로 승인해 보고, 돈이 움직였으면 결제 줄을 남기고 전액 취소한다(아래 settle → refundCancelledOrder).
+      // 토스가 paymentKey·orderId·금액을 함께 묶으니 남의 결제를 이 길로 취소할 수는 없다
+      const late = order.status === 'cancelled' && !(await repo.getPayment(order.id));
+      if (order.status !== 'pending_payment' && !late) throw new HttpError(409, NOT_PENDING);
       // ④ 금액은 DB 주문 금액만 쓴다. 브라우저 금액은 비교에만
       if (b.amount !== order.totalAmount) throw new HttpError(400, AMOUNT_MISMATCH);
-      // 견적 주문은 견적이 이 주문을 가리키고 결제 대기일 때만 (수락이 겹쳐 남은 주문은 결제하지 않는다)
-      if (order.source === 'quote' && (await quoteOf(order))?.status !== 'awaiting_payment') throw new HttpError(409, NOT_PENDING);
+      // 견적 주문은 견적이 이 주문을 가리키고 결제 대기일 때만 (수락이 겹쳐 남은 주문은 결제하지 않는다). 늦은 승인은 건너뛴다
+      if (!late && order.source === 'quote' && (await quoteOf(order))?.status !== 'awaiting_payment') throw new HttpError(409, NOT_PENDING);
       // 장바구니 주문은 토스를 부르기 전에 상품을 다시 본다(숨김·품절이면 409, 토스 안 부름).
-      // 결제 줄이 이미 있으면(앞선 승인이 돈을 받고 멈춤) 건너뛰고 멱등 승인·settle로 마친다.
+      // 결제 줄이 이미 있으면(앞선 승인이 돈을 받고 멈춤) 건너뛰고 멱등 승인·settle로 마친다. 늦은 승인도 건너뛴다(환불만 한다).
       // 막혀도 주문은 취소하지 않는다(같은 주문을 승인 중인 다른 요청이 있을 수 있다). 다음 POST /orders가 바꾼다.
-      if (order.source === 'cart' && !(await repo.getPayment(order.id))) {
+      if (!late && order.source === 'cart' && !(await repo.getPayment(order.id))) {
         const problems = await cartOrderProblems(order);
         if (problems.length) {
           // 앞선 시도가 결과를 모른 채(402 NETWORK 등) 돈을 받았을 수 있다: 손으로 확인할 수 있게 남긴다
@@ -252,10 +255,15 @@ export function createShopApp(deps: Deps): App {
       // ⑤ 토스 승인. 멱등 키에 paymentKey를 넣어, 같은 결제의 재시도는 토스가 처음 결과를 주고 새 결제창의 결제는 새로 승인한다
       const r = await toss.confirm({ paymentKey: b.paymentKey, orderId: order.id, amount: order.totalAmount, idempotencyKey: `confirm-${order.id}-${b.paymentKey}` });
       if (!r.ok) {
-        if (UNCERTAIN.has(r.code)) console.error('[shop] 승인 결과를 알 수 없어요', order.id, r.code);
+        if (UNCERTAIN.has(r.code)) {
+          console.error('[shop] 승인 결과를 알 수 없어요', order.id, r.code);
+          throw new HttpError(402, r.message);
+        }
+        // 늦은 승인을 토스가 받지 않았다: 그 결제창에서 돈이 움직이지 않았다. 지금과 같은 409
+        if (late) throw new HttpError(409, NOT_PENDING);
         throw new HttpError(402, r.message);
       }
-      // ⑥ 여기부터는 돈이 움직였다
+      // ⑥ 여기부터는 돈이 움직였다 (늦은 승인이면 settle이 주문 취소를 보고 전액 취소한다)
       const payment: Payment = {
         orderId: order.id, paymentKey: b.paymentKey, amount: order.totalAmount, refundedAmount: 0, status: 'done',
         method: r.method, approvedAt: r.approvedAt, raw: r.raw,
@@ -303,10 +311,10 @@ export function createShopApp(deps: Deps): App {
       // ② 돈을 움직이기 전에 줄을 먼저 차지한다. 준비 완료나 다른 품절 요청과 겹치면 여기서 하나만 이긴다
       if (!(await repo.updateOrderItem(item.id, 'preparing', 'cancelled'))) throw new HttpError(409, ALREADY);
       /** 토스가 환불하기 전에 멈추면 줄을 준비 중으로 되돌린다. 되돌리지 못하면 로그를 남기고 500 */
-      const undo = async (why: string): Promise<void> => {
+      const undo = async (why: string, refundUnknown = false): Promise<void> => {
         const reverted = await repo.updateOrderItem(item.id, 'cancelled', 'preparing').catch((e: unknown) => { why += ` / 되돌리기 오류: ${errText(e)}`; return false; });
         if (!reverted) {
-          console.error('[shop] 품절 취소를 되돌리지 못했어요. 줄은 취소, 환불은 안 됐어요:', where, why);
+          console.error(`[shop] 품절 취소를 되돌리지 못했어요. 줄은 취소, ${refundUnknown ? '환불 결과는 몰라요' : '환불은 안 됐어요'}:`, where, why);
           throw new HttpError(500, SOLDOUT_UNDONE);
         }
       };
@@ -319,7 +327,9 @@ export function createShopApp(deps: Deps): App {
         throw e;   // 되돌렸으면 처음 오류를 그대로 답한다
       }
       if (!r.ok) {
-        await undo(`토스 취소 실패 ${r.code}`);
+        // 결과를 모르면 환불이 됐을 수 있다. 되돌린 줄을 준비 완료로 넘기기 전에 확인할 수 있게 남긴다(다시 품절을 누르면 같은 키라 한 번만 환불된다)
+        if (UNCERTAIN.has(r.code)) console.error('[shop] 품절 환불 결과를 알 수 없어요', where, r.code);
+        await undo(`토스 취소 실패 ${r.code}`, UNCERTAIN.has(r.code));
         throw new HttpError(502, r.message);
       }
       // ④ 돈은 돌려줬다. 기록 단계가 실패하면 다시 눌러도 고칠 수 없으니 로그를 남기고 500

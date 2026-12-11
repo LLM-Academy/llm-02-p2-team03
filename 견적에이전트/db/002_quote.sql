@@ -97,6 +97,10 @@ alter table public.chat_sessions enable row level security;
 alter table public.quote_requests enable row level security;
 alter table public.search_logs enable row level security;
 
+-- 새 Supabase 표는 anon·authenticated에 기본 권한이 붙어 있어요. 쓰기가 RLS에만 기대지 않게 먼저 모두 거두고, 읽기만 다시 줘요.
+revoke all on public.chat_sessions, public.quote_requests, public.search_logs from anon, authenticated;
+revoke all on sequence public.search_logs_id_seq from anon, authenticated;
+
 -- chat_sessions, search_logs: 규칙을 만들지 않아요. 브라우저 열쇠로는 한 줄도 안 보이고, 서버(service_role)만 읽고 써요.
 
 -- quote_requests: 요청한 손님과 그 가게 상인만 읽어요. 손님은 store_id가 비어 my_store_id()가 null이라 두 번째 조건이 거짓이에요.
