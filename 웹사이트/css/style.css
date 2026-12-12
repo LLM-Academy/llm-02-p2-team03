@@ -725,3 +725,74 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
   .hero.is-designed .hero-marks { top: 12px; right: 12px; }
   .hero.is-designed .hero-counter { bottom: 20px; }
 }
+
+/* ── 사진 중심 배너 (2026-12-12, config bannerStyle: 'editorial') ─────────────────────────────
+ * 원단 쇼핑몰 메인 배너처럼: 사진이 주인공, 글은 한쪽에 작고 단정하게.
+ *  - wide : 에이전트가 그린 넓은 사진(1600×512)을 꽉 채우고, 사진의 빈 쪽(textSide)에 글
+ *  - panel: 넓은 사진이 없을 때 왼쪽 색 면(칸마다 색) + 오른쪽 사진 한 장
+ */
+.hero.is-editorial { display: block; min-height: 0; aspect-ratio: 1920 / 680; max-height: 720px; width: 100%; background: var(--e-solid); color: #2b241f; }
+.hero.is-editorial::before { display: none; }
+.hero.is-editorial .hero-media { inset: 0; width: 100%; }
+.hero.is-editorial .hero-media::after { display: none; }
+.hero.is-editorial .hero-pic img { transform: scale(1.03); transition: transform 7s ease-out; }
+.hero.is-editorial .hero-pic.is-active img { transform: scale(1); }
+/* panel: 사진은 오른쪽 58%, 왼쪽은 색 면 */
+.hero.is-editorial[data-mode="panel"] .hero-pic { left: 42%; }
+.hero.is-editorial[data-mode="panel"] .hero-pic::before { content: ""; position: absolute; inset: 0 auto 0 -1px; width: 18%; z-index: 1; background: linear-gradient(90deg, var(--e-solid), transparent); }
+/* wide: 글 쪽만 옅게 가려 읽히게 */
+.hero.is-editorial[data-mode="wide"] .hero-media::after { display: block; background: linear-gradient(270deg, rgba(250,246,239,.9) 0%, rgba(250,246,239,.72) 30%, rgba(250,246,239,0) 55%); }
+.hero.is-editorial[data-mode="wide"][data-side="left"] .hero-media::after { background: linear-gradient(90deg, rgba(250,246,239,.9) 0%, rgba(250,246,239,.72) 30%, rgba(250,246,239,0) 55%); }
+
+.hero.is-editorial .hero-inner { position: absolute; inset: 0; max-width: none; padding: 0; display: flex; align-items: center; }
+.hero.is-editorial .hero-copy { width: min(36%, 520px); margin-left: clamp(24px, 7.5%, 140px); }
+.hero.is-editorial[data-mode="wide"][data-side="right"] .hero-copy { margin-left: 59%; }
+.hero.is-editorial .eyebrow { margin: 0 0 clamp(10px, 1vw, 18px); font-size: clamp(12px, .95vw, 15px); font-weight: 700; letter-spacing: .02em; color: inherit; opacity: .7; }
+.hero.is-editorial .hero-title { font-family: var(--serif); font-weight: 800; font-size: clamp(30px, 3.4vw, 58px); line-height: 1.18; letter-spacing: -.04em; color: inherit; text-shadow: none; }
+.hero.is-editorial .hero-title::after { content: ""; display: block; width: 36px; height: 2px; margin-top: clamp(14px, 1.3vw, 22px); background: var(--point); }
+.hero.is-editorial .hero-desc { margin-top: clamp(12px, 1.1vw, 18px); font-size: clamp(13px, 1vw, 16px); line-height: 1.75; color: inherit; opacity: .82; }
+.hero.is-editorial .hero-swatches { display: flex; align-items: center; gap: 12px; margin-top: clamp(18px, 1.8vw, 30px); }
+.hero.is-editorial .hero-swatches-label { margin: 0; font-size: 12px; color: inherit; opacity: .65; white-space: nowrap; }
+.hero.is-editorial .swatch-list { gap: 6px; }
+.hero.is-editorial .swatch-list button { width: clamp(30px, 2.3vw, 40px); height: clamp(30px, 2.3vw, 40px); border: 1px solid rgba(0,0,0,.12); border-radius: 50%; box-shadow: none; }
+.hero.is-editorial .hero-actions { gap: 18px; align-items: center; margin-top: clamp(18px, 1.8vw, 30px); }
+.hero.is-editorial .hero-actions .btn { height: auto; border-radius: 0; font-weight: 700; font-size: clamp(13px, .95vw, 15px); }
+.hero.is-editorial .btn-accent { padding: clamp(11px, .9vw, 15px) clamp(20px, 1.8vw, 30px); background: #2b241f; color: #fff; }
+.hero.is-editorial .btn-accent:hover { background: var(--point); }
+.hero.is-editorial .btn-ghost { padding: 4px 0; border: 0; border-bottom: 1px solid currentColor; background: none; color: inherit; }
+.hero.is-editorial .btn-ghost:hover { background: none; opacity: .7; }
+/* 어두운 칸(색 면이 짙을 때): 밝은 글씨 */
+.hero.is-editorial[data-mode="panel"][data-tone="dark"] { color: #f6efe5; }
+.hero.is-editorial[data-mode="panel"][data-tone="dark"] .btn-accent { background: #f6efe5; color: #2b241f; }
+.hero.is-editorial[data-mode="panel"][data-tone="dark"] .swatch-list button { border-color: rgba(255,255,255,.3); }
+/* 넘김: 화살표는 작게, 번호는 '01 / 07' + 진행 선 */
+.hero.is-editorial .hero-arrow { width: 40px; height: 40px; background: rgba(255,255,255,.82); color: #2b241f; box-shadow: 0 2px 10px rgba(0,0,0,.08); }
+.hero.is-editorial .hero-arrow:hover { background: #fff; }
+.hero.is-editorial .hero-counter { left: clamp(24px, 7.5%, 140px); bottom: clamp(18px, 2.4vw, 36px); transform: none; display: flex; align-items: center; gap: 10px; padding: 0; border-radius: 0; background: none; color: inherit; font-size: 12px; letter-spacing: .08em; }
+.hero.is-editorial .hero-counter::after { content: ""; order: 1; width: 90px; height: 1px; background: linear-gradient(90deg, currentColor var(--progress, 0%), rgba(128,128,128,.35) var(--progress, 0%)); }
+.hero.is-editorial .hero-counter #hero-total { order: 2; opacity: .55; }
+.hero.is-editorial[data-mode="wide"][data-side="right"] .hero-counter { left: 59%; }
+.hero.is-editorial .hero-marks { left: auto; right: 20px; top: 18px; bottom: auto; max-width: none; }
+.hero.is-editorial .ai-badge { background: rgba(43,36,31,.55); }
+
+@media (max-width: 760px) {
+  .hero.is-editorial { aspect-ratio: auto; max-height: none; }
+  .hero.is-editorial .hero-media { position: relative; inset: auto; height: 62vw; }
+  .hero.is-editorial[data-mode="panel"] .hero-pic { left: 0; }
+  .hero.is-editorial[data-mode="panel"] .hero-pic::before { display: none; }
+  .hero.is-editorial[data-mode="wide"] .hero-media::after { display: none; }
+  .hero.is-editorial .hero-inner { position: relative; padding: 26px 20px 64px; }
+  .hero.is-editorial .hero-copy,
+  .hero.is-editorial[data-mode="wide"][data-side="right"] .hero-copy { width: 100%; margin: 0; }
+  .hero.is-editorial .hero-counter,
+  .hero.is-editorial[data-mode="wide"][data-side="right"] .hero-counter { left: 20px; }
+  .hero.is-editorial .hero-arrow { top: 31vw; }
+}
+.hero.is-editorial .hero-counter .sep { display: none; }
+.hero.is-editorial .hero-pic { overflow: hidden; }
+/* 배너 아래 글자 없는 흰 여백 (2026-12-12 사용자 요청) */
+.hero.is-editorial { margin-bottom: clamp(32px, 4vw, 64px); }
+@media (max-width: 760px) {
+  .hero.is-editorial .hero-arrow.prev { left: 12px; right: auto; }
+  .hero.is-editorial .hero-arrow.next { right: 12px; left: auto; }
+}

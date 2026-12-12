@@ -150,7 +150,8 @@ function recsHtml(b, fabricsById) {
   const cards = b.relatedIds.map((id) => {
     const f = fabricsById.get(id);
     if (!f) return '';
-    return `<li><b>${esc(f.name)}</b><span class="where">${esc(f.store)} · ${esc(f.floor)} · 폭 ${esc(f.widthCm)}cm</span></li>`;
+    const where = [f.source === 'SWATCHON' ? `SWATCHON ${f.store}` : f.store, f.floor, f.widthCm ? `폭 ${f.widthCm}cm` : ''].filter(Boolean).map(esc).join(' · '); // 빈 칸은 빼고 (실제 원단 데이터는 층이 없음)
+    return `<li><b>${esc(f.name)}</b><span class="where">${where}</span></li>`;
   }).join('');
   const rq = b.related ?? {};
   const rule = rq.newOnly ? '새로 들어온 원단 전부' : `소재(${(rq.materials ?? []).join('·') || '-'}) 또는 용도(${(rq.uses ?? []).join('·') || '-'})가 맞는 원단 전부`;
@@ -204,6 +205,8 @@ export function renderBanner(b, i, fabricsById = new Map()) {
 export function renderPage(plan, fabrics = []) {
   const byId = new Map(fabrics.map((f) => [f.id, f]));
   const trendNote = plan.trends?.fallback ? ' · 이번 주 ⑤칸은 트렌드 검색 대신 계절 기본값' : '';
+  // 원단 출처 (2026-12-12: 실제 원단 데이터로 바꾼 뒤에도 '시연용 가상 데이터'라고 적던 것을 고침)
+  const fabricNote = fabrics.some((f) => f.source === 'SWATCHON') ? '원단은 실제 원단 데이터(SWATCHON, 서문시장 재고 아님)' : '원단은 시연용 가상 데이터';
   const slides = plan.banners.map((b) => `<div class="slide">${bannerHtml(b)}</div>`).join('\n');
   const dots = plan.banners.map((_, i) => `<button aria-label="${i + 1}번째 배너"${i === 0 ? ' class="on"' : ''}></button>`).join('');
   return `<!doctype html>
@@ -216,7 +219,7 @@ ${FONT_LINKS}
 <style>${CSS}</style>
 </head>
 <body>
-<header class="top"><div class="brand">큰장이음</div><p>${esc(plan.week)} 주 메인 배너 6장 미리보기 · ${esc(plan.ai)}${esc(trendNote)} · 원단은 시연용 가상 데이터</p></header>
+<header class="top"><div class="brand">큰장이음</div><p>${esc(plan.week)} 주 메인 배너 6장 미리보기 · ${esc(plan.ai)}${esc(trendNote)} · ${esc(fabricNote)}</p></header>
 <section class="hero" aria-label="메인 배너">
   <div class="track">
 ${slides}

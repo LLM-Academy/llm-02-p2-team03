@@ -90,6 +90,11 @@ export function buildSite({ week, outDir = path.join(ROOT, 'out'), siteDir = pat
   ].slice(0, HISTORY_KEEP);
   fs.writeFileSync(path.join(siteDir, 'history.json'), `${JSON.stringify(history, null, 2)}\n`);
   fs.writeFileSync(path.join(siteDir, 'index.html'), `<!doctype html><meta charset="utf-8"><title>큰장이음 이번 주 배너</title><meta http-equiv="refresh" content="0; url=${week}/banners.html"><a href="${week}/banners.html">이번 주 배너 보기</a>\n`);
+  // 원단 자료도 같이 올린다: 웹사이트가 승인된 묶음의 원단만 읽게 (2026-12-12: 없어서 GitHub 원본을 바로 읽어 승인을 건너뛰던 것을 고침)
+  fs.copyFileSync(path.join(ROOT, 'data', 'fabrics.json'), path.join(siteDir, 'fabrics.json'));
+  // 실제 원단 사진(줄인 것)도 같이: fabrics.json 의 photo 가 'fabric-photos/<원단코드>.jpg' 를 가리킨다 (2026-12-12)
+  const photos = path.join(ROOT, 'data', 'fabric-photos');
+  if (fs.existsSync(photos)) fs.cpSync(photos, path.join(siteDir, 'fabric-photos'), { recursive: true });
   // 웹사이트에 두 줄만 넣으면 배너가 뜨게 하는 스크립트 + 붙이는 법 예시 페이지
   fs.copyFileSync(path.join(ROOT, 'scripts', 'embed.js'), path.join(siteDir, 'embed.js'));
   fs.writeFileSync(path.join(siteDir, 'example.html'), `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>큰장이음 배너 붙이기 예시</title>
@@ -101,6 +106,6 @@ export function buildSite({ week, outDir = path.join(ROOT, 'out'), siteDir = pat
 &lt;script src="https://keunjang-banner.pages.dev/embed.js" defer&gt;&lt;/script&gt;</pre></main></body></html>
 `);
   // 웹사이트가 다른 주소에서 current.json 을 가져갈 수 있게
-  fs.writeFileSync(path.join(siteDir, '_headers'), '/current.json\n  Access-Control-Allow-Origin: *\n  Cache-Control: no-cache\n/embed.js\n  Cache-Control: max-age=300\n/history.json\n  Access-Control-Allow-Origin: *\n  Cache-Control: no-cache\n');
-  return { siteDir, files: used.size + 5 };
+  fs.writeFileSync(path.join(siteDir, '_headers'), '/current.json\n  Access-Control-Allow-Origin: *\n  Cache-Control: no-cache\n/embed.js\n  Cache-Control: max-age=300\n/history.json\n  Access-Control-Allow-Origin: *\n  Cache-Control: no-cache\n/fabrics.json\n  Access-Control-Allow-Origin: *\n  Cache-Control: no-cache\n');
+  return { siteDir, files: used.size + 6 };
 }

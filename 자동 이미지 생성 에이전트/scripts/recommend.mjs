@@ -122,7 +122,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const { items, needsHelper } = finalizeRecommendations([], candidates);
     const byId = new Map(fabrics.map((f) => [f.id, f]));
     console.log(`${themes.week} 주 ${theme.label}: ${theme.theme}`);
-    console.log(`조건 원단: ${theme.fabrics.join(', ')}  → 후보 ${candidates.length}개 중 ${items.length}개 (시연용 가상 데이터)\n`);
+    console.log(`조건 원단: ${theme.fabrics.join(', ')}  → 후보 ${candidates.length}개 중 ${items.length}개\n`);
     items.forEach((it, i) => {
       const f = byId.get(it.fabricId);
       console.log(`${i + 1}. ${f.name} · ${f.thickness} · ${f.store} ${f.floor} · ${it.score}점\n   "${it.reason}"`);

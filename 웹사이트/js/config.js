@@ -7,9 +7,9 @@
  * bannerSources: 배너 묶음 주소. 앞에서부터 차례로 시도해서 처음 되는 곳을 쓴다. 끝에 / 를 붙인다.
  *   1) 올려 둔 배너 (GitHub Actions → Cloudflare Pages)
  *   2) 'banner/' — 내 컴퓨터 미리보기(node 웹사이트/serve.mjs)에서 배너에이전트/site 폴더. 인터넷이 안 될 때 대신.
- * fabricsUrls: 추천 원단 번호(F-0005 등)의 이름·색·무늬. 앞에서부터 시도. {base} 는 위에서 고른 배너 주소.
- *   1) 올린 배너 묶음의 fabrics.json  2) 묶음에 없거나 못 읽으면 GitHub main 브랜치의 원본(고치면 5분 안에 반영).
- *   (2026-12-11: agents 브랜치는 더 이상 고치지 않아 main 보다 뒤처짐 → main 을 읽게 바꿈)
+ * fabricsUrls: 관련 원단 목록(지금은 시연용 가상 원단 F-0001 같은 번호). 앞에서부터 시도. {base} 는 위에서 고른 배너 주소.
+ *   1) 올린 배너 묶음의 fabrics.json (사람이 승인한 묶음에 같이 들어 있음)
+ *   2) 묶음에 아직 없을 때만 GitHub main 의 원본 (12/14 회차를 승인해 올리면 1)이 생겨 더는 안 쓰인다)  3) 내 컴퓨터 미리보기
  * bannerRefreshMs: 페이지를 열어 둔 동안 새 배너가 올라왔는지 몇 ms 마다 확인할지 (0 이면 확인 안 함)
  *
  * 주소 끝에 ?banner=off 를 붙이면 배너 에이전트를 읽지 않고 기본 슬라이드만 보여 준다(비교할 때).
@@ -21,9 +21,12 @@ window.KEUNJANG_CONFIG = {
   ],
   fabricsUrls: [
     '{base}fabrics.json',
+    // 마지막 대안: 올린 배너 묶음에 fabrics.json 이 아직 없을 때(12/14 회차를 승인해 올리기 전까지)만 쓰인다
     'https://raw.githubusercontent.com/LLM-Academy/llm-02-p2-team03/main/%EC%9E%90%EB%8F%99%20%EC%9D%B4%EB%AF%B8%EC%A7%80%20%EC%83%9D%EC%84%B1%20%EC%97%90%EC%9D%B4%EC%A0%84%ED%8A%B8/data/fabrics.json',
     'banner/fabrics.json',
   ],
+  // 배너 모양: 'editorial' = 사진 중심의 깔끔한 배너(2026-12-12 기본), 'collage' = 예전 잡지형 콜라주(banner-designs.js)
+  bannerStyle: 'editorial',
   bannerTimeoutMs: 5000,
   bannerIntervalMs: 3000,
   bannerRefreshMs: 5 * 60 * 1000,

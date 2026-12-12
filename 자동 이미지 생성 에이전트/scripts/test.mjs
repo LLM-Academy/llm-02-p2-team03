@@ -14,9 +14,10 @@ import { makeImageSource, makePixabayCandidates, searchTerms, isFabricPhoto, sid
 import os from 'node:os';
 import fsx from 'node:fs';
 import pathx from 'node:path';
-import { checkDraft, contrastRatio, pickTextColor, planBanners } from './plan.mjs';
+import { checkDraft, contrastRatio, pickTextColor, planBanners, bannedWords, imageSalesWords, cleanImagePrompt } from './plan.mjs';
 import { pickRecommendations } from './pick.mjs';
 import { parseHolidayItems, fetchHolidayYear, maskKey, unknownNames } from './holidays.mjs';
+import { parseCsv, materialsOf, toFabric } from './import_real_fabrics.mjs';
 
 let n = 0;
 const t = (name, fn) => { fn(); n++; console.log(`ok - ${name}`); };
@@ -323,11 +324,30 @@ t('추천 이유의 조사: 누빔과 / 거즈와', () => {
 });
 
 t('연습용 원단 파일: 72개, id 가 겹치지 않고, 모두 시연용 표시', () => {
+  // 2026-12-12 사용자 결정: 실제 원단 데이터(SWATCHON) 대신 다시 시연용 가상 데이터. 실제 데이터는 npm run fabrics:real 로 언제든 바꿀 수 있다
   const data = readJson('data/fabrics.json');
   assert.match(data.note, /시연용 가상 데이터/);
   assert.equal(data.items.length, 72);
   assert.equal(new Set(data.items.map((f) => f.id)).size, 72);
   assert.ok(data.items.every((f) => f.demo === true));
+});
+
+t('실제 원단 바꾸기: 영어 분류를 규칙표의 한국어 소재 이름으로 옮긴다', () => {
+  const row = (o) => ({ 원단코드: 'QL-1', '원단명(영문)': 'x', 상태: 'published', 원단종류: '', 섬유구성: '', 패턴: 'Solid', '가공/후가공': '', 기능: '', 추천용도: '', '중량(gsm)': '200', '폭(inch)': '58', '컬러 목록': '#1 Ivory; #2 Deep Green; #3 #REF', 공급사코드: 'KRAA1', 신규입고: 'False', ...o });
+  assert.deepEqual(materialsOf(row({ 원단종류: 'Woven > Twill Weave > Flannel', 섬유구성: 'Cotton 100%', 패턴: 'Plaid', '가공/후가공': 'Mechanical > Brushed (front)' })),
+    ['순면', '면', '플란넬', '기모', '체크 기모', '면 체크', '체크']);
+  assert.deepEqual(materialsOf(row({ 원단종류: 'Knit > Pile Knit > Sherpa', 섬유구성: 'Polyester 100%' })), ['폴리에스터', '뽀글이']);
+  assert.ok(materialsOf(row({ 원단종류: 'Knit > Double > Quilted Knit', 섬유구성: 'Cotton 60%, Polyester 40%' })).includes('누빔'));
+  assert.ok(materialsOf(row({ 원단종류: 'Woven > Plain > Plain Weave', 섬유구성: 'Wool 50%, Polyester 50%' })).includes('울 혼방'));
+  const f = toFabric(row({ 원단종류: 'Woven > Plain > Gauze', 섬유구성: 'Cotton 100%', 신규입고: 'True', '중량(gsm)': '90' }));
+  assert.deepEqual(f.colors, ['아이보리', '그린']);
+  assert.equal(f.thickness, '얇음');
+  assert.equal(f.widthCm, 147);
+  assert.equal(f.addedAt, '2026-12-11');
+  assert.equal(f.store, '공급사 KRAA1');
+  assert.equal(toFabric(row({ 섬유구성: 'Spandex 100%' })), null); // 옮길 소재가 없으면 뺀다
+  const csv = parseCsv('﻿a,b\n"1, 2","x ""y"""\n');
+  assert.deepEqual(csv, [{ a: '1, 2', b: 'x "y"' }]);
 });
 
 t('1년 52주 내내 ①~④ 칸마다 더보기 원단이 3개 이상 나온다', () => {
@@ -586,7 +606,8 @@ await tt('제미나이: 거절, 사용량 초과, 틀린 열쇠, 없는 모델�
   assert.match(explainError(badErr), /GEMINI_API_KEY/);
 
   const missing = fakeFetch([[404, { error: { code: 404, status: 'NOT_FOUND', message: 'models/gemini-x is not found' } }]]);
-  assert.match(explainError(await ask(makeGemini({ key: 'k', model: 'gemini-x', fetchFn: missing })).catch((e) => e)), /GEMINI_MODEL/);
+  // 예비 모델이 없을 때만 바로 오류 안내 (예비 모델이 있으면 그쪽으로 바꾼다: 아래 '모델을 찾을 수 없으면' 시험)
+  assert.match(explainError(await ask(makeGemini({ key: 'k', model: 'gemini-x', backupModel: null, fetchFn: missing })).catch((e) => e)), /GEMINI_MODEL/);
 });
 
 await tt('제미나이: 기본 모델이 계속 바쁘면 예비 모델로 바꿔 타고, 그 뒤로는 예비 모델만 쓴다', async () => {
@@ -939,6 +960,11 @@ await tt('웹 올리기: 이번 주 페이지·쓰는 사진·배너 자료만 �
   assert.deepEqual(cur.banners[0].related, { materials: ['면'], uses: [], newOnly: false });
   assert.deepEqual(cur.banners[0].relatedIds, ['f1']);
   assert.ok(fsx.existsSync(pathx.join(siteDir, 'embed.js'))); // 웹사이트에 붙이는 스크립트
+  // 원단 자료도 승인 묶음에 같이 올린다 (웹사이트가 GitHub 원본을 바로 읽지 않게)
+  assert.equal(JSON.parse(fsx.readFileSync(pathx.join(siteDir, 'fabrics.json'), 'utf8')).items.length, 72);
+  const firstPhoto = JSON.parse(fsx.readFileSync(pathx.join(siteDir, 'fabrics.json'), 'utf8')).items.find((f) => f.photo)?.photo;
+  if (firstPhoto) assert.ok(fsx.existsSync(pathx.join(siteDir, firstPhoto)), firstPhoto); // 원단 사진도 같이 올라감
+  assert.match(fsx.readFileSync(pathx.join(siteDir, '_headers'), 'utf8'), /\/fabrics\.json\n  Access-Control-Allow-Origin: \*/);
   assert.equal(cur.banners[0].aiLabel.text, 'AI 생성');
   const hist = JSON.parse(fsx.readFileSync(pathx.join(siteDir, 'history.json'), 'utf8'));
   assert.deepEqual(hist.map((h) => h.searchWord), ['기모', '누빔', '뽀글이']);
@@ -1337,6 +1363,110 @@ t('⑥칸: 비슷한 원단 이름도 겹치는 것으로 본다 (기모 ↔ 체
   assert.equal(seasonWord({ materials: ['기모', '플리스'] }, ['체크 기모']), '플리스');
   const rows = [{ word: '누빔', counts: [1, 9] }, { word: '벨벳', counts: [1, 5] }];
   assert.equal(pickSearchWord(rows, ['삼중 누빔']), '벨벳');
+});
+
+
+t('판촉 말: 배너 글과 사진 주문서에서 모음전·기획전·이벤트·한정·증정·무료·1+1 을 막는다', () => {
+  for (const w of ['겨울 원단 모음전', '봄 기획전', '연말 이벤트', '한정 수량', '파우치 증정', '무료 배송', '1+1 원단', '2 + 1']) {
+    assert.ok(bannedWords(w).length, w);
+  }
+  assert.deepEqual(bannedWords('포근한 겨울 원단으로 만드는 조끼'), []);
+  assert.deepEqual(imageSalesWords('folded wool fabric, a red SALE sign, price tags, limited edition box, free gift, 1+1 label'), ['SALE sign', 'price tags', 'limited edition', 'free gift', '1+1']);
+  // 판촉 말이 아닌 낱말은 그대로 둔다
+  assert.deepEqual(imageSalesWords('clutter-free table, a limited color palette, soft light, main items on the left half, the right side softly blurred'), []);
+  const cleaned = cleanImagePrompt('folded wool fabric, a sale sign, price tags, scissors, main items on the left half, the right side softly blurred.');
+  assert.deepEqual(imageSalesWords(cleaned), []);
+  assert.match(cleaned, /folded wool fabric/);
+  assert.match(cleaned, /scissors/);
+  assert.ok(!/,\s*,/.test(cleaned), cleaned);
+});
+
+t('판촉 말: 사진 주문서에 들어가면 checkDraft 가 다시 쓰게 한다', () => {
+  const theme = { label: '계절 원단', fabrics: ['기모'], thickness: '두꺼움', memorial: false };
+  const season = { name: '겨울', materials: ['기모', '플리스'], babyMaterials: [] };
+  const draft = { eyebrow: '포근한 겨울 준비', title: '기모 원단', titleFont: 'sans', desc: ['따뜻한 잠옷과 맨투맨', '직접 만들어 봐요'], pointColor: '#24324A',
+    imagePrompt: 'folded brushed fleece fabric with a big SALE sign, main items on the left half, the right side softly blurred', designPrompts: ['fleece pajamas, free gift box'],
+    fabricQuery: { materials: ['기모'], thickness: '두꺼움', colors: [], patterns: [], uses: [], avoid: [] } };
+  const { errors } = checkDraft(draft, { theme, season });
+  assert.ok(errors.some((e) => /사진 주문서에 판촉 말/.test(e)), errors.join('\n'));
+  assert.ok(!checkDraft({ ...draft, imagePrompt: 'folded brushed fleece fabric, main items on the left half, the right side softly blurred', designPrompts: ['fleece pajamas on a bed'] }, { theme, season }).errors.length);
+});
+
+await tt('제미나이: 모델을 찾을 수 없으면(404, 모델을 내림) 예비 모델로 바꿔 글을 쓰고, 검색도 예비 모델로', async () => {
+  const calls = [];
+  const f = async (url) => {
+    calls.push(url);
+    const gone = url.includes('old-model');
+    return { ok: !gone, status: gone ? 404 : 200, text: async () => JSON.stringify(gone ? { error: { code: 404, status: 'NOT_FOUND', message: 'models/old-model is not found' } } : { candidates: [{ content: { parts: [{ text: '{"ok":true}' }] }, finishReason: 'STOP' }] }) };
+  };
+  const said = [];
+  const g = makeGemini({ key: 'k', model: 'old-model', backupModel: 'new-model', fetchFn: f, sleep: async () => {}, log: (m) => said.push(m) });
+  assert.equal(await g.json({ system: 's', prompt: 'p', schema: { type: 'object' } }), '{"ok":true}');
+  assert.equal(g.model, 'new-model');
+  assert.match(said[0], /없는 모델/);
+  assert.equal(await g.json({ system: 's', prompt: 'p', schema: { type: 'object' } }), '{"ok":true}'); // 다음부터는 예비 모델만
+  assert.equal(calls.filter((u) => u.includes('old-model')).length, 1);
+  const s2 = await g.search({ system: 's', prompt: 'p' });
+  assert.equal(s2.text, '{"ok":true}');
+  // 예비 모델도 없으면 그대로 오류 (그러면 규칙표 문구로 넘어간다)
+  const both = makeGemini({ key: 'k', model: 'old-model', backupModel: 'old-model-2', fetchFn: f, sleep: async () => {} });
+  await assert.rejects(both.json({ system: 's', prompt: 'p', schema: { type: 'object' } }), (e) => e.httpStatus === 404);
+});
+
+await tt('자동 실행 알림: 실패·승인 대기 이슈, 오늘 거절한 회차는 다시 만들지 않기 (.github/scripts/banner-issues.cjs)', async () => {
+  const { createRequire } = await import('node:module');
+  const h = createRequire(import.meta.url)('../../.github/scripts/banner-issues.cjs');
+  // 가짜 GitHub: 이슈 목록과 실행·단계 기록
+  const fake = ({ runs = [], jobs = {} } = {}) => {
+    const issues = []; const comments = []; let no = 0;
+    const rest = {
+      issues: {
+        listForRepo: async () => ({ data: issues.filter((i) => i.state === 'open') }),
+        create: async ({ title, body }) => { const i = { number: ++no, title, body, state: 'open' }; issues.push(i); return { data: i }; },
+        createComment: async ({ issue_number, body }) => { comments.push({ issue_number, body }); },
+        update: async ({ issue_number, state }) => { issues.find((i) => i.number === issue_number).state = state; },
+      },
+      actions: {
+        listWorkflowRuns: async (q) => { fake.last = q; return { data: { workflow_runs: runs } }; },
+        listJobsForWorkflowRun: async ({ run_id }) => ({ data: { jobs: jobs[run_id] ?? [] } }),
+      },
+    };
+    return { github: { rest, paginate: async (fn, args) => (await fn(args)).data }, issues, comments };
+  };
+  const context = { runId: 99, serverUrl: 'https://github.com', repo: { owner: 'o', repo: 'r' } };
+  const now = new Date('2026-12-14T01:00:00Z'); // 한국 시간 12/14 10시
+
+  assert.equal(h.kstDay(new Date('2026-12-13T16:00:00Z')), '2026-12-14'); // 한국 자정 넘으면 다음 날
+  assert.equal(h.kstMidnightIso(now), '2026-12-13T15:00:00.000Z');
+
+  // 실패: 처음엔 이슈를 열고, 같은 날 또 실패하면 댓글만
+  const a = fake();
+  await h.notifyFailure({ github: a.github, context, now });
+  await h.notifyFailure({ github: a.github, context, now });
+  assert.deepEqual(a.issues.map((i) => i.title), ['배너 만들기 실패 · 2026-12-14']);
+  assert.equal(a.comments.length, 1);
+
+  // 승인 대기 → 올리면 닫힘
+  const b = fake();
+  await h.notifyWaiting({ github: b.github, context, week: '2026-12-14', previewUrl: 'https://preview.x.pages.dev' });
+  assert.match(b.issues[0].body, /preview\.x\.pages\.dev/);
+  assert.equal(await h.closeWaiting({ github: b.github, context, week: '2026-12-14', published: true }), 1);
+  assert.equal(b.issues[0].state, 'closed');
+  assert.match(b.comments.at(-1).body, /웹에 올렸어요/);
+
+  // 오늘 거절된 실행이 있으면 건너뛰고, 열려 있던 승인 대기 이슈를 닫는다
+  const c = fake({ runs: [{ id: 5, run_number: 5 }, { id: 99, run_number: 9 }], jobs: { 5: [{ name: '만들기 (미리보기)', conclusion: 'success' }, { name: '올리기 (사람 승인 뒤)', conclusion: 'failure' }] } });
+  await h.notifyWaiting({ github: c.github, context, week: '2026-12-14', previewUrl: 'u' });
+  const rej = await h.rejectedToday({ github: c.github, context, now });
+  assert.equal(rej.id, 5);
+  assert.equal(c.issues[0].state, 'closed');
+  assert.match(c.comments.at(-1).body, /다시 만들지 않아요/);
+
+  // 올렸거나(success) 승인 단계가 없었으면(skipped·없음) 건너뛰지 않는다
+  for (const pub of [{ conclusion: 'success' }, { conclusion: 'skipped' }, null]) {
+    const d = fake({ runs: [{ id: 6, run_number: 6 }], jobs: { 6: [{ name: '만들기 (미리보기)', conclusion: 'success' }, ...(pub ? [{ name: '올리기 (사람 승인 뒤)', ...pub }] : [])] } });
+    assert.equal(await h.rejectedToday({ github: d.github, context, now }), null);
+  }
 });
 
 console.log(`\n${n}개 통과`);

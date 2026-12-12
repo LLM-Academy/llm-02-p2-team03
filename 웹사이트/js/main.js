@@ -312,6 +312,11 @@
 
   function picHTML(s, i) {
     const lazy = i ? ' loading="lazy"' : '';
+    if (s.editorial) { // 사진 중심 배너 (2026-12-12): 넓은 AI 사진이 있으면 꽉 채우고, 없으면 색 면 + 사진 한 장
+      const src = s.image || s.fallbackImg;
+      const pos = s.image ? (s.textSide === 'left' ? '100% 50%' : s.textSide === 'right' ? '0% 50%' : '50% 50%') : '50% 50%';
+      return `<div class="hero-pic ${s.image ? 'is-wide' : 'is-panel'}"><img src="${esc(src)}" alt="" style="object-position:${esc(pos)}"${lazy}></div>`;
+    }
     if (s.design) { // 잡지형 배너: 사진 콜라주와 장식 (휴대폰에서는 main 사진 한 장)
       return `<div class="hero-pic hero-design" data-layout="${esc(s.design.layout)}" style="--d-bg:${esc(s.design.bg)}">
         <div class="d-layer">${s.design.html(s, fabricDb)}</div>
@@ -352,10 +357,14 @@
     $$('.hero-pic', heroMedia).forEach((el, k) => el.classList.toggle('is-active', k === current));
     heroSlides.setAttribute('aria-live', announce ? 'polite' : 'off');
 
-    hero.classList.toggle('is-light', s.theme === 'light' && !s.design);
+    hero.classList.toggle('is-editorial', Boolean(s.editorial));
+    hero.dataset.mode = s.editorial ? (s.image ? 'wide' : 'panel') : '';
+    hero.dataset.tone = s.editorial ? (s.tone || 'light') : '';
+    hero.style.setProperty('--e-solid', s.editorial ? (s.solid || '#efe6d8') : '');
+    hero.classList.toggle('is-light', s.theme === 'light' && !s.design && !s.editorial);
     hero.classList.toggle('is-designed', Boolean(s.design));
     hero.dataset.layout = s.design ? s.design.layout : '';
-    hero.dataset.tone = s.design ? s.design.tone : '';
+    if (!s.editorial) hero.dataset.tone = s.design ? s.design.tone : '';
     hero.style.setProperty('--d-solid', s.design ? s.design.solid : '');
     hero.classList.toggle('is-memorial', Boolean(s.memorial));
     hero.dataset.side = s.textSide;
@@ -384,7 +393,8 @@
       ? `사진: ${s.credits.map((c) => (c.url ? `<a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.name)}</a>` : esc(c.name)) + (c.source ? ` / ${esc(c.source)}` : '')).join(' · ')}`
       : '';
 
-    $('#hero-index').textContent = current + 1;
+    $('#hero-index').textContent = String(current + 1).padStart(2, '0');
+    hero.style.setProperty('--progress', `${((current + 1) / slides.length) * 100}%`);
   }
 
   function setSlides(list, source) {
@@ -392,7 +402,7 @@
     hero.dataset.source = source;
     heroMedia.innerHTML = list.map(picHTML).join('');
     heroSlides.innerHTML = list.map((s, i) => slideHTML(s, i, list.length)).join('');
-    $('#hero-total').textContent = list.length;
+    $('#hero-total').textContent = String(list.length).padStart(2, '0');
     hero.classList.remove('is-loading');
     showSlide(0);
     startAuto();
@@ -477,7 +487,20 @@
     agentIds = Object.keys(agent.cards);
     const prevSlot = slides[current] && slides[current].slot;
     const designs = window.BANNER_DESIGNS || {};
+    // 배너 모양: 'editorial'(사진 중심, 기본) 또는 'collage'(예전 잡지형 콜라주). config.js 의 bannerStyle
+    const style = (window.KEUNJANG_CONFIG || {}).bannerStyle || 'editorial';
     for (const s of agent.slides) {
+      if (style !== 'collage') {
+        const d = designs[s.slot];
+        s.design = null;
+        s.editorial = true;
+        // 넓은 AI 사진(에이전트 image)이 없으면 그 칸의 디자인 사진(에이전트가 그린 것 → 없으면 기본 사진) 한 장
+        s.fallbackImg = d ? (d.mainOf ? d.mainOf(s) : d.main) : 'images/hero-swatches.jpg';
+        s.solid = d ? d.solid : '#efe6d8';
+        s.tone = d ? d.tone : 'light';
+        if (!s.image) { s.ai = { text: 'AI 생성', title: '이 배너의 사진과 문구는 AI로 만들었어요' }; s.credits = []; }
+        continue;
+      }
       s.design = designs[s.slot] || null; // 칸마다 잡지형 디자인
       // 잡지형 디자인은 AI 가 그린 디자인 사진·기본 사진만 쓰고 에이전트의 큰 사진(Pixabay 일 수 있음)은 안 쓴다.
       // 그래서 표시는 늘 'AI 생성', 화면에 없는 사진의 작가 표시는 뺀다 (2026-12-11 점검: 'AI 생성 문구'로 잘못 표시됨)
