@@ -15,8 +15,12 @@ import { previousScenes, describePrevious, previousSceneErrors } from './scenes.
 // ── 규칙 검사 (AI 없음) ───────────────────────────────
 const LIMITS = { eyebrow: 16, title: 12, desc: 20 };
 export const CREAM = '#F8F3EA'; // 배너 가운데 글 바탕색
-const BANNED = [/가격/, /할인/, /최저가/, /세일/, /특가/, /%/, /\d[\d,]*\s*원(?!단)/];
-const ENGLISH_BANNED = /sale|discount|cheap|price|deal|\boff\b/i;
+const BANNED = [/가격/, /할인/, /최저가/, /세일/, /특가/, /%/, /\d[\d,]*\s*원(?!단)/,
+  // 행사·판촉 말 (2026-12-12 사용자 요청: 배너 글과 사진 모두에서 뺀다)
+  /모음전/, /기획전/, /이벤트/, /한정/, /증정/, /무료/, /\d\s*\+\s*\d/, /사은품/, /쿠폰/, /적립/, /타임\s*딜/, /원\s*플러스\s*원/];
+const ENGLISH_BANNED = /sale|discount|cheap|price|deal|\boff\b|\bevent\b|limited|\bfree\b|giveaway|coupon|\bbogo\b|promo/i;
+// 사진 주문서(영어)에 들어가면 그림 AI 가 판촉 간판·가격표·'SALE' 글씨를 그리는 말 (2026-12-12 사용자 요청)
+const IMAGE_SALES = /\bsales?\s+(?:signs?|banners?|posters?|tags?)\b|\b(?:on\s+)?sale\b|\bdiscounts?\b|\bprice(?:\s+tags?|s)?\b|\bpromo(?:tion(?:al)?)?\b|\blimited[-\s]+(?:edition|time|offer|stock)s?\b|\bfree\s+(?:gifts?|shipping|samples?)\b|\bgiveaways?\b|\bcoupons?\b|\bbogo\b|\b1\s*\+\s*1\b|\bbuy\s+one\s+get\s+one\b|\bspecial\s+offers?\b|\bclearance\b|\bbargains?\b|\bdeals?\b|\bevent\s+(?:banner|sign|poster)s?\b|%|모음전|기획전|이벤트|한정|증정|무료|세일|할인|특가|사은품|쿠폰/gi;
 const NO_EVIDENCE = /인기|유행|요즘|트렌드|뜨는|대세|hot|trend|popular/i;
 export const FONTS = ['serif', 'sans']; // serif: 명조(차분·감성), sans: 굵은 고딕(밝고 경쾌)
 const MEMORIAL_BANNED = /구매|주문|쇼핑|선물|원단|만들/;
@@ -26,6 +30,21 @@ const len = (s) => [...String(s ?? '')].length;
 /** 글에 들어간 금지어(가격·할인 등) */
 export function bannedWords(text) {
   return BANNED.map((re) => String(text).match(re)?.[0]).filter(Boolean);
+}
+
+/** 사진 주문서에 든 판촉 말 */
+export function imageSalesWords(text) {
+  return [...new Set((String(text ?? '').match(IMAGE_SALES) ?? []).map((w) => w.trim()))];
+}
+
+/** 사진 주문서에서 판촉 말을 지운다 (AI 가 고쳐 쓰지 못한 경우의 마지막 안전장치). 그림 AI 에게 보내기 전에 부른다 */
+export function cleanImagePrompt(text) {
+  return String(text ?? '')
+    .replace(IMAGE_SALES, ' ')
+    .replace(/\s+([,.])/g, '$1')
+    .replace(/(,\s*){2,}/g, ', ')
+    .replace(/^[\s,]+|[\s,]+$/g, '')
+    .replace(/\s{2,}/g, ' ');
 }
 
 /** WCAG 대비. 1(같은 색) ~ 21(흰색과 검정) */
@@ -112,6 +131,8 @@ export function checkDraft(draft, { theme, season }) {
 
   const en = text.match(ENGLISH_BANNED)?.[0];
   if (en) errors.push(`${label}: 문구에 '${en}'를 쓸 수 없어요 (가격·할인 금지)`);
+  const salesInPhoto = imageSalesWords([draft.imagePrompt, ...(Array.isArray(draft.designPrompts) ? draft.designPrompts : [])].join(' '));
+  if (salesInPhoto.length) errors.push(`${label}: 사진 주문서에 판촉 말(${salesInPhoto.join(', ')})을 쓸 수 없어요. 원단과 만든 물건만 그리게 고쳐 주세요`);
   if (!FONTS.includes(draft.titleFont)) errors.push(`${label}: 제목 글씨체는 ${FONTS.join(' 또는 ')}`);
   if (theme.memorial && draft.titleFont !== 'serif') errors.push(`${label}: 기리는 날 제목은 명조(serif)로`);
   if (!/^#[0-9A-Fa-f]{6}$/.test(draft.pointColor ?? '')) {
@@ -160,7 +181,7 @@ const PLAN_SCHEMA = { type: 'object', properties: { banners: { type: 'array', it
 
 const PLAN_SYSTEM = `너는 대구 서문시장 원단 가게들을 잇는 온라인 서비스 '큰장이음'의 메인 배너 기획자다.
 매주 ${SLOTS.length}칸의 배너를 만든다. 손님은 원단을 사서 직접 만드는 사람(아기 엄마, 소잉·DIY 취미층)이다.
-칸마다 성격이 다르다: ① 행사·이벤트(크리스마스·설날·추석·할로윈·졸업·입학 등), ② 계절 원단, ③ DIY 추천(이번 주 만들기 거리 하나를 콕 집어), ④ 아기 엄마, ⑤ 패션 트렌드, ⑥ 손님이 많이 찾는 원단, ⑦ 새로 들어온 원단. 칸끼리 제목·소품이 겹치지 않게 그 칸 성격이 바로 보이게 쓴다.
+칸마다 성격이 다르다: ① 행사·기념일(크리스마스·설날·추석·할로윈·졸업·입학 등), ② 계절 원단, ③ DIY 추천(이번 주 만들기 거리 하나를 콕 집어), ④ 아기 엄마, ⑤ 패션 트렌드, ⑥ 손님이 많이 찾는 원단, ⑦ 새로 들어온 원단. 칸끼리 제목·소품이 겹치지 않게 그 칸 성격이 바로 보이게 쓴다.
 
 배너 모양: 가로로 아주 넓은 배너(16:5) 한 장이 사진이다. 사진 위 오른쪽에 반투명 크림색 막을 깔고 글을 얹는다: eyebrow(작은 감성 한 줄) → title(아주 큰 제목, pointColor 색) → desc(설명 2줄) → 작은 '원단 더보기' 버튼.
 예시: eyebrow "내 손으로 채우는 연말 무드", title "설레는 크리스마스", desc ["트리 장식, 테이블 데코, 연말 소품까지", "한 번에 준비하는 크리스마스 패브릭"]
@@ -170,6 +191,7 @@ const PLAN_SYSTEM = `너는 대구 서문시장 원단 가게들을 잇는 온�
 - titleFont 는 'sans'(아주 굵은 고딕, 기본) 또는 'serif'(명조, 차분한 날). 대부분 'sans' 로 쓴다.
 - pointColor 는 제목에 쓰는 진한 색 #RRGGBB. 크림색 바탕(${CREAM})에서 또렷하게 보일 만큼 진하게(예: 크리스마스 레드 #9B1C2E, 숲 초록 #2F4A3A, 네이비 #24324A, 밤색 #6B4A33). 사진 속 원단 색과 맞춘다.
 - 가격, 할인, 최저가, 세일, 특가, %, 금액, SALE, OFF 를 쓰지 않는다.
+- 모음전, 기획전, 이벤트, 한정, 증정, 무료, 1+1, 사은품, 쿠폰 같은 판촉 말도 쓰지 않는다. imagePrompt 와 designPrompts 에도 sale·discount·price tag·promotion·limited·free gift·coupon·1+1·event banner 같은 판촉 말이나 간판·가격표를 넣지 않는다.
 - 원단 이름과 fabricQuery.materials 는 칸마다 준 '쓸 수 있는 소재'에서만 고른다.
 - memorial(기리는 날) 칸은 판매·구매·원단·만들기 말 없이 기리는 문구만 쓴다. titleFont 는 'serif', desc 2번째 줄은 빈 문자열이어도 되고, fabricQuery 는 모두 빈 값이다.
 - early(미리 준비) 칸은 "미리 준비해요" 느낌으로 쓴다.
@@ -182,7 +204,7 @@ const PLAN_SYSTEM = `너는 대구 서문시장 원단 가게들을 잇는 온�
 function describeSlots(slotThemes, season, trends) {
   // 칸 성격 설명 (AI 가 칸마다 다르게 쓰도록)
   const ROLE = {
-    holiday: '다가오는 행사·이벤트에 맞춘 원단과 소품',
+    holiday: '다가오는 행사·기념일에 맞춘 원단과 소품',
     season: '이번 계절 색·두께·소재에 맞는 원단',
     diy: 'theme 의 만들기 하나를 콕 집어 "이번 주 이거 만들어 봐요" 느낌으로. 사진도 그 완성품과 재료 위주',
     baby: '아기 엄마를 위한 부드럽고 안전한 원단과 아기 용품',
@@ -345,6 +367,9 @@ export async function planBanners({ ai, week, themes, trends, searchWord, search
   }
   return SLOTS.map(({ slot }) => ({
     ...chosen[slot],
+    // 마지막 안전장치: 사진 주문서에 판촉 말이 남아 있으면 지우고 그린다
+    imagePrompt: cleanImagePrompt(chosen[slot].imagePrompt),
+    ...(Array.isArray(chosen[slot].designPrompts) ? { designPrompts: chosen[slot].designPrompts.map(cleanImagePrompt) } : {}),
     label: slotThemes[slot].label ?? label[slot],
     ...(slot === 'new' ? { newIds: slotThemes.new.fabricIds } : {}),
     memorial: !!slotThemes[slot].memorial,
