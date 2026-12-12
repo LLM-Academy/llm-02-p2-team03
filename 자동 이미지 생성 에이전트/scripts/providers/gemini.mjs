@@ -111,9 +111,12 @@ export function makeGemini({
       try {
         data = await call(active, body);
       } catch (err) {
+        // 모델을 찾을 수 없음(404): 구글이 모델을 내렸거나 이름이 틀림 → 예비 모델로 (2026-12-12: 모델 이름이 코드에 고정돼 있어서)
+        const gone = err instanceof GeminiError && err.httpStatus === 404;
         const busy = err instanceof GeminiError && (err.network || err.httpStatus === 429 || err.httpStatus >= 500);
-        if (!busy || !backupModel || active === backupModel || dead.has(backupModel)) throw err;
-        log(`${active} 이 ${err.daily ? '오늘 무료 양을 다 써서' : err.network ? `답이 없어서(${err.message})` : '바빠서'} ${backupModel} 로 바꿔요`);
+        if ((!busy && !gone) || !backupModel || active === backupModel || dead.has(backupModel)) throw err;
+        if (gone) dead.add(active);
+        log(`${active} 이 ${gone ? '없는 모델이라(이름 확인 필요)' : err.daily ? '오늘 무료 양을 다 써서' : err.network ? `답이 없어서(${err.message})` : '바빠서'} ${backupModel} 로 바꿔요`);
         active = backupModel;
         data = await call(active, body);
       }
@@ -121,7 +124,15 @@ export function makeGemini({
     },
     /** 구글 검색을 켜고 묻는다. 출처는 groundingMetadata 에서 모은다. */
     async search({ system, prompt }) {
-      const data = await call(searchModel, { ...userTurn(system, prompt), tools: [{ googleSearch: {} }] }, { retry: false, markDead: false });
+      const body = { ...userTurn(system, prompt), tools: [{ googleSearch: {} }] };
+      let data;
+      try {
+        data = await call(searchModel, body, { retry: false, markDead: false });
+      } catch (err) { // 검색 모델이 없어졌으면 예비 모델로 한 번 (그래도 안 되면 뉴스로 넘어감)
+        if (!(err instanceof GeminiError && err.httpStatus === 404) || !backupModel || searchModel === backupModel) throw err;
+        log(`검색 모델 ${searchModel} 이 없는 모델이라 ${backupModel} 로 검색해요`);
+        data = await call(backupModel, body, { retry: false, markDead: false });
+      }
       const { text, cand } = read(data);
       const sources = new Map();
       for (const chunk of cand.groundingMetadata?.groundingChunks ?? []) {
