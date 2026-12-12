@@ -3,7 +3,8 @@
  * - 다른 쇼핑몰 배너는 '느낌'만 참고하고, 구성은 원단 가게 소재로 새로 짠다:
  *   원단 꼬리표, 핑킹가위 테두리, 줄자, 식서(원단 가장자리) 글씨띠, 가게 도장, 패턴 종이, 단추, 입고 상자.
  * - 배너 에이전트의 글(제목·설명·추천 원단)은 그대로 쓰고, 제목을 크게 배너의 중심 글씨로 쓴다.
- * - 사진 속 원단은 원단 데이터(data/products.json · stores.json)의 원단이다. fabrics 에 상품 번호를 적는다.
+ * - 배너에 적는 원단은 배너 에이전트가 고른 그 배너의 관련 원단(실제 원단 데이터)이다 (2026-12-12).
+ *   에이전트 원단을 못 읽었을 때만 웹사이트 시연용 원단(data/products.json · stores.json, fabrics 의 상품 번호)을 쓴다.
  *   지금은 팀 시연용 가상 원단 18개. 실제 원단 데이터로 바꾸고 상품에 image(원단 사진 주소)가 있으면
  *   배너의 '사진 속 원단' 견본과 색 칩이 그 사진으로 바뀐다. 사진(photos)도 그 원단으로 다시 만들면 된다.
  * - 판은 1920×860 비율. 위치는 %, 크기는 cqw(배너 너비의 1%)라서 화면이 줄어도 같은 모양.
@@ -39,9 +40,12 @@ window.BANNER_DESIGNS = (() => {
   // 기본 사진 이름 → 사진 세트 자리: r-holiday-a → a, r-search-2 → b, r-new → a
   const slotKey = (name) => ({ 1: 'a', 2: 'b', 3: 'c' }[name.slice(-1)] || (/-[abc]$/.test(name) ? name.slice(-1) : 'a'));
   const photo = (name) => (CUR && CUR.photos && CUR.photos[slotKey(name)]) || `${IMG}${name}.jpg`;
-  // 사진 속 원단: 기본 사진이면 원단 데이터(ids), 에이전트 사진이면 그 배너 원단
+  // 배너 원단: 에이전트가 고른 그 배너의 관련 원단(실제 원단 데이터)이 있으면 늘 그것을 쓴다.
+  // (2026-12-12 사용자 요청: 기본 사진일 때도 실제 원단으로. 그래서 제목은 '사진 속 원단' 대신 '이 배너의 원단')
+  // 에이전트 원단이 없을 때(배너 에이전트를 못 읽음)만 웹사이트 시연용 원단(ids)으로.
+  const realFabrics = () => Boolean(CUR && CUR.swatches && CUR.swatches.length);
   function fabricItems(ids, data) {
-    if (agentPhotos() && CUR.swatches && CUR.swatches.length) {
+    if (realFabrics()) {
       return CUR.swatches.map((c) => ({ name: c.name, color: (c.colors || []).join('·'), store: c.shop, image: c.image, swatchBg: c.swatch, isDemo: c.demo }));
     }
     return ids.map((id) => data.product(id)).filter(Boolean);
@@ -52,7 +56,7 @@ window.BANNER_DESIGNS = (() => {
     if (!items.length) return '';
     const demo = items.some((p) => p.isDemo);
     const li = items.map((p) => `<li><i style="background:${esc(swatchCss(p))}"></i>${esc(p.name)}${short ? '' : `<em>${esc(p.color)}${p.store ? ` · ${esc(p.store)}` : ''}</em>`}</li>`).join('');
-    return `<div class="d-abs d-fabnote${dark ? ' is-dark' : ''}" style="${style}"><b>${agentPhotos() ? '이 배너의 원단' : '사진 속 원단'}</b><ul>${li}</ul>${demo ? '<small>시연용 가상 데이터</small>' : ''}</div>`;
+    return `<div class="d-abs d-fabnote${dark ? ' is-dark' : ''}" style="${style}"><b>${realFabrics() ? '이 배너의 원단' : '사진 속 원단'}</b><ul>${li}</ul>${demo ? '<small>시연용 가상 데이터</small>' : ''}</div>`;
   }
 
   // 입고 송장: 보낸 곳·받는 곳 + 원단 목록(데이터에서)
@@ -175,8 +179,8 @@ window.BANNER_DESIGNS = (() => {
       fabrics: ['P009', 'P007', 'P008'],
       html: (s, d) => '<div class="d-quilt"></div>' +
         [['r-search-1', 40, 1, 'P009', '누빔 조끼'], ['r-search-2', 59, 2, 'P009', '누빔 가방'], ['r-search-3', 78, 3, 'P007', '원단 묶음']].map(([img, x, n, id, what], i) => {
-          const p = agentPhotos() ? (fabricItems([], d)[i] || null) : d.product(id);
-          if (agentPhotos()) what = '';
+          const p = realFabrics() ? (fabricItems([], d)[i] || null) : d.product(id);
+          if (realFabrics()) what = '';
           return `<div class="d-abs d-ticket" style="left:${x}%;top:${9 + i * 4}%;width:18%;height:${80 - i * 4}%">
             <figure class="d-ph"><img src="${photo(img)}" alt="" loading="lazy"></figure>
             <div class="d-stub"><b>${n}</b><span>위</span><em>${what ? `${esc(what)}<br>` : ''}${esc(p ? p.name : '')}</em></div>

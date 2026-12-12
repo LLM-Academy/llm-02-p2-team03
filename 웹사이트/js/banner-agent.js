@@ -112,7 +112,8 @@ window.BannerAgent = (() => {
       source: 'agent',
       category: categoryOf(f),
       name: f.name,
-      shop: [f.store, f.floor].filter(Boolean).join(' · '),
+      // 실제 원단 데이터(SWATCHON)는 서문시장 가게가 아니라 공급사라 출처를 함께 적는다 (2026-12-12)
+      shop: [f.source === 'SWATCHON' ? `SWATCHON ${f.store}` : f.store, f.floor].filter(Boolean).join(' · '),
       spec: [f.widthCm ? `폭 ${f.widthCm}cm` : '', mats, f.thickness].filter(Boolean).join(' · '),
       uses: f.uses || [],
       price: null, // 에이전트 원단 자료에는 가격이 없다 → '가격 문의'
@@ -241,7 +242,8 @@ window.BannerAgent = (() => {
       let href = new URL(tpl.replace('{base}', root), location.href).href;
       if (fresh) href += (href.includes('?') ? '&' : '?') + 't=' + Date.now(); // 누를 때마다 '지금' 재고
       const items = fabricItems(await getJson(href, timeoutMs)); // 올린 묶음에 없으면 html 이 와서 건너뛴다
-      if (items.length) return items;
+      // 원단 사진(fabric-photos/<원단코드>.jpg)은 fabrics.json 이 있는 곳 기준 주소로 바꾼다 (2026-12-12: 실제 원단 사진)
+      if (items.length) return items.map((f) => (f && f.photo && !/^(https?:|data:)/.test(f.photo) ? { ...f, photo: new URL(f.photo, href).href } : f));
     }
     return [];
   }
