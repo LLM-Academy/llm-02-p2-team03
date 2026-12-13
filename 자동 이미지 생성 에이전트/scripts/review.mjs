@@ -1,6 +1,7 @@
 // 6단계: 사진 검수 (기획서 '에이전트 작동 흐름' 6번, 2026-12-11 사용자 요청으로 추가).
-// AI(제미나이 무료)가 배너 사진을 직접 보고 글씨·사람(손·얼굴)·계절·실제 가게처럼 보이는지·주문서와 맞는지 본다.
-//   배너 큰 사진: 한 번 떨어지면 사람 없는 원단 장면으로 다시 그려 한 번 더 본다. 두 번 떨어지면 사진 없이 글만(기본 배너).
+// AI(제미나이 무료)가 배너 사진을 직접 보고 글씨·계절·실제 가게처럼 보이는지·주문서와 맞는지·이상한 모양을 본다.
+// 사람은 나와도 된다 (2026-12-13 사용자 결정). 다만 일그러진 손·얼굴은 '이상한 모양'으로 떨어뜨린다.
+//   배너 큰 사진: 한 번 떨어지면 글씨가 끼어들 틈이 없는 원단 장면으로 다시 그려 한 번 더 본다. 두 번 떨어지면 사진 없이 글만(기본 배너).
 //   웹사이트 디자인 사진(photos): 떨어지면 그 자리를 비운다 → 웹사이트가 넣어 둔 기본 사진을 쓴다(다시 그리지 않음, 무료 양 아끼기).
 //   AI 를 못 부르는 날은 검수를 건너뛰고 그 사실을 기록한다(지금까지처럼 올라감). 회차는 멈추지 않는다.
 // 결과는 plan.json 의 banner.review 에 남는다(9단계 기록).
@@ -12,12 +13,12 @@ import { ROOT, loadEnv, periodStart, todayKst } from './lib.mjs';
 import { makeAi, askJson, explainError } from './ai.mjs';
 import { makeImageSource, explainImageError } from './image.mjs';
 
-export const PROBLEMS = ['글씨', '사람', '계절', '실제 가게', '주문서와 다름', '이상한 모양', '글 자리 가림'];
+export const PROBLEMS = ['글씨', '계절', '실제 가게', '주문서와 다름', '이상한 모양', '글 자리 가림'];
 const NOTE_MAX = 60;
 
 const REVIEW_SYSTEM = `너는 원단 쇼핑몰 배너 사진을 올리기 전에 보는 검수자다. 사진마다 아래를 본다.
 - 글씨: 글자·숫자·로고·간판·상표가 보이면 안 된다(원단 무늬처럼 읽히지 않는 모양은 괜찮다).
-- 사람: 사람·얼굴·손·팔·발이 보이면 안 된다.
+- 사람: 사람·손이 나와도 괜찮다(바느질하는 손, 원단을 고르는 모습 등). 다만 원단·만든 물건이 주인공이어야 하고, 손가락 수가 이상하거나 얼굴이 일그러진 것은 '이상한 모양'으로 떨어뜨린다.
 - 계절: 배너 주제의 계절과 어긋나는 소품(예: 한겨울 배너에 수박·바다)이 없어야 한다.
 - 실제 가게: 실제 가게 간판, 시장 풍경, 특정 브랜드처럼 보이면 안 된다.
 - 주문서와 다름: 사진 주문서의 주인공(원단·만든 물건)이 사진에 보여야 한다.
@@ -78,7 +79,7 @@ export async function reviewPhotos({ ai, banner, photos, dir, readFile = fs.read
   }));
 }
 
-// 다시 그릴 때: 사람·글씨가 끼어들 틈이 없는 원단 장면으로
+// 다시 그릴 때: 글씨가 끼어들 틈이 없고 일그러질 손·얼굴이 없는 원단 장면으로 (안전하게 다시 그리는 것이라 사람은 빼고 그림)
 export const saferSubject = (subject) => `${String(subject ?? '').trim().replace(/\.\s*$/, '')}. Only folded fabrics and handmade fabric objects, absolutely no people, no hands, no faces, no text, no signs. All main items on the left half, the right half empty and softly blurred.`;
 
 function dropMain(b, log) {
@@ -130,7 +131,7 @@ export async function reviewBanners({ ai, banners, dir, redrawWide = null, log =
     const canRedraw = redrawWide && b.image && b.imageSource === 'cloudflare';
     if (!canRedraw) { dropMain(b, log); review.status = 'dropped'; tally.dropped++; continue; }
     try {
-      log('  사람 없는 원단 장면으로 다시 그려요...');
+      log('  원단만 있는 장면으로 다시 그려요...');
       writeFile(path.join(dir, b.image), await redrawWide({ subject: saferSubject(b.imagePrompt), textSide: b.textSide ?? 'right' }));
       review.rounds = 2;
       const again = await reviewPhotos({ ai, banner: b, photos: [{ key: 'main', rel: b.image }], dir, readFile });

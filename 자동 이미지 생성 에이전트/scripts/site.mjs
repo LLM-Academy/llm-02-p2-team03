@@ -43,6 +43,7 @@ export function bannerData(plan, week) {
     eyebrow: b.eyebrow,
     title: b.title,
     titleFont: b.titleFont,
+    en: b.en && b.en.title ? { kicker: String(b.en.kicker ?? ''), title: String(b.en.title) } : null,
     desc: b.desc,
     pointColor: b.pointColor,
     textSide: b.textSide ?? 'right',
@@ -55,7 +56,7 @@ export function bannerData(plan, week) {
     aiLabel: aiLabel(b), // 웹사이트에서도 꼭 보여 줄 'AI 생성' 표시
     // '더보기' = 관련 원단 전부. 웹사이트는 related 조건으로 '지금' 재고를 찾아 보여 준다(품절은 바로 빠짐).
     // relatedIds 는 배너를 만든 순간의 목록(시연용 미리보기 참고용).
-    related: b.showMore && b.related ? { materials: b.related.materials, uses: b.related.uses, newOnly: Boolean(b.related.newOnly) } : null,
+    related: b.showMore && b.related ? { materials: b.related.materials, uses: b.related.uses, colors: b.related.colors ?? [], patterns: b.related.patterns ?? [], avoid: b.related.avoid ?? [], fill: b.related.fill ?? [], newOnly: Boolean(b.related.newOnly) } : null,
     relatedIds: b.showMore ? (b.relatedIds ?? []) : [],
   }));
 }

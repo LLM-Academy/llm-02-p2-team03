@@ -1,5 +1,5 @@
 // 연습용(시연용 가상) 원단 72개를 만들어 data/fabrics.json 에 저장한다. 실제 서문시장 가게·원단이 아니다.
-// 실행: 배너에이전트 폴더에서 `npm run fabrics`
+// 실행: '자동 이미지 생성 에이전트' 폴더에서 `npm run fabrics`
 // 진짜 원단 목록은 MVP ① 상품 등록에서 내보낸 파일로 바꾼다(칸 이름을 맞출 것).
 import fs from 'node:fs';
 import path from 'node:path';

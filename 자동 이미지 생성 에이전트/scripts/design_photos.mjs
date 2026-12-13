@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ROOT, loadEnv, periodStart, todayKst } from './lib.mjs';
-import { makeCloudflare, withRetry, explainImageError, ImageError, isDailyLimit } from './image.mjs';
+import { makeCloudflare, withRetry, explainImageError, ImageError, isDailyLimit, fitPrompt } from './image.mjs';
 
 /** 칸마다 웹사이트 배치에 맞춘 사진 자리 크기 (장면은 정하지 않는다: 제미나이가 designPrompts 로 쓴다) */
 export const PHOTO_SETS = {
@@ -32,7 +32,7 @@ export function designPrompts(banner) {
   if (!set) return [];
   return set.map((p, i) => ({ ...p, text: String(own[i] ?? '').trim() || String(banner.imagePrompt ?? '').trim() }))
     .filter((p) => p.text)
-    .map(({ text, ...p }) => ({ ...p, prompt: `Photograph for a fabric shop website banner. ${text}` }));
+    .map(({ text, ...p }) => ({ ...p, prompt: fitPrompt(`Photograph for a fabric shop website banner. ${text}`) }));
 }
 
 /** 이번 회차 배너마다 사진 세트를 그려 dir/images/design 에 저장하고 banner.photos 를 채운다 */

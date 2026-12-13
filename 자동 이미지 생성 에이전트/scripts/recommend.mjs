@@ -1,5 +1,5 @@
 // 3단계: '더보기' 추천. 배너의 원단 조건과 등록 원단을 비교해 점수를 매기고 후보를 추린다. AI 없음.
-// 실행: 배너에이전트 폴더에서 `npm run recommend -- 2026-12-21 baby`
+// 실행: '자동 이미지 생성 에이전트' 폴더에서 `npm run recommend -- 2026-12-21 baby`
 import { pathToFileURL } from 'node:url';
 import { readJson, todayKst } from './lib.mjs';
 import { pickCalendarThemes, loadRules, loadHolidays } from './calendar.mjs';
@@ -29,8 +29,9 @@ export function scoreFabric(fabric, query) {
   return { score, matched };
 }
 
+// 한 글자 말('울')은 원단 이름에 섞이기 쉬워서('겨울 체크') 소재로만 비교한다 (2026-12-13)
 const avoided = (fabric, avoid = []) =>
-  avoid.some((a) => [fabric.name, ...(fabric.materials ?? [])].some((v) => same(a, v)));
+  avoid.some((a) => [...(norm(a).length > 1 ? [fabric.name] : []), ...(fabric.materials ?? [])].some((v) => v && same(a, v)));
 
 /** 품절·숨김·피할 것·minScore 미만을 빼고, 한 가게 perStore 개까지, 점수 순으로 limit 개 */
 export function shortlist(fabrics, query, { limit = 20, perStore = 2, minScore = 3 } = {}) {
@@ -132,27 +133,55 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
 }
 
 // ── '더보기' = 관련 원단 전부 (2026-12-11 사용자 결정: 점수로 고르는 추천은 하지 않음) ──
-/** 배너의 원단 조건 중 '관련'을 정하는 것: 소재 또는 용도가 하나라도 같으면 관련 원단 */
+/** 배너의 원단 조건 중 '관련'을 정하는 것: 소재·용도(모든 칸), 색·무늬(⑤ 트렌드 칸), 피할 것(avoid), 모자랄 때 채울 소재(fill) */
+const NOT_PATTERN = new Set(['무지', '솔리드', '민무늬']);
+
 export function relatedQuery(banner) {
   const q = banner.fabricQuery ?? {};
+  // 빈 글자는 뺀다: '' 는 모든 원단 이름에 들어 있는 것으로 쳐져서 '더보기'에 전부 나오거나(조건) 전부 빠진다(피할 것) (2026-12-13)
+  const words = (l) => [...new Set((l ?? []).map((w) => String(w ?? '').trim()).filter(Boolean))];
   return {
-    materials: [...new Set(q.materials ?? [])],
-    uses: [...new Set(q.uses ?? [])],
-    avoid: q.avoid ?? [],
+    materials: words(q.materials),
+    uses: words(q.uses),
+    // ⑤ 트렌드 칸은 뉴스에서 찾은 색·무늬로도 원단을 찾는다 (2026-12-13 사용자 결정)
+    colors: banner.slot === 'trend' ? words(q.colors) : [],
+    // '무지'는 무늬가 아니라서 빼요 (원단 대부분이 무지라 넣으면 거의 다 걸림)
+    patterns: banner.slot === 'trend' ? words(q.patterns).filter((p) => !NOT_PATTERN.has(p.replace(/\s+/g, ''))) : [],
+    avoid: words(q.avoid),
+    fill: words(q.fill),
     newOnly: banner.slot === 'new',
   };
 }
 
 /**
- * 관련 원단 전부. 품절·숨김·피할 것은 뺀다.
- * 순서는 점수 없이 가게를 돌아가며(A·B·C·A·B·C…), 가게 순서는 회차(round)마다 한 칸씩 밀어서 같은 가게가 늘 앞에 오지 않게 한다.
+ * 원단이 '더보기' 조건에 얼마나 맞는지. 0 이 가장 잘 맞음, null 은 안 맞음. (2026-12-13 다시 정함: 모든 칸 공통)
+ * 소재·무늬가 맞는 원단이 용도만 맞는 원단보다 앞에 온다.
+ *  0: 소재·무늬 + (용도 또는 색)   1: 소재·무늬만   2: 용도 + 색   3: 용도만   4: 색만(트렌드 칸만 색을 봄)
+ *  5: 채우기(fill) 소재만 맞음 — 위 0~4 가 FILL_MIN 개보다 적을 때만 FILL_UPTO 개까지 보탠다 (①③④⑥ 칸)
+ * 웹사이트 웹사이트/js/banner-agent.js 의 relatedOf 와 같은 규칙. 하나를 바꾸면 둘 다 바꾼다.
  */
-export function relatedFabrics(fabrics, rq, { round = 0, newIds = [] } = {}) {
-  const hit = (list, values) => list.some((q) => (values ?? []).some((v) => same(q, v)));
-  const ok = fabrics.filter((f) => !f.soldOut && !f.hidden && !avoided(f, rq.avoid)
-    && (rq.newOnly ? newIds.includes(f.id) : hit(rq.materials, f.materials) || hit(rq.uses, f.uses)));
+export const FILL_MIN = 4;
+export const FILL_UPTO = 8;
+/** '더보기' 맞추기: 원단 쪽이 조건을 품을 때만 ('면' 조건 → '면 20수' 원단 O, '보자기용 면' 조건 → 그냥 '면' 원단 X). 2026-12-13: 구체적인 조건이 넓은 원단 전부와 맞던 것 */
+export const covers = (q, v) => { const x = norm(q); const y = norm(v); return x === y || y.includes(x); };
+export function relatedTier(f, rq) {
+  const hit = (list, values) => (list ?? []).some((q) => (values ?? []).some((v) => covers(q, v)));
+  const strong = hit(rq.materials, f.materials) || hit(rq.patterns, f.patterns);
+  const use = hit(rq.uses, f.uses);
+  const color = hit(rq.colors, f.colors);
+  if (strong && (use || color)) return 0;
+  if (strong) return 1;
+  if (use && color) return 2;
+  if (use) return 3;
+  if (color) return 4;
+  if (hit(rq.fill, f.materials)) return 5;
+  return null;
+}
+
+/** 가게를 돌아가며 한 장씩 (회차마다 맨 앞 가게를 한 칸씩 민다) */
+function byStoreTurns(list, round) {
   const byStore = new Map();
-  for (const f of [...ok].sort((a, b) => a.id.localeCompare(b.id))) {
+  for (const f of [...list].sort((a, b) => a.id.localeCompare(b.id))) {
     if (!byStore.has(f.store)) byStore.set(f.store, []);
     byStore.get(f.store).push(f);
   }
@@ -160,6 +189,26 @@ export function relatedFabrics(fabrics, rq, { round = 0, newIds = [] } = {}) {
   const shift = stores.length ? ((round % stores.length) + stores.length) % stores.length : 0;
   const order = [...stores.slice(shift), ...stores.slice(0, shift)].map((s) => byStore.get(s));
   const out = [];
-  for (let i = 0; order.some((list) => list[i]); i++) for (const list of order) if (list[i]) out.push(list[i]);
+  for (let i = 0; order.some((l) => l[i]); i++) for (const l of order) if (l[i]) out.push(l[i]);
   return out;
+}
+
+/**
+ * '더보기' = 관련 원단 전부 (개수 제한 없음, 2026-12-13 사용자 결정). 품절·숨김·피할 것은 뺀다.
+ * 잘 맞는 묶음(relatedTier)부터, 묶음 안에서는 가게를 돌아가며(A·B·C·A·B·C…) 보여 주고, 가게 순서는 회차마다 한 칸씩 민다.
+ */
+export function relatedFabrics(fabrics, rq, { round = 0, newIds = [] } = {}) {
+  const ok = fabrics.filter((f) => !f.soldOut && !f.hidden && !avoided(f, rq.avoid)
+    && (rq.newOnly ? newIds.includes(f.id) : relatedTier(f, rq) !== null));
+  // 잘 맞는 묶음부터(트렌드 칸: 색+소재·무늬 → 소재·무늬 → 색만), 묶음 안에서는 가게를 돌아가며
+  const tiers = new Map();
+  for (const f of ok) {
+    const t = rq.newOnly ? 0 : relatedTier(f, rq);
+    if (!tiers.has(t)) tiers.set(t, []);
+    tiers.get(t).push(f);
+  }
+  const main = [...tiers.keys()].filter((t) => t !== 5).sort((a, b) => a - b).flatMap((t) => byStoreTurns(tiers.get(t), round));
+  // 맞는 원단이 너무 적으면(⑥ 칸 등) 비슷한 원단(fill 소재)으로 FILL_UPTO 개까지 채운다
+  if (main.length >= FILL_MIN || !tiers.has(5)) return main;
+  return [...main, ...byStoreTurns(tiers.get(5), round).slice(0, FILL_UPTO - main.length)];
 }
