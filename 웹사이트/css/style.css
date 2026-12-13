@@ -553,6 +553,14 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
   text-align: center; color: var(--muted);
 }
 .empty strong { display: block; margin-bottom: 6px; color: var(--ink); font-size: 15px; }
+/* 배너 '더보기': 가게별 묶음 제목 (2026-12-13 밤) */
+.product-grid > .shop-group {
+  grid-column: 1 / -1; display: flex; align-items: baseline; gap: 10px;
+  margin-top: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--line);
+}
+.product-grid > .shop-group:first-child { margin-top: 0; }
+.shop-group-name { margin: 0; font-size: 17px; font-weight: 700; color: var(--ink); }
+.shop-group-count { font-size: 13px; color: var(--muted); }
 .grid-more { display: flex; justify-content: center; margin-top: 28px; }
 .grid-more .btn[hidden] { display: none; }
 
