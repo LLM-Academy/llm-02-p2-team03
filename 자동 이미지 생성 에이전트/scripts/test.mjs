@@ -307,7 +307,7 @@ t('맞는 원단이 3개보다 적으면 빈 화면 대신 needsHelper', () => {
   assert.equal(got.needsHelper, true);
 });
 
-t('더보기 = 관련 원단 전부: 소재나 용도가 맞으면 다, 품절·숨김은 빼고, 소재가 맞는 원단 먼저, 그 안에서 가게를 돌아가며 회차마다 순서를 민다', () => {
+t('더보기 = 관련 원단: 소재나 용도가 맞으면 넣고, 품절·숨김은 빼고, 소재가 맞는 원단 먼저, 문구에 먼저 적힌 소재 먼저, 그 안에서 가게를 돌아가며 회차마다 순서를 민다', () => {
   const fs2 = [
     F('A1', 'A', { materials: ['누빔'] }), F('A2', 'A', { materials: ['면'], uses: ['방석'] }), F('A3', 'A', { materials: ['린넨'] }),
     F('B1', 'B', { materials: ['누빔'], soldOut: true }), F('B2', 'B', { materials: ['기모'] }),
@@ -316,7 +316,8 @@ t('더보기 = 관련 원단 전부: 소재나 용도가 맞으면 다, 품절·
   const rq = relatedQuery({ slot: 'diy', fabricQuery: { materials: ['누빔', '기모'], uses: ['방석'], colors: ['크림'] } });
   assert.deepEqual(rq, { materials: ['누빔', '기모'], uses: ['방석'], colors: [], patterns: [], avoid: [], fill: [], newOnly: false }); // 색·무늬는 ⑤ 트렌드 칸만
   assert.deepEqual(relatedFabrics(fs2, rq, { round: 0 }).map((f) => f.id), ['A1', 'B2', 'A2', 'C2']);
-  assert.deepEqual(relatedFabrics(fs2, rq, { round: 1 }).map((f) => f.id), ['B2', 'A1', 'C2', 'A2']);
+  // 회차가 바뀌어도 먼저 적힌 소재(누빔) 원단이 기모 원단보다 앞. 같은 자리(용도만 맞은 A2·C2)끼리는 가게 순서를 민다 (2026-12-13 밤)
+  assert.deepEqual(relatedFabrics(fs2, rq, { round: 1 }).map((f) => f.id), ['A1', 'B2', 'C2', 'A2']);
   const nq = relatedQuery({ slot: 'new', fabricQuery: { materials: ['누빔'] } });
   assert.deepEqual(relatedFabrics(fs2, nq, { newIds: ['A3', 'B1'] }).map((f) => f.id), ['A3']); // 새 원단이어도 품절이면 뺀다
 });
@@ -1729,6 +1730,85 @@ await tt('더보기 조건의 빈 글자는 무시한다 (전부 나오거나 �
   const win = {};
   vm.runInNewContext(fsx.readFileSync(pathx.join('..', '웹사이트', 'js', 'banner-agent.js'), 'utf8'), { window: win, location: { href: 'http://x/', search: '' }, URL, URLSearchParams, console, setTimeout, clearTimeout, fetch: () => Promise.reject(new Error('no')) });
   assert.deepEqual([...win.BannerAgent.relatedOf({ related: { materials: ['누빔', ''], uses: [''], avoid: [''] } }, fs7, '2026-12-14').ids], ['A1']);
+});
+
+await tt('더보기: 가장 잘 맞는 30개까지, 맞은 조건이 많은 원단이 앞 (2026-12-13 밤), 웹사이트도 같다', async () => {
+  const R = await import('./recommend.mjs');
+  assert.equal(R.MAX_RELATED, 30);
+  // 색만 맞는 원단 40개 + 무늬·색 둘 다 맞는 원단 1개 → 둘 다 맞는 원단이 맨 앞, 전체 30개
+  const many = Array.from({ length: 40 }, (_, i) => F(`C${String(i).padStart(2, '0')}`, `S${i % 7}`, { materials: ['면'], colors: ['레드'] }));
+  const best = F('Z1', 'S9', { materials: ['면'], colors: ['레드'], patterns: ['체크'], uses: ['쿠션'] });
+  const q = R.relatedQuery({ slot: 'trend', fabricQuery: { colors: ['레드'], patterns: ['체크'], uses: ['쿠션'] } });
+  const got = R.relatedFabrics([...many, best], q).map((f) => f.id);
+  assert.equal(got.length, 30);
+  assert.equal(got[0], 'Z1');
+  const vm = createRequire(import.meta.url)('node:vm');
+  const win = {};
+  vm.runInNewContext(fsx.readFileSync(pathx.join('..', '웹사이트', 'js', 'banner-agent.js'), 'utf8'), { window: win, location: { href: 'http://x/', search: '' }, URL, URLSearchParams, console, setTimeout, clearTimeout, fetch: () => Promise.reject(new Error('no')) });
+  assert.deepEqual([...win.BannerAgent.relatedOf({ related: q }, [...many, best], '2026-12-14').ids], got);
+});
+
+await tt('실제 원단표로 33회차 모든 칸: 에이전트와 웹사이트 더보기가 똑같다, 30개를 넘지 않는다', async () => {
+  const R = await import('./recommend.mjs'); const P = await import('./plan.mjs'); const T = await import('./trend.mjs'); const S = await import('./search_rank.mjs');
+  const C = await import('./calendar.mjs'); const L = await import('./lib.mjs');
+  const items = L.readJson('data/fabrics.json').items; const rules = C.loadRules();
+  const vm = createRequire(import.meta.url)('node:vm');
+  const win = {};
+  vm.runInNewContext(fsx.readFileSync(pathx.join('..', '웹사이트', 'js', 'banner-agent.js'), 'utf8'), { window: win, location: { href: 'http://x/', search: '' }, URL, URLSearchParams, console, setTimeout, clearTimeout, fetch: () => Promise.reject(new Error('no')) });
+  const blocked = { search: async () => { throw new Error('q'); }, json: async () => { throw new Error('q'); } };
+  const weeks = Array.from({ length: 30 }, (_, i) => L.addDays(L.CYCLE_ANCHOR, i * L.CYCLE_DAYS)).concat(['2027-04-06', '2027-07-11', '2027-10-09']);
+  const log = console.log;
+  let checked = 0;
+  for (const week of weeks) {
+    console.log = () => {};
+    const season = C.seasonFor(week, rules.season);
+    let hol = []; try { hol = C.loadHolidays(week).items; } catch { hol = []; }
+    const themes = C.pickCalendarThemes(week, hol, rules);
+    const trends = await T.summarizeTrends({ week, season, ai: blocked, fetchFn: async () => { throw new Error('net'); }, fabrics: items });
+    const sw = S.searchWordInfo(week);
+    const d = await P.planBanners({ ai: { name: 'x', json: blocked.json }, week, themes, trends, searchWord: sw.word, searchFrom: sw.from, rules, fabrics: items });
+    console.log = log;
+    const round = Math.floor(L.daysBetween(L.CYCLE_ANCHOR, week) / L.CYCLE_DAYS);
+    for (const b of d.filter((x) => x.showMore)) {
+      const rq = R.relatedQuery(b);
+      const agent = R.relatedFabrics(items, rq, { round, newIds: b.newIds ?? [] }).map((f) => f.id);
+      const web = [...win.BannerAgent.relatedOf({ related: rq, relatedIds: b.newIds ?? [] }, items, week).ids];
+      assert.deepEqual(web, agent, `${week} ${b.slot}`);
+      assert.ok(agent.length <= 30, `${week} ${b.slot} ${agent.length}개`);
+      assert.ok(!/준비 준비/.test([b.eyebrow, b.title, ...(b.desc || [])].join(' ')), `${week} ${b.slot} ${b.title}`);
+      checked++;
+    }
+  }
+  assert.ok(checked > 200);
+});
+
+await tt('트렌드 사진: 문구와 같은 색·무늬, 계절 칸 소재는 빼기 · 행사 이름이 "준비"로 끝나면 한 번만', async () => {
+  const P = await import('./plan.mjs');
+  assert.equal(P.trendLook(['레드', '네이비', '그린'], ['플라워', '체크']), 'folded red and navy floral fashion fabrics');
+  assert.equal(P.trendLook([], []), 'folded fashion fabrics in calm colors');
+  const season = { materials: ['기모', '플리스', '누빔', '뽀글이'] };
+  assert.deepEqual(P.trendPhotoFabrics(['누빔', '뽀글이', '새틴'], season, { colors: ['레드'] }), ['뽀글이', '새틴']);
+  assert.deepEqual(P.trendPhotoFabrics(['누빔'], season, { colors: ['레드'] }), ['누빔']); // 다 빠지면 그대로
+  const b = P.ruleBanner('holiday', { theme: '입학 준비', fabrics: ['옥스포드', '캔버스'] }, { name: '봄', materials: ['린넨'] });
+  assert.equal(b.title, '입학 준비');
+});
+
+await tt('더보기: 넓은 소재(면)가 많아도 문구에 적힌 다른 소재(린넨·펠트)가 빠지지 않고 앞쪽에 나온다', async () => {
+  const R = await import('./recommend.mjs');
+  const cotton = Array.from({ length: 40 }, (_, i) => F(`M${String(i).padStart(2, '0')}`, `S${i % 9}`, { materials: ['면'] }));
+  const linen = [F('L1', 'S1', { materials: ['린넨'] }), F('L2', 'S2', { materials: ['린넨'] })];
+  const ribbon = [F('R1', 'S3', { materials: ['리본'] })];
+  const q = R.relatedQuery({ slot: 'holiday', fabricQuery: { materials: ['면', '린넨', '리본'] } });
+  const got = R.relatedFabrics([...cotton, ...linen, ...ribbon], q).map((f) => f.id);
+  assert.equal(got.length, 30);
+  assert.deepEqual(got.slice(0, 3).map((id) => id[0]), ['M', 'L', 'R']); // 면·린넨·리본 번갈아
+  assert.ok(['L1', 'L2', 'R1'].every((id) => got.includes(id)));
+  const felt = R.relatedFabrics([...cotton, F('P1', 'S5', { materials: ['펠트'] })], R.relatedQuery({ slot: 'holiday', fabricQuery: { materials: ['펠트', '면'] } })).map((f) => f.id);
+  assert.equal(felt[0], 'P1'); // 문구 첫 소재가 맨 앞
+  const vm = createRequire(import.meta.url)('node:vm');
+  const win = {};
+  vm.runInNewContext(fsx.readFileSync(pathx.join('..', '웹사이트', 'js', 'banner-agent.js'), 'utf8'), { window: win, location: { href: 'http://x/', search: '' }, URL, URLSearchParams, console, setTimeout, clearTimeout, fetch: () => Promise.reject(new Error('no')) });
+  assert.deepEqual([...win.BannerAgent.relatedOf({ related: q }, [...cotton, ...linen, ...ribbon], '2026-12-14').ids], R.relatedFabrics([...cotton, ...linen, ...ribbon], q, { round: 0 }).map((f) => f.id));
 });
 
 console.log(`\n${n}개 통과`);

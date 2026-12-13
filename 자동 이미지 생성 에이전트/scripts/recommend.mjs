@@ -132,7 +132,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   }
 }
 
-// ── '더보기' = 관련 원단 전부 (2026-12-11 사용자 결정: 점수로 고르는 추천은 하지 않음) ──
+// ── '더보기' = 관련 원단, 잘 맞는 30개까지 (2026-12-11: 점수로 고르는 추천은 하지 않음 · 12-13 밤: 30개) ──
 /** 배너의 원단 조건 중 '관련'을 정하는 것: 소재·용도(모든 칸), 색·무늬(⑤ 트렌드 칸), 피할 것(avoid), 모자랄 때 채울 소재(fill) */
 const NOT_PATTERN = new Set(['무지', '솔리드', '민무늬']);
 
@@ -162,6 +162,8 @@ export function relatedQuery(banner) {
  */
 export const FILL_MIN = 4;
 export const FILL_UPTO = 8;
+/** '더보기'에 보여 줄 최대 개수: 가장 잘 맞는 원단부터 30개 (2026-12-13 밤 사용자 결정) */
+export const MAX_RELATED = 30;
 /** '더보기' 맞추기: 원단 쪽이 조건을 품을 때만 ('면' 조건 → '면 20수' 원단 O, '보자기용 면' 조건 → 그냥 '면' 원단 X). 2026-12-13: 구체적인 조건이 넓은 원단 전부와 맞던 것 */
 export const covers = (q, v) => { const x = norm(q); const y = norm(v); return x === y || y.includes(x); };
 export function relatedTier(f, rq) {
@@ -176,6 +178,19 @@ export function relatedTier(f, rq) {
   if (color) return 4;
   if (hit(rq.fill, f.materials)) return 5;
   return null;
+}
+/** 같은 묶음 안에서 더 잘 맞는 순서: 맞은 조건 종류(소재·무늬·용도·색) 개수. 많을수록 앞 */
+export function relatedHits(f, rq) {
+  const hit = (list, values) => (list ?? []).some((q) => (values ?? []).some((v) => covers(q, v)));
+  return [hit(rq.materials, f.materials), hit(rq.patterns, f.patterns), hit(rq.uses, f.uses), hit(rq.colors, f.colors)].filter(Boolean).length;
+}
+/**
+ * 맞은 소재 중 가장 앞 조건의 자리 (없으면 9). 같은 자리 안에서는 이 소재끼리 번갈아 넣는다(relatedFabrics):
+ * '펠트·면' → 펠트·면·펠트·면… 그래서 넓은 소재(면) 원단이 많아도 문구에 적힌 다른 소재가 빠지지 않는다 (2026-12-13 밤)
+ */
+export function relatedRank(f, rq) {
+  const i = (rq.materials ?? []).findIndex((q) => (f.materials ?? []).some((v) => covers(q, v)));
+  return i < 0 ? 9 : Math.min(i, 9);
 }
 
 /** 가게를 돌아가며 한 장씩 (회차마다 맨 앞 가게를 한 칸씩 민다) */
@@ -194,21 +209,32 @@ function byStoreTurns(list, round) {
 }
 
 /**
- * '더보기' = 관련 원단 전부 (개수 제한 없음, 2026-12-13 사용자 결정). 품절·숨김·피할 것은 뺀다.
- * 잘 맞는 묶음(relatedTier)부터, 묶음 안에서는 가게를 돌아가며(A·B·C·A·B·C…) 보여 주고, 가게 순서는 회차마다 한 칸씩 민다.
+ * '더보기' = 가장 잘 맞는 관련 원단 MAX_RELATED(30)개까지 (2026-12-13 밤 사용자 결정). 품절·숨김·피할 것은 뺀다.
+ * 잘 맞는 묶음(relatedTier) → 맞은 조건이 많은 순(relatedHits), 같은 자리 안에서는 문구에 적힌 소재끼리 번갈아(relatedRank), 같은 자리 안에서는 가게를 돌아가며(A·B·C·A·B·C…) 보여 주고,
+ * 가게 순서는 회차마다 한 칸씩 민다. 30개를 넘으면 가장 덜 맞는 쪽부터 빠진다.
  */
 export function relatedFabrics(fabrics, rq, { round = 0, newIds = [] } = {}) {
   const ok = fabrics.filter((f) => !f.soldOut && !f.hidden && !avoided(f, rq.avoid)
     && (rq.newOnly ? newIds.includes(f.id) : relatedTier(f, rq) !== null));
   // 잘 맞는 묶음부터(트렌드 칸: 색+소재·무늬 → 소재·무늬 → 색만), 묶음 안에서는 가게를 돌아가며
-  const tiers = new Map();
+  const tiers = new Map(); // 열쇠: 묶음 * 10 + (4 - 맞은 조건 수) → 작을수록 잘 맞음
   for (const f of ok) {
     const t = rq.newOnly ? 0 : relatedTier(f, rq);
-    if (!tiers.has(t)) tiers.set(t, []);
-    tiers.get(t).push(f);
+    const k = t === 5 ? 50 : rq.newOnly ? 0 : t * 10 + (4 - relatedHits(f, rq));
+    if (!tiers.has(k)) tiers.set(k, []);
+    tiers.get(k).push(f);
   }
-  const main = [...tiers.keys()].filter((t) => t !== 5).sort((a, b) => a - b).flatMap((t) => byStoreTurns(tiers.get(t), round));
+  // 같은 자리 안: 문구에 적힌 소재 순서대로 한 장씩 번갈아(각 소재 안에서는 가게를 돌아가며)
+  const mix = (list) => {
+    const byRank = new Map();
+    for (const f of list) { const r = rq.newOnly ? 0 : relatedRank(f, rq); if (!byRank.has(r)) byRank.set(r, []); byRank.get(r).push(f); }
+    const lanes = [...byRank.keys()].sort((a, b) => a - b).map((r) => byStoreTurns(byRank.get(r), round));
+    const out = [];
+    for (let i = 0; lanes.some((l) => l[i]); i++) for (const l of lanes) if (l[i]) out.push(l[i]);
+    return out;
+  };
+  const main = [...tiers.keys()].filter((k) => k !== 50).sort((a, b) => a - b).flatMap((k) => mix(tiers.get(k))).slice(0, MAX_RELATED);
   // 맞는 원단이 너무 적으면(⑥ 칸 등) 비슷한 원단(fill 소재)으로 FILL_UPTO 개까지 채운다
-  if (main.length >= FILL_MIN || !tiers.has(5)) return main;
-  return [...main, ...byStoreTurns(tiers.get(5), round).slice(0, FILL_UPTO - main.length)];
+  if (main.length >= FILL_MIN || !tiers.has(50)) return main;
+  return [...main, ...byStoreTurns(tiers.get(50), round).slice(0, FILL_UPTO - main.length)];
 }

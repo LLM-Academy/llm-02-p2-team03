@@ -273,6 +273,26 @@ const enFabrics = (list) => [...new Set((list ?? []).slice(0, 3).map((k) => EN[S
 const plainName = (n) => String(n).replace(/\s*\([^)]*\)\s*$/, '').trim();
 const THICK = { 얇음: '가벼운', '얇음~중간': '산뜻한', 중간: '적당한 두께의', '중간~두꺼움': '포근한', 두꺼움: '도톰한' };
 const BABY_ADJ = { 봄: '산뜻한', 여름: '시원한', 장마: '보송한', 가을: '부드러운', 겨울: '포근한' };
+// 트렌드 사진: 문구와 같은 색·무늬를 영어로 (2026-12-13 밤: 문구는 '레드·네이비'인데 사진은 '계절 색'이던 것)
+const COLOR_EN = { 레드: 'red', 네이비: 'navy', 브라운: 'brown', 블랙: 'black', 그린: 'green', 크림: 'cream', 아이보리: 'ivory', 베이지: 'beige', 버건디: 'burgundy',
+  머스타드: 'mustard', 민트: 'mint', 핑크: 'pink', 블루: 'blue', 화이트: 'white', 차콜: 'charcoal', 그레이: 'gray', 파스텔: 'pastel', 라벤더: 'lavender', 카키: 'khaki',
+  옐로우: 'yellow', 오렌지: 'orange', 퍼플: 'purple', 스카이블루: 'sky blue', 와인: 'wine', 카멜: 'camel', 올리브: 'olive', 코랄: 'coral' };
+const PATTERN_EN = { 체크: 'check', 스트라이프: 'striped', 플라워: 'floral', 잔꽃: 'small floral', 도트: 'polka dot', 하운드투스: 'houndstooth', 타탄: 'tartan', 페이즐리: 'paisley', 레오파드: 'leopard print' };
+/** 트렌드 사진 첫 줄: 문구(trendLine)와 같은 색 2개·무늬 1개 → 'red and navy floral fashion fabrics' */
+export function trendLook(colors = [], patterns = []) {
+  const c = (colors ?? []).slice(0, 2).map((x) => COLOR_EN[x]).filter(Boolean);
+  const p = PATTERN_EN[(patterns ?? [])[0]];
+  if (!c.length && !p) return 'folded fashion fabrics in calm colors';
+  return `folded ${[c.join(' and '), p].filter(Boolean).join(' ')} fashion fabrics`;
+}
+/** 트렌드 사진 소재: 색·무늬가 있으면 계절 칸 소재(누빔·기모 등)는 빼서 계절 배너 사진과 겹치지 않게 (다 빠지면 그대로) */
+export function trendPhotoFabrics(f = [], season = {}, query = {}) {
+  const list = f.length ? f : (season.materials ?? []);
+  if (!(query.colors ?? []).length && !(query.patterns ?? []).length) return list;
+  const seasonSlot = (season.materials ?? []).slice(0, 3); // 계절 칸이 쓰는 소재 (더보기 trendMaterials 와 같은 기준)
+  const rest = list.slice(0, 3).filter((m) => !seasonSlot.includes(m));
+  return rest.length ? rest : list;
+}
 /** 이름들을 ', ' 로 잇되 n 자를 넘기 전까지만 (낱말을 자르지 않게) */
 const fitJoin = (list, n) => list.map((x) => String(x).trim()).filter(Boolean).reduce((acc, x) => { const next = acc ? `${acc}, ${x}` : x; return [...next].length <= n ? next : acc; }, '');
 const cut = (str, n) => { const a = [...String(str)]; return a.length > n ? a.slice(0, n).join('') : String(str); };
@@ -296,7 +316,7 @@ export function ruleBanner(slot, theme, season, { searchWord } = {}) {
       fabricQuery: { materials: [], thickness: '', colors: [], patterns: [], uses: [], avoid: [] } };
   }
   const T = {
-    holiday: { eyebrow: theme.early ? cut(`미리 준비하는 ${short}`, 16) : cut(`다가오는 ${short}`, 16), title: cut(`${short} 준비`, 12),
+    holiday: { eyebrow: theme.early ? cut(`미리 준비하는 ${short}`, 16) : cut(`다가오는 ${short}`, 16), title: cut(/준비$/.test(short) ? short : `${short} 준비`, 12), // '입학 준비 준비' 막기 (2026-12-13 밤)
       desc: [cut(`${two} 원단으로`, 20), cut(`${short} 소품을 만들어요`, 20)], pointColor: '#9B1C2E',
       imagePrompt: `${enFabrics(f)}, ${EVENT_EN[theme.eventId] ?? EVENT_EN[theme.id] ?? 'festive handmade fabric decorations'}, ${props}.` },
     season: { eyebrow: cut(`${season.name}에 딱 좋은`, 16), title: cut(`${season.name} 원단 모음`, 12),
@@ -310,7 +330,7 @@ export function ruleBanner(slot, theme, season, { searchWord } = {}) {
     trend: { eyebrow: theme.via === 'runway' ? '서울패션위크에서 본' : theme.via === 'market' ? '요즘 시장에 많이 들어온' : '이번 시즌 눈여겨볼', title: cut(`${season.name} 감성 컬러`, 12),
       // 색과 무늬를 함께 적는다 ('더보기' 앞쪽이 무늬 원단일 때도 문구와 맞게, 2026-12-13)
       desc: [trendLine(query.colors ?? [], query.patterns ?? []), '멋스럽게 완성해요'], pointColor: '#24324A',
-      imagePrompt: `folded fashion fabrics in ${(query.colors ?? []).length ? 'seasonal colors' : 'calm colors'}, ${enFabrics(f.length ? f : season.materials)}, a handmade fabric tote bag, ${props}.` },
+      imagePrompt: `${trendLook(query.colors, query.patterns)}, ${enFabrics(trendPhotoFabrics(f, season, query))}, a handmade fabric tote bag, ${props}.` },
     search: { eyebrow: theme.fromSeason ? '이맘때 많이 쓰는' : '손님들이 자주 찾는', title: cut(`${searchWord ?? short} 원단`, 12),
       desc: [cut(`${searchWord ?? short} 원단을`, 20), '여러 가게에서 한눈에'], pointColor: '#7A3E2E',
       imagePrompt: `${enFabrics([searchWord])}, a handmade fabric cushion, a folded fabric stack on a sunny wooden table, a fabric swatch book.` },
