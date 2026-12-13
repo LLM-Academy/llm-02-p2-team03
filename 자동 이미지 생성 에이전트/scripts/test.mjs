@@ -1267,6 +1267,18 @@ await tt('글 자리: 제미나이 주문서에 왼쪽·오른쪽 구도가 없�
   assert.ok(mainJs.includes(`const LOOK_ORDER = ${JSON.stringify(LOOK_ORDER).replace(/"/g, "'").replace(/,/g, ', ')};`), 'main.js LOOK_ORDER');
   const css = fsx.readFileSync(pathx.join('..', '웹사이트', 'css', 'style.css'), 'utf8');
   for (const look of LOOK_ORDER) assert.ok(css.includes(`[data-look="${look}"]`), `style.css ${look}`);
+  // 웹사이트 꾸밈 고르기(decoFor)가 어떤 회차·칸에서도 빈 값(undefined)을 내지 않는다 (2026-12-14: 음수 나머지로 빈 값이 나왔음)
+  const deco = /const DECOS = (\{[\s\S]*?\n  \});\n  function decoFor\(slot, round\) \{([\s\S]*?)\n  \}\n/.exec(mainJs);
+  assert.ok(deco, 'main.js decoFor');
+  const decoFor = new Function('LOOK_SLOTS', 'slot', 'round', `const DECOS = ${deco[1]};${deco[2]}`);
+  const SLOTS7 = ['holiday', 'season', 'diy', 'baby', 'trend', 'search', 'new'];
+  const seen = new Set();
+  for (let r = -5; r < 60; r++) for (const slot of SLOTS7) {
+    const d = decoFor(SLOTS7, slot, r);
+    assert.ok(Object.values(d).every((v) => typeof v === 'string' && v), `${r} ${slot} ${JSON.stringify(d)}`);
+    seen.add(JSON.stringify(d));
+  }
+  assert.ok(seen.size > 200, `꾸밈 조합이 다양해야 함: ${seen.size}`);
   assert.ok(PROBLEMS.includes('글 자리 가림'));
   assert.ok(!PROBLEMS.includes('사람')); // 사람은 나와도 됨 (2026-12-13 사용자 결정)
   assert.match(saferSubject('red fabric.'), /left half/);
