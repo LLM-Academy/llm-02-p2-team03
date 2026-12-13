@@ -1240,7 +1240,33 @@ await tt('글 자리: 제미나이 주문서에 왼쪽·오른쪽 구도가 없�
   assert.equal(mentionsTextRoom('red fabric, pine branches, warm light'), false);
   assert.equal(mentionsTextRoom('red fabric on the left half, the right side softly blurred'), true);
   const season = seasonFor('2026-12-14', rules.season);
-  for (const slot of ['season', 'baby', 'search']) assert.ok(ruleBanner(slot, { theme: 'x', fabrics: ['누빔'] }, season, { searchWord: '누빔' }).imagePrompt.includes(TEXT_ROOM));
+  // 배너 배치: 회차마다 7장이 모두 다른 배치, 같은 칸도 회차마다 바뀐다 (2026-12-13 밤)
+  const { textRoomFor, withTextRoom, LOOK_ROOMS, LOOK_ORDER, assignLooks } = await import('./text_room.mjs');
+  assert.equal(new Set(Object.values(LOOK_ROOMS)).size, LOOK_ORDER.length); // 배치마다 다른 글 자리
+  assert.deepEqual(Object.keys(LOOK_ROOMS).sort(), [...LOOK_ORDER].sort());
+  for (let r = -2; r < 20; r++) {
+    const looks = Object.values(assignLooks(r));
+    assert.equal(looks.length, 7);
+    assert.equal(new Set(looks).size, 7, `회차 ${r}: 7장이 모두 달라야 함`);
+    assert.notDeepEqual(assignLooks(r), assignLooks(r + 1)); // 회차마다 바뀜
+  }
+  const look0 = assignLooks(0);
+  for (const slot of ['holiday', 'season', 'diy', 'baby', 'trend', 'search', 'new']) {
+    const p = ruleBanner(slot, { theme: 'x', fabrics: ['누빔'] }, season, { searchWord: '누빔', look: look0[slot] }).imagePrompt;
+    assert.ok(p.includes(textRoomFor(look0[slot])), slot);
+    assert.ok(mentionsTextRoom(p), slot);
+  }
+  assert.equal(textRoomFor('right'), TEXT_ROOM);
+  assert.equal(textRoomFor(''), TEXT_ROOM);
+  assert.equal(textRoomFor('center', { memorial: true }), TEXT_ROOM);
+  assert.ok(withTextRoom('red fabric.', 'band').endsWith(`${textRoomFor('band')}.`));
+  assert.equal(withTextRoom(withTextRoom('red fabric.', 'band'), 'band'), withTextRoom('red fabric.', 'band'));
+  assert.match(saferSubject('red fabric.', 'left'), /left side softly blurred/);
+  // 웹사이트(main.js)도 같은 배치 순서·돌리는 규칙
+  const mainJs = fsx.readFileSync(pathx.join('..', '웹사이트', 'js', 'main.js'), 'utf8');
+  assert.ok(mainJs.includes(`const LOOK_ORDER = ${JSON.stringify(LOOK_ORDER).replace(/"/g, "'").replace(/,/g, ', ')};`), 'main.js LOOK_ORDER');
+  const css = fsx.readFileSync(pathx.join('..', '웹사이트', 'css', 'style.css'), 'utf8');
+  for (const look of LOOK_ORDER) assert.ok(css.includes(`[data-look="${look}"]`), `style.css ${look}`);
   assert.ok(PROBLEMS.includes('글 자리 가림'));
   assert.ok(!PROBLEMS.includes('사람')); // 사람은 나와도 됨 (2026-12-13 사용자 결정)
   assert.match(saferSubject('red fabric.'), /left half/);
@@ -1251,8 +1277,11 @@ await tt('글 자리: 제미나이 주문서에 왼쪽·오른쪽 구도가 없�
   const client = fakeClient([reply({ banners: first }), reply({ banners: sixDrafts() })]);
   const drafts = await planBanners({ ai: makeClaude({ client }), week: themes.week, themes, trends, searchWord: '누빔', rules });
   assert.equal(client.calls.length, 2);
-  assert.match(client.calls[1].messages[0].content, /왼쪽 절반/);
+  assert.match(client.calls[1].messages[0].content, /사진글자리/);
   assert.deepEqual(drafts[2].errors, []);
+  // 회차 배치: 7장 모두 다른 look, 사진 주문서에 그 look 의 글 자리
+  assert.equal(new Set(drafts.map((d) => d.look)).size, 7);
+  for (const d of drafts) assert.ok(d.imagePrompt.includes(textRoomFor(d.look)), d.slot);
 });
 
 await tt('저번과 같은 장면: 낱말이 많이 겹치거나 장소·빛이 똑같으면 다시 쓰게 한다', async () => {

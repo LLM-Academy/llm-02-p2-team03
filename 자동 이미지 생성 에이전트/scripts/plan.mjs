@@ -12,6 +12,8 @@ import { same, relatedQuery, relatedFabrics } from './recommend.mjs';
 import { summarizeTrends, marketTrend } from './trend.mjs';
 import { PHOTO_SETS, shapeOf } from './design_photos.mjs';
 import { previousScenes, describePrevious, previousSceneErrors } from './scenes.mjs';
+import { TEXT_ROOM, textRoomFor, mentionsTextRoom, withTextRoom, assignLooks } from './text_room.mjs';
+export { TEXT_ROOM, textRoomFor, mentionsTextRoom, withTextRoom, assignLooks };
 
 // ── 규칙 검사 (AI 없음) ───────────────────────────────
 const LIMITS = { eyebrow: 16, title: 12, desc: 20 };
@@ -197,7 +199,7 @@ const PLAN_SYSTEM = `너는 대구 서문시장 원단 가게들을 잇는 온�
 - 원단 이름과 fabricQuery.materials 는 칸마다 준 '쓸 수 있는 소재'에서만 고른다.
 - memorial(기리는 날) 칸은 판매·구매·원단·만들기 말 없이 기리는 문구만 쓴다. titleFont 는 'serif', desc 2번째 줄은 빈 문자열이어도 되고, fabricQuery 는 모두 빈 값이다.
 - early(미리 준비) 칸은 "미리 준비해요" 느낌으로 쓴다.
-- imagePrompt 는 영어 한 문단으로, 이 배너 사진에 그릴 것을 쉼표로 이어 자세히 적는다. 코드는 이 글을 그대로 그림 AI 에게 보낸다(아래 '사진 분위기' 문장이 빠졌을 때만 코드가 그 문장을 덧붙인다). 맨 앞 항목에는 주인공 원단 이름만 색과 무늬까지 적고(그림을 못 그린 날은 맨 앞 두 항목으로 사진을 찾기 때문), 쉼표 다음에 그 원단이 실제로 쓰인 모습(예: 식탁보, 퀼팅 원단으로 만든 트리 장식, 패브릭 선물 포장)을 적고, 이어서 어울리는 소품을 2~4개만 적고, 마지막에 장소·빛·구도를 그 칸에 맞게 네가 정해 적는다. 단, 사진 오른쪽 45%에는 글이 올라가므로 주인공(완성품·원단)은 왼쪽 절반에 두고, 오른쪽은 흐린 배경이나 빈 바닥처럼 단순하게 비워 두라고 구도에 영어로 꼭 적는다(예: "main items arranged on the left half, the right side softly blurred and uncluttered"). 원단·소품 부분 예: "red and green tartan plaid fabric, draped as a tablecloth on a wooden table, cream quilted fabric christmas tree ornaments, a few pine branches, a small brass bell". 실제 가게는 넣지 않는다. 칸마다 장면과 소품이 겹치지 않게.
+- imagePrompt 는 영어 한 문단으로, 이 배너 사진에 그릴 것을 쉼표로 이어 자세히 적는다. 코드는 이 글을 그대로 그림 AI 에게 보낸다(아래 '사진 분위기' 문장이 빠졌을 때만 코드가 그 문장을 덧붙인다). 맨 앞 항목에는 주인공 원단 이름만 색과 무늬까지 적고(그림을 못 그린 날은 맨 앞 두 항목으로 사진을 찾기 때문), 쉼표 다음에 그 원단이 실제로 쓰인 모습(예: 식탁보, 퀼팅 원단으로 만든 트리 장식, 패브릭 선물 포장)을 적고, 이어서 어울리는 소품을 2~4개만 적고, 마지막에 장소·빛·구도를 그 칸에 맞게 네가 정해 적는다. 단, 웹사이트 배너는 7장이 모두 다른 배치라 칸마다 글이 올라가는 자리가 다르다(가운데·왼쪽·오른쪽·위·아래·모서리 카드 등, 회차마다 바뀜). 칸마다 준 '사진글자리' 영어 문장을 구도에 그대로 꼭 적고, 주인공(완성품·원단)은 그 글 자리를 피해서 둔다. 원단·소품 부분 예: "red and green tartan plaid fabric, draped as a tablecloth on a wooden table, cream quilted fabric christmas tree ornaments, a few pine branches, a small brass bell". 실제 가게는 넣지 않는다. 칸마다 장면과 소품이 겹치지 않게.
 - 사진에 사람이 나와도 된다(예: 원단을 재단하거나 바느질하는 손, 완성한 담요를 덮은 모습). 다만 원단의 무늬와 만든 물건이 주인공이 되게 하고, 얼굴은 크게 넣지 않는다.
 - 사진 분위기(2026-12-14부터, 잘 꾸민 원단 쇼핑몰 배너 참고): 원단의 무늬와 결이 사진의 주인공이다. 원단을 그냥 쌓아 두기보다 식탁보·침구·쿠션·가방·소품처럼 실제로 쓰인 모습으로 집 안 장면(식탁, 침대, 창가, 나무 테이블)에 연출하고, 무늬가 크게 또렷이 보이게 가까이 찍는다. 빛은 부드러운 창가 자연광과 은은한 그림자, 색은 차분하고 따뜻하게, 소품은 위에 적은 대로 2~4개만 두어 깔끔하게. 고급 원단 쇼핑몰 카탈로그·리빙 잡지 같은 느낌을 영어로 적는다 (예: "styled like a premium fabric shop catalog photo, the fabric print and texture as the hero, soft natural window light, warm muted tones, clean uncluttered styling"). imagePrompt 와 designPrompts 모두 이렇게.
 - designPrompts 는 웹사이트 배너 디자인 틀에 들어갈 사진들이다. 칸마다 준 '웹사이트사진자리'의 수만큼, 그 순서대로 영어 한 문단씩 쓴다. 자리 크기(세로로 긴·정사각형·가로로 긴)에 어울리게 장면·빛·구도를 네가 정하고, 그 칸의 원단과 만든 물건이 잘 보이게. 큰 사진(imagePrompt)과도, 서로끼리도 다른 장면으로.
@@ -205,7 +207,7 @@ const PLAN_SYSTEM = `너는 대구 서문시장 원단 가게들을 잇는 온�
 - 말투는 친근한 해요체.`;
 
 /** 6칸 정보를 AI 에게 보낼 글로 */
-function describeSlots(slotThemes, season, trends) {
+function describeSlots(slotThemes, season, trends, looks = {}) {
   // 칸 성격 설명 (AI 가 칸마다 다르게 쓰도록)
   const ROLE = {
     holiday: '다가오는 행사·기념일에 맞춘 원단과 소품',
@@ -227,6 +229,7 @@ function describeSlots(slotThemes, season, trends) {
       ...(t.scene ? { scene: t.scene } : {}),
       ...(t.memorial ? {} : { 쓸수있는소재: allowedMaterials(t, season), 두께: t.thickness ?? season.thickness }),
       웹사이트사진자리: (PHOTO_SETS[slot] ?? []).map(shapeOf),
+      사진글자리: textRoomFor(looks[slot], { memorial: !!t.memorial }), // 회차마다 칸의 배치가 바뀌고 글 자리도 다름 (text_room.mjs)
     };
     if (slot === 'trend') {
       info.트렌드 = { colors: trends.colors, materials: trends.materials, patterns: trends.patterns, note: '트렌드 소재나 이번 계절 소재 중 어울리는 조합 하나를 골라 theme 에 적는다' };
@@ -298,7 +301,7 @@ const fitJoin = (list, n) => list.map((x) => String(x).trim()).filter(Boolean).r
 const cut = (str, n) => { const a = [...String(str)]; return a.length > n ? a.slice(0, n).join('') : String(str); };
 
 /** AI 없이 규칙표만으로 배너 한 장 (검사를 통과하도록 짧게) */
-export function ruleBanner(slot, theme, season, { searchWord } = {}) {
+export function ruleBanner(slot, theme, season, { searchWord, look } = {}) {
   const f = (theme.fabrics ?? []).filter(Boolean);
   const two = f.slice(0, 2).join('·') || season.materials.slice(0, 2).join('·');
   const query = {
@@ -337,24 +340,17 @@ export function ruleBanner(slot, theme, season, { searchWord } = {}) {
     new: { eyebrow: theme.stale ? '최근에 들어왔어요' : '새로 들어왔어요', title: theme.stale ? '요즘 들인 원단' : '이번에 온 원단', desc: [fitJoin([...new Set((Array.isArray(theme.scene) ? theme.scene : String(theme.scene ?? '').split(',')).map(plainName))], 20) || cut(two, 20), theme.stale ? '가게에서 직접 만나요' : '새 원단을 먼저 만나요'], pointColor: '#5A3D6B',
       imagePrompt: `brand new ${enFabrics(f)} laid out as fabric swatches and a draped table runner, fabric rolls with paper tags without text.` },
   }[slot];
-  return { ...base, ...T, imagePrompt: `${T.imagePrompt.replace(/\.\s*$/, '')}, ${CATALOG_LOOK}, ${TEXT_ROOM}.` };
+  return { ...base, ...T, imagePrompt: `${T.imagePrompt.replace(/\.\s*$/, '')}, ${CATALOG_LOOK}, ${textRoomFor(look)}.` };
 }
 
-/** 글 자리: 사진 오른쪽 45%에 글이 올라간다(render.mjs .banner.wide .copy). 규칙표 문구 사진에도 같은 구도를 적는다 */
-export const TEXT_ROOM = 'main items arranged on the left half, the right side softly blurred and uncluttered for text';
 /** 사진 분위기 (2026-12-14부터): 원단 무늬가 주인공인 카탈로그 연출. 규칙표 문구 사진에 붙인다 (AI 문구는 지시문으로 같은 분위기를 쓰게 함) */
 export const withCatalogLook = (prompt) => (!prompt || /catalog|as the hero/i.test(prompt) ? prompt : `${String(prompt).replace(/\.\s*$/, '')}, ${CATALOG_LOOK}.`);
 export const CATALOG_LOOK = 'styled like a premium fabric shop catalog photo, the fabric print and texture as the hero, soft natural window light, warm muted tones, clean uncluttered styling';
 
-/** 사진 주문서에 글 자리(왼쪽에 주인공, 오른쪽은 비움)를 적었는지 */
-export function mentionsTextRoom(imagePrompt) {
-  const t = String(imagePrompt ?? '').toLowerCase();
-  return /\bleft\b/.test(t) && /\bright\b/.test(t);
-}
 
 /** 모든 칸을 규칙으로 */
 export function ruleBanners(slotThemes, season, opts = {}) {
-  return SLOTS.map(({ slot }) => ruleBanner(slot, slotThemes[slot], season, opts));
+  return SLOTS.map(({ slot }) => ruleBanner(slot, slotThemes[slot], season, { ...opts, look: opts.looks?.[slot] }));
 }
 
 /**
@@ -417,7 +413,9 @@ export async function planBanners({ ai, week, themes, trends, searchWord, search
   if (trends?.fallback && slotThemes.trend.via === 'market') {
     trends = { ...trends, fallback: false, via: 'market', colors: slotThemes.trend.colors, materials: slotThemes.trend.fabrics, patterns: slotThemes.trend.patterns };
   }
-  const prompt = `${week} 주 (${season.name}) 배너 ${SLOTS.length}칸을 만들어 주세요. 칸마다 하나씩, 아래 순서로.\n\n${describeSlots(slotThemes, season, trends)}${describePrevious(previous)}`;
+  // 이번 회차의 칸별 배치: 7장이 모두 다르고 회차마다 바뀐다 (text_room.mjs, 2026-12-13 밤)
+  const looks = assignLooks(roundOf(week));
+  const prompt = `${week} 주 (${season.name}) 배너 ${SLOTS.length}칸을 만들어 주세요. 칸마다 하나씩, 아래 순서로.\n\n${describeSlots(slotThemes, season, trends, looks)}${describePrevious(previous)}`;
   const structure = (d) => {
     const got = d.banners.map((b) => b.slot);
     return SLOTS.every((s) => got.filter((x) => x === s.slot).length === 1) && got.length === SLOTS.length ? [] : [`${SLOTS.length}칸(${SLOTS.map((s) => s.slot).join(', ')})을 하나씩 써 주세요. 지금: ${got.join(', ')}`];
@@ -426,7 +424,7 @@ export async function planBanners({ ai, week, themes, trends, searchWord, search
     const { errors } = checkDraft(b, { theme: slotThemes[b.slot], season });
     errors.push(...(dup[b.slot] ?? []));
     if (!b.ruleCopy) errors.push(...previousSceneErrors(b, previous)); // 규칙표 문구는 장면이 정해져 있어 바꿀 수 없음
-    if (!mentionsTextRoom(b.imagePrompt)) errors.push(`${b.slot}: imagePrompt 구도에 '주인공은 왼쪽 절반, 오른쪽은 글 자리라 단순하게'를 영어로 적어 주세요`);
+    if (!mentionsTextRoom(b.imagePrompt)) errors.push(`${b.slot}: imagePrompt 구도에 그 칸의 '사진글자리' 영어 문장을 그대로 적어 주세요`);
     if (b.slot === 'trend' && trends.fallback) { // 검색을 못 한 주에는 근거 없는 '인기·유행' 말을 막는다
       const w = [b.eyebrow, b.title, ...(b.desc ?? [])].join(' ').match(NO_EVIDENCE)?.[0];
       if (w) errors.push(`${label.trend}: 이번 주는 트렌드 검색을 못 해서 '${w}' 같은 말을 쓸 수 없어요`);
@@ -440,7 +438,7 @@ export async function planBanners({ ai, week, themes, trends, searchWord, search
   } catch (err) {
     // AI 가 안 되는 날(무료 양 끝 등): 규칙표 문구로 새 배너를 만든다. 지난 배너에 머물지 않는다.
     console.log(`   ⚠ AI 로 배너 글을 못 써서 규칙표 문구로 만들어요 (${String(err.message ?? err).split('\n')[0]})`);
-    first = check(ruleBanners(slotThemes, season, { searchWord }).map((b) => ({ ...b, ruleCopy: true })));
+    first = check(ruleBanners(slotThemes, season, { searchWord, looks }).map((b) => ({ ...b, ruleCopy: true })));
   }
   let chosen = first;
   const problems = Object.values(first).flatMap((b) => b.errors);
@@ -458,13 +456,16 @@ export async function planBanners({ ai, week, themes, trends, searchWord, search
   for (const [slot, errs] of Object.entries(mixedDup)) chosen[slot] = { ...chosen[slot], errors: [...(chosen[slot].errors ?? []), ...errs] };
   // 그래도 규칙에 걸린 칸은 규칙표 문구로 바꾼다
   for (const { slot } of SLOTS) {
-    if (chosen[slot]?.errors?.length) chosen[slot] = check([{ ...ruleBanner(slot, slotThemes[slot], season, { searchWord }), ruleCopy: true }])[slot];
+    if (chosen[slot]?.errors?.length) chosen[slot] = check([{ ...ruleBanner(slot, slotThemes[slot], season, { searchWord, look: looks[slot] }), ruleCopy: true }])[slot];
   }
   return SLOTS.map(({ slot }) => ({
     ...chosen[slot],
     // 마지막 안전장치: 사진 주문서에 판촉 말이 남아 있으면 지우고 그린다
     // 원단 무늬가 주인공인 카탈로그 연출이 빠졌으면 붙인다 (기리는 날 배너는 빼고)
-    imagePrompt: slotThemes[slot].memorial ? cleanImagePrompt(chosen[slot].imagePrompt) : withCatalogLook(cleanImagePrompt(chosen[slot].imagePrompt)),
+    // 그 칸 배치의 글 자리 문장을 꼭 넣는다 (AI 가 빠뜨리거나 다른 문장을 써도 웹사이트 배치와 맞게, 2026-12-13 밤)
+    imagePrompt: slotThemes[slot].memorial ? cleanImagePrompt(chosen[slot].imagePrompt) : withTextRoom(withCatalogLook(cleanImagePrompt(chosen[slot].imagePrompt)), looks[slot]),
+    // 웹사이트 배치 (기리는 날은 조용한 기본 모양)
+    look: slotThemes[slot].memorial ? '' : looks[slot],
     ...(Array.isArray(chosen[slot].designPrompts) ? { designPrompts: chosen[slot].designPrompts.map((x) => (slotThemes[slot].memorial ? cleanImagePrompt(x) : withCatalogLook(cleanImagePrompt(x)))) } : {}),
     label: slotThemes[slot].label ?? label[slot],
     ...(slot === 'new' ? { newIds: slotThemes.new.fabricIds } : {}),

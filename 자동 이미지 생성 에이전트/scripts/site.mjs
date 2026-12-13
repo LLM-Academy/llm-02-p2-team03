@@ -47,6 +47,7 @@ export function bannerData(plan, week) {
     desc: b.desc,
     pointColor: b.pointColor,
     textSide: b.textSide ?? 'right',
+    look: typeof b.look === 'string' ? b.look : null, // 배너 배치 (text_room.mjs, 회차마다 7장이 모두 다름)
     image: b.image ? `${week}/${b.image}` : null,
     images: b.images ? { left: `${week}/${b.images.left}`, right: `${week}/${b.images.right}` } : null,
     // 웹사이트 배너 디자인용 사진 세트 { a, b, c } (칸마다 장 수가 다름). 없으면 웹사이트 기본 사진
