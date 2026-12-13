@@ -10,7 +10,7 @@
  *   (예전 모양: related 대신 recommendations[], en 없음 → 그 목록과 기본 영어 제목을 쓴다)
  *
  * '원단 더보기' = 배너와 관련된 원단 전부 (2026-12-11 결정: 점수로 고르는 추천은 하지 않음)
- *   관련 = 소재·용도(⑤ 트렌드 칸은 색·무늬도)가 맞는 원단 (새로 들어온 원단 칸은 그 원단들). 개수 제한 없음.
+ *   관련 = 소재·용도(⑤ 트렌드 칸은 색·무늬도)가 맞는 원단 (새로 들어온 원단 칸은 그 원단들). 가장 잘 맞는 것부터 30개까지 (2026-12-13 밤).
  *   품절·숨김·피할 원단(avoid)은 뺀다. 누를 때마다 원단 자료를 새로 읽어서, 상인이 품절을 누르면 바로 빠진다.
  *   순서는 점수 없이 잘 맞는 묶음부터(relatedOf), 묶음 안에서는 가게를 돌아가며, 회차마다 가게 순서를 한 칸씩 민다.
  *   4개보다 적으면 fill 소재의 비슷한 원단으로 8개까지 채운다. 규칙은 에이전트 scripts/recommend.mjs 와 같다.
@@ -156,12 +156,13 @@ window.BannerAgent = (() => {
     // 배너 에이전트 recommend.mjs 의 relatedTier 와 같은 규칙 (2026-12-13 다시 정함)
     // 0: 소재·무늬 + (용도 또는 색)  1: 소재·무늬만  2: 용도+색  3: 용도만  4: 색만  5: 채우기(fill, 4개 미만일 때만)
     const tier = {};
+    const rank = {};
     const avoid = (rq.avoid || []).filter((a) => norm(a || ''));
     // 한 글자 말('울')은 이름이 아니라 소재로만 비교 (recommend.mjs avoided 와 같음)
     const avoided = (f) => avoid.some((a) => [...(norm(a).length > 1 ? [f.name] : []), ...(f.materials || [])].some((v) => v && same(a, v)));
     const ok = items.filter((f) => {
       if (!f || !f.id || f.hidden || f.soldOut || avoided(f)) return false;
-      if (rq.newOnly) { if (!newSet.has(f.id)) return false; why[f.id] = '새로 들어온 원단'; tier[f.id] = 0; return true; }
+      if (rq.newOnly) { if (!newSet.has(f.id)) return false; why[f.id] = '새로 들어온 원단'; tier[f.id] = 0; rank[f.id] = 0; return true; }
       const m = firstHit(rq.materials, f.materials);
       const u = firstHit(rq.uses, f.uses);
       const p = firstHit((rq.patterns || []).filter((x) => !['무지', '솔리드', '민무늬'].includes(norm(x))), f.patterns); // 무지는 무늬가 아님
@@ -170,6 +171,11 @@ window.BannerAgent = (() => {
       const fl = !strong && !u && !c ? firstHit(rq.fill, f.materials) : null;
       if (!strong && !u && !c && !fl) return false;
       tier[f.id] = strong && (u || c) ? 0 : strong ? 1 : u && c ? 2 : u ? 3 : c ? 4 : 5;
+      // 같은 묶음 안에서는 맞은 조건(소재·무늬·용도·색)이 많은 원단이 앞 (recommend.mjs relatedHits 와 같음)
+      if (tier[f.id] !== 5) tier[f.id] = tier[f.id] * 10 + (4 - [m, p, u, c].filter(Boolean).length);
+      // 같은 자리 안에서는 문구에 적힌 소재끼리 번갈아 (recommend.mjs relatedRank·mix 와 같음)
+      const mi = (rq.materials || []).findIndex((q) => norm(q || '') && (f.materials || []).some((v) => covers(q, v)));
+      rank[f.id] = mi < 0 ? 9 : Math.min(mi, 9);
       why[f.id] = fl ? `비슷한 ${fl} 원단` : [c ? `${c} 색` : '', m ? `소재 ${m}` : '', p ? `${p} 무늬` : '', u ? `${u}용` : ''].filter(Boolean).join(' · ') + ' 원단';
       return true;
     });
@@ -188,7 +194,14 @@ window.BannerAgent = (() => {
       for (let i = 0; order.some((l) => l[i]); i++) for (const l of order) if (l[i]) out.push(l[i].id);
       return out;
     };
-    const ids = [0, 1, 2, 3, 4].flatMap((t) => n0(ok.filter((f) => tier[f.id] === t)));
+    const keys = [...new Set(ok.map((f) => tier[f.id]).filter((t) => t !== 5))].sort((a, c) => a - c);
+    const mix = (list) => {
+      const lanes = [...new Set(list.map((f) => rank[f.id]))].sort((a, c) => a - c).map((r) => n0(list.filter((f) => rank[f.id] === r)));
+      const out = [];
+      for (let i = 0; lanes.some((l) => l[i]); i++) for (const l of lanes) if (l[i]) out.push(l[i]);
+      return out;
+    };
+    const ids = keys.flatMap((t) => mix(ok.filter((f) => tier[f.id] === t))).slice(0, 30); // MAX_RELATED 30
     if (ids.length < 4) ids.push(...n0(ok.filter((f) => tier[f.id] === 5)).slice(0, 8 - ids.length)); // FILL_MIN 4 · FILL_UPTO 8
     return { ids, why };
   }
@@ -222,7 +235,7 @@ window.BannerAgent = (() => {
   }
 
   function toSlide(b, base, cards, items, week) {
-    // 새 모양(related) 이 있으면 관련 원단 전부, 옛 모양(recommendations) 이면 그 목록
+    // 새 모양(related) 이 있으면 관련 원단(잘 맞는 30개까지), 옛 모양(recommendations) 이면 그 목록
     const rel = relatedOf(b, items, week);
     const recs = b.memorial ? [] : (b.recommendations || []);
     const recIds = rel ? rel.ids : recs.map((r) => r.fabricId);

@@ -52,6 +52,7 @@
     query: '',
     ids: null,          // 배너 더보기·기획전·작품 재료처럼 정해진 원단만 볼 때
     idsLabel: '',
+    byShop: false,      // 배너 '더보기' 목록은 가게별로 묶어 보여 준다 (2026-12-13 밤)
     sort: 'popular',
     thickness: new Set(),
     width: new Set(),
@@ -157,13 +158,29 @@
     listTitle.textContent = m ? `‘${m[1]}’ 배너와 어울리는 원단` : listTitleDefault;
   }
 
+  /**
+   * 배너 '더보기': 가게별로 묶는다. 가게 순서는 가장 잘 맞는 원단이 먼저 나온 가게부터(에이전트가 회차마다 가게 순서를 돌림),
+   * 가게 안에서는 잘 맞는 순서 그대로.
+   */
+  function shopGroupsHTML(list) {
+    const groups = new Map();
+    for (const f of list) {
+      const k = f.shop || '가게 정보 없음';
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(f);
+    }
+    return [...groups].map(([shop, fs]) => `
+      <li class="shop-group"><h3 class="shop-group-name">${esc(shop)}</h3><span class="shop-group-count">${fs.length}개</span></li>
+      ${fs.map(cardHTML).join('')}`).join('');
+  }
+
   function render() {
     syncListTitle();
     const list = currentList();
     const shown = state.expanded ? list : list.slice(0, PAGE);
 
     grid.innerHTML = list.length
-      ? shown.map(cardHTML).join('')
+      ? (state.ids && state.byShop && state.sort === 'popular' ? shopGroupsHTML(shown) : shown.map(cardHTML).join(''))
       : `<li class="empty"><strong>조건에 맞는 원단이 아직 없어요</strong>다른 종류를 고르거나 필터를 풀어 보세요.<br><br><button class="btn btn-line btn-sm" type="button" data-reset>전체 원단 보기</button></li>`;
 
     moreBtn.hidden = list.length <= PAGE;
@@ -199,7 +216,7 @@
     });
     render();
   }
-  function clearIds() { state.ids = null; state.idsLabel = ''; reasons = {}; }
+  function clearIds() { state.ids = null; state.idsLabel = ''; state.byShop = false; reasons = {}; }
   chipsEl.addEventListener('click', (e) => {
     const chip = e.target.closest('.chip');
     if (!chip) return;
@@ -280,9 +297,9 @@
   }
 
   /* ── 정해진 원단만 보기: 배너 더보기, 기획전, 작품 재료 ─────────────────────────────── */
-  function showOnly(ids, label, why = {}) {
+  function showOnly(ids, label, why = {}, byShop = false) {
     state.query = ''; searchInput.value = '';
-    state.ids = ids; state.idsLabel = label;
+    state.ids = ids; state.idsLabel = label; state.byShop = byShop;
     reasons = why;
     state.expanded = true;
     setCategory('all');
@@ -461,8 +478,8 @@
 
   function moreOf(s) {
     if (!s.more) return null;
-    const label = s.more.related ? `‘${s.more.title}’ 배너 관련 원단 ${s.more.ids.length}개` : `‘${s.more.title}’ 배너 추천 원단`;
-    return [s.more.ids, label, s.more.reasons];
+    const label = s.more.related ? `‘${s.more.title}’ 배너 관련 원단 · 가게별` : `‘${s.more.title}’ 배너 추천 원단`;
+    return [s.more.ids, label, s.more.reasons, true]; // 가게별로 묶기
   }
   /** 더보기를 누른 순간 원단 자료를 새로 읽어서, 상인이 방금 품절로 바꾼 원단은 빼고 보여 준다 */
   async function openMore(s) {
@@ -473,7 +490,7 @@
     if (!now || state.ids !== more[0]) return true; // 못 읽었거나, 그새 다른 목록으로 바꿨으면 그대로
     for (const [id, card] of Object.entries(now.cards)) if (!byId[id] || byId[id].source === 'agent') byId[id] = card;
     s.more.ids = now.ids; s.more.reasons = now.reasons;
-    state.ids = now.ids; state.idsLabel = `‘${s.more.title}’ 배너 관련 원단 ${now.ids.length}개`; reasons = now.reasons;
+    state.ids = now.ids; state.idsLabel = `‘${s.more.title}’ 배너 관련 원단 · 가게별`; reasons = now.reasons;
     render();
     return true;
   }
