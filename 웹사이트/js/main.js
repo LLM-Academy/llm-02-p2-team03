@@ -365,7 +365,7 @@
     return Object.fromEntries(Object.entries(DECOS).map(([k, list], d) => {
       let h = (Math.imul(r, 73856093) ^ Math.imul(i, 19349663) ^ Math.imul(d + 1, 83492791)) >>> 0;
       h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0;
-      return [k, list[(h ^ (h >>> 13)) % list.length]];
+      return [k, list[((h ^ (h >>> 13)) >>> 0) % list.length]]; // >>> 0: 음수가 되면 고를 수 없음 (2026-12-14 고침)
     }));
   }
   const PATTERNS = { holiday: 'tartan', season: 'quilt', diy: 'stitch', baby: 'dots', trend: 'stripe', search: 'quilt', new: 'blocks' };
