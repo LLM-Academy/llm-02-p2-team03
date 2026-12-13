@@ -27,6 +27,8 @@ window.KEUNJANG_CONFIG = {
   ],
   // 배너 모양: 'editorial' = 사진 중심의 깔끔한 배너(2026-12-12 기본), 'collage' = 예전 잡지형 콜라주(banner-designs.js)
   bannerStyle: 'editorial',
+  // 배너 배치: true(기본) = 한 회차 7장이 모두 다른 배치(회차마다 바뀜, 2026-12-13 밤). false = 예전처럼 한 가지 모양
+  bannerLooks: true,
   bannerTimeoutMs: 5000,
   bannerIntervalMs: 3000,
   bannerRefreshMs: 5 * 60 * 1000,

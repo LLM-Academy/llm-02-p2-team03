@@ -258,6 +258,9 @@ window.BannerAgent = (() => {
       photos: b.photos && typeof b.photos === 'object' ? Object.fromEntries(Object.entries(b.photos).filter(([k, v]) => /^[a-c]$/.test(k) && v).map(([k, v]) => [k, url(base, v)])) : null,
       images: b.images ? { left: url(base, b.images.left), right: url(base, b.images.right) } : null,
       memorial: Boolean(b.memorial),
+      // 배너 배치 (에이전트 text_room.mjs 가 회차마다 정함, 7장이 모두 다름). 없으면 main.js 가 같은 규칙으로 정한다
+      look: typeof b.look === 'string' ? b.look : null,
+      round: roundOf(week),
       ai: { text: (b.aiLabel && b.aiLabel.text) || 'AI 생성', title: (b.aiLabel && b.aiLabel.title) || '이 배너는 AI로 만들었어요' },
       credits: credits.map((c) => ({ name: c.photographer, source: c.source || '', url: /^https:\/\//.test(c.url || '') ? c.url : '' })),
       swatchLabel: rel ? '이 배너와 관련된 원단' : '이 배너 추천 원단',

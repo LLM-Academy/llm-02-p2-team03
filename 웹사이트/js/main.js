@@ -337,8 +337,57 @@
     }));
   }
 
+  /* ── 배너 배치: 한 회차의 7장이 모두 다른 배치 (2026-12-13 밤 사용자 결정) ──
+   * 칸에 고정하지 않고 회차마다 돌린다. 에이전트(자동 이미지 생성 에이전트/scripts/text_room.mjs)가 정한 look 을 그대로 쓰고,
+   * 없으면(예전 배너 묶음) 같은 규칙으로 정한다. 사진의 글 자리도 그 배치에 맞춰 그린다. 하나를 바꾸면 둘 다 바꾼다.
+   * 넓은 화면(961px 이상)에서만 사진 위에 글을 얹고, 그보다 좁으면 사진 아래 글(예전 그대로).
+   * 사진이 없으면 오래된 기본 사진 대신 칸 색으로 그린 원단 무늬(체크·누빔·줄무늬…) 위에 같은 배치로 쓴다. */
+  const LOOK_ORDER = ['center', 'centercard', 'right', 'card', 'magazine', 'left', 'band', 'top', 'leftcard'];
+  const LOOK_SLOTS = ['holiday', 'season', 'diy', 'baby', 'trend', 'search', 'new'];
+  function lookFor(slot, round) { // text_room.mjs assignLooks 와 같음: 회차마다 두 칸씩 밀기
+    const n = LOOK_ORDER.length;
+    const shift = (((Math.trunc(round || 0) * 2) % n) + n) % n;
+    const i = LOOK_SLOTS.indexOf(slot);
+    return i < 0 ? '' : LOOK_ORDER[(i + shift) % n];
+  }
+  const DARK_LOOKS = new Set(['center', 'right', 'left', 'band', 'top']);
+  // 꾸밈: 같은 배치라도 느낌을 바꾼다 (웹사이트에서만, 사진과 상관없음). 배치 9 × 꾸밈 4·2·3·4·3 = 2,592가지
+  const DECOS = {
+    card: ['square', 'round', 'pinked', 'stitched'], // 글 카드 모양: 각진·둥근·핑킹가위 톱니·바느질 선
+    tint: ['neutral', 'point'],                      // 사진을 덮는 색: 무채색·배너 색
+    title: ['italic', 'underline', 'outline'],       // 영어 제목 첫 단어
+    orn: ['none', 'rule', 'stitch', 'tag'],          // 장식: 없음·두 줄 선·바느질 선·원단 꼬리표
+    btn: ['pill', 'square', 'link'],                 // 버튼: 둥근·각진·밑줄
+  };
+  function decoFor(slot, round) { // 회차·칸마다 정해진 값 (무작위 아님: 새로고침해도 같음)
+    const i = LOOK_SLOTS.indexOf(slot) + 1;
+    const r = Math.trunc(round || 0) + 1000;
+    return Object.fromEntries(Object.entries(DECOS).map(([k, list], d) => {
+      let h = (Math.imul(r, 73856093) ^ Math.imul(i, 19349663) ^ Math.imul(d + 1, 83492791)) >>> 0;
+      h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0;
+      return [k, list[(h ^ (h >>> 13)) % list.length]];
+    }));
+  }
+  const PATTERNS = { holiday: 'tartan', season: 'quilt', diy: 'stitch', baby: 'dots', trend: 'stripe', search: 'quilt', new: 'blocks' };
+  function lookPicHTML(s, lazy) {
+    const p = s.photos || {};
+    const main = s.image || p.a || '';
+    if (s.look === 'centercard' && p.a && p.b && p.c) { // 사진 3장이 있으면 모자이크 + 가운데 카드
+      return `<div class="hero-pic is-mosaic">${[p.a, p.b, p.c].map((u) => `<img src="${esc(u)}" alt=""${lazy}>`).join('')}</div>`;
+    }
+    if (!main) { // 사진이 없는 회차: 칸 색으로 그린 원단 무늬
+      return `<div class="hero-pic is-pattern" data-pattern="${esc(PATTERNS[s.slot] || 'quilt')}" style="--pt:${esc(s.pointColor || '#6b4a33')}"></div>`;
+    }
+    if (s.look === 'magazine') {
+      const inset = s.image ? (p.b || p.a) : p.b;
+      return `<div class="hero-pic is-magazine"><img class="m-main" src="${esc(main)}" alt=""${lazy}>${inset ? `<img class="m-inset" src="${esc(inset)}" alt=""${lazy}>` : ''}</div>`;
+    }
+    return `<div class="hero-pic is-look"><img src="${esc(main)}" alt=""${lazy}></div>`;
+  }
+
   function picHTML(s, i) {
     const lazy = i ? ' loading="lazy"' : '';
+    if (s.editorial && s.look) return lookPicHTML(s, lazy);
     if (s.editorial) { // 사진 중심 배너 (2026-12-12): 넓은 AI 사진이 있으면 꽉 채우고, 없으면 색 면 + 사진 한 장
       const src = s.image || s.fallbackImg;
       const pos = s.image ? (s.textSide === 'left' ? '100% 50%' : s.textSide === 'right' ? '0% 50%' : '50% 50%') : '50% 50%';
@@ -394,7 +443,10 @@
 
     hero.classList.toggle('is-editorial', Boolean(s.editorial));
     hero.dataset.en = enKey(s); // 'merry-christmas' 이면 크리스마스 장식
-    hero.dataset.mode = s.editorial ? (s.image ? 'wide' : 'panel') : '';
+    hero.dataset.mode = s.editorial ? (s.look ? 'look' : s.image ? 'wide' : 'panel') : '';
+    hero.dataset.look = s.editorial && s.look ? s.look : '';
+    hero.classList.toggle('is-look-dark', Boolean(s.editorial && DARK_LOOKS.has(s.look)));
+    for (const k of Object.keys(DECOS)) hero.dataset[k] = s.editorial && s.deco ? s.deco[k] : '';
     hero.dataset.tone = s.editorial ? (s.tone || 'light') : '';
     hero.style.setProperty('--e-solid', s.editorial ? (s.solid || '#efe6d8') : '');
     hero.classList.toggle('is-light', s.theme === 'light' && !s.design && !s.editorial);
@@ -403,7 +455,7 @@
     if (!s.editorial) hero.dataset.tone = s.design ? s.design.tone : '';
     hero.style.setProperty('--d-solid', s.design ? s.design.solid : '');
     hero.classList.toggle('is-memorial', Boolean(s.memorial));
-    hero.dataset.side = s.textSide;
+    hero.dataset.side = s.look ? '' : s.textSide;
     hero.style.setProperty('--point', s.pointColor || 'var(--accent)');
 
     // 추천 원단 견본
@@ -534,6 +586,9 @@
         s.fallbackImg = d ? (d.mainOf ? d.mainOf(s) : d.main) : 'images/hero-swatches.jpg';
         s.solid = d ? d.solid : '#efe6d8';
         s.tone = d ? d.tone : 'light';
+        // 칸마다 다른 배치 (config.js bannerLooks: false 면 예전처럼 한 가지). 기리는 날은 조용한 기본 모양
+        s.look = (window.KEUNJANG_CONFIG || {}).bannerLooks === false || s.memorial ? '' : (LOOK_ORDER.includes(s.look) ? s.look : lookFor(s.slot, s.round));
+        s.deco = s.look ? decoFor(s.slot, s.round) : null;
         if (!s.image) { s.ai = { text: 'AI 생성', title: '이 배너의 사진과 문구는 AI로 만들었어요' }; s.credits = []; }
         continue;
       }
