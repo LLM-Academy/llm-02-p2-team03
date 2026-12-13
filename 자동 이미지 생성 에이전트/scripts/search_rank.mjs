@@ -1,6 +1,6 @@
 // 6단계: ⑥ '손님이 많이 찾는 원단' 칸의 단어 고르기.
-// 지난 4주 동안 검색 수가 가장 많이 늘어난 단어. 지난 2주 배너에 쓴 단어는 빼서 같은 배너가 계속 나오지 않게 한다.
-// 데이터: data/search_counts.json (시연용 가상 데이터)
+// 우리 사이트 손님의 최근 검색량(가장 최근 주 검색 수)이 가장 많은 단어. 같으면 4주 전보다 많이 는 단어. 지난 2회차에 쓴 단어는 빼서 같은 배너가 계속 나오지 않게 한다.
+// 데이터: data/search_counts.json (지금은 시연용 가상 데이터. 사이트 검색 기록을 주마다 세어 이 모양으로 넣으면 그대로 쓴다)
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, readJson, CYCLE_DAYS, CYCLE_ANCHOR, daysBetween } from './lib.mjs';
@@ -42,7 +42,8 @@ export function pickSearchWord(rows, recentlyUsed = [], { season = null, seasons
       const before = r.counts[Math.max(0, r.counts.length - 5)]; // 4주 전
       return { word: r.word, growth: last - before, last };
     })
-    .sort((a, b) => b.growth - a.growth || b.last - a.last);
+    // 최근 검색량(가장 최근 주의 검색 수)이 많은 단어. 같으면 4주 전보다 많이 는 단어 (2026-12-13 사용자 결정)
+    .sort((a, b) => b.last - a.last || b.growth - a.growth);
   if (ranked[0]) return ranked[0].word;
   return seasonWord(season, recentlyUsed);
 }

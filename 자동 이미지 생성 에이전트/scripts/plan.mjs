@@ -1,14 +1,15 @@
 // 4단계: AI(제미나이 또는 Claude)가 6칸의 배너 문구·글씨체·포인트 색·사진 주문서·원단 조건을 쓰고, 코드가 규칙을 검사한다.
-// 실행: 배너에이전트 폴더에서 `npm run plan -- 2026-12-21` (트렌드 → 배너 6장 → '더보기' 원단까지 한 번에)
+// 실행: '자동 이미지 생성 에이전트' 폴더에서 `npm run plan -- 2026-12-21` (트렌드 → 배너 7장 → '더보기' 원단까지 한 번에)
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ROOT, readJson, loadEnv, periodStart, todayKst, daysBetween, CYCLE_ANCHOR, CYCLE_DAYS } from './lib.mjs';
 import { searchWordInfo, clashes } from './search_rank.mjs';
+import { englishTitle } from './english.mjs';
 import { SLOTS, seasonFor, loadRules, loadHolidays, pickCalendarThemes, pickNewTheme } from './calendar.mjs';
 import { askJson, makeAi, explainError } from './ai.mjs';
 import { same, relatedQuery, relatedFabrics } from './recommend.mjs';
-import { summarizeTrends } from './trend.mjs';
+import { summarizeTrends, marketTrend } from './trend.mjs';
 import { PHOTO_SETS, shapeOf } from './design_photos.mjs';
 import { previousScenes, describePrevious, previousSceneErrors } from './scenes.mjs';
 
@@ -83,6 +84,7 @@ export function busyWords(themes) {
     const name = `${t.theme ?? ''} ${t.scene ?? ''}`;
     words.push(...(t.fabrics ?? []).filter((f) => name.includes(f)));
     if (slot === 'diy' && t.fabrics?.[0]) words.push(t.fabrics[0]);
+    if (slot === 'holiday' && t.fabrics?.length === 1) words.push(t.fabrics[0]); // 행사 칸 원단이 하나뿐이면 그게 주인공 (장마 → 방수천)
   }
   return [...new Set(words)];
 }
@@ -195,7 +197,9 @@ const PLAN_SYSTEM = `너는 대구 서문시장 원단 가게들을 잇는 온�
 - 원단 이름과 fabricQuery.materials 는 칸마다 준 '쓸 수 있는 소재'에서만 고른다.
 - memorial(기리는 날) 칸은 판매·구매·원단·만들기 말 없이 기리는 문구만 쓴다. titleFont 는 'serif', desc 2번째 줄은 빈 문자열이어도 되고, fabricQuery 는 모두 빈 값이다.
 - early(미리 준비) 칸은 "미리 준비해요" 느낌으로 쓴다.
-- imagePrompt 는 영어 한 문단으로, 이 배너 사진에 그릴 것을 쉼표로 이어 자세히 적는다. 코드는 장면을 덧붙이지 않고 이 글만 그림 AI 에게 보낸다. 앞쪽에는 그 원단으로 손수 만든 완성품(예: 퀼팅 원단으로 만든 트리, 패브릭 선물 포장)과 그 칸 주제와 원단 조건에 맞는 원단(접힌 원단, 원단 두루마리, 색과 무늬까지)을 주인공으로, 이어서 실패·가위·줄자 같은 바느질 도구, 계절 소품을 적어 6~9가지로 하고, 마지막에 장소·빛·구도를 그 칸에 맞게 네가 정해 적는다. 단, 사진 오른쪽 45%에는 글이 올라가므로 주인공(완성품·원단)은 왼쪽 절반에 두고, 오른쪽은 흐린 배경이나 빈 바닥처럼 단순하게 비워 두라고 구도에 영어로 꼭 적는다(예: "main items arranged on the left half, the right side softly blurred and uncluttered"). 원단·소품 부분 예: "folded red and green tartan plaid fabric, cream quilted fabric christmas tree ornaments, red thread spools, small scissors, dried orange slices, pine branches, warm fairy lights". 실제 가게는 넣지 않는다. 칸마다 장면과 소품이 겹치지 않게.
+- imagePrompt 는 영어 한 문단으로, 이 배너 사진에 그릴 것을 쉼표로 이어 자세히 적는다. 코드는 이 글을 그대로 그림 AI 에게 보낸다(아래 '사진 분위기' 문장이 빠졌을 때만 코드가 그 문장을 덧붙인다). 맨 앞 항목에는 주인공 원단 이름만 색과 무늬까지 적고(그림을 못 그린 날은 맨 앞 두 항목으로 사진을 찾기 때문), 쉼표 다음에 그 원단이 실제로 쓰인 모습(예: 식탁보, 퀼팅 원단으로 만든 트리 장식, 패브릭 선물 포장)을 적고, 이어서 어울리는 소품을 2~4개만 적고, 마지막에 장소·빛·구도를 그 칸에 맞게 네가 정해 적는다. 단, 사진 오른쪽 45%에는 글이 올라가므로 주인공(완성품·원단)은 왼쪽 절반에 두고, 오른쪽은 흐린 배경이나 빈 바닥처럼 단순하게 비워 두라고 구도에 영어로 꼭 적는다(예: "main items arranged on the left half, the right side softly blurred and uncluttered"). 원단·소품 부분 예: "red and green tartan plaid fabric, draped as a tablecloth on a wooden table, cream quilted fabric christmas tree ornaments, a few pine branches, a small brass bell". 실제 가게는 넣지 않는다. 칸마다 장면과 소품이 겹치지 않게.
+- 사진에 사람이 나와도 된다(예: 원단을 재단하거나 바느질하는 손, 완성한 담요를 덮은 모습). 다만 원단의 무늬와 만든 물건이 주인공이 되게 하고, 얼굴은 크게 넣지 않는다.
+- 사진 분위기(2026-12-14부터, 잘 꾸민 원단 쇼핑몰 배너 참고): 원단의 무늬와 결이 사진의 주인공이다. 원단을 그냥 쌓아 두기보다 식탁보·침구·쿠션·가방·소품처럼 실제로 쓰인 모습으로 집 안 장면(식탁, 침대, 창가, 나무 테이블)에 연출하고, 무늬가 크게 또렷이 보이게 가까이 찍는다. 빛은 부드러운 창가 자연광과 은은한 그림자, 색은 차분하고 따뜻하게, 소품은 위에 적은 대로 2~4개만 두어 깔끔하게. 고급 원단 쇼핑몰 카탈로그·리빙 잡지 같은 느낌을 영어로 적는다 (예: "styled like a premium fabric shop catalog photo, the fabric print and texture as the hero, soft natural window light, warm muted tones, clean uncluttered styling"). imagePrompt 와 designPrompts 모두 이렇게.
 - designPrompts 는 웹사이트 배너 디자인 틀에 들어갈 사진들이다. 칸마다 준 '웹사이트사진자리'의 수만큼, 그 순서대로 영어 한 문단씩 쓴다. 자리 크기(세로로 긴·정사각형·가로로 긴)에 어울리게 장면·빛·구도를 네가 정하고, 그 칸의 원단과 만든 물건이 잘 보이게. 큰 사진(imagePrompt)과도, 서로끼리도 다른 장면으로.
 - '지난 회차 사진'이 주어지면, imagePrompt 와 designPrompts 의 장소·빛·구도·소품 배치를 같은 칸의 지난 사진과 겹치지 않게 새로 정한다. 그 안에서 그 칸 주제에 가장 잘 어울리는 장면을 고른다.
 - 말투는 친근한 해요체.`;
@@ -226,6 +230,8 @@ function describeSlots(slotThemes, season, trends) {
     };
     if (slot === 'trend') {
       info.트렌드 = { colors: trends.colors, materials: trends.materials, patterns: trends.patterns, note: '트렌드 소재나 이번 계절 소재 중 어울리는 조합 하나를 골라 theme 에 적는다' };
+      if (trends.via === 'market') info.트렌드.note = '이번 주는 최근 서문시장에 새로 들어온 원단에서 많이 보인 색·소재·무늬다. "요즘 시장에 많이 들어온" 느낌으로 쓰고 "유행·인기"는 과장하지 않는다';
+      if (trends.via === 'runway') info.트렌드.note = '이번 주는 서울패션위크 컬렉션에서 본 색·소재·무늬다. "런웨이에서 본" 느낌으로 쓰고, 근거 없는 "인기·대유행" 같은 말은 쓰지 않는다';
       if (trends.fallback) info.트렌드.note = '이번 주는 트렌드 검색을 못 해 계절 기본값이다. "요즘 뜨는", "유행" 같은 말은 쓰지 말고 계절 추천으로 쓴다';
     }
     return JSON.stringify(info);
@@ -233,19 +239,38 @@ function describeSlots(slotThemes, season, trends) {
 }
 
 // ── AI 가 안 될 때 규칙으로 쓰는 문구 (2026-12-11 사용자 요청: 실패해도 지난 배너에 머물지 않게) ──
+/** 트렌드 칸 소재: 색이나 무늬가 있으면 계절 칸 소재와 겹치는 것은 뺀다 (다 빠지면 그대로) */
+export function trendMaterials(materials = [], seasonMaterials = [], colors = [], theme = {}) {
+  const hasColorOrPattern = [...(colors ?? []), ...(theme.colors ?? []), ...(theme.patterns ?? [])].length > 0;
+  if (!hasColorOrPattern) return materials ?? [];
+  const rest = (materials ?? []).filter((m) => !(seasonMaterials ?? []).includes(m));
+  return rest;
+}
+
+/** 아기 피부에 거친 원단. 한 글자('울')는 원단 이름이 아니라 소재로만 비교한다(recommend.mjs avoided, '겨울' 이름이 걸리지 않게) */
+export const BABY_AVOID = ['방수천', '캔버스', '데님', '레더', '인조가죽', '펠트', '트위드', '메쉬', '나일론', '노방', '양단', '울'];
+
 const EN = {
   기모: 'brushed fleece fabric', 플리스: 'polar fleece fabric', 누빔: 'quilted cotton fabric', 뽀글이: 'cream sherpa boucle fabric',
   울: 'wool fabric', '체크 기모': 'red and green brushed plaid flannel', 펠트: 'felt sheets', 플란넬: 'soft flannel fabric',
   극세사: 'minky microfiber fabric', 면: 'cotton fabric', '면 20수': 'cotton fabric', 린넨: 'natural linen fabric', 거즈: 'double gauze fabric',
   '얇은 니트': 'light knit fabric', 니트: 'knit fabric', '오가닉 면': 'organic cotton fabric', 코듀로이: 'corduroy fabric', 데님: 'denim fabric',
   새틴: 'satin fabric', 시폰: 'chiffon fabric', 벨벳: 'velvet fabric', 레이스: 'lace fabric', 방수: 'waterproof fabric', 캔버스: 'canvas fabric',
+  // 2026-12-13: 원단표에 있는데 빠져서 'folded fabric' 이 반복되던 소재
+  방수천: 'waterproof fabric', '울 혼방': 'wool blend fabric', 순면: 'pure cotton fabric', '면 10수': 'thick cotton fabric', '면 40수': 'fine cotton fabric',
+  '면 체크': 'cotton check fabric', 체크: 'check fabric', 이중거즈: 'double gauze fabric', 옥스포드: 'oxford cotton fabric', 시어서커: 'seersucker fabric',
+  레이온: 'rayon fabric', 나일론: 'nylon fabric', 리본: 'ribbon', 노방: 'sheer organza fabric', 양단: 'silk brocade fabric', '한복 원단': 'hanbok silk fabric',
+  '보자기용 면': 'cotton wrapping cloth', '캐릭터 면': 'printed cotton fabric', '커튼 원단': 'curtain fabric',
 };
 const EVENT_EN = {
   christmas: 'handmade fabric christmas ornaments, small pine branches, red ribbon', seollal: 'korean new year fabric pouches, bojagi wrapping cloth, small knots',
   chuseok: 'bojagi wrapped gift boxes, autumn persimmons', halloween: 'felt pumpkin and ghost ornaments, autumn leaves',
   'childrens-day': 'handmade fabric toys, small fabric flowers', graduation: 'fabric wrapped flower bouquet, ribbon', 'school-start': 'handmade fabric pencil case and school bag',
 };
-const enFabrics = (list) => (list ?? []).slice(0, 3).map((k) => EN[k] ?? 'folded fabric').join(', ');
+// 같은 영어 이름은 한 번만 (2026-12-13: 'folded fabric, folded fabric' 반복 고침)
+const enFabrics = (list) => [...new Set((list ?? []).slice(0, 3).map((k) => EN[String(k).replace(/\s*\([^)]*\)\s*$/, '')] ?? 'folded fabric'))].join(', ');
+/** 원단 이름 끝의 색 괄호를 뗀다: '얇은 니트 (파스텔)' → '얇은 니트' */
+const plainName = (n) => String(n).replace(/\s*\([^)]*\)\s*$/, '').trim();
 const THICK = { 얇음: '가벼운', '얇음~중간': '산뜻한', 중간: '적당한 두께의', '중간~두꺼움': '포근한', 두꺼움: '도톰한' };
 const BABY_ADJ = { 봄: '산뜻한', 여름: '시원한', 장마: '보송한', 가을: '부드러운', 겨울: '포근한' };
 /** 이름들을 ', ' 로 잇되 n 자를 넘기 전까지만 (낱말을 자르지 않게) */
@@ -259,11 +284,12 @@ export function ruleBanner(slot, theme, season, { searchWord } = {}) {
   const query = {
     materials: (f.length ? f : season.materials).slice(0, 3),
     thickness: theme.thickness ?? season.thickness ?? '',
-    colors: theme.colors ?? season.colors ?? [], patterns: [], uses: [], avoid: [],
+    colors: theme.colors ?? season.colors ?? [], patterns: theme.patterns ?? [], uses: [], avoid: [],
   };
   const short = String(theme.theme ?? '').split('·')[0];
   const base = { slot, theme: theme.theme ?? '', titleFont: 'sans', fabricQuery: query };
-  const props = 'thread spools, small scissors, measuring tape';
+  // 칸마다 다른 소품 (2026-12-13: '실패·가위·줄자'가 모든 칸에 반복되던 것)
+  const props = { holiday: 'a small brass bell', season: 'a ceramic mug of tea', diy: 'pins in a pincushion and a measuring tape', baby: 'a tiny knitted sock', trend: 'a pair of tailoring scissors', search: 'a wooden thread spool', new: 'a linen tape measure' }[slot] ?? 'a wooden thread spool';
   if (slot === 'holiday' && theme.memorial) {
     return { ...base, eyebrow: '함께 기억하는 날', title: cut(theme.theme, 12), titleFont: 'serif', desc: ['그날의 마음을', '오늘 다시 새겨요'], pointColor: '#3A3A3A',
       imagePrompt: `a single white magnolia flower in a small vase, plain cream linen cloth, soft calm light, minimal, ${TEXT_ROOM}.`,
@@ -275,26 +301,30 @@ export function ruleBanner(slot, theme, season, { searchWord } = {}) {
       imagePrompt: `${enFabrics(f)}, ${EVENT_EN[theme.eventId] ?? EVENT_EN[theme.id] ?? 'festive handmade fabric decorations'}, ${props}.` },
     season: { eyebrow: cut(`${season.name}에 딱 좋은`, 16), title: cut(`${season.name} 원단 모음`, 12),
       desc: [cut(f.slice(0, 3).join('·') || two, 20), cut(`${THICK[query.thickness] ?? '좋은'} 원단으로 준비해요`, 20)], pointColor: '#6B4A33',
-      imagePrompt: `stacked folded ${enFabrics(f)}, a fabric roll, ${props}, seasonal ${season.name === '겨울' ? 'pinecones' : 'dried flowers'}.` },
+      imagePrompt: `${enFabrics(f)}, a ${season.name === '겨울' ? 'cozy' : 'light'} fabric throw and cushion covers on a wooden bench, a folded fabric stack beside, seasonal ${season.name === '겨울' ? 'pinecones' : 'dried flowers'}.` },
     diy: { eyebrow: '이번엔 이거 만들어 봐요', title: cut(short, 12), desc: [cut(`${two} 원단으로`, 20), '집에서 쉽게 만들어요'], pointColor: '#2F4A3A',
       imagePrompt: `a finished handmade ${theme.projectId ?? 'fabric item'} made of ${enFabrics(f)}, its fabric pieces and pattern paper, ${props}.` },
     baby: { eyebrow: '우리 아기 살에 닿는', title: cut(`${BABY_ADJ[season.name] ?? '부드러운'} 아기 원단`, 12),
       desc: [cut(`${two} 원단으로`, 20), '안심하고 만드는 아기 용품'], pointColor: '#3E5C76',
       imagePrompt: `soft ${enFabrics(f)} in pastel colors, a handmade baby blanket, small fabric bunny toy, wooden rattle, ${props}.` },
-    trend: { eyebrow: '이번 시즌 눈여겨볼', title: cut(`${season.name} 감성 컬러`, 12),
-      desc: [cut(`${(query.colors ?? []).slice(0, 2).join('·') || '차분한'} 색 원단으로`, 20), '멋스럽게 완성해요'], pointColor: '#24324A',
+    trend: { eyebrow: theme.via === 'runway' ? '서울패션위크에서 본' : theme.via === 'market' ? '요즘 시장에 많이 들어온' : '이번 시즌 눈여겨볼', title: cut(`${season.name} 감성 컬러`, 12),
+      // 색과 무늬를 함께 적는다 ('더보기' 앞쪽이 무늬 원단일 때도 문구와 맞게, 2026-12-13)
+      desc: [trendLine(query.colors ?? [], query.patterns ?? []), '멋스럽게 완성해요'], pointColor: '#24324A',
       imagePrompt: `folded fashion fabrics in ${(query.colors ?? []).length ? 'seasonal colors' : 'calm colors'}, ${enFabrics(f.length ? f : season.materials)}, a handmade fabric tote bag, ${props}.` },
     search: { eyebrow: theme.fromSeason ? '이맘때 많이 쓰는' : '손님들이 자주 찾는', title: cut(`${searchWord ?? short} 원단`, 12),
       desc: [cut(`${searchWord ?? short} 원단을`, 20), '여러 가게에서 한눈에'], pointColor: '#7A3E2E',
-      imagePrompt: `stacked ${enFabrics([searchWord])}, a fabric swatch book, ${props}.` },
-    new: { eyebrow: theme.stale ? '최근에 들어왔어요' : '새로 들어왔어요', title: theme.stale ? '요즘 들인 원단' : '이번에 온 원단', desc: [fitJoin(Array.isArray(theme.scene) ? theme.scene : String(theme.scene ?? '').split(','), 20) || cut(two, 20), theme.stale ? '가게에서 직접 만나요' : '새 원단을 먼저 만나요'], pointColor: '#5A3D6B',
-      imagePrompt: `brand new folded ${enFabrics(f)}, fabric rolls with paper tags without text, ${props}.` },
+      imagePrompt: `${enFabrics([searchWord])}, a handmade fabric cushion, a folded fabric stack on a sunny wooden table, a fabric swatch book.` },
+    new: { eyebrow: theme.stale ? '최근에 들어왔어요' : '새로 들어왔어요', title: theme.stale ? '요즘 들인 원단' : '이번에 온 원단', desc: [fitJoin([...new Set((Array.isArray(theme.scene) ? theme.scene : String(theme.scene ?? '').split(',')).map(plainName))], 20) || cut(two, 20), theme.stale ? '가게에서 직접 만나요' : '새 원단을 먼저 만나요'], pointColor: '#5A3D6B',
+      imagePrompt: `brand new ${enFabrics(f)} laid out as fabric swatches and a draped table runner, fabric rolls with paper tags without text.` },
   }[slot];
-  return { ...base, ...T, imagePrompt: `${T.imagePrompt.replace(/\.\s*$/, '')}, ${TEXT_ROOM}.` };
+  return { ...base, ...T, imagePrompt: `${T.imagePrompt.replace(/\.\s*$/, '')}, ${CATALOG_LOOK}, ${TEXT_ROOM}.` };
 }
 
 /** 글 자리: 사진 오른쪽 45%에 글이 올라간다(render.mjs .banner.wide .copy). 규칙표 문구 사진에도 같은 구도를 적는다 */
 export const TEXT_ROOM = 'main items arranged on the left half, the right side softly blurred and uncluttered for text';
+/** 사진 분위기 (2026-12-14부터): 원단 무늬가 주인공인 카탈로그 연출. 규칙표 문구 사진에 붙인다 (AI 문구는 지시문으로 같은 분위기를 쓰게 함) */
+export const withCatalogLook = (prompt) => (!prompt || /catalog|as the hero/i.test(prompt) ? prompt : `${String(prompt).replace(/\.\s*$/, '')}, ${CATALOG_LOOK}.`);
+export const CATALOG_LOOK = 'styled like a premium fabric shop catalog photo, the fabric print and texture as the hero, soft natural window light, warm muted tones, clean uncluttered styling';
 
 /** 사진 주문서에 글 자리(왼쪽에 주인공, 오른쪽은 비움)를 적었는지 */
 export function mentionsTextRoom(imagePrompt) {
@@ -311,17 +341,62 @@ export function ruleBanners(slotThemes, season, opts = {}) {
  * 6칸 배너 초안. 규칙 검사에 걸린 칸이 있으면 문제를 알려 주고 한 번 다시 쓰게 해서,
  * 걸린 칸만 다시 쓴 것으로 바꾼다. 그래도 걸리면 errors 를 남긴다(6단계에서 기본 배너로 바꿈).
  */
+/**
+ * 트렌드 단어 중 시장에 원단이 있는 것만 (2026-12-13 확인: 런웨이의 퍼플·벨벳·레오파드는 원단이 0개라
+ * 배너엔 '퍼플'인데 '더보기'엔 다른 원단이 나왔음). 찾은 순서는 지키고, 하나도 없으면 서문시장 입고 트렌드(계절 기본값 아님).
+ */
+export function trendsInStock(trends, fabrics = [], week = '') {
+  if (!trends || trends.fallback || !fabrics.length) return trends;
+  const live = fabrics.filter((f) => !f.soldOut && !f.hidden);
+  const mk = marketTrend(week, fabrics) ?? { colors: [], materials: [], patterns: [] };
+  const pick = (words, field, seasonList) => {
+    const ok = [...new Set(words ?? [])].filter((w) => live.some((f) => (f[field] ?? []).some((v) => same(w, v))));
+    return ok.length ? ok : (seasonList ?? []); // seasonList 자리에 시장 입고 트렌드를 넣는다 (계절 기본값 아님)
+  };
+  return {
+    ...trends,
+    colors: pick(trends.colors, 'colors', mk.colors),
+    materials: pick(trends.materials, 'materials', mk.materials),
+    patterns: pick(trends.patterns, 'patterns', mk.patterns).filter((p) => !['무지', '솔리드', '민무늬'].includes(String(p).replace(/\s+/g, ''))),
+    found: { colors: trends.colors, materials: trends.materials, patterns: trends.patterns }, // 찾은 그대로 (기록용)
+  };
+}
+
+/** ⑤ 트렌드 칸 주제. 근거가 하나도 없을 때도 계절 기본값보다 시장 입고를 먼저 (2026-12-13 사용자 결정) */
+function trendTheme(trends, week, fabrics, season, label) {
+  const base = { slot: 'trend', label, theme: '이번 주 트렌드', thickness: season.thickness, memorial: false, showMore: true };
+  if (trends && !trends.fallback) return { ...base, via: trends.via ?? null, fabrics: [...(trends.materials ?? [])], colors: [...(trends.colors ?? [])], patterns: [...(trends.patterns ?? [])] };
+  const mk = marketTrend(week, fabrics);
+  if (mk) return { ...base, via: 'market', fabrics: mk.materials, colors: mk.colors, patterns: mk.patterns };
+  return { ...base, via: null, fabrics: [], colors: season.colors, patterns: season.patterns ?? [] }; // 원단 자료도 없을 때만
+}
+
+/** 트렌드 문구 한 줄: 20자 안에서 색 2개+무늬 → 색 1개+무늬 → 색 2개 → 색 1개 순으로 맞춘다 (말이 중간에 잘리지 않게) */
+export function trendLine(colors = [], patterns = [], max = 20) {
+  const c2 = colors.slice(0, 2).join('·'); const c1 = colors[0]; const p = patterns[0];
+  const tries = [c2 && p && `${c2} 색·${p} 무늬 원단으로`, c1 && p && `${c1} 색·${p} 무늬 원단으로`, c2 && `${c2} 색 원단으로`, c1 && `${c1} 색 원단으로`, p && `${p} 무늬 원단으로`, '차분한 색 원단으로'];
+  return tries.find((t) => t && t.length <= max) ?? '차분한 색 원단으로';
+}
+
+/** 몇 번째 회차인지 (2026-12-14 = 0) */
+const roundOf = (w) => Math.floor(daysBetween(CYCLE_ANCHOR, w) / CYCLE_DAYS);
+
 export async function planBanners({ ai, week, themes, trends, searchWord, searchFrom = 'search', rules, fabrics = [], previous = null }) {
   const season = seasonFor(week, rules.season);
+  trends = trendsInStock(trends, fabrics, week); // 시장에 있는 트렌드만
   const label = Object.fromEntries(SLOTS.map((s) => [s.slot, s.label]));
   const slotThemes = {
     holiday: themes.holiday, season: themes.season, diy: themes.diy, baby: themes.baby,
-    // 찾은 트렌드 소재(벨벳·레더 등)도 쓸 수 있게 (2026-12-11 점검: 계절표에 없으면 막혀서 트렌드를 못 씀). 못 찾은 주는 계절표만
-    trend: { slot: 'trend', label: label.trend, theme: '이번 주 트렌드', fabrics: trends?.fallback ? [] : [...(trends?.materials ?? [])], thickness: season.thickness, memorial: false, showMore: true },
+    // 찾은 트렌드 소재도 쓸 수 있게 (2026-12-11 점검: 계절표에 없으면 막혀서 트렌드를 못 씀). 근거가 하나도 없는 주는 서문시장 입고 → 원단 자료도 없을 때만 계절표 (trendTheme)
+    trend: trendTheme(trends, week, fabrics, season, label.trend),
     // 검색 자료가 없거나 오래돼 계절 소재로 고른 회차: '손님이 많이 찾는'이라고 하지 않는다
     search: { slot: 'search', label: searchFrom === 'season' ? '이맘때 많이 쓰는 원단' : label.search, theme: searchWord, fabrics: [searchWord], thickness: season.thickness, memorial: false, showMore: true, fromSeason: searchFrom === 'season' },
     new: themes.new ?? pickNewTheme(week, fabrics, season),
   };
+  // 검색·뉴스·서울패션위크가 다 없던 주라도 시장 입고로 채웠으면 근거가 있는 트렌드로 본다 (문구 검사·AI 지시가 '계절 기본값'이라 하지 않게)
+  if (trends?.fallback && slotThemes.trend.via === 'market') {
+    trends = { ...trends, fallback: false, via: 'market', colors: slotThemes.trend.colors, materials: slotThemes.trend.fabrics, patterns: slotThemes.trend.patterns };
+  }
   const prompt = `${week} 주 (${season.name}) 배너 ${SLOTS.length}칸을 만들어 주세요. 칸마다 하나씩, 아래 순서로.\n\n${describeSlots(slotThemes, season, trends)}${describePrevious(previous)}`;
   const structure = (d) => {
     const got = d.banners.map((b) => b.slot);
@@ -368,19 +443,34 @@ export async function planBanners({ ai, week, themes, trends, searchWord, search
   return SLOTS.map(({ slot }) => ({
     ...chosen[slot],
     // 마지막 안전장치: 사진 주문서에 판촉 말이 남아 있으면 지우고 그린다
-    imagePrompt: cleanImagePrompt(chosen[slot].imagePrompt),
-    ...(Array.isArray(chosen[slot].designPrompts) ? { designPrompts: chosen[slot].designPrompts.map(cleanImagePrompt) } : {}),
+    // 원단 무늬가 주인공인 카탈로그 연출이 빠졌으면 붙인다 (기리는 날 배너는 빼고)
+    imagePrompt: slotThemes[slot].memorial ? cleanImagePrompt(chosen[slot].imagePrompt) : withCatalogLook(cleanImagePrompt(chosen[slot].imagePrompt)),
+    ...(Array.isArray(chosen[slot].designPrompts) ? { designPrompts: chosen[slot].designPrompts.map((x) => (slotThemes[slot].memorial ? cleanImagePrompt(x) : withCatalogLook(cleanImagePrompt(x)))) } : {}),
     label: slotThemes[slot].label ?? label[slot],
     ...(slot === 'new' ? { newIds: slotThemes.new.fabricIds } : {}),
+    // ④ 아기 칸: 아기 피부에 닿기 거친 원단은 '더보기'에서 뺀다 (2026-12-13)
+    // ①③④ 칸도 맞는 원단이 4개보다 적으면 이번 계절 소재로 채운다 (트렌드 칸은 채우지 않음)
+    ...(['holiday', 'diy', 'baby'].includes(slot) && chosen[slot].fabricQuery && !slotThemes[slot].memorial ? { fabricQuery: { ...chosen[slot].fabricQuery, fill: slot === 'baby' ? [...new Set([...(season.babyMaterials ?? []), ...season.materials])].filter((m) => !BABY_AVOID.some((a) => same(a, m))) : season.materials, // 아기 칸은 거친 원단을 채우기에서도 뺀다
+      ...(slot === 'baby' ? { avoid: [...new Set([...(chosen[slot].fabricQuery.avoid ?? []), ...BABY_AVOID])] } : {}) } } : {}),
+    // ⑥ 많이 찾는 원단: 그 단어 원단이 4개보다 적으면 이번 계절 소재로 채운다 (2026-12-13: 2개뿐이던 문제)
+    ...(slot === 'search' && chosen[slot].fabricQuery ? { fabricQuery: { ...chosen[slot].fabricQuery, fill: season.materials.filter((m) => !clashes(m, [searchWord])) } } : {}),
+    // ⑤ 트렌드: AI 가 고른 색·무늬에 뉴스에서 찾은 색·무늬를 꼭 더한다 ('더보기'가 색·무늬로도 찾게)
+    ...(slot === 'trend' && chosen[slot].fabricQuery ? { fabricQuery: { ...chosen[slot].fabricQuery,
+      colors: [...new Set([...(chosen[slot].fabricQuery.colors ?? []), ...(slotThemes.trend.colors ?? [])])],
+      patterns: [...new Set([...(chosen[slot].fabricQuery.patterns ?? []), ...(slotThemes.trend.patterns ?? [])])],
+      // 계절 칸과 같은 소재만으로 찾으면 '더보기'가 계절 칸과 거의 같아진다 → 색·무늬가 있으면 계절 칸 소재는 뺀다 (2026-12-13)
+      materials: trendMaterials(chosen[slot].fabricQuery.materials, chosen.season?.fabricQuery?.materials, chosen[slot].fabricQuery.colors, slotThemes.trend) } } : {}),
+    // 큰 영어 제목 (정해 둔 표에서만 고름, english.mjs)
+    en: englishTitle(slot, slotThemes[slot], season, roundOf(week)),
     memorial: !!slotThemes[slot].memorial,
     showMore: slotThemes[slot].showMore !== false,
   }));
 }
 
-// ── 명령줄: 트렌드 → 배너 6장 → '더보기' 원단, out/<주>/plan.json 에 저장 ──
+// ── 명령줄: 트렌드 → 배너 7장 → '더보기' 원단, out/<회차>/plan.json 에 저장 ──
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const week = periodStart(process.argv[2] ?? todayKst());
-  // ⑥칸: 지난 4주 검색이 가장 많이 는 단어 (search_rank.mjs). 명령줄로 주면 그 단어(검색 자료로 봄)
+  // ⑥칸: 최근 검색량이 가장 많은 단어 (search_rank.mjs). 명령줄로 주면 그 단어(검색 자료로 봄)
   const given = process.argv[3];
   let { word: searchWord, from: searchFrom } = given ? { word: given, from: 'search' } : searchWordInfo(week);
   try {
@@ -396,9 +486,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     }
     if (searchFrom === 'season') console.log(`⑥칸: 손님 검색 자료가 없거나 오래돼서 계절 소재 '${searchWord}'로 정해요 (칸 이름: 이맘때 많이 쓰는 원단)`);
     console.log(`${week} 주 · ${ai.name} ${ai.model}\n1/3 트렌드 찾는 중...`);
-    const trends = await summarizeTrends({ ai, week, season, log: (m) => console.log(`   ⚠ ${m}`) });
+    const trends = await summarizeTrends({ ai, week, season, fabrics: readJson('data/fabrics.json').items ?? [], log: (m) => console.log(`   ⚠ ${m}`) });
     if (trends.fallback) console.log(`   ⚠ 검색 못 함 → 계절 기본값 사용 (${trends.searchError})`);
-    else console.log(`   ${{ news: '뉴스 기사 제목(AI)', 'news-words': '뉴스 기사 제목(단어표)' }[trends.via] ?? 'AI 웹 검색'}으로 찾음 · 색 ${trends.colors.join('·')} / 소재 ${trends.materials.join('·')} / 무늬 ${trends.patterns.join('·')}`);
+    else console.log(`   ${{ news: '뉴스 기사 제목(AI)', 'news-words': '뉴스 기사 제목(단어표)', runway: '서울패션위크 컬렉션(data/runway.json)', market: '서문시장 입고 원단' }[trends.via] ?? 'AI 웹 검색'}으로 찾음 · 색 ${trends.colors.join('·')} / 소재 ${trends.materials.join('·')} / 무늬 ${trends.patterns.join('·')} (배너에는 이 중 시장에 원단이 있는 단어만 씀)`);
     console.log(`2/3 배너 ${SLOTS.length}장 쓰는 중...`);
     const { items: fabrics } = readJson('data/fabrics.json');
     const previous = previousScenes(week); // 저번 회차 사진과 다른 장면을 고르게 (2026-12-11 사용자 요청)

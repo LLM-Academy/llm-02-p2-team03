@@ -1,5 +1,5 @@
 // 미리보기 서버: out/ 폴더의 결과물을 http://localhost:4173 에서 보여 준다. 읽기만 한다.
-// 실행: 배너에이전트 폴더에서 `npm run serve` → http://localhost:4173/2026-12-21/banners.html
+// 실행: '자동 이미지 생성 에이전트' 폴더에서 `npm run serve` → http://localhost:4173/2026-12-21/banners.html
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';

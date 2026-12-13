@@ -91,7 +91,7 @@ const HERO_SWATCHES = ['f01', 'f02', 'f04', 'f03'];
 
 /**
  * 첫 화면 기본 슬라이드. 배너 에이전트(js/config.js 의 bannerBase)를 못 읽을 때만 보인다.
- * 배너 에이전트가 연결되면 그 배너 6장으로 바뀐다.
+ * 배너 에이전트가 연결되면 그 배너(7장)로 바뀐다.
  */
 const HERO_SLIDES = [
   {

@@ -1,5 +1,5 @@
 // 달력 판단: 실행 날짜와 공휴일 목록으로 ①~④ 칸의 주제를 정한다. AI 없음.
-// 실행: 배너에이전트 폴더에서 `npm run themes -- 2026-12-21`
+// 실행: '자동 이미지 생성 에이전트' 폴더에서 `npm run themes -- 2026-12-21`
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -7,7 +7,7 @@ import { ROOT, readJson, addDays, daysBetween, periodStart, monthDay, inMonthDay
 
 /** 배너 7칸 (2026-12-11 사용자 요청: 행사·계절·DIY·아기 엄마·패션 트렌드·손님 검색 + 작성자가 더한 '새로 들어온 원단'). 순서와 id 는 바꾸지 않는다. */
 export const SLOTS = [
-  { slot: 'holiday', label: '행사·이벤트' },
+  { slot: 'holiday', label: '행사·기념일' },
   { slot: 'season', label: '계절 원단' },
   { slot: 'diy', label: 'DIY 추천' },
   { slot: 'baby', label: '아기 엄마' },
@@ -133,9 +133,12 @@ export function pickEventTheme(week, holidays, rules) {
 }
 
 /** ③ DIY 칸: 계절 만들기 거리를 주마다 차례로 */
-export function pickDiyTheme(week, season, diyRules) {
+export function pickDiyTheme(week, season, diyRules, avoidFabrics = []) {
   // 그 주에 쓸 수 있는 만들기(기간이 있는 것은 그 기간만) 중 주마다 하나씩 돌린다. 지난주와 같으면 다음 것
-  const allowed = (w) => (diyRules.projects[season.name] ?? []).filter((p) => !p.from || inMonthDayRange(monthDay(w), p.from, p.to));
+  // ① 행사 칸과 재료가 똑같은 만들기는 뺀다('더보기'가 같은 목록이 됨, 2026-12-13: 크리스마스 주 오너먼트). 다 빠지면 그대로
+  const key = (l) => [...new Set(l ?? [])].sort().join('|');
+  const inRange = (w) => (diyRules.projects[season.name] ?? []).filter((p) => !p.from || inMonthDayRange(monthDay(w), p.from, p.to));
+  const allowed = (w) => { const l = inRange(w); const k = avoidFabrics.length ? key(avoidFabrics) : null; const r = k ? l.filter((p) => key(p.fabrics) !== k) : l; return r.length ? r : l; };
   const n = (w) => Math.floor(daysBetween(CYCLE_ANCHOR, w) / CYCLE_DAYS);
   const at = (w, k = 0) => { const l = allowed(w); return l.length ? l[(((n(w) + k) % l.length) + l.length) % l.length] : null; };
   // 정해진 첫 회차(CYCLE_ANCHOR)부터 차례로 정해 와서, 바로 전 회차와 겹치지 않게 (어느 회차에 물어도 같은 답)
@@ -193,16 +196,17 @@ export function pickNewTheme(week, fabrics, season) {
 export function pickCalendarThemes(date, holidays, rules) {
   const week = date;
   const s = seasonFor(week, rules.season);
+  const holiday = pickEventTheme(week, holidays, rules);
   return {
     week,
-    holiday: pickEventTheme(week, holidays, rules),
+    holiday,
     season: {
       slot: 'season', label: LABEL.season, theme: `${s.name} 원단`, season: s.name, scene: null,
       fabrics: s.materials, colors: s.colors, thickness: s.thickness,
       memorial: false, showMore: true, early: false, source: 'season',
     },
     school: pickSchoolTheme(week, rules.school), // ① 칸에 합쳐 쓰고, 참고용으로 남긴다
-    diy: pickDiyTheme(week, s, rules.diy),
+    diy: pickDiyTheme(week, s, rules.diy, holiday && !holiday.memorial ? holiday.fabrics ?? [] : []),
     baby: {
       slot: 'baby', label: LABEL.baby, theme: `${s.name} 아기 원단`, season: s.name, scene: null,
       fabrics: s.babyMaterials, thickness: s.thickness,

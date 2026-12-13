@@ -18,6 +18,9 @@ export function parseRss(xml) {
   }).filter((x) => x.title && x.url);
 }
 
+export const SALES_TITLE = /모음전|기획전|이벤트|한정|증정|무료|1\+1|할인|특가|세일|쿠폰|적립|최저가|타임딜|SALE/i;
+export const TITLE_MAX = 80;
+
 /** 여러 검색어의 최근 기사 제목을 모아 겹치는 것을 빼고 최신순으로 */
 export async function newsHeadlines({ queries, days = 60, perQuery = 15, max = 40, fetchFn = fetch, now = new Date() }) {
   const seen = new Set();
@@ -31,6 +34,9 @@ export async function newsHeadlines({ queries, days = 60, perQuery = 15, max = 4
       for (const h of parseRss(await res.text()).slice(0, perQuery)) {
         const t = Date.parse(h.date);
         if (Number.isFinite(t) && now - t > days * 86400_000) continue;
+        // 판매 기사 제목(모음전·할인·1+1 등)은 트렌드가 아니라서 빼고, 너무 긴 제목은 줄인다 (2026-12-13)
+        if (SALES_TITLE.test(h.title)) continue;
+        if (h.title.length > TITLE_MAX) h.title = `${h.title.slice(0, TITLE_MAX - 1)}…`;
         if (seen.has(h.title)) continue;
         seen.add(h.title);
         all.push(h);

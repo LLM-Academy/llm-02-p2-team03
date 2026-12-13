@@ -234,7 +234,7 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 /*
  * 배너 에이전트 배너: 넓은 사진(1600×512)을 자르지 않고 그대로 깔고,
  * 사진의 빈 쪽(textSide)에 글을 얹는다. 제목은 배너마다 다른 포인트 색.
- * (배너에이전트 embed.js 와 같은 배치: 글은 사진 가로 56% 지점부터)
+ * (배너 에이전트 embed.js 와 같은 배치: 글은 사진 가로 56% 지점부터)
  */
 .hero.is-light { display: block; min-height: 0; aspect-ratio: 1600 / 512; background: #f8f3ea; color: #3a2e26; }
 .hero.is-light::before { display: none; }
@@ -750,6 +750,23 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .hero.is-editorial .eyebrow { margin: 0 0 clamp(10px, 1vw, 18px); font-size: clamp(12px, .95vw, 15px); font-weight: 700; letter-spacing: .02em; color: inherit; opacity: .7; }
 .hero.is-editorial .hero-title { font-family: var(--serif); font-weight: 800; font-size: clamp(30px, 3.4vw, 58px); line-height: 1.18; letter-spacing: -.04em; color: inherit; text-shadow: none; }
 .hero.is-editorial .hero-title::after { content: ""; display: block; width: 36px; height: 2px; margin-top: clamp(14px, 1.3vw, 22px); background: var(--point); }
+.hero.is-editorial .hero-kicker { display: flex; align-items: center; gap: 12px; margin: 0 0 clamp(6px, .6vw, 12px); font-family: "Lato", var(--sans); font-size: clamp(11px, .8vw, 13px); font-weight: 700; letter-spacing: .28em; text-transform: uppercase; color: inherit; }
+.hero.is-editorial .hero-kicker .ko { font-family: var(--serif); font-weight: 700; letter-spacing: .02em; text-transform: none; opacity: .62; }
+.hero.is-editorial .hero-kicker .ko::before { content: ""; display: inline-block; width: 22px; height: 1px; margin-right: 12px; vertical-align: middle; background: currentColor; opacity: .5; }
+.hero.is-editorial .hero-en { margin: 0; font-family: "Cormorant Garamond", var(--serif); font-weight: 500; font-size: clamp(42px, 5.2vw, 92px); line-height: .98; letter-spacing: -.01em; color: inherit; }
+.hero.is-editorial .hero-en em { font-style: italic; font-weight: 400; color: var(--point); }
+.hero.is-editorial .hero-en.is-long { font-size: clamp(36px, 3.9vw, 70px); }
+.hero.is-editorial[data-mode="panel"][data-tone="dark"] .hero-en em { color: #e9cfa6; }
+/* 영어 제목이 있으면 한글 제목은 그 아래 부제처럼 작게 */
+.hero.is-editorial .hero-en + .hero-title { margin-top: clamp(10px, 1vw, 18px); font-size: clamp(19px, 1.7vw, 30px); font-weight: 700; letter-spacing: -.02em; }
+.hero.is-editorial .hero-en + .hero-title::after { width: 28px; margin-top: clamp(10px, .9vw, 16px); }
+/* 크리스마스: 빨강·초록 포인트와 작은 눈 결정 */
+.hero.is-editorial[data-en="merry-christmas"] { --point: #a3262a; }
+.hero.is-editorial[data-en="merry-christmas"] .hero-kicker > span:first-child { color: #2f5a3c; }
+.hero.is-editorial[data-en="merry-christmas"] .hero-kicker > span:first-child::before,
+.hero.is-editorial[data-en="merry-christmas"] .hero-kicker > span:first-child::after { content: "\2744"; margin: 0 .7em 0 0; letter-spacing: 0; color: #a3262a; font-size: .9em; }
+.hero.is-editorial[data-en="merry-christmas"] .hero-kicker > span:first-child::after { margin: 0 0 0 .7em; }
+.hero.is-editorial[data-en="merry-christmas"] .hero-title::after { background: linear-gradient(90deg, #a3262a 50%, #2f5a3c 50%); }
 .hero.is-editorial .hero-desc { margin-top: clamp(12px, 1.1vw, 18px); font-size: clamp(13px, 1vw, 16px); line-height: 1.75; color: inherit; opacity: .82; }
 .hero.is-editorial .hero-swatches { display: flex; align-items: center; gap: 12px; margin-top: clamp(18px, 1.8vw, 30px); }
 .hero.is-editorial .hero-swatches-label { margin: 0; font-size: 12px; color: inherit; opacity: .65; white-space: nowrap; }
@@ -787,6 +804,35 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
   .hero.is-editorial .hero-counter,
   .hero.is-editorial[data-mode="wide"][data-side="right"] .hero-counter { left: 20px; }
   .hero.is-editorial .hero-arrow { top: 31vw; }
+  .hero.is-editorial .hero-en { font-size: clamp(36px, 10.5vw, 48px); }
+  .hero.is-editorial .hero-kicker { letter-spacing: .2em; flex-wrap: wrap; row-gap: 4px; }
+}
+/* 중간 폭(태블릿 가로·작은 노트북): 영어 제목 한 줄이 늘어 회차 표시·'AI 생성' 표시와 겹치던 것 (2026-12-13) */
+@media (min-width: 761px) and (max-width: 1280px) {
+  .hero.is-editorial .hero-inner { padding: clamp(30px, 3.4vw, 44px) 0 clamp(34px, 4vw, 52px); }
+  .hero.is-editorial .hero-kicker { margin-bottom: 4px; }
+  .hero.is-editorial .hero-en { font-size: clamp(34px, 4vw, 52px); }
+  .hero.is-editorial .hero-en.is-long { font-size: clamp(30px, 3.4vw, 44px); }
+  .hero.is-editorial .hero-en + .hero-title { margin-top: 6px; font-size: clamp(17px, 1.6vw, 21px); }
+  .hero.is-editorial .hero-en + .hero-title::after { margin-top: 8px; }
+  .hero.is-editorial .hero-desc { margin-top: 8px; line-height: 1.6; }
+  .hero.is-editorial .hero-swatches { margin-top: 12px; }
+  .hero.is-editorial .hero-actions { margin-top: 12px; }
+}
+/* 761~960px: 배너 높이가 280~340px 라 사진 위에 글을 다 얹을 수 없음 → 휴대폰처럼 사진 아래에 글 (2026-12-13, 수정 전에도 800px 에서 겹쳤음) */
+@media (min-width: 761px) and (max-width: 960px) {
+  .hero.is-editorial { aspect-ratio: auto; max-height: none; }
+  .hero.is-editorial .hero-media { position: relative; inset: auto; height: 40vw; }
+  .hero.is-editorial[data-mode="panel"] .hero-pic { left: 0; }
+  .hero.is-editorial[data-mode="panel"] .hero-pic::before { display: none; }
+  .hero.is-editorial[data-mode="wide"] .hero-media::after { display: none; }
+  .hero.is-editorial .hero-inner { position: relative; padding: 30px 40px 68px; }
+  .hero.is-editorial .hero-copy,
+  .hero.is-editorial[data-mode="wide"][data-side="right"] .hero-copy { width: 100%; max-width: 640px; margin: 0; }
+  .hero.is-editorial .hero-counter,
+  .hero.is-editorial[data-mode="wide"][data-side="right"] .hero-counter { left: 40px; }
+  .hero.is-editorial .hero-arrow { top: 20vw; }
+  .hero.is-editorial .hero-en { font-size: clamp(40px, 6vw, 56px); }
 }
 .hero.is-editorial .hero-counter .sep { display: none; }
 .hero.is-editorial .hero-pic { overflow: hidden; }

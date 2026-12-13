@@ -5,7 +5,7 @@
 //                1분에 100번. 사진은 반드시 내려받아 우리 쪽에 저장해서 쓴다(바로 링크 금지). 상표·로고가 보이는 사진은 쓰지 않는다.
 //   pexels     — Pexels 무료 사진 검색. 2026-12-11 기준 새 열쇠 발급이 멈춰 있음. 열쇠가 있으면 쓸 수 있게 남겨 둠.
 //   cloudflare — Cloudflare Workers AI 로 새로 그리기(flux-1-schnell, 정사각형). 무료 등급 하루 10,000 뉴런.
-// 실행: 배너에이전트 폴더에서 `npm run images -- 2026-12-21` (plan.json 대로 사진을 넣고 저장. 그 뒤 npm run render)
+// 실행: '자동 이미지 생성 에이전트' 폴더에서 `npm run images -- 2026-12-21` (plan.json 대로 사진을 넣고 저장. 그 뒤 npm run render)
 //   가져오는 곳 고르기: `npm run images -- 2026-12-21 --source cloudflare` (또는 pixabay). 다시 받기: --force
 import fs from 'node:fs';
 import path from 'node:path';
@@ -22,10 +22,13 @@ export const WIDE_SIZE = { width: 1600, height: 512 };
 /**
  * 넓은 배너 사진 주문서: AI(제미나이)가 칸마다 쓴 사진 묘사를 그대로 보낸다.
  * 2026-12-11 사용자: 코드가 붙이던 고정 장면은 정한 적 없는 조건이라 지웠다. 장면은 제미나이가 칸마다 가장 잘 어울리게,
- * 저번 회차 사진과 다르게 정한다(scenes.mjs). 코드는 아무것도 덧붙이지 않는다.
+ * 저번 회차 사진과 다르게 정한다(scenes.mjs). 여기(image.mjs)서는 아무것도 덧붙이지 않는다.
+ * (2026-12-13: 사진 분위기 문장(CATALOG_LOOK)은 plan.mjs 가 주문서에 빠졌을 때만 붙인다)
  */
+// 그림 AI(flux) 주문서는 2048자까지 → 넘으면 그림 대신 오류가 나서 남는 자리로 넘어간다. 1900자에서 쉼표 단위로 자른다 (2026-12-13)
+export const fitPrompt = (p, max = 1900) => { const t = String(p).trim(); if (t.length <= max) return t; const cut = t.slice(0, max); return cut.slice(0, Math.max(cut.lastIndexOf(','), max - 200)).trim() + '.'; };
 export function widePrompt(subject) {
-  return `Wide photograph for a fabric shop website banner. ${String(subject).trim()}`;
+  return fitPrompt(`Wide photograph for a fabric shop website banner. ${String(subject).trim()}`);
 }
 
 export class ImageError extends Error {
@@ -58,7 +61,7 @@ export const isFabricPhoto = (tags) => GOOD_TAGS.test(tags ?? '') && !BAD_TAGS.t
 
 /** AI 그리기용(정사각형 모델일 때): 왼쪽·오른쪽 주문서. 장면 조건은 덧붙이지 않는다(widePrompt 와 같은 까닭) */
 export function sidePrompts(subject) {
-  const prompt = `Square photograph for a fabric shop website banner. ${String(subject).trim()}`;
+  const prompt = fitPrompt(`Square photograph for a fabric shop website banner. ${String(subject).trim()}`);
   return { left: prompt, right: prompt };
 }
 
