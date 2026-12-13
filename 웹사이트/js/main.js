@@ -148,7 +148,17 @@
       </li>`;
   }
 
+  // 목록 제목: 배너 '더보기'로 거른 목록이면 그 배너 이름으로 바꾼다 (2026-12-13)
+  const listTitle = document.getElementById('trending-title');
+  const listTitleDefault = listTitle ? listTitle.textContent : '';
+  function syncListTitle() {
+    if (!listTitle) return;
+    const m = state.ids && /^‘(.+)’ 배너/.exec(state.idsLabel || '');
+    listTitle.textContent = m ? `‘${m[1]}’ 배너와 어울리는 원단` : listTitleDefault;
+  }
+
   function render() {
+    syncListTitle();
     const list = currentList();
     const shown = state.expanded ? list : list.slice(0, PAGE);
 
@@ -330,11 +340,19 @@
     return `<div class="hero-pic"><img src="${esc(s.image)}" alt="" style="object-position:${esc(pos)}"${lazy}></div>`;
   }
 
+  /** 영어 제목: 첫 단어만 기울임 (예: <em>Merry</em> Christmas) */
+  function enTitleHTML(t) {
+    const [first, ...rest] = String(t).split(' ');
+    return rest.length ? `<em>${esc(first)}</em> ${esc(rest.join(' '))}` : esc(first);
+  }
+  const enKey = (s) => (s.editorial && s.en ? String(s.en.title).toLowerCase().replace(/[^a-z]+/g, '-') : '');
+
   function slideHTML(s, i, n) {
     return `
       <article class="hero-slide font-${s.titleFont === 'serif' ? 'serif' : 'sans'}" aria-roledescription="slide"
         aria-label="${i + 1} / ${n}${s.label ? ` · ${esc(s.label)}` : ''}">
-        <p class="eyebrow">${esc(s.eyebrow)}</p>
+        ${s.editorial && s.en ? `<p class="hero-kicker"><span>${esc(s.en.kicker)}</span>${s.eyebrow ? `<span class="ko">${esc(s.eyebrow)}</span>` : ''}</p>
+        <p class="hero-en${String(s.en.title).length > 15 ? ' is-long' : ''}" lang="en">${enTitleHTML(s.en.title)}</p>` : `<p class="eyebrow">${esc(s.eyebrow)}</p>`}
         <h2 class="hero-title">${s.titleLines.map(esc).join('<br>')}</h2>
         <p class="hero-desc">${s.descLines.map(esc).join('<br> ')}</p>
       </article>`;
@@ -358,6 +376,7 @@
     heroSlides.setAttribute('aria-live', announce ? 'polite' : 'off');
 
     hero.classList.toggle('is-editorial', Boolean(s.editorial));
+    hero.dataset.en = enKey(s); // 'merry-christmas' 이면 크리스마스 장식
     hero.dataset.mode = s.editorial ? (s.image ? 'wide' : 'panel') : '';
     hero.dataset.tone = s.editorial ? (s.tone || 'light') : '';
     hero.style.setProperty('--e-solid', s.editorial ? (s.solid || '#efe6d8') : '');
