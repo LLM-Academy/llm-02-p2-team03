@@ -1,16 +1,17 @@
 // 미리보기 서버: 이 폴더를 http://localhost:4174 에서 보여 준다. 읽기만 한다.
 // 실행: 저장소 폴더에서 node 웹사이트/serve.mjs   (index.html 을 그냥 더블클릭해서 열어도 되지만, 그때는 배너 에이전트를 못 읽는다)
 //
-// /banner/ 아래는 배너 에이전트가 만든 묶음(배너에이전트/site)을 그대로 보여 준다.
-//   → js/config.js 의 bannerBase: 'banner/' 가 이것을 읽는다. Cloudflare Pages 에 올린 것과 같은 모양.
-//   site 에 fabrics.json 이 없으면 배너에이전트/data/fabrics.json 을 대신 보여 준다(추천 원단 이름·색).
+// /banner/ 아래는 배너 에이전트가 만든 묶음('자동 이미지 생성 에이전트/site')을 그대로 보여 준다.
+//   → js/config.js 의 bannerSources 'banner/' 가 이것을 읽는다. Cloudflare Pages 에 올린 것과 같은 모양.
+//   site 에 fabrics.json 이 없으면 '자동 이미지 생성 에이전트/data/fabrics.json' 을 대신 보여 준다(관련 원단 이름·색).
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
-const AGENT = path.resolve(ROOT, '..', '배너에이전트');
+// 에이전트 폴더: 지금 이름 '자동 이미지 생성 에이전트' (예전 이름 '배너에이전트'도 남아 있으면 그쪽, 2026-12-13 고침: 예전 이름만 찾아서 배너를 못 읽던 것)
+const AGENT = ['자동 이미지 생성 에이전트', '배너에이전트'].map((n) => path.resolve(ROOT, '..', n)).find((d) => fs.existsSync(d)) ?? path.resolve(ROOT, '..', '자동 이미지 생성 에이전트');
 // 시험용 옵션: --banner=<배너 묶음 폴더>  --port=<번호>
 //   예) node 웹사이트/serve.mjs --banner="C:/.../자동 이미지 생성 에이전트/site" --port=4175
 const arg = (name) => (process.argv.find((a) => a.startsWith(`--${name}=`)) || '').slice(name.length + 3) || null;
