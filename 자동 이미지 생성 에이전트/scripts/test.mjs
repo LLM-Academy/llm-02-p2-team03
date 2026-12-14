@@ -1683,6 +1683,7 @@ await tt('바뀌기 전 배너(previous/)를 같이 올리고, 열쇠가 없어�
   const admin = fsx.readFileSync(pathx.join('..', '웹사이트', 'admin', 'index.html'), 'utf8');
   assert.match(admin, /mode: 'previous', label: '바뀌기 전'/);
   assert.match(admin, /b\.lastPublish/);
+  assert.match(admin, /states\[i\] === 'skip'\) states\[i\] = 'done'/);
 });
 
 await tt('관리자 승인 상태: 승인 대기·2일 지남·거절·올림 판단, 자동 실행이 새로 만들지 말아야 할 때 (api/_banner_state.cjs)', async () => {
@@ -1784,7 +1785,7 @@ await tt('관리자 서버 함수: 비밀번호 없으면 막고, 승인은 기�
     const adminHtml = fsx.readFileSync(pathx.join('..', '웹사이트', 'admin', 'index.html'), 'utf8');
     assert.ok(!/data-fix=|\/api\/admin\/fix/.test(adminHtml)); // [해결하기]는 뺐다 (2026-12-14 사용자 결정)
     assert.match(adminHtml, /빨간 칸에서 멈췄어요/);
-    assert.match(adminHtml, /걸리면 관리자 승인/);
+    assert.match(adminHtml, /걸림: 관리자/);
     // 없는 배너는 거절, 기다리는 배너는 banner-publish 를 승인으로 깨움
     assert.equal((await call(decide, { method: 'POST', headers: { 'x-admin-key': 'pw' }, body: { runId: 5, action: 'approve' } })).status, 409);
     assert.equal((await call(decide, { method: 'POST', headers: { 'x-admin-key': 'pw' }, body: { runId: 11, action: 'delete' } })).status, 400);
