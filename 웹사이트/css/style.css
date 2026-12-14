@@ -900,6 +900,9 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
   .hero.is-editorial.is-look-dark .hero-en em { color: #ecd3ab; }
   .hero.is-editorial.is-look-dark .btn-accent { background: #fff; color: #2b241f; }
   .hero.is-editorial.is-look-dark .btn-accent:hover { background: #ecd3ab; color: #2b241f; }
+  /* 밝은 글 카드 배치: 제목·버튼을 배너 색(pointColor)으로 (2026-12-14: 관리자가 "색 바꿔"로 다시 만들면 화면에서 바로 보이게) */
+  .hero.is-editorial[data-look]:not(.is-look-dark) .hero-title { color: var(--point); }
+  .hero.is-editorial[data-look]:not(.is-look-dark) .btn-accent { background: var(--point); }
   .hero.is-editorial.is-look-dark .swatch-list button { border-color: rgba(255,255,255,.6); }
   .hero.is-editorial.is-look-dark[data-en="merry-christmas"] .hero-kicker > span:first-child { color: #b5dcbe; }
   .hero.is-editorial.is-look-dark[data-en="merry-christmas"] .hero-kicker > span:first-child::before,
@@ -1085,7 +1088,7 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
   .hero.is-editorial[data-look="sh-rank"] .hero-copy { width: min(33%, 500px); margin-left: clamp(24px, 6%, 120px); }
 
   /* ⑦ 새 원단 입고 꼬리표: 크라프트 종이 + 흰 액자 사진 + NEW 도장 + 구멍 뚫린 꼬리표(글) */
-  .hero-pic[data-shape="sh-tag"] { background: #c8a678; }
+  .hero-pic[data-shape="sh-tag"] { background: color-mix(in srgb, var(--point) 34%, #c8a678); } /* 크라프트 종이에 배너 색을 섞음 */
   .hero-pic[data-shape="sh-tag"] .sh-kraft { inset: 0; height: calc(100% + var(--qs-h, 0px)); background-image: repeating-linear-gradient(12deg, rgba(110,78,40,.07) 0 1px, transparent 1px 5px), repeating-linear-gradient(-28deg, rgba(255,255,255,.06) 0 1px, transparent 1px 7px); }
   .hero-pic[data-shape="sh-tag"] .sh-box { right: 6%; top: 8%; width: 46%; height: 82%; overflow: hidden; border: clamp(8px, .8vw, 14px) solid #fffaf2; box-shadow: 0 20px 46px rgba(60,38,16,.3); transform: rotate(-1.4deg); }
   .hero-pic[data-shape="sh-tag"] .sh-stamp { right: 42.5%; top: 4%; width: 12%; aspect-ratio: 1; display: grid; place-items: center; border: 4px double color-mix(in srgb, var(--point) 85%, #000); border-radius: 50%; background: rgba(255,250,240,.9); color: color-mix(in srgb, var(--point) 85%, #000); font-family: "Lato", var(--sans); font-weight: 900; font-size: clamp(11px, 1.05vw, 18px); letter-spacing: .14em; line-height: 1.25; text-align: center; transform: rotate(-14deg); box-shadow: 0 6px 16px rgba(60,38,16,.2); }
