@@ -848,6 +848,17 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .hero.is-editorial { margin-bottom: 0; }
 @media (min-width: 961px) {
   .hero.is-editorial { aspect-ratio: 1920 / 760; max-height: 800px; }
+  /* 배너 사진이 아래 '빠른 검색' 칸 뒤까지 이어진다 (2026-12-14 사용자 요청). 검색 칸은 사진 위의 반투명 판.
+     --qs-h 는 main.js 가 검색 칸 높이로 넣는다. 글·버튼 자리는 배너 안 그대로 */
+  .hero.is-editorial { overflow: visible; isolation: isolate; }
+  .hero.is-editorial .hero-media { bottom: calc(-1 * var(--qs-h, 0px)); }
+  .hero.is-editorial + .quick-search { position: relative; z-index: 1; background: transparent; }
+  .hero.is-editorial + .quick-search .container {
+    padding-top: 22px; padding-bottom: 22px; border-radius: 14px;
+    background: rgba(250, 247, 242, .74); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 8px 30px rgba(40, 30, 20, .12);
+  }
+  .hero.is-editorial + .quick-search { padding: 22px 0 30px; }
 }
 @media (max-width: 760px) {
   .hero.is-editorial .hero-arrow.prev { left: 12px; right: auto; }
