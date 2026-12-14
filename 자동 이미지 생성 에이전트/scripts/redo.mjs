@@ -58,9 +58,41 @@ export function describeNotes(slots, old = []) {
   const entries = Object.entries(slots || {});
   if (!entries.length) return '';
   const before = Object.fromEntries(old.map((b) => [b.slot, b]));
-  const lines = entries.map(([slot, note]) => `- ${slot}: 지난 배너 제목 '${before[slot]?.title ?? '?'}' 는 관리자가 바꿔 달라고 했어요. 제목·장면을 확실히 다르게.${note ? ` 관리자 부탁: "${note}"` : ''}`);
+  const lines = entries.map(([slot, note]) => {
+    const b = before[slot];
+    // 색만 바꿔 달라는 부탁: 원단·제목은 그대로, 색만 (2026-12-14 시뮬레이션: '색을 바꿔'에 원단까지 바뀌던 문제)
+    if (colorOnly(note) && b) return `- ${slot}: 관리자가 색만 바꿔 달라고 했어요 (관리자 부탁: "${note}"). 원단·주제·제목·소개 글은 지난 배너 그대로: theme '${b.theme ?? b.related?.materials?.join('·') ?? b.title}', 제목 '${b.title}', 소개 '${(b.desc ?? []).join(' / ')}'. 사진 속 원단도 같은 원단·같은 색(진짜 상품이라 원단 색은 못 바꿔요). 바꾸는 것: pointColor 는 지난 색 ${b.pointColor ?? '?'} 과 확실히 다른 색 계열로, imagePrompt 는 같은 원단을 두고 배경·소품·빛의 색을 새 pointColor 에 맞춰 새로.`;
+    return `- ${slot}: 지난 배너 제목 '${b?.title ?? '?'}' 는 관리자가 바꿔 달라고 했어요. 제목·장면을 확실히 다르게.${note ? ` 관리자 부탁: "${note}"` : ''}`;
+  });
   const keep = old.filter((b) => !(b.slot in slots)).map((b) => `'${b.title}'`);
   return `\n\n[관리자 다시 만들기 부탁 — 아래 칸은 꼭 이 부탁대로 고쳐 주세요. 가격·할인·판촉 말 금지 규칙은 그대로]\n${lines.join('\n')}${keep.length ? `\n바꾸지 않는 칸 제목(겹치지 않게): ${keep.join(', ')}` : ''}`;
+}
+
+/** 부탁 글이 색만 말하는지 (원단·제목·글·사진 장면 이야기가 같이 있으면 아님) */
+export function colorOnly(note) {
+  const n = String(note ?? '');
+  return /색|컬러|톤|color/i.test(n) && !/원단|소재|제목|문구|글씨|글을|글 |내용|장면|구도|분위기|사진|주제|다른 거|딴 거/.test(n.replace(/색깔|색상|색감/g, ''));
+}
+
+const SPARE_COLORS = ['#5A1E2D', '#24324A', '#2F4A3A', '#6B4A33', '#4A3A5C', '#9B1C2E'];
+const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(String(h).slice(i, i + 2), 16));
+const colorGap = (a, b) => { const x = hexRgb(a), y = hexRgb(b); return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]); };
+
+/**
+ * 색만 바꿔 달라고 한 칸: 새로 쓴 배너에서 색·사진 주문서만 쓰고, 원단·제목·글·'더보기'는 지난 배너 그대로 둔다.
+ * 새 색이 지난 색과 거의 같으면 다른 진한 색으로 바꾼다.
+ */
+export function keepWordsForColor(drafts, slots, all = [], week = '') {
+  const before = Object.fromEntries(all.map((b) => [b.slot, b]));
+  return drafts.map((d) => {
+    const old = before[d.slot];
+    if (!(d.slot in (slots || {})) || !colorOnly(slots[d.slot]) || !old || d.kept) return d;
+    const k = keptBanner(old, week);
+    const oldColor = /^#[0-9A-Fa-f]{6}$/.test(old.pointColor ?? '') ? old.pointColor : null;
+    let pointColor = d.pointColor;
+    if (oldColor && (!/^#[0-9A-Fa-f]{6}$/.test(pointColor ?? '') || colorGap(pointColor, oldColor) < 60)) pointColor = SPARE_COLORS.find((c) => colorGap(c, oldColor) >= 60);
+    return { ...d, eyebrow: k.eyebrow, title: k.title, titleFont: k.titleFont, desc: k.desc, en: k.en ?? d.en, related: k.related, relatedIds: k.relatedIds, showMore: k.showMore, pointColor, keptWords: true };
+  });
 }
 
 /** 원래 배너를 받아 온다: current.json + 안 고른 칸의 사진을 out/<week>/ 에. 회차가 다르면 null (전부 새로) */

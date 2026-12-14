@@ -1601,6 +1601,14 @@ await tt('고른 칸만 다시 만들기(redo.mjs·api/admin/redo.mjs): 고른 �
   assert.match(notes, /season: 지난 배너 제목 '포근한 겨울'.*관리자 부탁: "더 밝게"/);
   assert.match(notes, /바꾸지 않는 칸 제목\(겹치지 않게\): '누빔 방석'/);
   assert.equal(R.describeNotes({}, []), '');
+  // 색만 바꿔 달라는 부탁: 원단·제목·글·'더보기'는 그대로, 색은 확실히 다르게 (2026-12-14 시뮬레이션)
+  assert.ok(R.colorOnly('배너 색깔을 바꾸고 싶어요') && R.colorOnly('좀 더 밝은 톤으로') && !R.colorOnly('다른 원단으로 색도 바꿔') && !R.colorOnly('제목이랑 색 바꿔') && !R.colorOnly(''));
+  const oldNew = { slot: 'new', eyebrow: '방금 도착', title: '머스타드 코듀로이 입고', titleFont: 'sans', desc: ['골감', '가방'], pointColor: '#7B5917', image: '2026-12-14/images/new.jpg', related: { materials: ['코듀로이'] }, relatedIds: ['F-1'] };
+  assert.match(R.describeNotes({ new: '배너 색깔을 바꾸고 싶어요' }, [oldNew]), /색만 바꿔.*제목 '머스타드 코듀로이 입고'.*#7B5917/);
+  const [cw] = R.keepWordsForColor([{ slot: 'new', title: '버건디 울의 온기', desc: ['x'], pointColor: '#5A1E2D', imagePrompt: 'p', relatedIds: ['F-9'] }], { new: '배너 색깔을 바꾸고 싶어요' }, [oldNew], '2026-12-14');
+  assert.deepEqual([cw.title, cw.desc, cw.relatedIds, cw.pointColor, cw.imagePrompt, cw.keptWords], ['머스타드 코듀로이 입고', ['골감', '가방'], ['F-1'], '#5A1E2D', 'p', true]);
+  assert.notEqual(R.keepWordsForColor([{ slot: 'new', pointColor: '#7A5918' }], { new: '색 바꿔' }, [oldNew])[0].pointColor, '#7A5918'); // 거의 같은 색이면 다른 색으로
+  assert.equal(R.keepWordsForColor([{ slot: 'new', title: '새 제목' }], { new: '다른 원단으로' }, [oldNew])[0].title, '새 제목'); // 색만이 아니면 새로 쓴 그대로
   const merged = R.mergeKept([{ slot: 'season', title: '새' }, { slot: 'diy', title: '새로 쓴 것' }], [k]);
   assert.deepEqual(merged.map((x) => x.title), ['새', '누빔 방석']);
   // 원래 배너 받기: 안 고른 칸 사진만 받는다, 회차가 다르면 전부 새로(null)
