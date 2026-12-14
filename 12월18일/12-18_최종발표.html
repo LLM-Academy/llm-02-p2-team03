@@ -615,6 +615,21 @@
   .nz .n-bt .photos .ph2 { flex: 1; aspect-ratio: auto; min-width: 0; }
   .nz .n-note { flex: none; width: 2.1in; background: var(--section); border-radius: 10px; padding: 12px 14px; font-size: 10pt; line-height: 1.5; color: var(--sub); display: flex; flex-direction: column; justify-content: center; }
 
+
+  /* 목차 — .oz 안에서만 */
+  .oz { flex: 1; display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.18in; align-content: center; min-height: 0; }
+  .oz .o-it { height: 3.7in; }
+  .oz .o-it { position: relative; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 0.26in 0.22in; display: flex; flex-direction: column; gap: 0.1in; }
+  .oz .o-it::before { content: ""; position: absolute; left: 0.22in; right: 0.22in; top: 0; height: 4px; border-radius: 0 0 4px 4px; background: var(--navy); }
+  .oz .o-it.b::before { background: var(--brown); }
+  .oz .o-n { font-family: var(--serif); font-size: 34pt; font-weight: 700; color: var(--navy); letter-spacing: -1px; line-height: 1; }
+  .oz .o-it.b .o-n { color: var(--brown); }
+  .oz .o-t { font-family: var(--serif); font-size: 19pt; font-weight: 700; letter-spacing: -1px; line-height: 1.25; }
+  .oz .o-s { list-style: none; margin: 0.08in 0 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
+  .oz .o-s li { font-size: 11.5pt; color: var(--sub); padding-left: 12px; position: relative; }
+  .oz .o-s li::before { content: ""; position: absolute; left: 0; top: 0.55em; width: 5px; height: 5px; border-radius: 50%; background: var(--gray-bar); }
+  .oz .o-p { margin-top: auto; font-size: 9.5pt; color: #9AA1A9; letter-spacing: 1px; }
+
   /* 문제정의: 수요 · 공백 · 공급 */
   .gapflow { display: grid; grid-template-columns: 1fr 1.7in 1fr; gap: 10px; margin-bottom: 0.12in; }
   .gside { border-radius: 12px; padding: 0.13in 0.2in; background: var(--section); font-size: 11pt; line-height: 1.45; }
@@ -742,6 +757,19 @@
   <div class="c2-who">데이터 서비스 트랙 · 2026. 12. 18<br>Team AXA 김서영 석유진 손효민 이인덕 조인철</div>
 </div>
 
+<!-- 목차 -->
+<div class="slide">
+  <div class="top"><div><div class="kicker">CONTENTS</div><h1>목차</h1></div></div>
+  <div class="oz">
+    <div class="o-it"><div class="o-n">01</div><div class="o-t">배경과 문제</div><ul class="o-s"><li>왜 시작했나</li><li>문제 정의</li><li>고객 · 상인 페인포인트</li><li>기존 서비스 비교</li></ul><div class="o-p">P. 3–7</div></div>
+    <div class="o-it b"><div class="o-n">02</div><div class="o-t">해결 방향</div><ul class="o-s"><li>에이전트 3개로</li><li>페르소나와 흐름</li><li>비즈니스 모델</li></ul><div class="o-p">P. 8–10</div></div>
+    <div class="o-it"><div class="o-n">03</div><div class="o-t">에이전트</div><ul class="o-s"><li>시스템 아키텍처</li><li>상품 등록</li><li>주문과 견적 도우미</li><li>자동 배너 생성</li></ul><div class="o-p">P. 11–14</div></div>
+    <div class="o-it b"><div class="o-n">04</div><div class="o-t">시연</div><ul class="o-s"><li>상인 등록부터</li><li>견적 · 결제까지</li></ul><div class="o-p">P. 15</div></div>
+    <div class="o-it"><div class="o-n">05</div><div class="o-t" style="white-space:nowrap">기대효과와 한계</div><ul class="o-s"><li>기대효과</li><li>한계와 다음 단계</li></ul><div class="o-p">P. 16–17</div></div>
+  </div>
+  <div class="pg">2</div>
+</div>
+
 <!-- 2. 배경 -->
 <div class="slide">
   <div class="top"><div><div class="kicker">01 · 배경</div><h1>섬유의 도시, 그 이름을 잃고 있다</h1></div><div class="meta">그때와 지금 · 서문시장 · 새 손님</div></div>
@@ -781,7 +809,7 @@
     </div>
   </div>
   <div class="ask">손님은 늘고 있는데, <b>왜 서문시장 섬유 가게는 줄어들고 있을까?</b></div>
-  <div class="pg">2</div>
+  <div class="pg">3</div>
 </div>
 
 <!-- 3. 문제정의 -->
@@ -825,7 +853,7 @@
     </div>
   </div>
   <div class="core" style="text-align:center;font-size:15pt"><b>AI 에이전트</b>가 상인 대신 그 공백을 채운다</div>
-  <div class="pg">3</div>
+  <div class="pg">4</div>
 </div>
 
 <!-- 4. 고객 VOC -->
@@ -862,7 +890,7 @@
     </div>
   </div>
   <div class="core" style="text-align:center;font-size:15pt">가기 전에 <b>온라인에서 원단·양·금액</b>을 확인할 수 있으면 풀린다</div>
-  <div class="pg">4</div>
+  <div class="pg">5</div>
 </div>
 
 <!-- 5. 상인 -->
@@ -890,7 +918,7 @@
       <div class="m-ag"><b>① 상품 등록</b>서툴러도 찍고 말하면 끝</div>
       <div class="m-src">인터뷰 1명 · 원단 상인 추가 인터뷰 예정</div></div>
   </div>
-  <div class="pg">5</div>
+  <div class="pg">6</div>
 </div>
 
 <!-- 6. 기존 서비스 비교 -->
@@ -927,7 +955,7 @@
       <div class="src">서비스 설명은 앱스토어·기사 기준 · 리뷰는 팀 수집</div>
     </div>
   </div>
-  <div class="pg">6</div>
+  <div class="pg">7</div>
 </div>
 
 <!-- 7. 해결 방향 -->
@@ -961,7 +989,7 @@
     </div>
   </div>
   <div class="core" style="text-align:center;font-size:15pt">원칙: <b>AI는 숫자를 지어내지 않고</b>, AI가 만든 것은 <b>사람이 확인한 뒤</b> 내보낸다</div>
-  <div class="pg">7</div>
+  <div class="pg">8</div>
 </div>
 
 <!-- 8. 페르소나 · 여정 · 서비스 흐름 -->
@@ -993,7 +1021,7 @@
     </div></div>
   </div>
   <div class="src" style="margin-top:6px">감정 점수는 VOC 강도와 인터뷰를 보고 팀이 매긴 값 · MVP 뒤 점수는 기대값 · 시연용 가상 데이터</div>
-  <div class="pg">8</div>
+  <div class="pg">9</div>
 </div>
 
 <!-- 9. BM 캔버스 -->
@@ -1016,7 +1044,7 @@
       <div class="b-rv"><div><b>① 지원사업 연계</b>상인 부담 없이 시작</div><em>▶</em><div><b>② 중개 수수료</b>거래가 쌓인 뒤</div><em>▶</em><div><b>③ 상인 구독</b>효과 본 상인 선택</div><em>+</em><div class="d"><b style="color:var(--sub)">배너 광고</b>확장</div></div></div>
   </div>
   <div class="src" style="margin-top:6px">상인 지불 의향은 아직 근거 없음 · 12/17 검증에서 확인 · 출처: BM/BM_캔버스.md</div>
-  <div class="pg">9</div>
+  <div class="pg">10</div>
 </div>
 
 <!-- 10. 아키텍처 -->
@@ -1049,7 +1077,7 @@
     <div class="l-c" style="grid-row:6;grid-column:4">Gemini + Cloudflare 그림 AI<small>문구 · 검수 / 그림</small></div>
   </div>
   <div class="src" style="margin-top:6px">API 키는 서버에만 · 손님 개인정보는 받지 않음 · 한 페이지엔 그 상인 가격만</div>
-  <div class="pg">10</div>
+  <div class="pg">11</div>
 </div>
 
 <!-- 11. Agent 01 -->
@@ -1073,7 +1101,7 @@
       <div class="cap2">상인 화면 /seller/ · 영상 올리기와 AI가 채운 칸</div>
     </div>
   </div>
-  <div class="pg">11</div>
+  <div class="pg">12</div>
 </div>
 
 <!-- 12. Agent 02 -->
@@ -1110,7 +1138,7 @@
       </div>
     </div>
   </div>
-  <div class="pg">12</div>
+  <div class="pg">13</div>
 </div>
 
 <!-- 13. Agent 03 -->
@@ -1136,14 +1164,14 @@
       <div class="n-note">왼쪽: 12/11 회차 크리스마스 배너가 첫 화면에 올라간 모습<br><br>가운데: 에이전트가 그린 배너 사진<br><br>배너마다 "AI 생성" 표시 · 원단·검색 데이터는 아직 시연용 가상 데이터</div>
     </div>
   </div>
-  <div class="pg">13</div>
+  <div class="pg">14</div>
 </div>
 
 <!-- 14. 시연 (영상으로 보여 줌, 빈 화면) -->
 <div class="slide">
   <div class="top"><div><div class="kicker">13 · 시연</div><h1>시연</h1></div><div class="meta">시연용 가상 데이터</div></div>
   <div style="flex:1"></div>
-  <div class="pg">14</div>
+  <div class="pg">15</div>
 </div>
 
 <!-- 15. 기대효과 -->
@@ -1162,7 +1190,7 @@
     <div class="ef"><div class="who">상인</div><ul><li>적은 시간으로 계속 올리는 온라인 접점</li><li>반복 문의("소량 돼요?") 감소</li></ul></div>
     <div class="ef"><div class="who">서문시장 · 지역</div><ul><li>지원에서 빠졌던 섬유 상가의 온라인 접점</li><li>새로 생긴 20~30대 손님을 시장으로</li><li><span class="t" style="min-width:2.2in">검증 결과로 채움</span></li></ul></div>
   </div>
-  <div class="pg">15</div>
+  <div class="pg">16</div>
 </div>
 
 <!-- 16. 한계와 확장 -->
@@ -1193,7 +1221,7 @@
       <div class="core" style="font-size:12.5pt;margin-top:0.12in"><span class="k">ONE LINE</span>상인은 <b>찍고 말하면</b> 올라가고, 손님은 <b>만들고 싶은 것을 챗봇에 전하면</b> 필요한 양으로 견적을 받는다.</div>
     </div>
   </div>
-  <div class="pg">16</div>
+  <div class="pg">17</div>
 </div>
 
 <!-- 끝. 감사합니다 -->
