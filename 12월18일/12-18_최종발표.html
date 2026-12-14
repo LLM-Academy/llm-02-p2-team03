@@ -306,6 +306,49 @@
   .vz .bub { position: relative; margin-top: 0.14in; background: var(--brown-soft); border-radius: 12px; padding: 9px 12px; font-size: 11pt; line-height: 1.45; }
   .vz .bub small { display: block; color: var(--sub); font-size: 8.5pt; margin-top: 2px; }
 
+
+  /* 문제정의 (시각화판) — .pz 안에서만 */
+  .pz { flex: 1; display: flex; flex-direction: column; gap: 0.13in; min-height: 0; margin-bottom: 0.02in; }
+  .pz .row1 { flex: 1.05; display: grid; grid-template-columns: 1.35fr 0.75fr 1fr; gap: 0.16in; min-height: 0; }
+  .pz .row2 { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 0.16in; min-height: 0; }
+  .pz .card { background: #fff; border: 1px solid var(--line); overflow: hidden; padding: 0.14in 0.2in; }
+  .pz h2 { font-size: 15pt; margin: 2px 0 0.08in; }
+  .pz .src { margin-top: auto; padding-top: 4px; }
+  .pz .dn { display: flex; gap: 0.22in; align-items: center; }
+  .pz .ring { --p: 50; --c: var(--navy); width: 0.85in; height: 0.85in; border-radius: 50%; background: conic-gradient(var(--c) 0 calc(var(--p) * 1%), var(--gray-bar) 0 100%); display: flex; align-items: center; justify-content: center; flex: none; }
+  .pz .ring b { width: 0.6in; height: 0.6in; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center; font-size: 14pt; font-weight: 800; color: var(--c); letter-spacing: -0.5px; }
+  .pz .ring.lg { width: 1.35in; height: 1.35in; } .pz .ring.lg b { width: 0.96in; height: 0.96in; font-size: 21pt; }
+  .pz .dl { font-size: 10.5pt; line-height: 1.35; color: var(--sub); }
+  .pz .dl b { display: block; color: var(--ink); font-size: 11.5pt; }
+  .pz .seg { display: flex; height: 0.3in; border-radius: 6px; overflow: hidden; margin-top: 4px; font-size: 9.5pt; font-weight: 700; color: #fff; }
+  .pz .seg div { display: flex; align-items: center; justify-content: center; white-space: nowrap; }
+  .pz .seglab { font-size: 10pt; color: var(--sub); margin-top: 0.12in; }
+  .pz .gap { border: 2px dashed var(--brown); border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: repeating-linear-gradient(45deg, #fff, #fff 8px, var(--brown-soft) 8px, var(--brown-soft) 16px); color: var(--brown); font-family: var(--serif); font-weight: 700; font-size: 26pt; line-height: 1.1; }
+  .pz .gap span { font-size: 18pt; color: var(--sub); font-family: var(--sans); }
+  .pz .gap small { font-family: var(--sans); font-size: 10.5pt; font-weight: 700; color: var(--brown); margin-top: 8px; text-align: center; line-height: 1.35; }
+  .pz .sup { display: flex; align-items: center; gap: 0.2in; flex: 1; }
+  .pz .hb { display: grid; grid-template-columns: 0.7in 1fr 0.62in; align-items: center; gap: 8px; font-size: 10.5pt; color: var(--sub); margin: 3px 0; }
+  .pz .hb .f { height: 0.22in; border-radius: 6px; background: var(--gray-bar); }
+  .pz .hb.on .f { background: var(--brown); }
+  .pz .hb b { font-size: 13pt; color: var(--ink); }
+  .pz .hb.on b { color: var(--brown); }
+  .pz .q { font-size: 11pt; font-weight: 700; margin-top: 0.06in; }
+  .pz .q small { font-weight: 400; color: var(--sub); font-size: 9.5pt; }
+  .pz .cs { display: grid; grid-template-columns: 1fr 1fr; gap: 0.16in; }
+  .pz .cbox { border-radius: 10px; background: var(--section); padding: 8px 12px; display: flex; flex-direction: column; }
+  .pz .cbox .nm { font-size: 11pt; font-weight: 700; }
+  .pz .cbox .nm small { font-weight: 400; color: var(--sub); font-size: 9pt; margin-left: 4px; }
+  .pz .vb { height: 0.95in; display: flex; align-items: flex-end; justify-content: center; gap: 0.18in; border-bottom: 1.5px solid #CFC7C4; padding-top: 18px; }
+  .pz .vb .c { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+  .pz .vb .c i { display: block; width: 0.48in; border-radius: 5px 5px 0 0; background: var(--gray-bar); }
+  .pz .vb .c.up i { background: var(--navy); }
+  .pz .vb .c b { font-size: 11pt; margin-bottom: 3px; }
+  .pz .vb .c.up b { color: var(--navy); font-size: 14pt; }
+  .pz .vb .c.end b { color: var(--brown); font-size: 14pt; }
+  .pz .vb .c.end i { width: 0.48in; height: 0.48in; background: none; border: 2px dashed var(--brown); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--brown); font-style: normal; font-weight: 800; font-size: 16pt; margin-bottom: 4px; }
+  .pz .xl { display: flex; justify-content: center; gap: 0.18in; font-size: 9.5pt; color: var(--sub); margin-top: 3px; }
+  .pz .xl span { width: 0.48in; text-align: center; white-space: nowrap; }
+
   /* 문제정의: 수요 · 공백 · 공급 */
   .gapflow { display: grid; grid-template-columns: 1fr 1.7in 1fr; gap: 10px; margin-bottom: 0.12in; }
   .gside { border-radius: 12px; padding: 0.13in 0.2in; background: var(--section); font-size: 11pt; line-height: 1.45; }
@@ -481,30 +524,50 @@
 <!-- 3. 문제정의 -->
 <div class="slide">
   <div class="top"><div><div class="kicker">02 · 문제 정의</div><h1>수요는 온라인에, 가게는 오프라인에</h1></div><div class="meta">13문장 문제정의 · 출처 28개</div></div>
-  <div class="gapflow">
-    <div class="gside"><div class="ck">DEMAND</div><h3>손님은 온라인에서 찾는다</h3>
-      <span class="big">79%</span> 온라인쇼핑은 모바일 · 20대 44%는 SNS로 물건을 삼<br>
-      원단 게시물 질문 댓글 393개 중 <b>가격 106 · 위치 48</b><br><small>국가데이터처 2026.10 · 언론진흥재단 2024 · 팀 수집 인스타그램 댓글</small></div>
-    <div class="gmid">공백<small>찾는 곳에<br>가게가 없다</small></div>
-    <div class="gside sup"><div class="ck">SUPPLY</div><h3>가게는 온라인에서 팔지 않는다</h3>
-      <span class="big">89.4%</span> 대구 전통시장·상점가 점포가 온라인 판매를 하지 않음<br>
-<small>대구전통시장진흥재단 실태조사 (매일신문 2026.10)</small></div>
-  </div>
-  <div class="cols">
-    <div class="card">
-      <div class="ck">WHY THE GAP</div><h2>공백이 생긴 이유: 혼자서는 못 한다</h2>
-      <div class="li">원하지 않아서가 아님: 상인이 원하는 지원 1위 <b>온라인 홍보·마케팅 플랫폼 65.3%</b><small>대구 전통시장 상인 935명 · 매일신문 2026.10</small></div>
-      <div class="li">대구 전통시장 <b>1인 점포 57.1%</b> (전국 46.2%) · 사진·등록·응대·배송을 혼자 감당<small>소진공 실태조사 2024 (KOSIS)</small></div>
-      <div class="li">서문시장 디지털 전통시장 사업(2024~2025)은 <b>동산상가</b>만 선정, 섬유 점포가 많은 1·2지구로 넓혔다는 보도는 <b>찾지 못함</b><small>매일신문 2024.3</small></div>
+  <div class="pz">
+    <div class="row1">
+      <div class="card">
+        <div class="ck">DEMAND</div><h2>손님은 온라인에서 찾는다</h2>
+        <div class="dn">
+          <div class="ring" style="--p:79"><b>79%</b></div><div class="dl"><b>모바일</b>온라인쇼핑 거래액 중</div>
+          <div class="ring" style="--p:44"><b>44%</b></div><div class="dl"><b>SNS로 구매</b>20대</div>
+        </div>
+        <div class="seglab"><b style="color:var(--ink)">찾아도 값·위치는 댓글로 물어야</b> · 원단 게시물 질문 댓글 393개</div>
+        <div class="seg"><div style="width:27%;background:var(--navy)">가격 106</div><div style="width:12.2%;background:#93A086">위치 48</div><div style="width:60.8%;background:var(--gray-bar);color:var(--sub)">그 밖 239</div></div>
+        <div class="src">국가데이터처 2026.10 · 언론진흥재단 2024 · 팀 수집 인스타그램 댓글</div>
+      </div>
+      <div class="gap">공백<small>찾는 곳에<br>가게가 없다</small></div>
+      <div class="card">
+        <div class="ck">SUPPLY</div><h2>가게는 온라인에서 팔지 않는다</h2>
+        <div class="sup"><div class="ring lg" style="--p:89.4;--c:var(--brown)"><b>89.4%</b></div><div class="dl"><b>온라인 판매 안 함</b>대구 전통시장·<br>상점가 점포</div></div>
+        <div class="src">대구전통시장진흥재단 실태조사 · 매일신문 2026.10</div>
+      </div>
     </div>
-    <div class="card">
-      <div class="ck">CASES</div><h2>공백을 채우면 이어진다</h2>
-      <div class="li">대구 공공배달앱 '대구로' 전통시장 주문 <b>2023년 7만여 건 → 2025년 13만여 건</b> · 달서시장은 주문을 모아 포장·배송하는 사무실 운영<small>뉴시스 2026.2</small></div>
-      <div class="li x">반대로 울산 수암상가시장은 현장 관리·배송비 지원이 끊기자 이용 급감, <b>2026년 1월 온라인 장보기 종료</b><small>울산매일 2026.1</small></div>
-      <div class="li">→ 누군가 <b>대신 해 주는 구조가 계속</b> 있어야 공백이 다시 생기지 않는다</div>
+    <div class="row2">
+      <div class="card">
+        <div class="ck">WHY THE GAP</div><h2>원하지만, 혼자서는 못 한다</h2>
+        <div class="q">상인이 원하는 지원 1위 <small>· 상인 935명</small></div>
+        <div class="hb on"><span>온라인 홍보</span><div class="f" style="width:65.3%"></div><b>65.3%</b></div>
+        <div class="q">1인 점포 비율</div>
+        <div class="hb on"><span>대구</span><div class="f" style="width:57.1%"></div><b>57.1%</b></div>
+        <div class="hb"><span>전국</span><div class="f" style="width:46.2%"></div><b>46.2%</b></div>
+        <div class="src">매일신문 2026.10 · 소진공 실태조사 2024 (KOSIS)</div>
+      </div>
+      <div class="card">
+        <div class="ck">CASES</div><h2>대신 해 주는 구조가 계속 있어야 한다</h2>
+        <div class="cs">
+          <div class="cbox"><div class="nm">대구로 전통시장 주문<small>지원 유지</small></div>
+            <div class="vb"><div class="c"><b>7만</b><i style="height:48%"></i></div><div class="c up"><b>13만</b><i style="height:90%"></i></div></div>
+            <div class="xl"><span>2023</span><span>2025</span></div></div>
+          <div class="cbox"><div class="nm">울산 수암상가시장<small>지원 끊김</small></div>
+            <div class="vb"><div class="c"><b>운영</b><i style="height:60%"></i></div><div class="c end"><b>종료</b><i>✕</i></div></div>
+            <div class="xl"><span>이전</span><span>2026.1</span></div></div>
+        </div>
+        <div class="src">뉴시스 2026.2 · 울산매일 2026.1</div>
+      </div>
     </div>
   </div>
-  <div class="core"><span class="k">SO WE</span>서문시장 섬유 상인은 손님이 온라인으로 옮겨 가는데 <b>온라인 접점을 혼자 만들고 이어 갈 수 없어</b> 새 수요를 놓치고 있다. 우리는 <b>AI 에이전트가 상인 대신 그 공백을 채우게</b> 한다.</div>
+  <div class="core" style="text-align:center;font-size:15pt"><b>AI 에이전트</b>가 상인 대신 그 공백을 채운다</div>
   <div class="pg">3</div>
 </div>
 
