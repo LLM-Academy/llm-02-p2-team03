@@ -33,15 +33,22 @@ export async function bannerStatus(now = new Date()) {
   const items = state.classify({ made, publishRuns, liveWeek: live?.week ?? null, now });
   const runs = (await gh(`/repos/${REPO}/actions/workflows/banner-weekly.yml/runs?per_page=10`)).workflow_runs || [];
   const today = state.kstDay(now);
+  const period = state.periodStart(today);
+  // 지금 만드는 중인 실행 (예전 방식으로 깃허브 승인을 기다리는 실행 waiting 은 만들기가 끝난 것이라 뺀다)
+  const making = runs.find((r) => ['queued', 'in_progress', 'pending', 'requested'].includes(r.status)) || null;
+  const busy = items.some((m) => m.week === period && ['waiting', 'approved'].includes(m.state));
   return {
     today,
-    period: state.periodStart(today),
+    period,
     nextPeriod: state.nextPeriod(today),
     live: brief(live),
     preview: preview ? { ...brief(preview), url: PREVIEW(), page: preview.page ? `${PREVIEW()}/${preview.page}` : null } : null,
     siteUrl: SITE(),
     items: items.slice(0, 8),
     waiting: items.find((m) => m.state === 'waiting') || null,
+    making: making && { id: making.id, number: making.run_number, createdAt: making.created_at, url: making.html_url },
+    // 이번 회차 배너가 웹에도 없고, 승인 대기·만드는 중도 아님 → 예약이 빠졌을 수 있다 (관리자 페이지에 [지금 새로 만들기])
+    missing: live?.week !== period && !busy && !making,
     runs: runs.map((r) => ({ id: r.id, number: r.run_number, event: r.event, status: r.status, conclusion: r.conclusion, createdAt: r.created_at, url: r.html_url })),
     publishes: publishRuns.slice(0, 8).map((r) => ({ title: r.display_title, status: r.status, conclusion: r.conclusion, createdAt: r.created_at, url: r.html_url })),
   };

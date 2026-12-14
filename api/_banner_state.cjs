@@ -95,9 +95,10 @@ async function gather(get, { repo, now = new Date(), days = 4, excludeRunId = nu
   const q = `per_page=30&created=${encodeURIComponent(`>=${since}`)}`;
   const weekly = await get(`/repos/${repo}/actions/workflows/banner-weekly.yml/runs?${q}`);
   const made = [];
-  // 성공한 실행 + 예전 방식(깃허브 승인)으로 승인을 기다리는 실행(waiting)도 올릴 묶음이 있으면 포함
+  // 성공한 실행 + 예전 방식(깃허브 승인)의 실행도 올릴 묶음이 있으면 포함:
+  //   승인을 기다리던 것(waiting), 깃허브 승인을 없애며 취소한 것(cancelled, 2026-12-14 #11). 만들다 취소된 것은 묶음이 없어 빠진다
   for (const run of weekly.workflow_runs || []) {
-    if (run.id === excludeRunId || !(run.conclusion === 'success' || run.status === 'waiting')) continue;
+    if (run.id === excludeRunId || !(run.conclusion === 'success' || run.conclusion === 'cancelled' || run.status === 'waiting')) continue;
     const arts = await get(`/repos/${repo}/actions/runs/${run.id}/artifacts`);
     const art = (arts.artifacts || []).find((a) => !a.expired && artifactWeek(a.name, run.created_at));
     if (art) made.push({ runId: run.id, number: run.run_number, week: artifactWeek(art.name, run.created_at), createdAt: run.created_at, url: run.html_url });
