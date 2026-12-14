@@ -9,7 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { bannedWords, LIMITS, ENGLISH_BANNED } from './plan.mjs';
+import { bannedWords, LIMITS, ENGLISH_BANNED } from './text_rules.mjs'; // plan.mjs 는 꾸러미가 필요해서 쓰지 않음
 
 export const SLOTS = ['holiday', 'season', 'diy', 'baby', 'trend', 'search', 'new'];
 const len = (s) => [...String(s ?? '')].length;

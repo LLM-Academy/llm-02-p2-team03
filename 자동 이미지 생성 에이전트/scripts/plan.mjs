@@ -2,6 +2,8 @@
 // 실행: '자동 이미지 생성 에이전트' 폴더에서 `npm run plan -- 2026-12-21` (트렌드 → 배너 7장 → '더보기' 원단까지 한 번에)
 import fs from 'node:fs';
 import { loadRedo, describeNotes, mergeKept } from './redo.mjs';
+import { LIMITS, BANNED, ENGLISH_BANNED, bannedWords } from './text_rules.mjs';
+export { LIMITS, ENGLISH_BANNED, bannedWords };
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ROOT, readJson, loadEnv, periodStart, todayKst, daysBetween, CYCLE_ANCHOR, CYCLE_DAYS } from './lib.mjs';
@@ -17,12 +19,7 @@ import { TEXT_ROOM, textRoomFor, mentionsTextRoom, withTextRoom, assignLooks } f
 export { TEXT_ROOM, textRoomFor, mentionsTextRoom, withTextRoom, assignLooks };
 
 // ── 규칙 검사 (AI 없음) ───────────────────────────────
-export const LIMITS = { eyebrow: 16, title: 12, desc: 20 };
 export const CREAM = '#F8F3EA'; // 배너 가운데 글 바탕색
-const BANNED = [/가격/, /할인/, /최저가/, /세일/, /특가/, /%/, /\d[\d,]*\s*원(?!단)/,
-  // 행사·판촉 말 (2026-12-12 사용자 요청: 배너 글과 사진 모두에서 뺀다)
-  /모음전/, /기획전/, /이벤트/, /한정/, /증정/, /무료/, /\d\s*\+\s*\d/, /사은품/, /쿠폰/, /적립/, /타임\s*딜/, /원\s*플러스\s*원/];
-export const ENGLISH_BANNED = /sale|discount|cheap|price|deal|\boff\b|\bevent\b|limited|\bfree\b|giveaway|coupon|\bbogo\b|promo/i;
 // 사진 주문서(영어)에 들어가면 그림 AI 가 판촉 간판·가격표·'SALE' 글씨를 그리는 말 (2026-12-12 사용자 요청)
 const IMAGE_SALES = /\bsales?\s+(?:signs?|banners?|posters?|tags?)\b|\b(?:on\s+)?sale\b|\bdiscounts?\b|\bprice(?:\s+tags?|s)?\b|\bpromo(?:tion(?:al)?)?\b|\blimited[-\s]+(?:edition|time|offer|stock)s?\b|\bfree\s+(?:gifts?|shipping|samples?)\b|\bgiveaways?\b|\bcoupons?\b|\bbogo\b|\b1\s*\+\s*1\b|\bbuy\s+one\s+get\s+one\b|\bspecial\s+offers?\b|\bclearance\b|\bbargains?\b|\bdeals?\b|\bevent\s+(?:banner|sign|poster)s?\b|%|모음전|기획전|이벤트|한정|증정|무료|세일|할인|특가|사은품|쿠폰/gi;
 const NO_EVIDENCE = /인기|유행|요즘|트렌드|뜨는|대세|hot|trend|popular/i;
@@ -31,10 +28,6 @@ const MEMORIAL_BANNED = /구매|주문|쇼핑|선물|원단|만들/;
 const BASE_MATERIALS = ['면', '순면', '오가닉 면']; // 계절과 상관없이 쓰는 기본 면
 const len = (s) => [...String(s ?? '')].length;
 
-/** 글에 들어간 금지어(가격·할인 등) */
-export function bannedWords(text) {
-  return BANNED.map((re) => String(text).match(re)?.[0]).filter(Boolean);
-}
 
 /** 사진 주문서에 든 판촉 말 */
 export function imageSalesWords(text) {
