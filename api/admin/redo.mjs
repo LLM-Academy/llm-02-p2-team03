@@ -23,7 +23,7 @@ export function cleanRedo(body) {
 }
 
 export default async function handler(req, res) {
-  const who = requireAdmin(req, res);
+  const who = await requireAdmin(req, res);
   if (!who) return;
   if (req.method !== 'POST') { res.status(405).json({ error: 'method' }); return; }
   const body = typeof req.body === 'string' ? (() => { try { return JSON.parse(req.body); } catch { return {}; } })() : (req.body || {});

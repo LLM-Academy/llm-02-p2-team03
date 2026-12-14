@@ -6,7 +6,7 @@ import { fakeAuth } from '../src/auth/auth.ts';
 import { QuoteError } from '../src/quote/transitions.ts';
 import { SessionConflict, DuplicateQuoteForSession } from '../src/repo/repo.ts';
 
-const auth = fakeAuth([{ id: 'u1', role: 'customer', name: '손님' }, { id: 'm1', role: 'merchant', storeId: 'S01', name: '사장' }]);
+const auth = fakeAuth([{ id: 'u1', role: 'customer', name: '손님' }, { id: 'm1', role: 'merchant', storeId: 'S01', name: '사장' }, { id: 'a1', role: 'admin', name: '관리자' }]);
 const app = route(auth, {
   'GET /me': c => c.user,
   'GET /health': () => ({ ok: true }),
@@ -95,4 +95,11 @@ test('주소 인코딩이 잘못되면 400이고 로그를 남기지 않는다',
   } finally {
     console.error = orig;
   }
+});
+
+test('관리자 계정은 손님·상인용 경로를 못 쓴다(403), 로그인 없이 여는 경로는 그대로', async () => {
+  const r = await get('/me', 'a1');
+  assert.equal(r.status, 403);
+  assert.equal((r.json as any).error, '관리자 계정은 관리자 화면만 쓸 수 있어요');
+  assert.equal((await get('/health', 'a1')).status, 200);
 });

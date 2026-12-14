@@ -245,3 +245,23 @@ test('api: 실패한 Error에 HTTP 상태(status)가 붙는다', async () => {
   });
   await assert.rejects(() => KJ.api('/api/quote/sessions/x'), (e: any) => e.status === 404 && e.message === '대화를 찾지 못했어요');
 });
+
+test('homeFor: 관리자는 관리자 화면으로 간다', () => {
+  const { KJ } = load();
+  assert.equal(KJ.homeFor('admin'), '/admin/');
+  assert.equal(KJ.homeFor('merchant'), '/quote/merchant.html');
+  assert.equal(KJ.homeFor('customer'), '/');
+});
+
+test('requireLogin: 관리자가 손님 화면에 오면 관리자 화면으로 보내고 null, 관리자 화면에서는 그대로', async () => {
+  const admin = { id: 'u1', role: 'admin', store_id: null, name: '관리자' };
+  const a = load({ config: FULL, supabase: fakeSupabase('tok', admin), path: '/cart/' });
+  assert.equal(await a.KJ.requireLogin(), null);
+  assert.equal(a.location.href, '/admin/');
+  const b = load({ config: FULL, supabase: fakeSupabase('tok', admin), path: '/admin/' });
+  assert.equal((await b.KJ.requireLogin()).role, 'admin');
+  assert.equal(b.location.href, '');
+  const c = load({ config: FULL, supabase: fakeSupabase('tok', { ...admin, role: 'customer' }), path: '/cart/' });
+  assert.equal((await c.KJ.requireLogin()).role, 'customer');
+  assert.equal(c.location.href, '');
+});

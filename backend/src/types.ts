@@ -18,7 +18,7 @@ export interface Rules {
   curtain: Record<string, { pleat10: { 보통: number; 풍성: number }; topCm: number; bottomCm: number; source: string }>;
 }
 
-export interface User { id: string; role: 'customer' | 'merchant'; storeId?: string; name: string }
+export interface User { id: string; role: 'customer' | 'merchant' | 'admin'; storeId?: string; name: string }
 
 export interface ProductRow extends Product {
   pattern?: string; touch?: string; sheer?: string; stretch?: string; blend?: string;

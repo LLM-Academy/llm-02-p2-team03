@@ -10,6 +10,14 @@ import { createShopApp } from './routes/shop.ts';
 import { realDeps } from './entry/deps.ts';
 // @ts-ignore 타입 선언이 없는 .mjs
 import analyze from '../../api/analyze.mjs';
+// @ts-ignore 타입 선언이 없는 .mjs
+import adminStatus from '../../api/admin/status.mjs';
+// @ts-ignore 타입 선언이 없는 .mjs
+import adminDecide from '../../api/admin/decide.mjs';
+// @ts-ignore 타입 선언이 없는 .mjs
+import adminMake from '../../api/admin/make.mjs';
+// @ts-ignore 타입 선언이 없는 .mjs
+import adminRedo from '../../api/admin/redo.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '웹사이트');
 const PORT = Number(process.env.PORT) || 4310;
@@ -29,12 +37,43 @@ export function resolveStatic(urlPath: string, root = ROOT): string | null {
   return fs.existsSync(file) && fs.statSync(file).isFile() ? file : null;
 }
 
+/**
+ * Vercel 모양 서버 함수(req.body·req.query, res.status().json())를 로컬에서도 돌린다.
+ * 관리자 함수(api/admin/*)가 이 모양이다.
+ */
+export function vercelHandler(fn: (req: any, res: any) => unknown) {
+  return async (req: http.IncomingMessage, res: http.ServerResponse) => {
+    const chunks: Buffer[] = [];
+    for await (const c of req) chunks.push(c as Buffer);
+    const raw = Buffer.concat(chunks).toString('utf8');
+    let body: unknown = raw;
+    if (raw && String(req.headers['content-type'] ?? '').includes('application/json')) {
+      try { body = JSON.parse(raw); } catch { body = raw; }
+    }
+    const url = new URL(req.url ?? '/', 'http://localhost');
+    const vres = Object.assign(res, {
+      status(code: number) { res.statusCode = code; return vres; },
+      json(data: unknown) { res.setHeader('content-type', 'application/json; charset=utf-8'); res.end(JSON.stringify(data)); return vres; },
+    });
+    try {
+      await fn(Object.assign(req, { body: raw ? body : undefined, query: Object.fromEntries(url.searchParams) }), vres);
+    } catch (e) {
+      console.error('[dev]', e);
+      if (!res.headersSent) { res.statusCode = 500; res.end('{"error":"서버에서 문제가 생겼어요"}'); }
+    }
+  };
+}
+
 const deps = realDeps();
 const apis: [string, (req: http.IncomingMessage, res: http.ServerResponse) => unknown][] = [
   ['/api/quote', nodeHandler(createQuoteApp(deps), '/api/quote')],
   ['/api/products', nodeHandler(createProductsApp(deps), '/api/products')],
   ['/api/shop', nodeHandler(createShopApp(deps), '/api/shop')],
   ['/api/analyze', analyze],
+  ['/api/admin/status', vercelHandler(adminStatus)],
+  ['/api/admin/decide', vercelHandler(adminDecide)],
+  ['/api/admin/make', vercelHandler(adminMake)],
+  ['/api/admin/redo', vercelHandler(adminRedo)],
 ];
 
 export const server = http.createServer((req, res) => {

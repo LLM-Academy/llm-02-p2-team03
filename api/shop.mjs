@@ -70568,6 +70568,7 @@ function route(auth, routes, opts = {}) {
       if (!publicKeys.has(found.key)) {
         user = await auth.verify(req.token);
         if (!user) throw new HttpError(401, "\uB85C\uADF8\uC778\uC774 \uD544\uC694\uD574\uC694");
+        if (user.role === "admin") throw new HttpError(403, "\uAD00\uB9AC\uC790 \uACC4\uC815\uC740 \uAD00\uB9AC\uC790 \uD654\uBA74\uB9CC \uC4F8 \uC218 \uC788\uC5B4\uC694");
       }
       const result = await found.handler({ req, user, params });
       return { status: 200, json: result };

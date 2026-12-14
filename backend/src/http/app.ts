@@ -61,6 +61,8 @@ export function route(auth: Auth, routes: Record<string, Handler>, opts: { publi
       if (!publicKeys.has(found.key)) {
         user = await auth.verify(req.token);
         if (!user) throw new HttpError(401, '로그인이 필요해요');
+        // 관리자 계정은 관리자 화면(/admin/, api/admin/*)만 쓴다. 손님·상인용 경로는 모두 막는다.
+        if (user.role === 'admin') throw new HttpError(403, '관리자 계정은 관리자 화면만 쓸 수 있어요');
       }
       const result = await found.handler({ req, user: user as User, params });
       return { status: 200, json: result };

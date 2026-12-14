@@ -34,6 +34,7 @@
    | 3 | `db/003_orders.sql` | 주문, 주문 줄, 결제, 주문 줄 실시간, 서버 함수 2개 |
    | 4 | `db/004_cart.sql` | 장바구니, 찜 |
    | 5 | `db/005_cart_orders.sql` | 주문 줄 순서(`line_no`), 손님마다 결제 대기 장바구니 주문 하나 |
+   | 6 | `db/006_admin.sql` | 관리자 역할(`admin`). 관리자 계정 `admin@admin.test`는 `.env`의 `SEED_ADMIN_PASSWORD`를 채우고 `npm run db:seed`로 만들어요 |
 
    **`003`을 다시 돌렸다면 반드시 `005`도 다시 돌려요.** `005`가 `003`의 `insert_order` 함수를 새 모양으로 다시 만들어서, `003`만 다시 돌리면 옛 모양으로 되돌아가요.
 3. **`.env`를 만들어요.** `.env.example`을 `.env`로 복사하고 Supabase 주소·비밀 키·공개 키, `SEED_MERCHANT_PASSWORD`(상인 시연 계정 비밀번호, 직접 정해요), 토스 테스트 비밀 키, LLM 키를 채워요. 어떤 값이 비밀인지는 `.env.example`의 주석에 적어 뒀어요.

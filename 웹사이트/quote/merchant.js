@@ -251,6 +251,7 @@
     }
     var me = await KJ.user();
     if (!me) { await KJ.requireLogin(); return; } // 로그인 화면으로 보내는 중이에요
+    if (me.role === 'admin') { await KJ.requireLogin(); return; } // 관리자 화면으로 보내는 중이에요
     if (me.role !== 'merchant' || !me.storeId) {
       gate('상인 계정으로 로그인해 주세요');
       return;

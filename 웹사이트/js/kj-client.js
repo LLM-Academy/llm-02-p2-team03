@@ -15,6 +15,7 @@
   var cfg = window.KJ_CONFIG || {};
   var NEED_SETUP = '설정이 필요해요';
   var NEED_LOGIN = '로그인이 필요해요';
+  var ADMIN_HOME = '/admin/';
 
   var sb = null;
   try {
@@ -38,6 +39,7 @@
   };
 
   KJ.homeFor = function (role) {
+    if (role === 'admin') return ADMIN_HOME;
     return role === 'merchant' ? '/quote/merchant.html' : '/';
   };
 
@@ -92,7 +94,12 @@
   KJ.requireLogin = async function (force) {
     if (force) { goLogin(); return null; }
     var u = await KJ.user();
-    if (!u) goLogin();
+    if (!u) { goLogin(); return u; }
+    // 관리자 계정은 관리자 화면만 써요. 손님·상인 화면에 오면 관리자 화면으로 보내요.
+    if (u.role === 'admin' && window.location.pathname.indexOf(ADMIN_HOME) !== 0) {
+      window.location.href = ADMIN_HOME;
+      return null;
+    }
     return u;
   };
 

@@ -1,5 +1,6 @@
 // 시연 데이터를 Supabase에 넣는다: npm run db:seed  (두 번 돌려도 같은 결과 — upsert)
-// 가게 5곳, 상품 18개, 상인 계정 s01~s05@keunjang.test. 비밀번호는 환경 변수에서만 읽는다.
+// 가게 5곳, 상품 18개, 상인 계정 s01~s05@keunjang.test, 관리자 계정 admin@admin.test(SEED_ADMIN_PASSWORD가 있을 때).
+// 비밀번호는 환경 변수에서만 읽는다.
 import { readFile } from 'node:fs/promises';
 import { createClient } from '@supabase/supabase-js';
 import { toRow } from '../src/repo/supabase.ts';
@@ -56,3 +57,28 @@ for (const s of stores) {
   ok(`${email} 프로필`, await sb.from('profiles').upsert({ id, role: 'merchant', store_id: s.id, name: s.name }));
 }
 console.log(`가게 ${stores.length}, 상품 ${products.length}, 상인 ${stores.length}명을 넣었어요.`);
+
+// 관리자 계정 하나: 관리자 화면(/admin/)만 쓴다. db/006_admin.sql을 먼저 돌려야 역할을 넣을 수 있다.
+const ADMIN_EMAIL = 'admin@admin.test';
+const adminPassword = process.env.SEED_ADMIN_PASSWORD;
+if (!adminPassword) {
+  console.log(`관리자 계정은 건너뛰었어요. 만들려면 .env의 SEED_ADMIN_PASSWORD에 비밀번호(8자 이상)를 넣어 주세요.`);
+} else if (adminPassword.length < 8) {
+  console.error('SEED_ADMIN_PASSWORD는 8자 이상이어야 해요.');
+  process.exit(1);
+} else {
+  let id = existing.get(ADMIN_EMAIL);
+  if (id) {
+    ok(`${ADMIN_EMAIL} 갱신`, await sb.auth.admin.updateUserById(id, { password: adminPassword, email_confirm: true }));
+  } else {
+    const r = ok(`${ADMIN_EMAIL} 만들기`, await sb.auth.admin.createUser({ email: ADMIN_EMAIL, password: adminPassword, email_confirm: true, user_metadata: { name: '관리자' } }));
+    id = r.data.user!.id;
+  }
+  const p = await sb.from('profiles').upsert({ id, role: 'admin', store_id: null, name: '관리자' });
+  if (p.error) {
+    console.error(`${ADMIN_EMAIL} 프로필 실패: ${p.error.message}
+→ Supabase SQL 편집기에서 db/006_admin.sql을 먼저 실행해 주세요.`);
+    process.exit(1);
+  }
+  console.log(`관리자 계정 ${ADMIN_EMAIL}을 준비했어요.`);
+}
