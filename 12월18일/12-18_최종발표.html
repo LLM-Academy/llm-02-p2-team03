@@ -6,18 +6,18 @@
 <style>
   /* 큰장이음 웹 초안 컬러 토큰 */
   :root {
-    /* 큰장이음 로고 색: 자주 #3E1B2C · 황토 #A16B36 */
-    --bg: #FFFFFF; --section: #F7F4F2; --brown: #3E1B2C; --navy: #93602F;
+    /* 큰장이음 메인 #3E1B2C · 포인트 세이지 #66755A (황동색은 로고에만) */
+    --bg: #F5F3F2; --section: #FFFFFF; --brown: #3E1B2C; --navy: #66755A;
     --ink: #231A1F; --sub: #6B6166; --line: #E8E2DF;
-    --brown-soft: #F3ECEF; --brown-mid: #B58BA0; --navy-soft: #F6EEE4; --gray-bar: #DDD5D2;
-    --gold: #A16B36; --gold-lt: #E2B47F;
+    --brown-soft: #F3ECEF; --brown-mid: #B58BA0; --navy-soft: #EDF0E8; --gray-bar: #DDD5D2;
+    --gold: #66755A; --gold-lt: #BFCBAF;
     --serif: "Noto Serif KR", "AppleMyungjo", "Nanum Myeongjo", serif;
     --sans: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
   }
   @page { size: 13.333in 7.5in; margin: 0; }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; }
-  body { font-family: var(--sans); color: var(--ink); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { word-break: keep-all; font-family: var(--sans); color: var(--ink); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .slide { width: 13.333in; height: 7.5in; padding: 0.4in 0.5in 0.44in; background: var(--bg); overflow: hidden; display: flex; flex-direction: column; break-after: page; position: relative; }
   .slide:last-child { break-after: auto; }
   .slide::before { content: ""; position: absolute; left: 0.5in; bottom: 0.13in; width: 0.2in; height: 0.2in; background: url(img/logo_mark.png) center / contain no-repeat; }
@@ -87,7 +87,7 @@
   .rows { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; }
   .row { display: grid; grid-template-columns: 1.35in 1fr 1fr; gap: 10px; flex: 1; }
   .row .lab { background: var(--navy); color: #fff; border-radius: 10px; padding: 8px 12px; font-weight: 700; font-size: 14pt; display: flex; flex-direction: column; justify-content: center; line-height: 1.25; }
-  .row .lab small { font-weight: 400; font-size: 9.5pt; color: #EAD9C6; }
+  .row .lab small { font-weight: 400; font-size: 9.5pt; color: #DDE5D3; }
   .row.hint .lab { background: #5C646D; } .row.gap .lab { background: var(--brown); }
   .row .box { background: var(--section); border-radius: 10px; padding: 10px 14px; font-size: 12pt; line-height: 1.42; }
   .row .box .big { font-size: 17pt; font-weight: 800; color: var(--navy); }
@@ -103,7 +103,7 @@
   .fstep b { display: block; font-size: 20pt; line-height: 1.15; }
   .fstep span { font-size: 10pt; color: var(--sub); }
   .fstep.last { background: var(--navy); border-color: var(--navy); color: #fff; }
-  .fstep.last span { color: #EAD9C6; }
+  .fstep.last span { color: #DDE5D3; }
   .arr { color: var(--sub); font-size: 10pt; }
   .agree { font-size: 12pt; line-height: 1.5; margin: 0.14in 0 0.12in; }
   .agree em { font-style: normal; font-weight: 700; color: var(--navy); }
@@ -136,7 +136,7 @@
   .lanes { flex: 1; display: grid; grid-template-columns: 1.2in repeat(4, 1fr); grid-template-rows: auto 1fr 1fr; gap: 8px; min-height: 0; }
   .lane-h { font-size: 10pt; font-weight: 700; color: var(--sub); letter-spacing: 1px; text-align: center; padding-bottom: 2px; }
   .lane-l { border-radius: 10px; background: var(--navy); color: #fff; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 14pt; text-align: center; line-height: 1.3; }
-  .lane-l small { font-weight: 400; font-size: 9.5pt; color: #EAD9C6; }
+  .lane-l small { font-weight: 400; font-size: 9.5pt; color: #DDE5D3; }
   .lane-l.c { background: var(--brown); }
   .lane-l.c small { color: #E7CFDA; }
   .step { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 11.5pt; line-height: 1.45; position: relative; }
@@ -170,7 +170,7 @@
   .chain { display: flex; align-items: stretch; gap: 6px; margin-bottom: 0.14in; }
   .chain .s { flex: 1; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: 10.5pt; line-height: 1.38; }
   .chain .s b { display: block; font-size: 11.5pt; color: var(--brown); }
-  .chain .s.hu { background: var(--navy-soft); border-color: #EAD9C6; } .chain .s.hu b { color: var(--navy); }
+  .chain .s.hu { background: var(--navy-soft); border-color: #DDE5D3; } .chain .s.hu b { color: var(--navy); }
   .chain .ar { display: flex; align-items: center; color: #9AA1A9; font-size: 10pt; }
   .calc { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
   .calc .cv { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; text-align: center; font-size: 10pt; color: var(--sub); flex: 1; }
@@ -226,7 +226,7 @@
   .jhead { display: flex; justify-content: space-between; align-items: flex-end; }
   .lg { display: flex; gap: 14px; font-size: 9.5pt; color: var(--sub); }
   .lg i { display: inline-block; width: 22px; height: 0; vertical-align: middle; margin-right: 5px; }
-  .lg i.ln { border-top: 3px solid #9AA1A9; } .lg i.la { border-top: 3px dashed var(--brown); }
+  .lg i.ln { border-top: 3px solid #9AA1A9; } .lg i.la { border-top: 3px dashed var(--navy); }
   .jrow { flex: 1; display: flex; gap: 10px; align-items: center; min-height: 0; border-top: 1px solid var(--line); padding-top: 6px; margin-top: 6px; }
   .jl { width: 1.45in; flex: none; }
   .jl b { font-family: var(--serif); font-size: 14pt; letter-spacing: -1px; display: block; }
@@ -234,13 +234,144 @@
   .jchart { flex: 1; height: 100%; max-height: 2.05in; }
   .jchart .g { stroke: #EEF0F2; } .jchart .z { stroke: #C9CED4; stroke-dasharray: 3 3; }
   .jchart .ax { font-size: 10px; fill: #9AA1A9; text-anchor: end; }
-  .jchart .hot { fill: var(--brown-soft); }
+  .jchart .hot { fill: var(--navy-soft); }
   .jchart .ln { fill: none; stroke: #9AA1A9; stroke-width: 2.5; }
-  .jchart .la { fill: none; stroke: var(--brown); stroke-width: 2.5; stroke-dasharray: 6 4; }
+  .jchart .la { fill: none; stroke: var(--navy); stroke-width: 2.5; stroke-dasharray: 6 4; }
   .jchart .dn { fill: #fff; stroke: #5C646D; stroke-width: 2; }
-  .jchart .da { fill: var(--brown); }
+  .jchart .da { fill: var(--navy); }
   .jchart .st { font-size: 11px; fill: var(--sub); text-anchor: middle; }
-  .jchart .st.w { fill: var(--brown); font-weight: 700; }
+  .jchart .st.w { fill: var(--navy); font-weight: 700; }
+
+  /* ===== 12/11 수정본 추가 스타일 ===== */
+  .cv-catch { font-family: var(--serif); font-size: 34pt; font-weight: 700; color: var(--brown); letter-spacing: -2px; line-height: 1.3; margin-top: 0.45in; }
+  .cv-r .cap ul { margin: 0; padding-left: 1.1em; }
+  .cv-r .cap li { margin: 2px 0; }
+  .cv-r .cap li::marker { color: var(--gold-lt); }
+
+  /* 배경: 그때와 지금 */
+  .then { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px; margin-bottom: 8px; flex: 1; display: flex; flex-direction: column; justify-content: center; }
+  .then .lb { font-size: 11.5pt; font-weight: 700; margin-bottom: 4px; display: flex; justify-content: space-between; align-items: baseline; }
+  .then .lb .drop { font-size: 15pt; font-weight: 800; color: var(--brown); }
+  .tv { display: grid; grid-template-columns: 0.5in 1fr 1.25in; align-items: center; gap: 8px; font-size: 9.5pt; color: var(--sub); margin: 1px 0; }
+  .tv .fill { height: 0.16in; border-radius: 999px; background: var(--gray-bar); }
+  .tv.now .fill { background: var(--brown); }
+  .tv b { font-size: 11pt; color: var(--ink); }
+  .ask { margin-top: 0.14in; background: var(--brown); color: #fff; border-radius: 12px; padding: 0.13in 0.24in; font-family: var(--serif); font-size: 17pt; letter-spacing: -1px; text-align: center; }
+  .ask b { color: var(--gold-lt); }
+
+  /* 문제정의: 수요 · 공백 · 공급 */
+  .gapflow { display: grid; grid-template-columns: 1fr 1.7in 1fr; gap: 10px; margin-bottom: 0.12in; }
+  .gside { border-radius: 12px; padding: 0.13in 0.2in; background: var(--section); font-size: 11pt; line-height: 1.45; }
+  .gside h3 { margin: 2px 0 4px; font-family: var(--serif); font-size: 15pt; letter-spacing: -1px; }
+  .gside .big { font-size: 21pt; font-weight: 800; color: var(--navy); letter-spacing: -1px; }
+  .gside.sup .big { color: var(--brown); }
+  .gside small { color: #9AA1A9; font-size: 8.5pt; }
+  .gmid { border: 2px dashed var(--brown); border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: var(--brown); font-family: var(--serif); font-size: 21pt; font-weight: 700; background: repeating-linear-gradient(45deg, #fff, #fff 8px, var(--brown-soft) 8px, var(--brown-soft) 16px); line-height: 1.2; }
+  .gmid small { font-family: var(--sans); font-size: 9.5pt; font-weight: 400; color: var(--sub); margin-top: 6px; line-height: 1.35; }
+  .li { font-size: 11pt; line-height: 1.42; margin-bottom: 6px; padding-left: 13px; position: relative; }
+  .li::before { content: ""; position: absolute; left: 0; top: 0.55em; width: 5px; height: 5px; border-radius: 50%; background: var(--brown); }
+  .li small { display: block; color: #9AA1A9; font-size: 8.5pt; }
+  .li.x::before { background: #9AA1A9; }
+
+  /* 상인: 가설 → 검증 → 수정 → 결정 */
+  .hyp { flex: 1; display: flex; gap: 6px; min-height: 0; }
+  .hs { flex: 1; border-radius: 12px; padding: 0.16in 0.18in; background: var(--section); display: flex; flex-direction: column; gap: 8px; font-size: 11pt; line-height: 1.45; min-width: 0; }
+  .hs .n { align-self: flex-start; font-size: 9pt; font-weight: 700; padding: 2px 10px; border-radius: 999px; background: #5C646D; color: #fff; }
+  .hs b.h { font-family: var(--serif); font-size: 15pt; letter-spacing: -1px; line-height: 1.35; }
+  .hs small { color: #9AA1A9; font-size: 8.5pt; display: block; }
+  .hs.h1 { background: #fff; border: 1.5px dashed #B9BEC5; }
+  .hs.h1 b.h { color: var(--sub); }
+  .hs.h2 { background: #fff; border: 1px solid var(--line); }
+  .hs.h2 .n { background: var(--navy); }
+  .hs.h3 { background: var(--brown-soft); }
+  .hs.h3 .n { background: var(--brown); }
+  .hs.h3 b.h { color: var(--brown); }
+  .hs.h4 { background: var(--brown); color: #fff; }
+  .hs.h4 .n { background: var(--gold-lt); color: var(--brown); }
+  .hs.h4 small { color: #E7CFDA; }
+  .hs .q { border-left: 3px solid var(--navy); padding: 2px 0 2px 9px; font-size: 10.5pt; line-height: 1.42; }
+  .hs .mini { background: #fff; border-radius: 8px; padding: 6px 10px; font-size: 10pt; line-height: 1.4; color: var(--ink); }
+  .hs .mini b { color: var(--brown); }
+  .har { display: flex; align-items: center; color: #9AA1A9; font-size: 11pt; }
+
+  /* 해결 방향 */
+  .wg { display: grid; grid-template-columns: 0.75in 1fr; gap: 8px; margin-bottom: 8px; }
+  .wg .wl { border-radius: 10px; background: var(--navy); color: #fff; font-weight: 700; font-size: 13pt; display: flex; align-items: center; justify-content: center; }
+  .wg.br .wl { background: var(--brown); }
+  .pr { display: grid; grid-template-columns: 1fr 1.55in; gap: 8px; align-items: center; background: var(--section); border-radius: 10px; padding: 8px 12px; font-size: 11pt; line-height: 1.4; margin-bottom: 6px; }
+  .pr:last-child { margin-bottom: 0; }
+  .pr small { display: block; color: #9AA1A9; font-size: 8.5pt; }
+  .pr b.s { font-size: 11.5pt; text-align: right; }
+  .score th, .score td { padding: 6px 5px; text-align: center; font-size: 10pt; }
+  .score th { font-size: 9pt; white-space: nowrap; line-height: 1.2; vertical-align: middle; }
+  .score td.nm { text-align: left; font-weight: 700; white-space: nowrap; }
+  .score td.nm small { display: block; font-weight: 400; color: var(--sub); font-size: 8.5pt; }
+  .score td.tot { font-weight: 800; font-size: 12pt; color: var(--brown); }
+  .score tr.sel td { background: var(--brown-soft); }
+  .score tr.low td { color: #9AA1A9; }
+  .score tr.low td.tot { color: #9AA1A9; }
+  .score td.hi5 { font-weight: 800; color: var(--brown); }
+
+  /* BM 캔버스 */
+  .bmc { flex: 1; display: grid; grid-template-columns: repeat(10, 1fr); grid-template-rows: 1fr 1fr auto; gap: 7px; min-height: 0; }
+  .bk { background: var(--section); border-radius: 10px; padding: 10px 14px; font-size: 11.5pt; line-height: 1.5; min-height: 0; }
+  .bk .bt { font-size: 10pt; font-weight: 700; letter-spacing: 1px; color: var(--gold); display: block; margin-bottom: 4px; }
+  .bk ul { margin: 0; padding-left: 1em; }
+  .bk li { margin-bottom: 2px; }
+  .bk.vp { background: var(--brown); color: #fff; }
+  .bk.vp .bt { color: var(--gold-lt); }
+  .bk.vp b { color: var(--gold-lt); }
+  .bk.cs { border: 1.5px solid var(--navy); background: #fff; }
+  .bk.rev { background: var(--navy-soft); }
+  .bk small { color: var(--sub); font-size: 8.5pt; }
+
+  /* 아키텍처: 상인 · 에이전트 · 고객 */
+  .ar2 { flex: 1; display: grid; grid-template-columns: 2.35in 0.4in 1fr 0.4in 2.35in; grid-template-rows: repeat(3, 1fr); gap: 8px 0; min-height: 0; }
+  .usr { border-radius: 12px; padding: 12px 16px; color: #fff; display: flex; flex-direction: column; justify-content: center; gap: 7px; font-size: 10.5pt; line-height: 1.42; }
+  .usr.m { background: var(--navy); grid-column: 1; grid-row: 1 / 3; }
+  .usr.c { background: var(--brown); grid-column: 5; grid-row: 2 / 4; }
+  .usr b.h { font-family: var(--serif); font-size: 17pt; letter-spacing: -1px; }
+  .usr small { color: rgba(255,255,255,.75); font-size: 9pt; }
+  .usr .use { background: rgba(255,255,255,.15); border-radius: 8px; padding: 5px 10px; }
+  .lk { display: flex; align-items: center; justify-content: center; color: #9AA1A9; font-size: 14pt; }
+  .agb { grid-column: 3; background: #fff; border: 1.5px solid var(--line); border-radius: 12px; padding: 8px 14px; display: grid; grid-template-columns: 1.95in 1fr; gap: 10px; align-items: center; }
+  .agb.a1 { border-color: var(--navy); }
+  .agb.a2 { border-color: var(--brown); background: var(--brown-soft); }
+  .agb.a3 { border-color: var(--gold); background: var(--navy-soft); }
+  .agb .an b { display: block; font-family: var(--serif); font-size: 13pt; letter-spacing: -0.5px; line-height: 1.3; }
+  .agb.a1 .an b { color: var(--navy); } .agb.a2 .an b { color: var(--brown); } .agb.a3 .an b { color: var(--gold); }
+  .agb .an small { color: var(--sub); font-size: 8.5pt; line-height: 1.3; display: block; margin-top: 2px; }
+  .fl { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 9.5pt; line-height: 1.3; }
+  .fl span { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 3px 7px; }
+  .fl span.hu { background: var(--navy); color: #fff; border-color: var(--navy); }
+  .fl i { font-style: normal; color: #9AA1A9; font-size: 8.5pt; }
+  .side { border-radius: 12px; padding: 10px 14px; font-size: 9.5pt; line-height: 1.45; background: var(--section); color: var(--ink); display: flex; flex-direction: column; justify-content: center; }
+  .side b { font-size: 10.5pt; display: block; margin-bottom: 2px; }
+  .side small { color: var(--sub); }
+  .datar { margin-top: 8px; display: grid; grid-template-columns: 1.1in repeat(4, 1fr); gap: 8px; }
+  .datar .dl { background: #5C646D; color: #fff; border-radius: 10px; font-weight: 700; font-size: 11pt; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.2; }
+  .datar .dl small { font-weight: 400; font-size: 8.5pt; color: #DDE1E5; }
+  .datar .bx { font-size: 10pt; }
+
+  /* 에이전트: 왼쪽 설명 · 오른쪽 시각자료 */
+  .agrow { flex: 1; display: flex; gap: 0.26in; min-height: 0; }
+  .steps { list-style: none; margin: 0 0 0.1in; padding: 0; counter-reset: s; display: flex; flex-direction: column; gap: 6px; }
+  .steps li { counter-increment: s; display: grid; grid-template-columns: 0.3in 1fr; gap: 8px; align-items: start; font-size: 11pt; line-height: 1.42; }
+  .steps li::before { content: counter(s); width: 0.26in; height: 0.26in; border-radius: 50%; background: var(--brown); color: #fff; font-weight: 700; font-size: 10pt; display: flex; align-items: center; justify-content: center; }
+  .steps li.hu::before { background: var(--navy); }
+  .steps li b { display: block; font-size: 11.5pt; }
+  .steps li small { color: var(--sub); font-size: 9.5pt; }
+  .vis { flex: 1.35; display: flex; flex-direction: column; gap: 8px; min-height: 0; min-width: 0; }
+  .shot { flex: 1; min-height: 0; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(35,26,31,.08); background: #fff; }
+  .shot img { width: 100%; height: 100%; object-fit: cover; object-position: top center; display: block; }
+  .cap2 { font-size: 9pt; color: #9AA1A9; line-height: 1.35; }
+  .photos { display: flex; gap: 8px; height: 1.75in; flex: none; }
+  .photos .ph2 { flex: none; height: 100%; aspect-ratio: 896 / 1024; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); position: relative; }
+  .photos .ph2 img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .photos .ph2 span { position: absolute; left: 6px; bottom: 6px; background: rgba(35,26,31,.72); color: #fff; font-size: 8pt; padding: 2px 7px; border-radius: 999px; }
+  .photos .pnote { flex: 1; background: var(--section); border-radius: 10px; padding: 10px 12px; font-size: 10pt; line-height: 1.45; display: flex; flex-direction: column; justify-content: center; }
+  .slots { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; font-size: 10pt; line-height: 1.4; }
+  .slots span b { color: var(--brown); margin-right: 4px; }
 </style>
 </head>
 <body>
@@ -248,56 +379,77 @@
 <!-- 1. 표지 -->
 <div class="slide cover">
   <div class="cv-l">
-    <div class="cv-tag">FINAL PRESENTATION · 2026</div>
-    <img class="cv-wm" src="img/logo.png" alt="큰장이음">
-    <div class="cv-lead">서문시장 장인의 원단과 새로 생긴 손님을<br>AI 에이전트로 잇다</div>
+    <img class="cv-wm" src="img/logo.png" alt="큰장이음" style="margin-top:0.2in">
+    <div class="cv-catch">찍으면 올라가고,<br>말하면 견적이 나온다</div>
+    <div class="cv-lead" style="font-size:15pt;margin-top:0.22in">서문시장 원단 상인과 DIY 손님을<br>AI 에이전트로 잇는 서비스</div>
     <div class="cv-who"><span><b>팀 AXA</b></span><span class="t" style="min-width:3.2in">팀원 이름</span><span>2026. 12. 18</span></div>
   </div>
   <div class="cv-r">
-    <div class="cap"><b>찍고 말하면 올라가고,<br>만들고 싶은 걸 말하면 견적까지</b><span>상품 등록 · 주문 도우미와 견적 · 배너 자동 생성</span></div>
+    <div class="cap"><b>상인은 찍고 말하면 끝,<br>손님은 만들 것만 말하면 끝</b><ul><li><span>상품 등록</span> · 영상과 말로 원단을 올림</li><li><span>주문 도우미와 견적</span> · 필요한 양과 금액까지</li><li><span>자동 이미지 생성</span> · 첫 화면 배너를 자동으로</li></ul></div>
   </div>
 </div>
 
 <!-- 2. 배경 -->
 <div class="slide">
-  <div class="top"><div><div class="kicker">01 · 배경</div><h1>섬유의 도시 대구, 그 심장 서문시장</h1></div><div class="meta">줄어드는 시장에 새 손님이 오고 있다</div></div>
+  <div class="top"><div><div class="kicker">01 · 배경</div><h1>섬유의 도시, 그 이름을 잃고 있다</h1></div><div class="meta">그때와 지금 · 서문시장 · 새 손님</div></div>
   <div class="cols">
     <div class="card">
-      <div class="ck">TEXTILE CITY</div><h2>섬유의 도시, 줄어드는 시장</h2>
-      <div class="stat"><div class="v">17.0<small>%</small></div><div class="tx">대구 제조업체(10인 이상) <b>6곳 중 1곳</b>이 섬유·패션<small>업체 수 기준, 2024 · 대구시(KOSIS)</small></div></div>
-      <div class="stat"><div class="v">10곳 중 7</div><div class="tx">대구 실·원단·부자재 가게가 <b>서문시장</b>에 모여 있음<small>2026.9 · 소상공인시장진흥공단 상가정보, 팀 분석</small></div></div>
-      <div class="stat"><div class="v" style="font-size:19pt">3대 시장</div><div class="tx">1980년대 초까지 남대문·동대문과 함께 <b>국내 3대 시장</b> · 2016년 4지구 화재로 679개 점포 피해<small>매일신문 1999 외</small></div></div>
+      <div class="ck">THEN → NOW</div><h2>대구 섬유, 30년 사이</h2>
+      <div class="then"><div class="lb">섬유산업 종사자<span class="drop">−89.4%</span></div>
+        <div class="tv"><span>1990</span><div class="fill" style="width:100%"></div><b>14만4천 명</b></div>
+        <div class="tv now"><span>2021</span><div class="fill" style="width:10.6%"></div><b>약 1만5천 명</b></div></div>
+      <div class="then"><div class="lb">섬유업체 수<span class="drop">−79%</span></div>
+        <div class="tv"><span>1990</span><div class="fill" style="width:100%"></div><b>&nbsp;</b></div>
+        <div class="tv now"><span>2021</span><div class="fill" style="width:21%"></div><b>607곳</b></div></div>
+      <div class="then"><div class="lb">섬유 수출<span class="drop">−76.3%</span></div>
+        <div class="tv"><span>1990</span><div class="fill" style="width:100%"></div><b>39억 달러</b></div>
+        <div class="tv now"><span>지금</span><div class="fill" style="width:23.7%"></div><b>전성기 대비</b></div></div>
+      <div class="src">대구일보 2026.5 · 1990년 수출은 지역 제조업 수출의 25%</div>
+    </div>
+    <div class="card">
+      <div class="ck">SEOMUN MARKET</div><h2>그중에서도 서문시장</h2>
+      <div class="stat"><div class="v" style="font-size:19pt">3대 시장</div><div class="tx">1980년대 초까지 남대문·동대문과 함께 <b>국내 3대 시장</b><small>매일신문 1999</small></div></div>
+      <div class="stat"><div class="v">10곳 중 7</div><div class="tx">지금도 대구 실·원단·부자재 가게가 <b>서문시장</b>에 모여 있음<small>2026.9 · 소진공 상가정보, 팀 분석</small></div></div>
       <div class="stat"><div class="v">570→507</div><div class="tx">서문시장 섬유 점포 <b>5년 새 11% 감소</b><small>2021.9 → 2026.9 · 팀 분석</small></div></div>
     </div>
     <div class="card warm">
-      <div class="ck">NEW CUSTOMERS</div><h2>그런데, 새 손님이 온다</h2>
-      <div class="stat"><div class="v">+105<small>%</small></div><div class="tx">뜨개 카페 이용 건수, 이용자의 <b>60%가 20~30대</b><small>2024년 1~10월 카드 이용 건수, 전년 대비 · 신한카드</small></div></div>
-      <div class="quote">"원단만 사서 아이 물건을 직접 만들려는 <b>부모 손님이 확실히 늘었다</b>"<br>"SNS 릴스·숏폼으로 관심이 크게 늘었다"<small>서문시장 2지구 원단점 상인 · 매일신문 2026.8</small></div>
-      <div class="stat"><div class="v">491<small>건</small></div><div class="tx">팀이 모은 서문시장 원단 <b>블로그 후기</b> (3년치)</div></div>
+      <div class="ck">NEW DEMAND</div><h2>그런데, 수요는 늘고 있다</h2>
+      <div class="stat"><div class="v">+105<small>%</small></div><div class="tx">뜨개 카페 이용 건수, 이용자 <b>60%가 20~30대</b><small>2024년 1~10월, 전년 대비 · 신한카드</small></div></div>
+      <div class="quote">"원단만 사서 아이 물건을 직접 만들려는 <b>부모 손님이 확실히 늘었다</b>"<small>서문시장 2지구 원단점 상인 · 매일신문 2026.8</small></div>
       <div class="stat"><div class="v">79<small>%</small></div><div class="tx">온라인쇼핑 거래액 중 <b>모바일</b> · 20대 44%는 물건을 사려고 SNS를 씀<small>국가데이터처 2026.10 · 언론진흥재단 2024</small></div></div>
     </div>
   </div>
+  <div class="ask">손님은 늘고 있는데, <b>왜 서문시장 섬유 가게는 줄어들고 있을까?</b></div>
   <div class="pg">2</div>
 </div>
 
 <!-- 3. 문제정의 -->
 <div class="slide">
-  <div class="top"><div><div class="kicker">02 · 문제 정의</div><h1>손님은 왔는데, 가게는 온라인에 없다</h1></div><div class="meta">13문장 문제정의 · 출처 28개</div></div>
-  <div class="rows">
-    <div class="row"><div class="lab">막힘<small>온라인에 없다</small></div>
-      <div class="box"><span class="big">89.4%</span> 대구 전통시장·상점가 점포가 온라인 판매를 하지 않음<br><small>대구전통시장진흥재단 실태조사 (매일신문 2026.10)</small></div>
-      <div class="box">온라인에서 원단을 본 손님은 <b>값과 위치</b>부터 물음 · 인스타그램 질문 댓글 393개 중 <b>가격 106 · 위치 48</b><br><small>팀 수집, 원단 게시물 전체 (서문시장만은 아님)</small></div></div>
-    <div class="row"><div class="lab">원인<small>혼자서는 못 한다</small></div>
-      <div class="box">원하지 않아서가 아님: 필요한 지원으로 <b>온라인 홍보·마케팅 플랫폼 65.3%</b> (온라인 판매 진입 18.1%)<br><small>상인 935명 · 매일신문 2026.10</small></div>
-      <div class="box"><span class="big">57.1%</span> 대구 전통시장 점포는 <b>1인 점포</b> (전국 46.2%) · 사진·등록·응대·배송을 혼자 감당<br><small>소진공 실태조사 2024 (KOSIS)</small></div></div>
-    <div class="row hint"><div class="lab">힌트<small>대신 해 주면 이어진다</small></div>
-      <div class="box">대구 공공배달앱 '대구로' 전통시장 주문 <b>2023년 7만여 건 → 2025년 13만여 건</b> · 달서시장은 주문을 모아 포장·배송하는 사무실 운영<br><small>뉴시스 2026.2</small></div>
-      <div class="box">울산 수암상가시장은 현장 관리·배송비 지원이 끊기자 이용 급감, <b>2026년 1월 온라인 장보기 종료</b><br><small>울산매일 2026.1</small></div></div>
-    <div class="row gap"><div class="lab">공백<small>서문시장 섬유</small></div>
-      <div class="box">서문시장의 정부 디지털 전통시장 사업(2024~2025, 최대 4억 원)은 <b>동산상가</b>가 선정<br><small>매일신문 2024.3</small></div>
-      <div class="box">섬유 점포 대부분이 있는 1·2지구로 넓혔다는 보도는 <b>찾지 못함</b></div></div>
+  <div class="top"><div><div class="kicker">02 · 문제 정의</div><h1>수요는 온라인에, 가게는 오프라인에</h1></div><div class="meta">13문장 문제정의 · 출처 28개</div></div>
+  <div class="gapflow">
+    <div class="gside"><div class="ck">DEMAND</div><h3>손님은 온라인에서 찾는다</h3>
+      <span class="big">79%</span> 온라인쇼핑은 모바일 · 20대 44%는 SNS로 물건을 삼<br>
+      원단 게시물 질문 댓글 393개 중 <b>가격 106 · 위치 48</b><br><small>국가데이터처 2026.10 · 언론진흥재단 2024 · 팀 수집 인스타그램 댓글</small></div>
+    <div class="gmid">공백<small>찾는 곳에<br>가게가 없다</small></div>
+    <div class="gside sup"><div class="ck">SUPPLY</div><h3>가게는 온라인에서 팔지 않는다</h3>
+      <span class="big">89.4%</span> 대구 전통시장·상점가 점포가 온라인 판매를 하지 않음<br>
+<small>대구전통시장진흥재단 실태조사 (매일신문 2026.10)</small></div>
   </div>
-  <div class="core"><span class="k">PROBLEM</span>서문시장 섬유 상인은 원단 손님이 20~30대와 온라인으로 옮겨 가는 상황에서, <b>온라인으로 손님을 만날 방법을 혼자 만들고 이어 갈 수 없어</b> 새로 생긴 수요를 놓치고 있다.</div>
+  <div class="cols">
+    <div class="card">
+      <div class="ck">WHY THE GAP</div><h2>공백이 생긴 이유: 혼자서는 못 한다</h2>
+      <div class="li">원하지 않아서가 아님: 상인이 원하는 지원 1위 <b>온라인 홍보·마케팅 플랫폼 65.3%</b><small>대구 전통시장 상인 935명 · 매일신문 2026.10</small></div>
+      <div class="li">대구 전통시장 <b>1인 점포 57.1%</b> (전국 46.2%) · 사진·등록·응대·배송을 혼자 감당<small>소진공 실태조사 2024 (KOSIS)</small></div>
+      <div class="li">서문시장 디지털 전통시장 사업(2024~2025)은 <b>동산상가</b>만 선정, 섬유 점포가 많은 1·2지구로 넓혔다는 보도는 <b>찾지 못함</b><small>매일신문 2024.3</small></div>
+    </div>
+    <div class="card">
+      <div class="ck">CASES</div><h2>공백을 채우면 이어진다</h2>
+      <div class="li">대구 공공배달앱 '대구로' 전통시장 주문 <b>2023년 7만여 건 → 2025년 13만여 건</b> · 달서시장은 주문을 모아 포장·배송하는 사무실 운영<small>뉴시스 2026.2</small></div>
+      <div class="li x">반대로 울산 수암상가시장은 현장 관리·배송비 지원이 끊기자 이용 급감, <b>2026년 1월 온라인 장보기 종료</b><small>울산매일 2026.1</small></div>
+      <div class="li">→ 누군가 <b>대신 해 주는 구조가 계속</b> 있어야 공백이 다시 생기지 않는다</div>
+    </div>
+  </div>
+  <div class="core"><span class="k">SO WE</span>서문시장 섬유 상인은 손님이 온라인으로 옮겨 가는데 <b>온라인 접점을 혼자 만들고 이어 갈 수 없어</b> 새 수요를 놓치고 있다. 우리는 <b>AI 에이전트가 상인 대신 그 공백을 채우게</b> 한다.</div>
   <div class="pg">3</div>
 </div>
 
@@ -338,38 +490,41 @@
 
 <!-- 5. 상인 -->
 <div class="slide">
-  <div class="top"><div><div class="kicker">03 · 상인 페인포인트</div><h1>"해 봤는데, 이어 갈 시간이 없어요"</h1></div><div class="meta">서문시장 커튼 상인 A 인터뷰 · 상인 1명 의견</div></div>
-  <div class="cols">
-    <div class="card" style="flex:1.1">
-      <div class="ck">MERCHANT INTERVIEW</div><h2>상인이 말한 페인포인트</h2>
-      <div class="sub">가족 사업을 이어받아 서문시장 지점 3~4년 운영 (다른 지점은 30년 가까이)</div>
-      <div class="pp">
-        <div class="hot"><b>홍보가 가장 힘들다</b><br><small>네이버 지도 광고는 비싸고, 경쟁 업체가 많아 묻힘</small></div>
-        <div class="hot"><b>SNS·쇼핑몰을 만들었지만 이어 갈 시간이 없다</b><br><small>오프라인과 병행이 어려워 지금은 거의 운영하지 않음</small></div>
-        <div><b>손님이 줄었고, 소개로만 온다</b><br><small>온라인에서 찾는 새 손님이 들어올 길이 좁음</small></div>
-        <div><b>원단 느낌을 온라인으로 전하기 어렵다</b><br><small>가까이·멀리·다른 원단과 비교한 사진으로 보완 중</small></div>
-        <div><b>설치된 모습을 알기 어려워 방문 실측이 필수</b></div>
-      </div>
-    </div>
-    <div class="card">
-      <div class="ck">WHAT IT MEANS</div><h2>통계도 같은 이야기를 한다</h2>
-      <div class="stat"><div class="v">65.3<small>%</small></div><div class="tx">상인이 원하는 지원 1위 <b>온라인 홍보·마케팅 플랫폼</b><small>대구 전통시장 상인 935명 · 매일신문 2026.10</small></div></div>
-      <div class="stat"><div class="v">57.1<small>%</small></div><div class="tx">대구 전통시장 <b>1인 점포</b> (전국 46.2%)<small>소진공 실태조사 2024</small></div></div>
-      <div class="idea">인터뷰 반응: 서비스 3개 모두 <b>"도움이 될 것 같다"</b><br>상인이 먼저 제안: <b>AI 설치 미리보기 · 색상 바꿔 보기</b></div>
-      <div class="todo" style="margin-top:8px;flex:0.8">원단(소량 판매) 상인 인터뷰 결과<br><small>추가 인터뷰 후 채움</small></div>
-    </div>
+  <div class="top"><div><div class="kicker">04 · 상인 페인포인트</div><h1>몰라서가 아니라, 이어 갈 시간이 없었다</h1></div><div class="meta">가설 → 인터뷰로 검증 → 가설 수정</div></div>
+  <div class="hyp">
+    <div class="hs h1"><span class="n">1 처음 가설</span><b class="h">"나이가 많고 온라인이 서툴러서 안 하는 것 아닐까?"</b>
+      <div>대구 전통시장 점포주 <b>평균 60.2세</b>, 60세 이상 <b>52.7%</b><small>2024 · KOSIS</small></div>
+      <div>보도도 고령·1인 점포를 온라인 전환의 걸림돌로 꼽음</div>
+      <small style="margin-top:auto">팀의 추측 · 문제정의 7번</small></div>
+    <div class="har">▶</div>
+    <div class="hs h2"><span class="n">2 인터뷰로 검증</span><b class="h">서문시장 커튼 상인 A</b>
+      <div class="q">"처음엔 SNS 홍보를 했지만 꾸준히 하기 어려웠다"</div>
+      <div class="q">"인스타그램·쇼핑몰을 만들어 뒀지만 지금은 거의 운영하지 않는다"</div>
+      <div class="q">"홍보가 가장 힘들다. 네이버 지도 광고는 비싸다"</div>
+      <small style="margin-top:auto">요약 인용 · 손님이 준 이유로는 경기를 꼽음, 고령화 이야기는 나오지 않음</small></div>
+    <div class="har">▶</div>
+    <div class="hs h3"><span class="n">3 바뀐 가설</span><b class="h">"할 줄은 안다. 혼자서 계속할 시간이 없다"</b>
+      <div class="mini">원하는 지원 1위 <b>온라인 홍보 플랫폼 65.3%</b><br><small>상인 935명 · 매일신문 2026.10</small></div>
+      <div class="mini">대구 전통시장 <b>1인 점포 57.1%</b><br><small>소진공 실태조사 2024</small></div>
+      <div>통계도 "몰라서"보다 <b>"손이 모자라서"</b>를 가리킨다</div></div>
+    <div class="har">▶</div>
+    <div class="hs h4"><span class="n">4 그래서 결정</span><b class="h" style="color:#fff">처음 시작보다,<br>적은 시간으로 계속</b>
+      <div><b style="color:var(--gold-lt)">① 상품 등록</b><br>영상 찍고 말하면 AI가 칸을 채움, 상인은 확인만</div>
+      <div><b style="color:var(--gold-lt)">③ 자동 이미지 생성</b><br>상인 손 없이 첫 화면 홍보가 바뀜</div>
+      <small style="margin-top:auto">상인 제안: AI 설치 미리보기 · 색상 바꿔 보기 → 개선안</small></div>
   </div>
+  <div class="foot">커튼 상인 <b>1명</b> 의견이라 서문시장 상인 전체 의견으로 쓰지 않음 · 원단(소량 판매) 상인 추가 인터뷰 예정</div>
   <div class="pg">5</div>
 </div>
 
 <!-- 6. 기존 서비스 비교 -->
 <div class="slide">
-  <div class="top"><div><div class="kicker">04 · 기존 서비스 비교</div><h1>아직 비어 있는 자리</h1></div><div class="meta">가장 가까운 경쟁자: Weavo (업계용 · 동대문)</div></div>
+  <div class="top"><div><div class="kicker">05 · 기존 서비스 비교</div><h1>기존 서비스 사이의 빈칸에 들어간다</h1></div><div class="meta">가장 가까운 경쟁자: Weavo (업계용 · 동대문)</div></div>
   <div class="cols">
     <div class="mapimg"><img src="img/포지셔닝맵.png" alt="경쟁 서비스 포지셔닝 맵"></div>
     <div class="card w" style="flex:1">
-      <div class="ck">COMPARISON</div><h2>'이미 원단을 아는 사람'용</h2>
-      <table style="font-size:10pt" class="cmp">
+      <div class="ck">WHAT THEY DO</div><h2>기존 서비스는 '원단을 아는 사람'용</h2>
+      <table style="font-size:9.5pt" class="cmp">
         <tr><th>서비스</th><th>상인 쪽 등록</th><th class="c">개인 소량</th><th class="c">시장</th><th class="c">리뷰 ★</th></tr>
         <tr><td class="k">KIWI</td><td>목록 매일 업데이트 · 업계용</td><td class="c">❓</td><td class="c">동대문</td><td class="c">3.07</td></tr>
         <tr><td class="k">Weavo</td><td>업체용 앱 · AI 사진 검색 · 업계용</td><td class="c">❓</td><td class="c">동대문</td><td class="c">4.54</td></tr>
@@ -379,11 +534,8 @@
         <tr><td class="k">스마트스토어 등</td><td><b>상인이 직접</b> 등록·응대</td><td class="c">○</td><td class="c">일부</td><td class="c">—</td></tr>
         <tr class="us"><td class="k" style="color:var(--brown)">큰장이음</td><td><b>찍고 말하면 AI가</b> 채움</td><td class="c">○ 견적</td><td class="c"><b>서문</b></td><td class="c">—</td></tr>
       </table>
-      <div class="cmp-note">
-        <div><b class="br">불만 1순위는 앱 오류</b><br>키위 123건 · 천가게 68건 → <b>설치 없는 웹</b></div>
-        <div><b class="nv">칭찬 이유는 "대신 찾아 줌"</b><br>위보·원패브릭 → 주문 도우미와 같은 방향</div>
-      </div>
-      <div class="src">서비스 설명은 앱스토어·기사 기준 (직접 써 보지는 않음) · 앱 리뷰는 팀 수집 데이터</div>
+      <div class="core" style="font-size:12pt;margin-top:0.12in"><span class="k">THE EMPTY SPOT</span><b>개인 소량 손님</b> × <b>상인 대신 AI가 등록</b> × <b>서문시장</b>, 이 칸에 있는 서비스는 없었다 → 큰장이음이 들어간다</div>
+      <div class="src">경쟁 앱 불만 1순위는 앱 오류 → 설치 없는 웹 · 칭찬 이유는 "대신 찾아 줌" · 서비스 설명은 앱스토어·기사 기준, 리뷰는 팀 수집</div>
     </div>
   </div>
   <div class="pg">6</div>
@@ -391,290 +543,252 @@
 
 <!-- 7. 해결 방향 -->
 <div class="slide">
-  <div class="top"><div><div class="kicker">05 · 해결 방향</div><h1>AI 에이전트가 '대신 해 주는 사람'이 된다</h1></div><div class="meta">해결책 5개 · 9개 기준 채점</div></div>
+  <div class="top"><div><div class="kicker">06 · 해결 방향</div><h1>상인과 손님의 문제를 에이전트 3개로</h1></div><div class="meta">해결책 5개 · 9개 기준 채점</div></div>
   <div class="cols">
-    <div class="card w" style="flex:1.2">
-      <div class="ck">PROBLEM → SOLUTION</div><h2>페인포인트마다 답을 하나씩</h2>
-      <table style="font-size:12.5pt" class="roomy">
-        <tr><th>누구의 어떤 문제</th><th>근거</th><th>우리 해결책</th></tr>
-        <tr><td>상인: 촬영·등록이 벅차 온라인에 안 보임</td><td>1인 점포 57.1% · 인터뷰</td><td><b class="nv">① 상품 등록</b><br>찍고 말하면 정보·포스터</td></tr>
-        <tr><td>상인: 홍보가 가장 힘들고 이어 갈 시간이 없음</td><td>홍보 플랫폼 65.3% · 인터뷰</td><td><b class="nv">③ 배너 자동 생성</b><br>시즌 배너 주 1회 자동</td></tr>
-        <tr class="us"><td>고객: 가게 찾다 헛걸음</td><td>VOC 2위 94건</td><td rowspan="3"><b class="br">② 주문 도우미와 견적</b><br>만들 제품 → 원단 추천 → 필요한 양 · 예상 금액 → 상인 응답</td></tr>
-        <tr class="us"><td>고객: 가격을 미리 모름</td><td>VOC 3위 143건</td></tr>
-        <tr class="us"><td>고객: 가도 소량은 못 삼</td><td>VOC 4위 74건</td></tr>
-      </table>
-      <div class="idea" style="margin-top:0.14in">원칙: <b>AI는 숫자를 지어내지 않고</b>, AI가 만든 것은 <b>사람이 확인한 뒤</b> 내보낸다</div>
+    <div class="card w" style="flex:1">
+      <div class="ck">PROBLEM → SOLUTION</div><h2>누구의 어떤 문제를, 무엇으로</h2>
+      <div class="wg"><div class="wl">상인</div><div>
+        <div class="pr"><span>촬영·등록이 벅차 온라인에 안 보임<small>1인 점포 57.1% · 인터뷰</small></span><b class="s nv">① 상품 등록</b></div>
+        <div class="pr"><span>홍보가 가장 힘들고 이어 갈 시간이 없음<small>홍보 플랫폼 65.3% · 인터뷰</small></span><b class="s nv">③ 자동 이미지 생성</b></div>
+      </div></div>
+      <div class="wg br"><div class="wl">고객</div><div>
+        <div class="pr"><span>가게 찾다 헛걸음 <small>VOC 2위 · 94건</small>가격을 미리 모름 <small>VOC 3위 · 143건</small>가도 소량은 못 삼 <small>VOC 4위 · 74건</small></span><b class="s br">② 주문 도우미와 견적</b></div>
+      </div></div>
+      <div class="idea" style="margin-top:auto">원칙: <b>AI는 숫자를 지어내지 않고</b>, AI가 만든 것은 <b>사람이 확인한 뒤</b> 내보낸다</div>
     </div>
-    <div class="card">
+    <div class="card" style="flex:1.25">
       <div class="ck">SCORING</div><h2>점수로 고른 MVP</h2>
-      <div class="sub">2주 가능 · 외부 협업 · 상인 · 고객 · 데이터 · 방향 · 차별성 · 지속성 · 에이전트</div>
-      <div class="bars">
-        <div class="bar hi"><div class="lab">상품 등록<small>상인</small></div><div class="track"><div class="fill" style="width:77.8%"></div><span class="v">35</span></div></div>
-        <div class="bar hi"><div class="lab">주문 도우미와 견적<small>고객 → 상인</small></div><div class="track"><div class="fill" style="width:75.6%"></div><span class="v">34</span></div></div>
-        <div class="bar mid"><div class="lab">배너 자동 생성<small>고객</small></div><div class="track"><div class="fill" style="width:60%"></div><span class="v">27</span></div></div>
-        <div class="bar"><div class="lab">택배<small>추후 구현</small></div><div class="track"><div class="fill" style="width:48.9%"></div><span class="v">22</span></div></div>
-        <div class="bar"><div class="lab">추천<small>개선안으로</small></div><div class="track"><div class="fill" style="width:46.7%"></div><span class="v">21</span></div></div>
-      </div>
-      <div class="foot">45점 만점 · AI 채점 초안을 팀원 개별 채점과 비교해 확정 <span class="t">게이트 2 결과</span></div>
+      <table class="score">
+        <tr><th>해결책</th><th>2주<br>가능</th><th>외부<br>협업</th><th>상인<br>PP</th><th>고객<br>PP</th><th>데이<br>터</th><th>방향<br>성</th><th>차별<br>성</th><th>지속<br>성</th><th>에이<br>전트</th><th>합계</th></tr>
+        <tr class="sel"><td class="nm">① 상품 등록<small>상인</small></td><td>3</td><td>4</td><td class="hi5">5</td><td>3</td><td>3</td><td class="hi5">5</td><td>3</td><td>4</td><td class="hi5">5</td><td class="tot">35</td></tr>
+        <tr class="sel"><td class="nm">② 주문 도우미와 견적<small>고객 → 상인</small></td><td>3</td><td>4</td><td>3</td><td class="hi5">5</td><td>2</td><td class="hi5">5</td><td>4</td><td>3</td><td class="hi5">5</td><td class="tot">34</td></tr>
+        <tr class="sel"><td class="nm">③ 자동 이미지 생성<small>고객</small></td><td>4</td><td class="hi5">5</td><td>3</td><td>1</td><td>3</td><td>2</td><td>2</td><td>4</td><td>3</td><td class="tot">27</td></tr>
+        <tr class="low"><td class="nm">택배<small>추후 구현</small></td><td>1</td><td>1</td><td>5</td><td>2</td><td>2</td><td>4</td><td>4</td><td>2</td><td>1</td><td class="tot">22</td></tr>
+        <tr class="low"><td class="nm">추천<small>개선안으로</small></td><td>2</td><td>2</td><td>3</td><td>2</td><td>2</td><td>3</td><td>3</td><td>2</td><td>3</td><td class="tot">21</td></tr>
+      </table>
+      <div class="idea" style="margin-top:0.12in">①·②는 1점 차, ③과는 7점 차 · ③은 만들기 쉽고 팀만으로 되지만 <b>고객 VOC 근거가 없어</b> 점수가 낮음</div>
+      <div class="foot">기준마다 1~5점, 같은 무게 (외부 협업은 적을수록 높은 점수) · 45점 만점 · AI 채점 초안을 팀원 개별 채점과 비교해 확정 <span class="t">게이트 2 결과</span></div>
     </div>
   </div>
   <div class="pg">7</div>
 </div>
 
-<!-- 8. 페르소나와 여정 -->
+<!-- 8. 페르소나 · 여정 · 서비스 흐름 -->
 <div class="slide">
-  <div class="top"><div><div class="kicker">06 · 페르소나와 여정</div><h1>박 사장은 올릴 시간이, 수진은 살 방법이 없다</h1></div><div class="meta">VOC·인터뷰로 만든 가상 인물</div></div>
+  <div class="top"><div><div class="kicker">07 · 페르소나와 서비스 흐름</div><h1>박 사장은 찍고 말하고, 수진은 만들 것을 말한다</h1></div><div class="meta">VOC·인터뷰로 만든 가상 인물 · 시연용 가상 데이터</div></div>
   <div class="cols">
-    <div class="pcol">
-      <div class="persona nv">
-        <div class="ph"><span class="av">박</span><div><b>상인 · 박 사장</b><small>60대 초반 · 서문시장 원단 가게 · 가족 사업 승계</small></div></div>
-        <p>30년 단골로 버텨 왔지만 새 손님이 안 들어온다. 인스타·쇼핑몰은 만들었지만 멈췄다.</p>
+    <div class="pcol" style="flex:0.62">
+      <div class="persona nv" style="gap:4px">
+        <div class="ph"><span class="av">박</span><div><b>상인 · 박 사장</b><small>60대 초반 · 서문시장 원단 가게</small></div></div>
         <div class="pq">"홍보가 제일 힘들어요."</div>
-        <ul class="plist"><li>광고비 부담, 가게 보면서 꾸준히 올릴 시간이 없음</li><li>원단 느낌을 사진으로 전하기 어려움</li><li>새 손님은 소개로만 옴</li></ul>
+        <ul class="plist"><li>인스타·쇼핑몰은 만들었지만 멈춤</li><li>가게 보면서 꾸준히 올릴 시간이 없음</li><li>새 손님은 소개로만 옴</li></ul>
         <div class="pu">쓰는 기능 <span class="chip">① 상품 등록</span><span class="chip">견적 응답</span></div>
       </div>
-      <div class="persona br">
+      <div class="persona br" style="gap:4px">
         <div class="ph"><span class="av">수</span><div><b>손님 · 수진</b><small>30대 초반 · 4살 아이 부모 · 재봉틀 1년차</small></div></div>
-        <p>아기 옷을 직접 만들고 싶은데 원단 이름도, 필요한 양도, 파는 곳도 모른다.</p>
         <div class="pq">"1마만 달라고 해도 통으로만 판대요."</div>
-        <ul class="plist"><li>어디서 파는지 모름 · 영업일 정보가 틀려 헛걸음 (VOC 2위)</li><li>게시물에 가격이 없어 댓글로 물음 (VOC 3위)</li><li>품절·소량 불가로 가도 못 삼 (VOC 4위)</li></ul>
-        <div class="pu">쓰는 기능 <span class="chip">② 주문 도우미와 견적</span><span class="chip">진행 상태</span></div>
+        <ul class="plist"><li>어디서 파는지 모름 · 헛걸음 (VOC 2위)</li><li>가격이 없어 댓글로 물음 (VOC 3위)</li><li>품절·소량 불가로 못 삼 (VOC 4위)</li></ul>
+        <div class="pu">쓰는 기능 <span class="chip">② 주문 도우미와 견적</span></div>
       </div>
     </div>
-    <div class="card w" style="flex:1.5">
-      <div class="jhead"><div><div class="ck">JOURNEY MAP</div><h2>가장 아픈 곳을 먼저 올린다</h2></div>
+    <div class="card w" style="flex:1.6;padding-top:0.14in">
+      <div class="jhead"><div class="ck">JOURNEY MAP · 가장 아픈 곳을 먼저 올린다</div>
         <div class="lg"><span><i class="ln"></i>지금</span><span><i class="la"></i>MVP 뒤 (기대)</span></div></div>
-      <div class="jrow"><div class="jl"><b>수진</b><small>④ 사기 −2 → +1<br>필요한 양·소량 가능 여부를 사기 전에 확인</small></div><svg viewBox="-6 0 630 178" class="jchart"><line x1="32" x2="589" y1="18" y2="18" class="g"/><text x="24" y="22" class="ax">+2</text><line x1="32" x2="589" y1="44" y2="44" class="g"/><text x="24" y="48" class="ax">+1</text><line x1="32" x2="589" y1="70" y2="70" class="z"/><text x="24" y="74" class="ax">0</text><line x1="32" x2="589" y1="96" y2="96" class="g"/><text x="24" y="100" class="ax">-1</text><line x1="32" x2="589" y1="122" y2="122" class="g"/><text x="24" y="126" class="ax">-2</text><rect x="408.75" y="6" width="68" height="128" rx="8" class="hot"/><polyline points="46,18 178,44 310,44 443,44 575,44" class="la"/><polyline points="46,18 178,96 310,96 443,122 575,70" class="ln"/><circle cx="46" cy="18" r="4.5" class="da"/><circle cx="178" cy="44" r="4.5" class="da"/><circle cx="310" cy="44" r="4.5" class="da"/><circle cx="443" cy="44" r="4.5" class="da"/><circle cx="575" cy="44" r="4.5" class="da"/><circle cx="46" cy="18" r="5" class="dn"/><circle cx="178" cy="96" r="5" class="dn"/><circle cx="310" cy="96" r="5" class="dn"/><circle cx="443" cy="122" r="5" class="dn"/><circle cx="575" cy="70" r="5" class="dn"/><text x="46" y="170" class="st">① 알게 됨</text><text x="178" y="170" class="st">② 찾기</text><text x="310" y="170" class="st">③ 고르기</text><text x="443" y="170" class="st w">④ 사기</text><text x="575" y="170" class="st">⑤ 받은 뒤</text></svg></div>
-      <div class="jrow"><div class="jl"><b>박 사장</b><small>② 올리기·홍보 −2 → +1<br>찍고 말하면 상품 정보·포스터</small></div><svg viewBox="-6 0 630 178" class="jchart"><line x1="32" x2="589" y1="18" y2="18" class="g"/><text x="24" y="22" class="ax">+2</text><line x1="32" x2="589" y1="44" y2="44" class="g"/><text x="24" y="48" class="ax">+1</text><line x1="32" x2="589" y1="70" y2="70" class="z"/><text x="24" y="74" class="ax">0</text><line x1="32" x2="589" y1="96" y2="96" class="g"/><text x="24" y="100" class="ax">-1</text><line x1="32" x2="589" y1="122" y2="122" class="g"/><text x="24" y="126" class="ax">-2</text><rect x="117.80000000000001" y="6" width="68" height="128" rx="8" class="hot"/><polyline points="46,70 152,44 258,44 363,70 469,44 575,44" class="la"/><polyline points="46,70 152,122 258,96 363,70 469,96 575,96" class="ln"/><circle cx="46" cy="70" r="4.5" class="da"/><circle cx="152" cy="44" r="4.5" class="da"/><circle cx="258" cy="44" r="4.5" class="da"/><circle cx="363" cy="70" r="4.5" class="da"/><circle cx="469" cy="44" r="4.5" class="da"/><circle cx="575" cy="44" r="4.5" class="da"/><circle cx="46" cy="70" r="5" class="dn"/><circle cx="152" cy="122" r="5" class="dn"/><circle cx="258" cy="96" r="5" class="dn"/><circle cx="363" cy="70" r="5" class="dn"/><circle cx="469" cy="96" r="5" class="dn"/><circle cx="575" cy="96" r="5" class="dn"/><text x="46" y="170" class="st">① 준비</text><text x="152" y="170" class="st w">② 올리기·홍보</text><text x="258" y="170" class="st">③ 문의 응대</text><text x="363" y="170" class="st">④ 견적·주문</text><text x="469" y="170" class="st">⑤ 준비·전달</text><text x="575" y="170" class="st">⑥ 다시 찾기</text></svg></div>
-      <div class="foot">감정 점수 +2 ~ −2는 VOC 강도와 인터뷰를 보고 팀이 매긴 값 · MVP 뒤 점수는 <b>기대값</b>이라 12/17 검증에서 확인 · 상인 ③~⑤ 단계에는 추정이 섞임 · 페르소나 근거: 통계·커튼 상인 인터뷰 1명·VOC·보도 (고객 1차 인터뷰 없음)</div>
+      <div class="jrow" style="flex:none;height:1.32in"><div class="jl"><b>수진</b><small>④ 사기 −2 → +1</small></div><svg viewBox="-6 0 630 178" class="jchart" style="max-height:1.3in"><line x1="32" x2="589" y1="18" y2="18" class="g"/><text x="24" y="22" class="ax">+2</text><line x1="32" x2="589" y1="44" y2="44" class="g"/><text x="24" y="48" class="ax">+1</text><line x1="32" x2="589" y1="70" y2="70" class="z"/><text x="24" y="74" class="ax">0</text><line x1="32" x2="589" y1="96" y2="96" class="g"/><text x="24" y="100" class="ax">-1</text><line x1="32" x2="589" y1="122" y2="122" class="g"/><text x="24" y="126" class="ax">-2</text><rect x="408.75" y="6" width="68" height="128" rx="8" class="hot"/><polyline points="46,18 178,44 310,44 443,44 575,44" class="la"/><polyline points="46,18 178,96 310,96 443,122 575,70" class="ln"/><circle cx="46" cy="18" r="4.5" class="da"/><circle cx="178" cy="44" r="4.5" class="da"/><circle cx="310" cy="44" r="4.5" class="da"/><circle cx="443" cy="44" r="4.5" class="da"/><circle cx="575" cy="44" r="4.5" class="da"/><circle cx="46" cy="18" r="5" class="dn"/><circle cx="178" cy="96" r="5" class="dn"/><circle cx="310" cy="96" r="5" class="dn"/><circle cx="443" cy="122" r="5" class="dn"/><circle cx="575" cy="70" r="5" class="dn"/><text x="46" y="170" class="st">① 알게 됨</text><text x="178" y="170" class="st">② 찾기</text><text x="310" y="170" class="st">③ 고르기</text><text x="443" y="170" class="st w">④ 사기</text><text x="575" y="170" class="st">⑤ 받은 뒤</text></svg></div>
+      <div class="jrow" style="flex:none;height:1.32in"><div class="jl"><b>박 사장</b><small>② 올리기·홍보 −2 → +1</small></div><svg viewBox="-6 0 630 178" class="jchart" style="max-height:1.3in"><line x1="32" x2="589" y1="18" y2="18" class="g"/><text x="24" y="22" class="ax">+2</text><line x1="32" x2="589" y1="44" y2="44" class="g"/><text x="24" y="48" class="ax">+1</text><line x1="32" x2="589" y1="70" y2="70" class="z"/><text x="24" y="74" class="ax">0</text><line x1="32" x2="589" y1="96" y2="96" class="g"/><text x="24" y="100" class="ax">-1</text><line x1="32" x2="589" y1="122" y2="122" class="g"/><text x="24" y="126" class="ax">-2</text><rect x="117.8" y="6" width="68" height="128" rx="8" class="hot"/><polyline points="46,70 152,44 258,44 363,70 469,44 575,44" class="la"/><polyline points="46,70 152,122 258,96 363,70 469,96 575,96" class="ln"/><circle cx="46" cy="70" r="4.5" class="da"/><circle cx="152" cy="44" r="4.5" class="da"/><circle cx="258" cy="44" r="4.5" class="da"/><circle cx="363" cy="70" r="4.5" class="da"/><circle cx="469" cy="44" r="4.5" class="da"/><circle cx="575" cy="44" r="4.5" class="da"/><circle cx="46" cy="70" r="5" class="dn"/><circle cx="152" cy="122" r="5" class="dn"/><circle cx="258" cy="96" r="5" class="dn"/><circle cx="363" cy="70" r="5" class="dn"/><circle cx="469" cy="96" r="5" class="dn"/><circle cx="575" cy="96" r="5" class="dn"/><text x="46" y="170" class="st">① 준비</text><text x="152" y="170" class="st w">② 올리기·홍보</text><text x="258" y="170" class="st">③ 문의 응대</text><text x="363" y="170" class="st">④ 견적·주문</text><text x="469" y="170" class="st">⑤ 준비·전달</text><text x="575" y="170" class="st">⑥ 다시 찾기</text></svg></div>
+      <div class="ck" style="margin-top:8px;border-top:1px solid var(--line);padding-top:7px">SERVICE FLOW · 그래서 이렇게 이어진다</div>
+      <div class="lanes" style="grid-template-columns:0.8in repeat(4,1fr);grid-template-rows:auto 1fr 1fr;gap:5px;margin-top:4px">
+        <div></div><div class="lane-h">① 올리기</div><div class="lane-h">② 들어오기</div><div class="lane-h">③ 고르고 계산하기</div><div class="lane-h">④ 이어지기</div>
+        <div class="lane-l" style="font-size:11pt">상인</div>
+        <div class="step ag nvb" style="padding:6px 9px;font-size:9.5pt;line-height:1.35"><span class="n" style="margin-bottom:3px">상품 등록</span><br>영상 찍고 "20수 면, 1마부터" → 정보·포스터 → 확인</div>
+        <div class="step empty"></div>
+        <div class="step empty"></div>
+        <div class="step" style="padding:6px 9px;font-size:9.5pt;line-height:1.35"><span class="n" style="margin-bottom:3px">상인 응답</span><br>견적 카드 → 수락·다시 제안·불가 + 준비 예상일</div>
+        <div class="lane-l c" style="font-size:11pt">손님</div>
+        <div class="step empty"></div>
+        <div class="step ag dash" style="padding:6px 9px;font-size:9.5pt;line-height:1.35"><span class="n" style="background:var(--brown-mid);margin-bottom:3px">자동 이미지 생성</span><br>첫 화면 배너를 누르면 그 주제 원단으로</div>
+        <div class="step ag" style="padding:6px 9px;font-size:9.5pt;line-height:1.35"><span class="n" style="background:var(--brown);margin-bottom:3px">주문 도우미와 견적</span><br>"아기 원피스 90 사이즈" → 필요한 양·금액</div>
+        <div class="step c" style="padding:6px 9px;font-size:9.5pt;line-height:1.35"><span class="n" style="margin-bottom:3px">진행 상태</span><br>요청 → 결제(테스트) → 준비 중 → 준비 완료</div>
+      </div>
+      <div class="src">감정 점수는 VOC 강도와 인터뷰를 보고 팀이 매긴 값 · MVP 뒤 점수는 기대값 (12/17 검증) · 수령 방법(배송, 찾아가기)은 범위 밖</div>
     </div>
   </div>
   <div class="pg">8</div>
 </div>
 
-<!-- 8. 사용자 흐름 -->
+<!-- 9. BM 캔버스 -->
 <div class="slide">
-  <div class="top"><div><div class="kicker">06 · 서비스 흐름</div><h1>상인은 찍고 말하고, 손님은 만들 것을 말한다</h1></div><div class="meta">MVP 핵심 흐름 하나가 처음부터 끝까지</div></div>
-  <div class="lanes">
-    <div></div><div class="lane-h">① 올리기</div><div class="lane-h">② 들어오기</div><div class="lane-h">③ 고르고 계산하기</div><div class="lane-h">④ 이어지기</div>
-    <div class="lane-l">상인<small>MERCHANT</small></div>
-    <div class="step ag nvb"><span class="n">상품 등록 에이전트</span><b class="h">찍고 말하면 등록</b>"20수 면이고 아기 옷 만들기 좋아요. 1마부터 팔아요" → 상품 정보·포스터 → 상인 확인</div>
-    <div class="step empty"></div>
-    <div class="step empty"></div>
-    <div class="step"><span class="n">상인 응답</span><b class="h">수락 · 다시 제안 · 불가</b>견적 요약 카드를 보고 버튼 하나로 응답, 수락하면 준비 예상일 선택</div>
-    <div class="lane-l c">손님<small>CUSTOMER</small></div>
-    <div class="step empty"></div>
-    <div class="step ag dash"><span class="n" style="background:var(--brown-mid)">배너 자동 생성 · 검토 중</span><b class="h">이번 주 배너 6장</b>"입학 시즌" 배너를 누르면 그 주제로 주문 도우미 시작</div>
-    <div class="step ag"><span class="n" style="background:var(--brown)">주문 도우미와 견적</span><b class="h">"아기 원피스 만들래요"</b>원단 추천 → "90 사이즈 한 벌" → 필요한 양 · 사야 하는 양 · 예상 금액</div>
-    <div class="step c"><span class="n">진행 상태</span><b class="h">요청 → 확인 → 준비 완료</b>준비 예상일이 화면에 보임</div>
+  <div class="top"><div><div class="kicker">08 · 비즈니스 모델</div><h1>상인과 손님 사이를 잇는 양면 중개</h1></div><div class="meta">BM 캔버스 · 수익원·비용은 가설 (금액 미정)</div></div>
+  <div class="bmc">
+    <div class="bk" style="grid-column:1/3;grid-row:1/3"><span class="bt">핵심 파트너</span><ul><li>서문시장 상인회</li><li>PG사 (결제·정산)</li><li>AI·음성 인식·이미지 생성 API</li><li>택배사 (확장)</li></ul></div>
+    <div class="bk" style="grid-column:3/5;grid-row:1"><span class="bt">핵심 활동</span><ul><li>상인 온보딩 지원</li><li>에이전트 정확도 관리 (사람 확인 유지)</li><li>소요량 기준표 보강</li><li>고객 유입 (배너·SNS)</li></ul></div>
+    <div class="bk" style="grid-column:3/5;grid-row:2"><span class="bt">핵심 자원</span><ul><li>AI 에이전트 3개</li><li>상품 데이터와 칸 형식</li><li>원단 소요량 기준표</li><li>서문시장 상인과의 관계</li></ul></div>
+    <div class="bk vp" style="grid-column:5/7;grid-row:1/3"><span class="bt">가치 제안</span><b>상인에게</b><ul><li>영상 하나 + 말로 상품 등록</li><li>홍보 포스터·배너 자동</li><li>견적 요청을 정리된 카드로</li><li>온라인 손님을 새로 만남</li></ul><b style="display:block;margin-top:6px">손님에게</b><ul><li>만들 것만 말하면 원단 추천</li><li>필요한 양·예상 금액을 미리</li><li>소량 가능 여부를 주문 전에</li><li>가게를 찾아 헤매지 않음</li></ul></div>
+    <div class="bk" style="grid-column:7/9;grid-row:1"><span class="bt">고객 관계</span><b>상인</b> AI가 대신 채우고 상인은 확인만<br><b>손님</b> 대화형 셀프 서비스 · 진행 상태로 안심 (요청 → 결제 → 준비 중 → 준비 완료)</div>
+    <div class="bk" style="grid-column:7/9;grid-row:2"><span class="bt">채널</span><ul><li>설치 없는 웹 (손님·상인 페이지)</li><li>3일마다 바뀌는 자동 배너</li></ul></div>
+    <div class="bk cs" style="grid-column:9/11;grid-row:1/3"><span class="bt">고객 세그먼트</span><b>상인 (공급)</b><br>서문시장 섬유 상인 · 60대 이상이 많고 혼자 가게를 봄 · 온라인 판매를 이어 가지 못함 <small>(박 사장)</small><br><br><b>손님 (수요)</b><br>원단·부자재를 직접 사는 20~30대 DIY 고객 · 아기 옷·소품·커튼 <small>(수진)</small></div>
+    <div class="bk" style="grid-column:1/6;grid-row:3"><span class="bt">비용 구조</span>AI API 이용료 (LLM · 음성 인식 · 이미지 생성) · 호스팅 · PG 결제 수수료 · 상인 온보딩 인력 · 마케팅</div>
+    <div class="bk rev" style="grid-column:6/11;grid-row:3"><span class="bt">수익원 (가설)</span><b>C 지원사업 연계</b>로 시작 (상인 부담 없음) → <b>A 중개 수수료</b> (거래가 쌓인 뒤) → <b>B 상인 구독</b> (효과를 본 상인에게 선택) · D 배너 광고 자리 (확장)</div>
   </div>
-  <div class="foot">시나리오의 원단·가게·숫자는 모두 시연용 가상 데이터 · 수령 방법(배송, 찾아가기)은 이번 범위 밖</div>
+  <div class="foot">수익원 제안 순서는 팀 확인 필요 · 상인 지불 의향은 근거 없음 (12/17 검증에서 "지금 홍보에 돈·시간을 얼마나 쓰세요?"로 확인) · 출처: `BM/BM_캔버스.md`</div>
   <div class="pg">9</div>
 </div>
 
-<!-- 9. 아키텍처 -->
+<!-- 10. 아키텍처 -->
 <div class="slide">
-  <div class="top"><div><div class="kicker">07 · 시스템 아키텍처</div><h1>에이전트는 판단하고, 숫자는 규칙이 만든다</h1></div><div class="meta">기술 스택 제안 초안 · 팀 합의 전</div></div>
-  <div class="arch">
-    <div class="layer"><div class="ln">화면<small>FRONTEND</small></div><div class="boxes">
-      <div class="bx"><b>손님 페이지</b>배너 · 주문 도우미 대화 · 견적 · 진행 상태</div>
-      <div class="bx"><b>상인 페이지</b>촬영·음성 입력 · 정보 확인 · 견적 응답</div>
-      <div class="bx"><b>Next.js + TypeScript</b><small>설치 없는 웹 · Vercel 배포</small></div></div></div>
-    <div class="down">▼</div>
-    <div class="layer"><div class="ln">서버<small>BACKEND</small></div><div class="boxes">
-      <div class="bx"><b>Next.js 서버 기능</b><small>API 키를 브라우저에 노출하지 않음 · 세션 · 대화 기록</small></div>
-      <div class="bx"><b>음성 → 글 (STT)</b><small>후보 3개, 시장 녹음으로 시험 후 결정</small></div>
-      <div class="bx"><b>이미지 생성</b><small>배너용 · 서비스 미정</small></div></div></div>
-    <div class="down">▼</div>
-    <div class="layer"><div class="ln">AI 에이전트<small>CLAUDE API</small></div><div class="boxes">
-      <div class="bx a1"><b>① 상품 등록</b>영상·말을 이해해 칸 채움, 칸마다 출처 표시</div>
-      <div class="bx a2"><b>② 주문 도우미와 견적</b>도구 3개: 원단 찾기 · 입력 확인 · 견적</div>
-      <div class="bx a3"><b>③ 배너 자동 생성</b>주제 선택 · 이미지 요청 문장 · 결과 확인</div>
-      <div class="bx rule"><b>계산 규칙 (코드)</b><small>필요량 · 견적 · 상태 전이 · 테스트로 고정</small></div></div></div>
-    <div class="down">▼</div>
-    <div class="layer"><div class="ln">데이터<small>SUPABASE</small></div><div class="boxes">
-      <div class="bx"><b>상품</b><small>원단 정보 · 폭 · 판매 단위 · 단가 (시연용 가상 데이터)</small></div>
-      <div class="bx"><b>견적 요청</b><small>요청 · 응답 · 상태 · 준비 예상일</small></div>
-      <div class="bx"><b>사진·영상 저장</b><small>원단 영상 · 대표 사진 · 포스터</small></div>
-      <div class="bx"><b>지키는 것</b><small>개인정보 미기록 · 한 화면엔 한 가게 금액만</small></div></div></div>
+  <div class="top"><div><div class="kicker">09 · 시스템 아키텍처</div><h1>상인 쪽, 손님 쪽, 그 사이의 에이전트 3개</h1></div><div class="meta">12/11 main 기준 · 견적은 구현 중</div></div>
+  <div class="ar2">
+    <div class="usr m"><b class="h">상인 화면</b><small>웹사이트 /seller/ · 설치 없음</small>
+      <div class="use"><b>① 상품 등록</b><br>영상 촬영 · 설명 · 정보 확인</div>
+      <div class="use"><b>② 견적 응답</b><br>견적 카드 → 수락 · 다시 제안 · 불가</div></div>
+    <div class="lk" style="grid-column:2;grid-row:1">▶</div>
+    <div class="agb a1" style="grid-row:1"><div class="an"><b>① 상품 등록</b><small>Vercel 서버 함수 /api/analyze</small></div>
+      <div class="fl"><span>영상 15초</span><i>▶</i><span>장면 4장 + 설명</span><i>▶</i><span>Gemini 분석</span><i>▶</i><span>상품 칸 JSON</span><i>▶</i><span class="hu">상인 확인</span></div></div>
+    <div class="side" style="grid-column:5;grid-row:1"><b>배포</b>Vercel: 웹사이트 + 서버 함수<br>Cloudflare Pages: 배너<br><small>API 키는 서버에만 · 화면에 노출 안 함</small></div>
+    <div class="lk" style="grid-column:2;grid-row:2">◀▶</div>
+    <div class="agb a2" style="grid-row:2"><div class="an"><b>② 주문 도우미와 견적</b><small>LLM + 계산 규칙(코드) · 구현 중</small></div>
+      <div class="fl"><span>"아기 원피스"</span><i>▶</i><span>원단 찾기</span><i>▶</i><span>입력 확인</span><i>▶</i><span>견적 (필요량·금액)</span><i>▶</i><span class="hu">손님 확인 → 상인</span></div></div>
+    <div class="lk" style="grid-column:4;grid-row:2">◀▶</div>
+    <div class="usr c"><b class="h">손님 화면</b><small>웹사이트 첫 화면 · 설치 없음</small>
+      <div class="use"><b>② 주문 도우미와 견적</b><br>대화 · 견적 결과 · 진행 상태</div>
+      <div class="use"><b>③ 배너</b><br>첫 화면 배너 7장 · 누르면 관련 원단</div></div>
+    <div class="side" style="grid-column:1;grid-row:3"><b>지키는 것</b>개인정보 받지 않음 (손님1, 손님2…)<br>한 페이지엔 그 상인 가격만<br>AI 결과는 사람이 확인 뒤 공개</div>
+    <div class="agb a3" style="grid-row:3"><div class="an"><b>③ 자동 이미지 생성</b><small>GitHub Actions · 3일마다 새벽</small></div>
+      <div class="fl"><span>주제 7칸</span><i>▶</i><span>Gemini 문구·장면</span><i>▶</i><span>Cloudflare 그림 AI</span><i>▶</i><span>Gemini 검수</span><i>▶</i><span class="hu">사람 승인</span></div></div>
+    <div class="lk" style="grid-column:4;grid-row:3">▶</div>
+  </div>
+  <div class="datar">
+    <div class="dl">데이터<small>시연용 가상</small></div>
+    <div class="bx"><b>상품 18개</b><small>폭 · 판매 단위 · 최소 단위 · 1마 가격</small></div>
+    <div class="bx"><b>가게 5곳 (가상)</b><small>상품 카드의 가게 이름</small></div>
+    <div class="bx"><b>소요량 기준표</b><small>아기 원피스 · 파우치 · 커튼</small></div>
+    <div class="bx"><b>배너 결과</b><small>문구 · 사진 · 관련 원단 조건</small></div>
   </div>
   <div class="pg">10</div>
 </div>
 
-<!-- 10. Agent 01 -->
+<!-- 11. Agent 01 -->
 <div class="slide">
-  <div class="top"><div><div class="kicker">08 · AGENT 01</div><h1>상품 등록 에이전트</h1></div><div class="meta"><span class="pill p-nv">상인 · 35점</span></div></div>
-  <div class="chain">
-    <div class="s hu"><b>1 촬영</b>영상 15~30초 + 말로 설명 (앱 설치 없음)</div><div class="ar">▶</div>
-    <div class="s"><b>2 분석</b>색·무늬·두께를 읽고, 말을 받아 적고, 칸을 채움</div><div class="ar">▶</div>
-    <div class="s hu"><b>3 확인</b>상인이 고치거나 빈칸을 채움</div><div class="ar">▶</div>
-    <div class="s"><b>4 등록</b>대표 사진 + 홍보 포스터 1장</div><div class="ar">▶</div>
-    <div class="s"><b>5 내 상품</b>주문 도우미 검색에 바로 들어감</div>
-  </div>
-  <div class="cols">
+  <div class="top"><div><div class="kicker">10 · AGENT 01</div><h1>상품 등록 에이전트</h1></div><div class="meta"><span class="pill p-nv">상인 · 35점</span></div></div>
+  <div class="agrow">
     <div class="card">
-      <div class="ck">SHOOTING GUIDE</div><h2>사진 한 장으로는 두께가 안 보여서</h2>
-      <table style="font-size:11pt">
-        <tr><th>구간</th><th>찍는 것</th><th>보여 주는 정보</th></tr>
-        <tr><td class="k">전체 5초</td><td>펼쳐서 위에서</td><td>색, 무늬, 폭 느낌</td></tr>
-        <tr><td class="k">가까이 5초</td><td>원단 가까이</td><td>짜임, 결, 질감</td></tr>
-        <tr><td class="k">만지기 5~10초</td><td>구기기, 당기기, 늘어뜨리기</td><td>신축성, 두께</td></tr>
-        <tr><td class="k">빛에 5초</td><td>창문·조명 앞에</td><td>비침 (커튼에 중요)</td></tr>
-      </table>
-      <div class="foot">상인 인터뷰 반영: "처음 시작"보다 <b>적은 시간으로 계속 올리기</b> · 비교 구간 추가는 검토 중 · mvp.md의 "사진 1장"과 입력 방식 확정 필요</div>
+      <div class="ck">WHAT IT DOES</div><h2>영상 한 번이면 원단이 온라인에</h2>
+      <ol class="steps">
+        <li class="hu"><span><b>촬영</b><small>15초 안팎 영상 · 전체 → 가까이 → 만지기 → 빛에 비추기</small></span></li>
+        <li><span><b>분석</b><small>구간마다 장면 1장씩 4장 + 설명 → Gemini가 색·무늬·두께·비침을 읽고 칸을 채움</small></span></li>
+        <li class="hu"><span><b>확인</b><small>사장님이 고치거나 빈칸을 채움 (원단 종류·폭·판매 단위·가격 등)</small></span></li>
+        <li><span><b>등록</b><small>대표 사진 + 홍보 포스터 → 내 상품 → 주문 도우미 검색에 들어감</small></span></li>
+      </ol>
+      <div class="idea">말하지 않은 숫자는 AI가 지어내지 않아요. <b>빈칸 + "확인 필요"</b>로 남기고, 가격은 <b>그 상인 가격만</b> 보여 줘요 (12/11 결정)</div>
+      <div class="foot">사진 한 장으로는 두께가 안 보여서 영상 · 상인 인터뷰의 "가까이·멀리·비교 사진"을 촬영 가이드로</div>
     </div>
-    <div class="card" style="flex:1.35">
-      <div class="ck">INPUT CRITERIA</div><h2>꼭 필요한 건 사장님이, 보이는 건 AI가</h2>
-      <table style="font-size:10.5pt" class="crit">
-        <tr><th style="width:1.25in">구분</th><th>칸</th></tr>
-        <tr><td><span class="pill p-nv">사장님 · 필수</span></td><td><b>원단 종류</b> (AI 후보 → 눌러서 확정) · <b>폭</b> · <b>판매 단위</b> · <b>혼용률</b> · <b>가격</b> (또는 "문의") · <b>방염</b> (커튼) · 재고</td></tr>
-        <tr><td><span class="pill p-gy">사장님 · 선택</span></td><td>세탁·수축 · 번수·밀도</td></tr>
-        <tr><td><span class="pill p-br">AI · 영상에서</span></td><td>색 · 패턴 · 두께감 · 비침 · 신축성 · 촉감 <small>(정해진 보기 중에서)</small></td></tr>
-        <tr><td><span class="pill p-gy">AI 제안·확인</span></td><td>추천 용도 · 상품명 · 한 줄 소개 · 검색 태그</td></tr>
-      </table>
-      <div class="idea" style="margin-top:0.12in">가이드 문구: <b>"원단 종류, 폭, 판매 단위, 가격, 혼용률, 방염, 세탁 등을 알려주시면 좋아요."</b></div>
-      <div class="foot">폭·판매 단위·가격은 <b>견적 계산</b>에 씀 · 말하지 않은 숫자는 AI가 지어내지 않음 · 가격 필수 여부는 12/15 결정</div>
+    <div class="vis">
+      <div class="shot"><img src="img/상인화면.jpg" alt="상인 화면: 상품 등록"></div>
+      <div class="cap2">상인 화면 /seller/ · 12/11 main 기준 시연 버전 (키가 없으면 예시 결과로 동작, 저장 기능은 아직 없음)</div>
     </div>
-    <div class="todo" style="flex:0.6">화면 캡처<br>(촬영 → 정보 확인 → 포스터)<br><small>화면 시안에서 캡처해 넣기</small></div>
   </div>
   <div class="pg">11</div>
 </div>
 
-<!-- 11. Agent 02 -->
+<!-- 12. Agent 02 -->
 <div class="slide">
-  <div class="top"><div><div class="kicker">09 · AGENT 02</div><h1>주문 도우미와 견적 에이전트</h1></div><div class="meta"><span class="pill p-br">고객 → 상인 · 34점</span></div></div>
-  <div class="chain">
-    <div class="s hu"><b>1 말하기</b>"아기 원피스 만들래요"</div><div class="ar">▶</div>
-    <div class="s"><b>2 원단 추천</b>원단 조건으로 바꿔 등록 상품에서 찾고 이유 설명</div><div class="ar">▶</div>
-    <div class="s hu"><b>3 크기</b>"90 사이즈 한 벌" · 빠진 값은 한 번만 되물음</div><div class="ar">▶</div>
-    <div class="s"><b>4 견적</b>필요한 양 · 사야 하는 양 · 예상 금액</div><div class="ar">▶</div>
-    <div class="s hu"><b>5 상인 응답</b>수락 · 다시 제안 · 불가 + 준비 예상일</div>
-  </div>
-  <div class="cols">
-    <div class="card" style="flex:1.25">
-      <div class="ck">CALCULATION RULES</div><h2>숫자는 LLM이 아니라 계산 규칙이 만든다</h2>
-      <div class="calc">
-        <div class="cv"><b>110cm</b>필요한 길이<br>(90 사이즈, 폭 110)</div><div class="arr">▶</div>
-        <div class="cv"><b>121cm</b>여유분 10%</div><div class="arr">▶</div>
-        <div class="cv"><b>1.34마</b>1마 = 90cm</div><div class="arr">▶</div>
-        <div class="cv"><b>2마</b>판매 단위로 올림</div><div class="arr">▶</div>
-        <div class="cv end"><b>10,000원</b>예상 금액</div>
-      </div>
-      <div class="src">예시: 1마 단위, 1마 5,000원 · 시연용 가상 데이터 · 아기 원피스 필요 길이는 해외 패턴 1종의 표</div>
-      <h3 style="margin-top:0.14in">LLM에게 주는 도구는 3개뿐</h3>
-      <div class="tags"><span><b>원단 찾기</b></span><span><b>입력 확인</b></span><span><b>견적</b> (상품 조회 + 필요량 + 금액)</span></div>
-      <div style="font-size:11pt;line-height:1.5;color:var(--sub)">치수는 세션에 저장된 값만 계산에 쓰여서 LLM이 숫자를 넣을 수 없어요. 견적 요청은 손님이 확인 버튼을 누른 뒤에만 만들어요.</div>
-      <div class="todo" style="flex:1;margin-top:0.12in">견적 결과 화면 캡처<br><small>구현 후 넣기 (12/16)</small></div>
-    </div>
+  <div class="top"><div><div class="kicker">11 · AGENT 02</div><h1>주문 도우미와 견적 에이전트</h1></div><div class="meta"><span class="pill p-br">고객 → 상인 · 34점</span></div></div>
+  <div class="agrow">
     <div class="card">
-      <div class="ck">RULES WE KEEP</div><h2>화면에서 지키는 것</h2>
-      <table style="font-size:11pt">
-        <tr><td class="k">시연 품목</td><td>아기 원피스(80·90·100) · 파우치 · 창문 커튼</td></tr>
-        <tr><td class="k">가격 규칙</td><td>한 화면에는 한 가게 금액만, 가게가 섞이면 범위로</td></tr>
-        <tr><td class="k">표시 문구</td><td>"사장님 확인 전 예상 금액" · "여유분 10% 포함" · "1마 = 90cm 기준"</td></tr>
-        <tr><td class="k">개인정보</td><td>이름·연락처를 받지 않고 손님1, 손님2…</td></tr>
-        <tr><td class="k">커튼</td><td>방문 실측 단계를 넣을지 검토 (인터뷰)</td></tr>
-      </table>
-      <div class="foot">해결: VOC 2위(헛걸음) · 3위(가격) · 4위(소량·제작 대기)</div>
+      <div class="ck">WHAT IT DOES</div><h2>만들 것을 말하면 양과 금액까지</h2>
+      <ol class="steps">
+        <li class="hu"><span><b>말하기</b><small>"아기 원피스 만들래요"</small></span></li>
+        <li><span><b>원단 추천</b><small>원단 조건으로 바꿔 등록 상품에서 찾고 이유 설명</small></span></li>
+        <li class="hu"><span><b>크기</b><small>"90 사이즈 한 벌" · 빠진 값은 한 번만 되물음</small></span></li>
+        <li><span><b>견적</b><small>필요한 양 · 사야 하는 양 · 예상 금액</small></span></li>
+        <li class="hu"><span><b>상인 응답</b><small>수락 · 다시 제안 · 불가 + 준비 예상일</small></span></li>
+      </ol>
+      <div class="idea">LLM에게 주는 도구는 <b>원단 찾기 · 입력 확인 · 견적</b> 3개뿐. 견적 요청은 손님이 확인 버튼을 누른 뒤에만 만들어요</div>
+      <div class="foot">한 페이지엔 그 상인 가격만 · 이름·연락처를 받지 않음 · 해결: VOC 2위(헛걸음) · 3위(가격) · 4위(소량)</div>
+    </div>
+    <div class="vis">
+      <div class="card w" style="flex:none">
+        <div class="ck">CALCULATION RULES</div><h2 style="font-size:15pt">숫자는 LLM이 아니라 계산 규칙이 만든다</h2>
+        <div class="calc">
+          <div class="cv"><b>110cm</b>필요한 길이<br>(90 사이즈, 폭 110)</div><div class="arr">▶</div>
+          <div class="cv"><b>121cm</b>여유분 10%</div><div class="arr">▶</div>
+          <div class="cv"><b>1.34마</b>1마 = 90cm</div><div class="arr">▶</div>
+          <div class="cv"><b>2마</b>판매 단위로 올림</div><div class="arr">▶</div>
+          <div class="cv end"><b>10,000원</b>예상 금액</div>
+        </div>
+        <div class="src">예시: 1마 단위, 1마 5,000원 · 시연용 가상 데이터 · 아기 원피스 필요 길이는 해외 패턴 1종의 표</div>
+      </div>
+      <div class="todo" style="flex:1">주문 도우미 대화 · 견적 결과 화면 캡처<br><small>구현 후 넣기 (12/16)</small></div>
     </div>
   </div>
   <div class="pg">12</div>
 </div>
 
-<!-- 12. Agent 03 -->
+<!-- 13. Agent 03 -->
 <div class="slide">
-  <div class="top"><div><div class="kicker">10 · AGENT 03</div><h1>주간 배너 자동 생성 에이전트</h1></div><div class="meta"><span class="pill p-gy">고객 · 27점 · MVP 포함 검토 중</span></div></div>
-  <div class="chain">
-    <div class="s"><b>1 주제 고르기</b>날짜와 조건으로 이번 주 주제</div><div class="ar">▶</div>
-    <div class="s"><b>2 재료 정하기</b>주제에 맞는 색 · 원단 재질 · 두께</div><div class="ar">▶</div>
-    <div class="s"><b>3 이미지 만들기</b>이미지 생성 요청 문장 작성 → 생성</div><div class="ar">▶</div>
-    <div class="s"><b>4 스스로 점검</b>주제에 맞는지 확인</div><div class="ar">▶</div>
-    <div class="s hu"><b>5 사람 승인</b>승인 뒤 첫 화면 배너로</div>
-  </div>
-  <div class="cols">
+  <div class="top"><div><div class="kicker">12 · AGENT 03</div><h1>자동 이미지 생성 에이전트</h1></div><div class="meta"><span class="pill p-gy">고객 · 27점 · main에서 3일마다 자동 실행</span></div></div>
+  <div class="agrow">
     <div class="card">
-      <div class="ck">6 CONDITIONS</div><h2>배너 6장은 이렇게 정한다</h2>
-      <table style="font-size:11.5pt">
-        <tr><th class="c">#</th><th>조건</th><th>주제를 정하는 방법</th></tr>
-        <tr><td class="c">1</td><td>공휴일</td><td rowspan="3">날짜(달력)로 이번 주에 맞는 주제</td></tr>
-        <tr><td class="c">2</td><td>계절</td></tr>
-        <tr><td class="c">3</td><td>졸업·입학 시즌</td></tr>
-        <tr><td class="c">4</td><td>아기 엄마</td><td>정해진 주제</td></tr>
-        <tr><td class="c">5</td><td>패션 트렌드</td><td>시연용 가상 데이터</td></tr>
-        <tr><td class="c">6</td><td>사용자가 주로 찾는 것</td><td>시연용 가상 데이터</td></tr>
-      </table>
+      <div class="ck">WHAT IT DOES</div><h2>상인 손 없이 첫 화면이 바뀐다</h2>
+      <ol class="steps">
+        <li><span><b>주제 고르기</b><small>날짜·조건으로 7칸의 이번 회차 주제</small></span></li>
+        <li><span><b>문구와 장면</b><small>Gemini가 배너 글과 사진 장면을 정함</small></span></li>
+        <li><span><b>사진 그리기</b><small>Cloudflare 그림 AI (안 되면 Pixabay 사진 → 글만)</small></span></li>
+        <li><span><b>스스로 검수</b><small>글씨·사람·계절·실제 가게 등 6가지를 Gemini가 확인</small></span></li>
+        <li class="hu"><span><b>사람 승인</b><small>미리보기 주소에서 보고 승인해야 웹에 바뀜</small></span></li>
+      </ol>
+      <div class="slots"><span><b>①</b>행사·이벤트</span><span><b>②</b>계절 원단</span><span><b>③</b>DIY 추천</span><span><b>④</b>아기 엄마</span><span><b>⑤</b>패션 트렌드</span><span><b>⑥</b>많이 찾는 원단</span><span><b>⑦</b>새로 들어온 원단</span></div>
+      <div class="foot">배너마다 "AI 생성" 표시 · 실패하면 지난 배너 유지 · 원단·검색 데이터는 아직 시연용 가상 데이터</div>
     </div>
-    <div class="card">
-      <div class="ck">WHY &amp; RULES</div><h2>상인이 손대지 않는 홍보</h2>
-      <div class="idea">상인 인터뷰 1순위 "홍보가 가장 힘들다", 상인 65.3%가 원한 "온라인 홍보" → <b>상인 손 없이 첫 화면이 매주 바뀐다</b></div>
-      <table style="font-size:11pt;margin-top:0.12in">
-        <tr><td class="k">지킬 것</td><td>이미지 안에 글자·가격·가게 이름을 넣지 않음 · "AI 생성 이미지" 표시</td></tr>
-        <tr><td class="k">연결</td><td>배너를 누르면 그 주제로 주문 도우미 시작 (팀 확인 필요)</td></tr>
-        <tr><td class="k">약점</td><td>고객 VOC 근거가 없음 · 이미지 생성 서비스·비용 미정</td></tr>
-      </table>
+    <div class="vis">
+      <div class="shot"><img src="img/웹사이트_배너.jpg" alt="웹사이트 첫 화면 배너"></div>
+      <div class="photos">
+        <div class="ph2"><img src="img/배너사진_baby-a.jpg" alt=""><span>아기 엄마</span></div>
+        <div class="ph2"><img src="img/배너사진_season-a.jpg" alt=""><span>계절</span></div>
+        <div class="ph2"><img src="img/배너사진_diy-a.jpg" alt=""><span>DIY</span></div>
+        <div class="pnote">위: 12/11 회차 크리스마스 배너가 웹사이트 첫 화면에 올라간 모습<br>아래: 에이전트가 그린 웹사이트 디자인용 사진</div>
+      </div>
     </div>
-    <div class="todo" style="flex:0.75">생성한 배너 예시<br><small>이미지 생성 후 넣기</small></div>
   </div>
   <div class="pg">13</div>
 </div>
 
-<!-- 13. 시연 -->
+<!-- 14. 시연 (영상으로 보여 줌, 빈 화면) -->
 <div class="slide">
-  <div class="top"><div><div class="kicker">11 · 시연</div><h1>손님 한마디에서 상인 응답까지</h1></div><div class="meta">시연용 가상 데이터</div></div>
-  <div class="cols">
-    <div class="card" style="flex:0.95">
-      <div class="ck">DEMO SCENARIO</div><h2>시연 순서</h2>
-      <table style="font-size:11pt">
-        <tr><td class="k">1 상인</td><td>면 원단을 찍으며 "20수 면, 아기 옷 좋아요. 1마에 5,000원, 1마부터"</td></tr>
-        <tr><td class="k">2 상인</td><td>에이전트가 칸을 채우고 포스터를 만듦 → 확인 후 등록</td></tr>
-        <tr><td class="k">3 손님</td><td>첫 화면 배너 6장 중 "입학 시즌"을 누름</td></tr>
-        <tr><td class="k">4 손님</td><td>"아기 원피스 만들고 싶어요"</td></tr>
-        <tr><td class="k">5 에이전트</td><td>방금 등록된 면 원단을 추천하고 이유 설명</td></tr>
-        <tr><td class="k">6 손님</td><td>"90 사이즈 한 벌" → 필요한 양 · 사야 하는 양 · 예상 금액</td></tr>
-        <tr><td class="k">7 상인</td><td>견적 요약 카드 → 수락 + 준비 예상일</td></tr>
-        <tr><td class="k">8 손님</td><td>진행 상태 "준비 중", 준비 예상일 표시</td></tr>
-      </table>
-    </div>
-    <div style="flex:1.25;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:10px">
-      <div class="todo">상인 화면<br>촬영 · 정보 확인</div>
-      <div class="todo">손님 화면<br>배너 · 주문 도우미 대화</div>
-      <div class="todo">손님 화면<br>견적 결과</div>
-      <div class="todo">상인 화면<br>견적 응답 · 진행 상태</div>
-    </div>
-  </div>
-  <div class="foot">시연 영상 링크 · QR <span class="t" style="min-width:2in">구현 후 채움 (12/16)</span></div>
+  <div class="top"><div><div class="kicker">13 · 시연</div><h1>시연</h1></div><div class="meta">시연용 가상 데이터</div></div>
+  <div style="flex:1"></div>
   <div class="pg">14</div>
 </div>
 
-<!-- 14. 기대효과 -->
+<!-- 15. 기대효과 -->
 <div class="slide">
-  <div class="top"><div><div class="kicker">12 · 기대효과</div><h1>몇 분 걸리던 일이 몇 초로</h1></div><div class="meta">12/17 검증에서 직접 측정</div></div>
+  <div class="top"><div><div class="kicker">14 · 기대효과</div><h1>몇 분 걸리던 일이 몇 초로</h1></div><div class="meta">12/17 검증에서 직접 측정</div></div>
   <table style="font-size:12.5pt">
     <tr><th style="width:2.2in">해야 하는 일</th><th>지금은</th><th class="c" style="width:1.5in">지금 걸린 시간</th><th>큰장이음으로</th><th class="c" style="width:1.5in">걸린 시간</th></tr>
     <tr><td><b>상인</b> · 원단 하나 온라인에 올리기</td><td>사진 찍고 편집, 정보 입력, 홍보물 따로 제작</td><td class="c"><span class="t">측정</span></td><td>찍고 말한 뒤 확인만</td><td class="c"><span class="t">측정</span></td></tr>
     <tr><td><b>손님</b> · 만들 제품에 맞는 원단과 가게 찾기</td><td>검색, 댓글로 "얼마예요? 어디예요?", 직접 방문</td><td class="c"><span class="t">측정</span></td><td>"아기 원피스 만들래요" 한마디</td><td class="c"><span class="t">측정</span></td></tr>
     <tr><td><b>손님</b> · 얼마나 사야 하고 얼마인지 알기</td><td>직접 계산하거나 가게에 문의</td><td class="c"><span class="t">측정</span></td><td>크기만 말하면 양 · 금액</td><td class="c"><span class="t">측정</span></td></tr>
-    <tr><td><b>상인</b> · 주간 홍보물 만들기</td><td>광고비를 쓰거나 손을 놓음</td><td class="c"><span class="t">측정</span></td><td>배너 6장 자동 생성 · 승인만</td><td class="c"><span class="t">측정</span></td></tr>
+    <tr><td><b>상인</b> · 홍보물 만들기</td><td>광고비를 쓰거나 손을 놓음</td><td class="c"><span class="t">측정</span></td><td>배너 7장 자동 생성 · 승인만</td><td class="c"><span class="t">측정</span></td></tr>
   </table>
   <div class="src">측정 방법: 같은 과제를 기존 방식과 큰장이음으로 각각 수행 · 대상 <span class="t">검증 대상 (12/16 결정)</span> · 결과는 "시연 환경 측정값"으로 표시</div>
   <div class="eff" style="margin-top:0.18in;flex:1">
     <div class="ef"><div class="who">손님</div><ul><li>가기 전에 원단·양·금액을 확인 (VOC 2~4위)</li><li>소량으로 살 수 있는지 미리 앎</li><li>헛걸음 없이 온라인에서 견적</li></ul></div>
-    <div class="ef"><div class="who">상인</div><ul><li>적은 시간으로 계속 올리는 온라인 접점</li><li>광고비 없이 매주 바뀌는 홍보</li><li>반복 문의("소량 돼요?") 감소</li></ul></div>
+    <div class="ef"><div class="who">상인</div><ul><li>적은 시간으로 계속 올리는 온라인 접점</li><li>광고비 없이 3일마다 바뀌는 홍보</li><li>반복 문의("소량 돼요?") 감소</li></ul></div>
     <div class="ef"><div class="who">서문시장 · 지역</div><ul><li>지원에서 빠졌던 섬유 상가의 온라인 접점</li><li>새로 생긴 20~30대 손님을 시장으로</li><li><span class="t" style="min-width:2.2in">검증 결과로 채움</span></li></ul></div>
   </div>
   <div class="pg">15</div>
 </div>
 
-<!-- 15. 한계와 확장 -->
+<!-- 16. 한계와 확장 -->
 <div class="slide">
-  <div class="top"><div><div class="kicker">13 · 한계와 다음 단계</div><h1>서문시장에서 검증하고, 넓혀 간다</h1></div><div class="meta">팀 AXA</div></div>
+  <div class="top"><div><div class="kicker">15 · 한계와 다음 단계</div><h1>서문시장에서 검증하고, 넓혀 간다</h1></div><div class="meta">팀 AXA</div></div>
   <div class="cols">
     <div class="card">
       <div class="ck">LIMITS</div><h2>솔직한 한계</h2>
       <div class="pp">
         <div><b>시연용 가상 데이터</b><br><small>상품·단가·최소 판매 단위·트렌드는 가상 값으로 표시</small></div>
         <div><b>상인 인터뷰 1명</b><br><small>커튼 상인 1명 의견 · 원단 상인 인터뷰 필요</small></div>
-        <div><b>가격 표시 규칙 확인</b><br><small>상인 개별 가격 비노출 원칙에 충분한지 멘토 확인</small></div>
+        <div><b>가격 표시 규칙 확인</b><br><small>한 페이지엔 그 상인 가격만 (12/11 결정) · 비노출 원칙에 충분한지 멘토 확인</small></div>
         <div><b>수령 방법 없음</b><br><small>진행 상태는 "준비 완료"까지</small></div>
       </div>
     </div>
@@ -684,7 +798,7 @@
         <div class="hot"><b>택배 · 공실 택배 허브</b><br><small>상인회·택배사 협조 필요 (22점, 추후 구현)</small></div>
         <div class="hot"><b>AI 설치 미리보기 · 색상 바꿔 보기</b><br><small>커튼 상인이 먼저 제안한 기능</small></div>
         <div><b>상인용 트렌드 · 자주 나가는 품목</b><br><small>검색·문의 기록이 쌓인 뒤 (21점)</small></div>
-        <div><b>결제 · 알림톡</b><br><small>토스페이먼츠 테스트 키 · 카카오 알림톡 검토</small></div>
+        <div><b>실제 결제 · 알림톡</b><br><small>지금은 테스트 결제 · 카카오 알림톡 검토</small></div>
       </div>
     </div>
     <div class="card">
