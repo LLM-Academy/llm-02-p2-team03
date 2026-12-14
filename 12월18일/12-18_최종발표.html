@@ -333,6 +333,41 @@
   .pz .tile .d small { display: block; color: #9AA1A9; font-size: 8.5pt; }
   .pz .tile .x { color: var(--brown); font-weight: 800; }
 
+
+  /* 고객 페인포인트 (시각화판) — .cz 안에서만 */
+  .cz { flex: 1; display: grid; grid-template-columns: 1fr 1.35fr; gap: 0.22in; min-height: 0; }
+  .cz .card { background: #fff; border: 1px solid var(--line); overflow: hidden; }
+  .cz h2 { font-size: 16pt; margin-bottom: 0.12in; }
+  .cz .src { margin-top: auto; padding-top: 6px; }
+  .cz .fn { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+  .cz .fn div { height: 0.4in; border-radius: 8px; background: var(--gray-bar); display: flex; align-items: center; justify-content: space-between; padding: 0 12px; font-size: 10pt; color: var(--sub); white-space: nowrap; }
+  .cz .fn div b { font-size: 14pt; color: var(--ink); }
+  .cz .fn div.end { background: var(--brown); color: #E9DCE3; }
+  .cz .fn div.end b { color: #fff; }
+  .cz .ag { display: flex; justify-content: center; gap: 0.3in; margin-top: 0.22in; }
+  .cz .ag > div { display: flex; flex-direction: column; align-items: center; font-size: 10pt; color: var(--sub); gap: 4px; }
+  .cz .ring { --p: 50; --c: var(--navy); width: 0.9in; height: 0.9in; border-radius: 50%; background: conic-gradient(var(--c) 0 calc(var(--p) * 1%), var(--gray-bar) 0 100%); display: flex; align-items: center; justify-content: center; }
+  .cz .ring b { width: 0.64in; height: 0.64in; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center; font-size: 15pt; font-weight: 800; color: var(--c); }
+  .cz .tag { display: inline-block; margin-top: 0.14in; align-self: center; background: var(--section); border-radius: 999px; padding: 5px 14px; font-size: 10.5pt; font-weight: 700; color: var(--brown); }
+  .cz .ppw { display: grid; grid-template-columns: 1fr 1.2in; gap: 0.12in; flex: 1; min-height: 0; align-items: stretch; }
+  .cz .prow { display: flex; flex-direction: column; justify-content: space-around; }
+  .cz .r { display: grid; grid-template-columns: 0.42in 1.25in 1fr; align-items: center; gap: 10px; }
+  .cz .r .ic { width: 0.42in; height: 0.42in; border-radius: 50%; background: var(--brown-soft); display: flex; align-items: center; justify-content: center; }
+  .cz .r .ic svg { width: 0.24in; height: 0.24in; }
+  .cz .r .nm { font-size: 12.5pt; font-weight: 700; line-height: 1.2; }
+  .cz .r .nm small { display: block; font-size: 9pt; font-weight: 400; color: var(--sub); }
+  .cz .r .bw { display: flex; align-items: center; gap: 8px; }
+  .cz .r .bw i { display: block; height: 0.3in; border-radius: 6px; background: var(--brown); }
+  .cz .r .bw b { font-size: 13pt; }
+  .cz .r.off .nm { color: #9AA1A9; text-decoration: line-through; }
+  .cz .r.off .bw i { background: var(--gray-bar); }
+  .cz .r.off .bw b { color: #9AA1A9; font-weight: 400; }
+  .cz .r.off .ic { background: #F1F1F2; }
+  .cz .r .x { font-size: 9pt; color: #9AA1A9; border: 1px solid #D5D8DC; border-radius: 999px; padding: 1px 8px; white-space: nowrap; }
+  .cz .brk { display: flex; align-items: center; gap: 8px; }
+  .cz .brk .line { align-self: stretch; width: 12px; border: 2.5px solid var(--brown); border-left: 0; border-radius: 0 10px 10px 0; margin: 0.62in 0 0.12in; }
+  .cz .brk .say { font-family: var(--serif); font-weight: 700; color: var(--brown); font-size: 16pt; white-space: nowrap; line-height: 1.25; letter-spacing: -1px; padding-top: 0.5in; }
+
   /* 문제정의: 수요 · 공백 · 공급 */
   .gapflow { display: grid; grid-template-columns: 1fr 1.7in 1fr; gap: 10px; margin-bottom: 0.12in; }
   .gside { border-radius: 12px; padding: 0.13in 0.2in; background: var(--section); font-size: 11pt; line-height: 1.45; }
@@ -547,35 +582,37 @@
 <!-- 4. 고객 VOC -->
 <div class="slide">
   <div class="top"><div><div class="kicker">03 · 고객 페인포인트</div><h1>손님은 찾지 못하고, 값을 모르고, 가도 못 산다</h1></div><div class="meta">블로그 · 인스타그램 · 원단 앱 리뷰</div></div>
-  <div class="cols">
+  <div class="cz">
     <div class="card">
-      <div class="ck">HOW WE ANALYZED</div><h2>VOC 6,287건을 사람과 AI가 함께 분류</h2>
-      <div class="funnel">
-        <div class="fstep"><b>6,287</b><span>모은 글</span></div><div class="arr">▶</div>
-        <div class="fstep"><b>3,600</b><span>광고·중복 제외</span></div><div class="arr">▶</div>
-        <div class="fstep"><b>1,821</b><span>원단·시장 관련</span></div><div class="arr">▶</div>
-        <div class="fstep last"><b>808</b><span>불만·질문·요청</span></div>
+      <div class="ck">HOW WE ANALYZED</div><h2>VOC 6,287건을 사람과 AI가 함께</h2>
+      <div class="fn">
+        <div style="width:100%"><span>모은 글</span><b>6,287</b></div>
+        <div style="width:78%"><span>광고·중복 제외</span><b>3,600</b></div>
+        <div style="width:58%"><span>원단·시장 관련</span><b>1,821</b></div>
+        <div class="end" style="width:42%"><span>불만·질문·요청</span><b>808</b></div>
       </div>
-      <div class="agree"><b>사람 4명 + AI</b>가 같은 글을 따로 판정하며 기준을 7번 고침<br>최종 일치율 <em>사람끼리 95% · AI↔사람 87%</em></div>
-      <h3>인스타그램 원단 게시물 질문 댓글 393개</h3>
-      <div class="hbar hi"><span>가격</span><div class="fill" style="width:44%"></div><span class="v">106</span></div>
-      <div class="hbar hi"><span>위치·층·호수</span><div class="fill" style="width:20%"></div><span class="v">48</span></div>
-      <div class="hbar"><span>그 밖</span><div class="fill" style="width:100%"></div><span class="v">239</span></div>
-      <div class="foot">분류 축: 단계(찾기 · 고르기 · 사기 · 앱 사용) × 원인(가격 · 길찾기 · 매장 정보 · 앱 기능 등)</div>
+      <div class="ag">
+        <div><div class="ring" style="--p:95"><b>95%</b></div>사람끼리 일치</div>
+        <div><div class="ring" style="--p:87;--c:var(--brown)"><b>87%</b></div>AI ↔ 사람 일치</div>
+      </div>
+      <div class="tag">사람 4명 + AI · 기준 7번 수정</div>
+      <div class="src">팀 수집 VOC · 막대 길이는 단계 표시용</div>
     </div>
-    <div class="card" style="flex:1.15">
+    <div class="card">
       <div class="ck">TOP 4 PAIN POINTS</div><h2>고객 페인포인트 Top 4</h2>
-      <table style="font-size:12pt">
-        <tr><th class="c">순위</th><th>페인포인트</th><th class="c">건수</th><th>대표 목소리</th></tr>
-        <tr class="out"><td class="c">1</td><td>원단 쇼핑 앱이 멈추고 안 열림</td><td class="c">273</td><td>다른 앱의 오류 → 해결 대상에서 제외</td></tr>
-        <tr><td class="c"><b>2</b></td><td><b>가게 찾기 어렵고 정보가 틀려 헛걸음</b></td><td class="c">94</td><td>일요일 원단층 휴무를 모르고 갔다가 못 삼</td></tr>
-        <tr><td class="c"><b>3</b></td><td><b>가격을 미리 알 수 없고 비교가 어려움</b></td><td class="c">143</td><td>질문 97건이 대부분 "얼마예요?"</td></tr>
-        <tr><td class="c"><b>4</b></td><td><b>가도 못 삼: 품절·소량 불가·제작 대기</b></td><td class="c">74</td><td>"소매 돼요?" "어떻게 사요?"</td></tr>
-      </table>
-      <div class="idea" style="margin-top:0.16in">2~4위는 모두 <b>"오프라인에 가 봐야 안다"</b>는 같은 뿌리예요.<br>→ 가기 전에 온라인에서 원단·양·금액을 확인할 수 있으면 풀려요.</div>
-      <div class="foot">출처: 팀 수집 VOC, `voc분석/페인포인트_분석.md`</div>
+      <div class="ppw">
+        <div class="prow">
+          <div class="r off"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#9AA1A9" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M10 10l4 4M14 10l-4 4"/></svg></div><div class="nm">앱 오류<small>원단 쇼핑 앱이 멈춤</small></div><div class="bw"><i style="width:100%"></i><b>273</b><span class="x">다른 앱 · 제외</span></div></div>
+          <div class="r"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#3E1B2C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg></div><div class="nm">헛걸음<small>가게 찾기 · 정보 틀림</small></div><div class="bw"><i style="width:34%"></i><b>94</b></div></div>
+          <div class="r"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#3E1B2C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l3 11 3-8 2 0 2 8 3-11"/><path d="M3 11h18M3 14h18"/></svg></div><div class="nm">가격 모름<small>미리 알 수 없음</small></div><div class="bw"><i style="width:52%"></i><b>143</b></div></div>
+          <div class="r"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#3E1B2C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg></div><div class="nm">가도 못 삼<small>품절 · 소량 불가</small></div><div class="bw"><i style="width:27%"></i><b>74</b></div></div>
+        </div>
+        <div class="brk"><div class="line"></div><div class="say">"가 봐야<br>안다"</div></div>
+      </div>
+      <div class="src">팀 수집 VOC · voc분석/페인포인트_분석.md</div>
     </div>
   </div>
+  <div class="core" style="text-align:center;font-size:15pt">가기 전에 <b>온라인에서 원단·양·금액</b>을 확인할 수 있으면 풀린다</div>
   <div class="pg">4</div>
 </div>
 
