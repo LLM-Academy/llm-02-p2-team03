@@ -368,6 +368,32 @@
   .cz .brk .line { align-self: stretch; width: 12px; border: 2.5px solid var(--brown); border-left: 0; border-radius: 0 10px 10px 0; margin: 0.62in 0 0.12in; }
   .cz .brk .say { font-family: var(--serif); font-weight: 700; color: var(--brown); font-size: 16pt; white-space: nowrap; line-height: 1.25; letter-spacing: -1px; padding-top: 0.5in; }
 
+
+  /* 상인 페인포인트 (시각화판) — .mz 안에서만 */
+  .mz { flex: 1; display: grid; grid-template-columns: 1fr 0.32in 1.2fr 0.32in 1fr 0.32in 1fr; align-items: stretch; min-height: 0; }
+  .mz .m-st { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 0.18in 0.2in; display: flex; flex-direction: column; align-items: center; text-align: center; overflow: hidden; }
+  .mz .m-st.dk { background: var(--brown); border-color: var(--brown); color: #fff; }
+  .mz .m-no { align-self: flex-start; font-size: 9.5pt; font-weight: 700; letter-spacing: 1.5px; color: var(--sub); }
+  .mz .m-st.dk .m-no { color: var(--gold-lt); }
+  .mz .m-ar { display: flex; align-items: center; justify-content: center; color: var(--brown-mid); font-size: 16pt; }
+  .mz .m-ico { width: 1.05in; height: 1.05in; margin: auto 0 0.12in; }
+  .mz .m-h { font-family: var(--serif); font-size: 15pt; font-weight: 700; letter-spacing: -1px; line-height: 1.3; }
+  .mz .m-big { font-size: 34pt; font-weight: 800; letter-spacing: -1.5px; color: var(--sub); line-height: 1.1; margin-top: 0.12in; }
+  .mz .m-big small { font-size: 11pt; font-weight: 400; letter-spacing: 0; display: block; }
+  .mz .m-q { position: relative; background: var(--brown-soft); border-radius: 14px; padding: 12px 14px; font-size: 13pt; line-height: 1.45; text-align: left; margin-top: 0.14in; width: 100%; }
+  .mz .m-q::before { content: ""; position: absolute; left: 18px; top: -7px; border: 7px solid transparent; border-bottom-color: var(--brown-soft); border-top: 0; }
+  .mz .m-who { font-size: 11pt; font-weight: 700; color: var(--brown); }
+  .mz .m-vs { display: flex; flex-direction: column; gap: 10px; width: 100%; margin-top: 0.16in; }
+  .mz .m-vs div { border-radius: 10px; padding: 12px; font-size: 15pt; font-weight: 700; }
+  .mz .m-vs .no { background: #F1F1F2; color: #9AA1A9; text-decoration: line-through; }
+  .mz .m-vs .old { background: var(--section); color: var(--sub); border: 2px solid var(--gray-bar); }
+  .mz .m-vs .plus { padding: 0; font-size: 16pt; color: var(--brown-mid); background: none; line-height: 1; }
+  .mz .m-vs .yes { background: var(--navy-soft); color: var(--navy); border: 2px solid var(--navy); }
+  .mz .m-ag { width: 100%; background: rgba(255,255,255,0.1); border-radius: 10px; padding: 12px 14px; text-align: left; margin-top: 0.14in; font-size: 11pt; color: #E9DCE3; line-height: 1.4; }
+  .mz .m-ag b { display: block; font-size: 13pt; color: var(--gold-lt); }
+  .mz .m-src { margin-top: auto; padding-top: 6px; font-size: 8.5pt; color: #9AA1A9; }
+  .mz .m-st.dk .m-src { color: #C9B5C0; }
+
   /* 문제정의: 수요 · 공백 · 공급 */
   .gapflow { display: grid; grid-template-columns: 1fr 1.7in 1fr; gap: 10px; margin-bottom: 0.12in; }
   .gside { border-radius: 12px; padding: 0.13in 0.2in; background: var(--section); font-size: 11pt; line-height: 1.45; }
@@ -584,7 +610,7 @@
   <div class="top"><div><div class="kicker">03 · 고객 페인포인트</div><h1>손님은 찾지 못하고, 값을 모르고, 가도 못 산다</h1></div><div class="meta">블로그 · 인스타그램 · 원단 앱 리뷰</div></div>
   <div class="cz">
     <div class="card">
-      <div class="ck">HOW WE ANALYZED</div><h2>VOC 6,287건을 사람과 AI가 함께</h2>
+      <div class="ck">HOW WE ANALYZED</div><h2>VOC 6,287건을 팀원과 AI가 함께</h2>
       <div class="fn">
         <div style="width:100%"><span>모은 글</span><b>6,287</b></div>
         <div style="width:78%"><span>광고·중복 제외</span><b>3,600</b></div>
@@ -592,10 +618,10 @@
         <div class="end" style="width:42%"><span>불만·질문·요청</span><b>808</b></div>
       </div>
       <div class="ag">
-        <div><div class="ring" style="--p:95"><b>95%</b></div>사람끼리 일치</div>
-        <div><div class="ring" style="--p:87;--c:var(--brown)"><b>87%</b></div>AI ↔ 사람 일치</div>
+        <div><div class="ring" style="--p:95"><b>95%</b></div>팀원 간 일치</div>
+        <div><div class="ring" style="--p:87;--c:var(--brown)"><b>87%</b></div>AI ↔ 팀원 일치</div>
       </div>
-      <div class="tag">사람 4명 + AI · 기준 7번 수정</div>
+      <div class="tag">팀원 4명 + AI · 기준 7번 수정</div>
       <div class="src">팀 수집 VOC · 막대 길이는 단계 표시용</div>
     </div>
     <div class="card">
@@ -618,30 +644,30 @@
 
 <!-- 5. 상인 -->
 <div class="slide">
-  <div class="top"><div><div class="kicker">04 · 상인 페인포인트</div><h1>몰라서가 아니라, 이어 갈 시간이 없었다</h1></div><div class="meta">가설 → 인터뷰로 검증 → 가설 수정</div></div>
-  <div class="hyp">
-    <div class="hs h1"><span class="n">1 처음 가설</span><b class="h">"나이가 많고 온라인이 서툴러서 안 하는 것 아닐까?"</b>
-      <div>대구 전통시장 점포주 <b>평균 60.2세</b>, 60세 이상 <b>52.7%</b><small>2024 · KOSIS</small></div>
-      <div>보도도 고령·1인 점포를 온라인 전환의 걸림돌로 꼽음</div>
-      <small style="margin-top:auto">팀의 추측 · 문제정의 7번</small></div>
-    <div class="har">▶</div>
-    <div class="hs h2"><span class="n">2 인터뷰로 검증</span><b class="h">서문시장 커튼 상인 A</b>
-      <div class="q">"처음엔 SNS 홍보를 했지만 꾸준히 하기 어려웠다"</div>
-      <div class="q">"인스타그램·쇼핑몰을 만들어 뒀지만 지금은 거의 운영하지 않는다"</div>
-      <div class="q">"홍보가 가장 힘들다. 네이버 지도 광고는 비싸다"</div>
-      <small style="margin-top:auto">요약 인용 · 손님이 준 이유로는 경기를 꼽음, 고령화 이야기는 나오지 않음</small></div>
-    <div class="har">▶</div>
-    <div class="hs h3"><span class="n">3 바뀐 가설</span><b class="h">"할 줄은 안다. 혼자서 계속할 시간이 없다"</b>
-      <div class="mini">원하는 지원 1위 <b>온라인 홍보 플랫폼 65.3%</b><br><small>상인 935명 · 매일신문 2026.10</small></div>
-      <div class="mini">대구 전통시장 <b>1인 점포 57.1%</b><br><small>소진공 실태조사 2024</small></div>
-      <div>통계도 "몰라서"보다 <b>"손이 모자라서"</b>를 가리킨다</div></div>
-    <div class="har">▶</div>
-    <div class="hs h4"><span class="n">4 그래서 결정</span><b class="h" style="color:#fff">처음 시작보다,<br>적은 시간으로 계속</b>
-      <div><b style="color:var(--gold-lt)">① 상품 등록</b><br>영상 찍고 말하면 AI가 칸을 채움, 상인은 확인만</div>
-      <div><b style="color:var(--gold-lt)">③ 자동 배너 생성</b><br>상인 손 없이 첫 화면 홍보가 바뀜</div>
-      <small style="margin-top:auto">상인 제안: AI 설치 미리보기 · 색상 바꿔 보기 → 개선안</small></div>
+  <div class="top"><div><div class="kicker">04 · 상인 페인포인트</div><h1>나이만의 문제가 아니라, 이어 갈 시간이 없었다</h1></div><div class="meta">가설 → 인터뷰로 검증 → 가설 넓히기</div></div>
+  <div class="mz">
+    <div class="m-st"><div class="m-no">01 처음 가설</div><svg class="m-ico" viewBox="0 0 64 64" fill="none" stroke="#9AA1A9" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="28" cy="16" r="8"/><path d="M14 56V38c0-6 6-11 14-11s14 5 14 11v18"/><path d="M48 30v26"/><path d="M48 30c0-4 6-4 6 0"/><text x="44" y="20" font-size="16" font-weight="700" fill="#9AA1A9" stroke="none">?</text></svg>
+      <div class="m-h">"나이 많고<br>온라인이 서툴러서?"</div>
+      <div class="m-big">60.2세<small>대구 전통시장 점포주 평균</small></div>
+      <div class="m-src">KOSIS 2024</div></div>
+    <div class="m-ar">▶</div>
+    <div class="m-st"><div class="m-no">02 인터뷰로 검증</div><svg class="m-ico" viewBox="0 0 64 64" fill="none" stroke="#3E1B2C" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="22" cy="20" r="8"/><path d="M8 56V42c0-6 6-11 14-11s14 5 14 11v14"/><path d="M38 10h20v14H46l-6 5v-5h-2z"/></svg>
+      <div class="m-who">서문시장 커튼 상인<span style="display:block;font-weight:400;font-size:9.5pt;color:var(--sub)">40대 · 온라인 경험 있음</span></div>
+      <div class="m-q">"처음엔 SNS 홍보를 했지만 <b>꾸준히 하기 어려웠다</b>"</div>
+      <div class="m-q">"인스타그램·쇼핑몰을 만들어 뒀지만 <b>지금은 거의 운영하지 않는다</b>"</div>
+      <div class="m-src">요약 인용</div></div>
+    <div class="m-ar">▶</div>
+    <div class="m-st"><div class="m-no">03 넓힌 가설</div><svg class="m-ico" viewBox="0 0 64 64" fill="none" stroke="#66755A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="34" r="20"/><path d="M32 22v12l8 6"/><path d="M26 8h12M32 8v6"/></svg>
+      <div class="m-h">할 줄 알아도,<br>계속할 시간이 없다</div>
+      <div class="m-vs"><div class="old">서툴러서</div><div class="plus">+</div><div class="yes">손이 모자라서</div></div>
+      <div class="m-src">대구 전통시장 1인 점포 57% · 소진공 2024</div></div>
+    <div class="m-ar">▶</div>
+    <div class="m-st dk"><div class="m-no">04 그래서 결정</div>
+      <div class="m-h" style="margin-top:auto;font-size:18pt">누구나 쉽게 시작,<br>적은 시간으로 계속</div>
+      <div class="m-ag"><b>① 상품 등록</b>서툴러도 찍고 말하면 끝</div>
+      <div class="m-ag"><b>③ 자동 배너 생성</b>상인 손 없이 홍보가 계속</div>
+      <div class="m-src">인터뷰 1명 · 원단 상인 추가 인터뷰 예정</div></div>
   </div>
-  <div class="foot">커튼 상인 <b>1명</b> 의견이라 서문시장 상인 전체 의견으로 쓰지 않음 · 원단(소량 판매) 상인 추가 인터뷰 예정</div>
   <div class="pg">5</div>
 </div>
 
