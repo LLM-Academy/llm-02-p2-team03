@@ -53,9 +53,19 @@ main{max-width:1180px;margin:0 auto;padding:24px max(16px,4vw) 60px;display:grid
 .shot b{font-size:14px}.shot small{font-size:12px;color:var(--sub)}
 .shot.new .pic{border:2px solid var(--ok)}
 /* 칸마다: 실제 웹사이트 화면(줄여서) 지금 ↔ 새 배너 + 다시 만들기 고르기·부탁 글 (2026-12-14) */
-.slots{display:grid;gap:14px;margin:6px 0 8px}
-.slotcard{border:1px solid var(--line);border-radius:12px;padding:12px 14px}
-.slotcard.picked{border-color:var(--warn);background:#fffaf2}
+.slots{display:grid;margin:8px 0 8px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.cmphead,.cmprow{display:grid;grid-template-columns:118px 1fr 22px 1fr;gap:10px;align-items:center;padding:10px 12px}
+.cmphead{background:var(--bg2);font-size:13px;font-weight:800;position:sticky;top:0;z-index:2}
+.cmphead .r{color:var(--ok)}
+.slotcard{border-top:1px solid var(--line)}
+.slotcard.picked{background:#fffaf2}
+.cmprow .name b{display:block;font-size:14px;margin-bottom:6px}
+.cmprow .name label{font-size:12px;font-weight:700;color:var(--warn);display:flex;align-items:center;gap:5px;cursor:pointer}
+.cmprow .name input{width:17px;height:17px;accent-color:#b8741a}
+.cmprow .arrow{text-align:center;color:var(--acc);font-size:18px}
+.site.empty{border:1px dashed var(--line);background:#fff}
+.slotcard .wish{padding:0 12px 12px 140px}
+.approve-why{font-size:13px;color:var(--sub)}
 .slothead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;flex-wrap:wrap}
 .slothead b{font-size:14px}.slothead label{font-size:13px;font-weight:700;color:var(--warn);display:flex;align-items:center;gap:6px;cursor:pointer}
 .slothead input{width:18px;height:18px;accent-color:#b8741a}
@@ -70,7 +80,7 @@ main{max-width:1180px;margin:0 auto;padding:24px max(16px,4vw) 60px;display:grid
 .wish{display:none;margin-top:10px}
 .slotcard.picked .wish{display:block}
 .wish textarea{width:100%;min-height:60px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit;font-size:14px;resize:vertical}
-@media (max-width:700px){.pair{grid-template-columns:1fr}.pair .arrow{transform:rotate(90deg)}}
+@media (max-width:700px){.pair{grid-template-columns:1fr}.pair .arrow{transform:rotate(90deg)}.cmphead,.cmprow{grid-template-columns:80px 1fr 14px 1fr;gap:6px}.slotcard .wish{padding:0 12px 12px}}
 /* 에이전트 흐름 (한눈에: 끝남 초록 · 지금 주황 · 걸림 빨강 · 아직 회색) */
 .flow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin:6px 0 14px;counter-reset:st}
 @media (max-width:900px){.flow{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -205,57 +215,61 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
   }
   window.addEventListener('resize', fitFrames);
 
-  // 칸 카드: 왼쪽 → 오른쪽(초록 테두리)을 실제 화면으로 나란히. 체크하면 부탁 글 칸이 열린다
-  //   left/right = { data, mode, label }
-  function slotCards(slots, { left, right }) {
-    return `<div class="slots">${slots.map((slot) => {
-      const l = left && left.data && left.data.banners.find((x) => x.slot === slot);
+  // 한눈에 보는 비교표: 칸마다 한 줄, 왼쪽 → 오른쪽(초록 테두리)을 실제 웹사이트 화면으로 (2026-12-14)
+  //   left/right = { data, mode, label } · right 가 없으면 오른쪽은 빈 칸(emptyText)
+  function slotCards(slots, { left, right, emptyText = '아직 없음' }) {
+    const head = `<div class="cmphead"><span>칸</span><span>${left.label}</span><span></span><span class="r">${right ? right.label : '바뀔 배너'}</span></div>`;
+    return `<div class="slots">${head}${slots.map((slot) => {
+      const l = left.data && left.data.banners.find((x) => x.slot === slot);
       const r = right && right.data && right.data.banners.find((x) => x.slot === slot);
       const name = SLOT[slot] || (r || l || {}).label || slot;
-      const view = (x, side, cls) => `<div class="view"><small>${side.label}${x ? ` · ${esc(x.title)}` : ''}</small>${x ? frame(slot, side.mode, cls) : '<div class="site"><span class="none">없음</span></div>'}</div>`;
+      const view = (x, side, cls) => `<div class="view"><small>${x ? esc(x.title) : '&nbsp;'}</small>${x ? frame(slot, side.mode, cls) : '<div class="site empty"><span class="none">없음</span></div>'}</div>`;
       return `<div class="slotcard" data-slot="${esc(slot)}">
-        <div class="slothead"><b>${esc(name)}</b><label><input type="checkbox" data-pick="${esc(slot)}"> 이 칸 다시 만들기</label></div>
-        <div class="pair${right ? '' : ' one'}">${right ? `${view(l, left)}<div class="arrow">→</div>${view(r, right, 'new')}` : view(l, left)}</div>
+        <div class="cmprow">
+          <div class="name"><b>${esc(name)}</b><label><input type="checkbox" data-pick="${esc(slot)}"> 다시 만들기</label></div>
+          ${view(l, left)}<div class="arrow">→</div>${right ? view(r, right, 'new') : `<div class="view"><small>&nbsp;</small><div class="site empty"><span class="none">${emptyText}</span></div></div>`}
+        </div>
         <div class="wish"><textarea data-note="${esc(slot)}" maxlength="200" placeholder="어떻게 바뀌면 좋을지 적어 주세요 (예: 더 밝은 색으로, 아기 이불 사진으로, 제목을 더 짧게). 비워도 돼요"></textarea></div>
       </div>`;
     }).join('')}</div>`;
   }
   const redoBtn = (runId) => `<button class="btn no" data-redo="1"${runId ? ` data-run="${runId}"` : ''} disabled>고른 칸 다시 만들기 (0칸)</button>`;
+  // 승인 버튼은 늘 보인다. 기다리는 배너가 없으면 눌리지 않고 이유를 적는다
+  const approveBtn = (w, why) => w
+    ? `<button class="btn ok" data-run="${w.runId}" data-act="approve">승인 (사이트 배너 바꾸기)</button>`
+    : `<button class="btn ok" disabled title="${esc(why)}">승인 (사이트 배너 바꾸기)</button><span class="approve-why">${esc(why)}</span>`;
   const ORDER = ['holiday', 'season', 'diy', 'baby', 'trend', 'search', 'new'];
   const slotsOf = (...cs) => ORDER.filter((x) => cs.some((c) => c && c.banners.some((y) => y.slot === x)));
-
-  // 지금 사이트 배너: 바뀌기 전 배너가 있으면 '바뀌기 전 → 지금 사이트'로 비교 (자동으로 올라간 뒤에도 무엇이 바뀌었는지 보이게)
-  function liveCompare(live, previous) {
-    if (!live) return '';
-    const prev = previous && previous.updatedAt !== live.updatedAt ? previous : null;
-    return `<p style="margin:16px 0 0"><b>${prev ? `바뀌기 전 (${md(prev.week)} 회차) → 지금 사이트 (${md(live.week)} 회차)` : `지금 사이트 배너 (${md(live.week)} 회차)`}</b>
-        <span class="note">· ${prev ? '왼쪽이 바뀌기 전, 초록 테두리가 지금 손님이 보는 배너예요. ' : '바뀌기 전 배너는 다음에 배너가 바뀔 때부터 같이 보여요. '}마음에 안 드는 칸만 골라 부탁 글을 적고 다시 만들 수 있어요</span></p>
-      ${slotCards(slotsOf(live, prev), prev ? { left: { data: prev, mode: 'previous', label: '바뀌기 전' }, right: { data: live, mode: 'live', label: '지금 사이트' } } : { left: { data: live, mode: 'live', label: '지금 사이트' } })}
-      <div class="cmp-actions">${redoBtn(null)}</div>`;
-  }
 
   function renderPending(b) {
     const w = b.waiting;
     const live = b.live;
+    const LIVE = live && { data: live, mode: 'live', label: `지금 사이트 · 손님이 보는 화면 (${md(live.week)} 회차)` };
     if (!w) {
       const exp = (b.items || []).find((m) => m.state === 'expired');
       const makeBtn = (label) => `<button class="btn plain" data-make="1">${label}</button>`;
-      let html;
-      if (b.making) html = `<span class="tag">만드는 중</span> 새 배너를 만들고 있어요 (${esc(kst(b.making.createdAt))} 시작). 20~30분 뒤 자동 검사를 통과하면 바로 바뀌고, 걸리면 여기에 떠요.`;
-      else if (b.missing) html = `<span class="tag warn">이번 회차 배너 없음</span> ${md(b.period)} 회차 배너가 아직 없어요. 새벽 예약이 빠졌을 수 있어요.<br>${makeBtn('지금 새로 만들기')}`;
-      else if (b.offline) html = `<span class="tag gray">기록 못 읽음</span> ${esc(b.offline)}<br>아래 비교는 사이트에서 바로 읽어 보여 줘요.`;
-      else html = `승인할 배너가 없어요. 새 배너는 자동 검사를 통과하면 바로 올라가요. 다음 회차(${md(b.nextPeriod)}) 새벽에 새로 만들어요.<br>${makeBtn('7칸 모두 지금 새로 만들기')}`;
+      let html, why;
+      if (b.making) { html = `<span class="tag">만드는 중</span> 새 배너를 만들고 있어요 (${esc(kst(b.making.createdAt))} 시작). 20~30분 뒤 자동 검사를 통과하면 바로 바뀌고, 걸리면 여기에 승인 버튼이 켜져요.`; why = '새 배너를 만드는 중이에요'; }
+      else if (b.missing) { html = `<span class="tag warn">이번 회차 배너 없음</span> ${md(b.period)} 회차 배너가 아직 없어요. 새벽 예약이 빠졌을 수 있어요.<br>${makeBtn('지금 새로 만들기')}`; why = '승인할 새 배너가 없어요'; }
+      else if (b.offline) { html = `<span class="tag gray">기록 못 읽음</span> ${esc(b.offline)}<br>아래 비교는 사이트에서 바로 읽어 보여 줘요.`; why = '기록을 읽지 못했어요'; }
+      else { html = `승인할 배너가 없어요. ${live ? `${md(live.week)} 회차 배너는 자동 검사를 통과해서 이미 사이트에 올라갔어요. ` : ''}다음 회차(${md(b.nextPeriod)}) 새벽에 새로 만들어요.<br>${makeBtn('7칸 모두 지금 새로 만들기')}`; why = '지금은 승인할 배너가 없어요 · 검사에 걸린 배너가 생기면 켜져요'; }
       if (exp) html += `<br>2일 넘게 결정하지 않은 ${md(exp.week)} 회차 배너가 있어요. <button class="btn plain" data-run="${exp.runId}" data-act="approve">그래도 승인</button>`;
-      $('#pending').innerHTML = `<div class="empty">${html}</div>${b.making ? '' : liveCompare(live, b.previous)}`;
+      // 막 바뀐 경우: 바뀌기 전 → 지금 사이트. 아니면 지금 사이트 → (바뀔 배너 없음)
+      const prev = live && b.previous && b.previous.updatedAt !== live.updatedAt ? b.previous : null;
+      const table = !live || b.making ? '' : prev
+        ? slotCards(slotsOf(prev, live), { left: { data: prev, mode: 'previous', label: `바뀌기 전 (${md(prev.week)} 회차)` }, right: { ...LIVE, label: `지금 사이트 · 새로 바뀐 배너 (${md(live.week)} 회차)` } })
+        : slotCards(slotsOf(live), { left: LIVE, right: null, emptyText: `바뀔 배너 없음 · ${md(b.nextPeriod)} 새벽에 만들어요` });
+      $('#pending').innerHTML = `<div class="empty">${html}</div>${table ? `<p class="note" style="margin:14px 0 0">칸마다 실제 웹사이트 첫 화면이에요. 마음에 안 드는 칸은 [다시 만들기]를 체크하고 부탁 글을 적어 주세요.</p>${table}` : ''}
+        <div class="cmp-actions">${approveBtn(null, why)}${table ? redoBtn(null) : ''}</div>`;
       fitFrames();
       return;
     }
     const p = b.preview && b.preview.week === w.week ? b.preview : null;
     $('#pending').innerHTML = `
       <p style="margin:0"><span class="tag warn">승인 기다림</span> <b>${md(w.week)} 회차</b> <span class="note">· 만든 시각 ${esc(kst(w.createdAt))} · <a href="${esc(w.url)}" target="_blank" rel="noopener">실행 #${esc(w.number)}</a> · 자동 검사에서 걸렸거나 검사 전이에요</span></p>
-      ${p ? slotCards(slotsOf(p, live), { left: { data: live, mode: 'live', label: '지금 사이트' }, right: { data: p, mode: 'preview', label: '승인하면 바뀌는 배너' } }) : '<div class="empty">새 배너 미리보기를 불러오지 못했어요</div>'}
+      ${p ? slotCards(slotsOf(p, live), { left: LIVE || { data: null, mode: 'live', label: '지금 사이트' }, right: { data: p, mode: 'preview', label: `승인하면 바뀌는 배너 (${md(p.week)} 회차)` } }) : '<div class="empty">새 배너 미리보기를 불러오지 못했어요</div>'}
       <div class="cmp-actions">
-        <button class="btn ok" data-run="${w.runId}" data-act="approve">승인 (사이트 배너 바꾸기)</button>
+        ${approveBtn(w)}
         ${redoBtn(w.runId)}
         <a class="note" href="/?banner=preview" target="_blank" rel="noopener">새 배너로 웹사이트 전체 보기 ↗</a>
       </div>`;

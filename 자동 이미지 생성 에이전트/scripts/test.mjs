@@ -1681,7 +1681,11 @@ await tt('바뀌기 전 배너(previous/)를 같이 올리고, 열쇠가 없어�
   }
   // 관리자 화면: 바뀌기 전 → 지금 사이트, 올리기 실행 결과로 흐름 칠하기
   const admin = fsx.readFileSync(pathx.join('..', '웹사이트', 'admin', 'index.html'), 'utf8');
-  assert.match(admin, /mode: 'previous', label: '바뀌기 전'/);
+  assert.match(admin, /mode: 'previous', label: `바뀌기 전/);
+  // 승인 버튼은 기다리는 배너가 없어도 보인다 (눌리지 않고 이유를 적음)
+  assert.match(admin, /const approveBtn = \(w, why\)/);
+  assert.match(admin, /approveBtn\(null, why\)/);
+  assert.match(admin, /class="cmphead"/);
   assert.match(admin, /b\.lastPublish/);
   assert.match(admin, /states\[i\] === 'skip'\) states\[i\] = 'done'/);
 });
