@@ -42,6 +42,8 @@
       if (!to) continue;
       a.setAttribute('href', to);
       a.removeAttribute('data-soon');
+      // 위쪽 계정 메뉴의 '상인 입점'은 보여 주지 않아요. 상인은 '마이페이지'로 상인 센터에 들어가요
+      if (String(a.textContent).replace(/\s+/g, ' ').trim() === '상인 입점') { a.hidden = true; a.style.display = 'none'; }
       wired.push(a);
     }
   }

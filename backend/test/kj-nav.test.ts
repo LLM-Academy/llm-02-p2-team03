@@ -116,3 +116,8 @@ test('로그아웃을 누르면 이동을 막고 토큰을 지운 뒤 첫 화면
   const name = b.click(b.links[0]);
   assert.equal(name.prevented, false, '이름 링크는 그냥 이동');
 });
+
+test("위쪽 메뉴의 '상인 입점'은 감추고, 다른 링크는 그대로 보인다", () => {
+  const { links } = boot();
+  assert.deepEqual(links.map(a => a.style.display === 'none'), [false, false, false, true, false]);
+});
