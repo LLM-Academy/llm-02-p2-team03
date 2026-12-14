@@ -133,9 +133,11 @@ jobs:
       - name: 자동 검사
         id: auto
         if: steps.preview.outputs.made == 'true'
+        # 문제를 찾으면 이 단계만 빨갛게 (관리자 페이지 흐름 그림에 빨간 칸). 실행 전체는 멈추지 않고 승인을 기다린다
+        continue-on-error: true
         run: |
           NOW="$(node --input-type=module -e "import { periodStart, todayKst } from './scripts/lib.mjs'; console.log(periodStart(todayKst()))")"
-          node scripts/auto_check.mjs site "$NOW" || echo "ok=false" >> "$GITHUB_OUTPUT"
+          node scripts/auto_check.mjs site "$NOW"
       - name: 자동으로 웹에 올리기
         id: autopub
         if: steps.auto.outputs.ok == 'true' && env.AUTO_PUBLISH == 'true'
