@@ -1785,7 +1785,12 @@ await tt('관리자 서버 함수: 비밀번호 없으면 막고, 승인은 기�
     const adminHtml = fsx.readFileSync(pathx.join('..', '웹사이트', 'admin', 'index.html'), 'utf8');
     assert.ok(!/data-fix=|\/api\/admin\/fix/.test(adminHtml)); // [해결하기]는 뺐다 (2026-12-14 사용자 결정)
     assert.match(adminHtml, /빨간 칸에서 멈췄어요/);
-    assert.match(adminHtml, /걸림: 관리자/);
+    assert.match(adminHtml, /who: '관리자 승인'/);
+    assert.doesNotMatch(adminHtml, /사람 손 없이 바로/);
+    // 자동 승인은 기본 꺼짐 (2026-12-14 밤 사용자 결정): 변수를 'true' 로 켜야만 웹에 올린다
+    const wk = fsx.readFileSync(pathx.join('..', '.github', 'workflows', 'banner-weekly.yml'), 'utf8');
+    assert.match(wk, /AUTO_PUBLISH: \$\{\{ vars\.BANNER_AUTO_PUBLISH == 'true' \}\}/);
+    assert.match(wk, /if: steps\.auto\.outputs\.ok == 'true' && env\.AUTO_PUBLISH == 'true'/);
     // 없는 배너는 거절, 기다리는 배너는 banner-publish 를 승인으로 깨움
     assert.equal((await call(decide, { method: 'POST', headers: { 'x-admin-key': 'pw' }, body: { runId: 5, action: 'approve' } })).status, 409);
     assert.equal((await call(decide, { method: 'POST', headers: { 'x-admin-key': 'pw' }, body: { runId: 11, action: 'delete' } })).status, 400);
