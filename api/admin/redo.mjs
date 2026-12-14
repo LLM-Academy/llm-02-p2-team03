@@ -1,7 +1,7 @@
 // 관리자 페이지의 [고른 칸 다시 만들기] (2026-12-14 사용자 요청)
 //   - 거절할 때 7칸 전부가 아니라 고른 칸만, 칸마다 '어떻게 바뀌면 좋을지' 글을 같이 보낸다
 //   - 승인을 기다리는 배너가 있으면 그 배너는 거절로 닫고(사이트는 그대로), 바로 다시 만들기를 깨운다
-//   - 다시 만든 배너도 자동 검사를 통과하면 바로 올라가고, 걸리면 여기서 승인
+//   - 다시 만든 배너도 미리보기에만 올라가고, 관리자가 여기서 [승인]해야 사이트가 바뀐다 (자동 승인은 기본 꺼짐, 2026-12-14)
 // body: { slots: [{ slot, note }], runId? }
 import { requireAdmin } from '../_admin_auth.mjs';
 import { gh, REPO } from '../_github.mjs';
@@ -45,7 +45,7 @@ export default async function handler(req, res) {
       body: JSON.stringify({ ref: 'main', inputs: { redo: JSON.stringify({ from: waiting ? 'preview' : 'live', slots: c.slots }) } }),
     });
     const n = Object.keys(c.slots).length;
-    res.status(200).json({ ok: true, message: `${n}칸을 다시 만들기 시작했어요. 나머지 칸은 그대로예요. 20~30분 뒤 자동 검사를 통과하면 바로 바뀌고, 걸리면 여기서 승인할 수 있어요` });
+    res.status(200).json({ ok: true, message: `${n}칸을 다시 만들기 시작했어요. 나머지 칸은 그대로예요. 20~30분 뒤 여기 비교표 오른쪽에 새 배너가 떠요. 확인하고 [승인]을 눌러야 사이트가 바뀌어요` });
   } catch (err) {
     res.status(err.status || 500).json({ error: 'github', message: err.message });
   }
