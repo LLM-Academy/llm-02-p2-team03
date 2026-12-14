@@ -29,6 +29,8 @@ window.KEUNJANG_CONFIG = {
   bannerStyle: 'editorial',
   // 배너 배치: true(기본) = 한 회차 7장이 모두 다른 배치(회차마다 바뀜, 2026-12-13 밤). false = 예전처럼 한 가지 모양
   bannerLooks: true,
+  // 칸마다 다른 모양: true(기본) = ①포스터 ②반반 판 ③패턴 종이 ④둥근 창 ⑤잡지 표지 ⑥순위표 ⑦입고 꼬리표 (2026-12-14). false = 위의 배치
+  bannerShapes: true,
   bannerTimeoutMs: 5000,
   bannerIntervalMs: 3000,
   bannerRefreshMs: 5 * 60 * 1000,
@@ -39,4 +41,8 @@ window.KEUNJANG_CONFIG = {
 if (new URLSearchParams(location.search).get('banner') === 'local') {
   window.KEUNJANG_CONFIG.bannerSources = ['banner/'];
   window.KEUNJANG_CONFIG.fabricsUrls = ['{base}fabrics.json'];
+}
+// 시험용: ?banner=preview 를 붙이면 승인 전 미리보기 주소(preview.keunjang-banner.pages.dev)의 새 배너로 본다 (2026-12-14)
+if (new URLSearchParams(location.search).get('banner') === 'preview') {
+  window.KEUNJANG_CONFIG.bannerSources = ['https://preview.keunjang-banner.pages.dev/'];
 }

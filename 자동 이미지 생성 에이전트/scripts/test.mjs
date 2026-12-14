@@ -1267,6 +1267,13 @@ await tt('글 자리: 제미나이 주문서에 왼쪽·오른쪽 구도가 없�
   assert.ok(mainJs.includes(`const LOOK_ORDER = ${JSON.stringify(LOOK_ORDER).replace(/"/g, "'").replace(/,/g, ', ')};`), 'main.js LOOK_ORDER');
   const css = fsx.readFileSync(pathx.join('..', '웹사이트', 'css', 'style.css'), 'utf8');
   for (const look of LOOK_ORDER) assert.ok(css.includes(`[data-look="${look}"]`), `style.css ${look}`);
+  // 칸마다 다른 모양(2026-12-14): 7칸 모두 다른 모양이고, 모양마다 넓은 화면 CSS 가 있다
+  const shapes = /const SHAPES = (\{[^}]*\});/.exec(mainJs);
+  assert.ok(shapes, 'main.js SHAPES');
+  const SHAPES = new Function(`return ${shapes[1]}`)();
+  assert.deepEqual(Object.keys(SHAPES).sort(), ['baby', 'diy', 'holiday', 'new', 'search', 'season', 'trend']);
+  assert.equal(new Set(Object.values(SHAPES)).size, 7);
+  for (const sh of Object.values(SHAPES)) { assert.ok(css.includes(`[data-look="${sh}"]`), `style.css ${sh}`); assert.ok(css.includes(`[data-shape="${sh}"]`), `style.css shape ${sh}`); assert.ok(mainJs.includes(`case '${sh}':`), `main.js ${sh}`); }
   // 웹사이트 꾸밈 고르기(decoFor)가 어떤 회차·칸에서도 빈 값(undefined)을 내지 않는다 (2026-12-14: 음수 나머지로 빈 값이 나왔음)
   const deco = /const DECOS = (\{[\s\S]*?\n  \});\n  function decoFor\(slot, round\) \{([\s\S]*?)\n  \}\n/.exec(mainJs);
   assert.ok(deco, 'main.js decoFor');
