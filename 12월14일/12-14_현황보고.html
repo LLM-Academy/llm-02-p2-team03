@@ -592,6 +592,13 @@
   .lz .l-row { z-index: 1; margin: 6px 0; display: flex; gap: 6px; }
   .lz .l-row .l-c { margin: 0; flex: 1; font-size: 10pt; }
 
+
+  /* 견적 도우미 캡처 — .qz 안에서만 */
+  .qz { flex: 1; min-height: 0; display: flex; gap: 0.12in; }
+  .qz figure { flex: 1; min-width: 0; margin: 0; display: flex; flex-direction: column; gap: 5px; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 6px; }
+  .qz img { flex: 1; min-height: 0; width: 100%; object-fit: contain; object-position: center; }
+  .qz figcaption { font-size: 10pt; color: var(--sub); text-align: center; }
+
   /* 문제정의: 수요 · 공백 · 공급 */
   .gapflow { display: grid; grid-template-columns: 1fr 1.7in 1fr; gap: 10px; margin-bottom: 0.12in; }
   .gside { border-radius: 12px; padding: 0.13in 0.2in; background: var(--section); font-size: 11pt; line-height: 1.45; }
@@ -1052,7 +1059,10 @@
         </div>
         <div class="src">예시: 1마 단위, 1마 5,000원 · 시연용 가상 데이터 · 아기 원피스 필요 길이는 해외 패턴 1종의 표</div>
       </div>
-      <div class="todo" style="flex:1">주문과 견적 도우미 대화 · 견적 결과 화면 캡처<br><small>구현 후 넣기 (12/16)</small></div>
+      <div class="qz">
+        <figure><img src="img/견적_추천.png" alt="원단 추천 화면"><figcaption>① "90 사이즈 아기 원피스" → 원단 3개 추천</figcaption></figure>
+        <figure><img src="img/견적_결과.png" alt="예상 견적 화면"><figcaption>② 크기 확인 → 1.34마 · 2마 · 10,000원</figcaption></figure>
+      </div>
     </div>
   </div>
   <div class="pg">11</div>
