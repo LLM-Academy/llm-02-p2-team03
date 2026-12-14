@@ -57,9 +57,9 @@
   /* 표지 */
   .cover { padding: 0; flex-direction: row; }
   .cover::before { display: none; }
-  .cv-l { flex: 1.25; padding: 0.7in 0.6in 0.55in 0.7in; display: flex; flex-direction: column; }
+  .cv-l { flex: 2.1; padding: 0.7in 0.6in 0.55in 0.7in; display: flex; flex-direction: column; }
   .cv-r { flex: 1; position: relative; background: var(--brown); overflow: hidden; }
-  .cv-r::before { content: ""; position: absolute; width: 5.2in; height: 5.2in; right: -1.3in; top: -1.1in; background: url(img/logo_mark.png) center / contain no-repeat; opacity: .16; filter: grayscale(1) brightness(3); }
+  .cv-r::before { content: ""; position: absolute; width: 5.6in; height: 5.6in; right: -1.6in; top: 50%; margin-top: -2.8in; background: url(img/logo_mark.png) center / contain no-repeat; opacity: .16; filter: grayscale(1) brightness(3); }
   .cv-r .cap { position: absolute; left: 0.6in; right: 0.6in; bottom: 0.6in; z-index: 1; color: #fff; font-size: 13pt; line-height: 1.6; border-top: 1px solid rgba(255,255,255,.3); padding-top: 0.22in; }
   .cv-r .cap b { font-family: var(--serif); font-size: 21pt; display: block; margin-bottom: 10px; letter-spacing: -1px; line-height: 1.4; }
   .cv-r .cap span { color: var(--gold-lt); }
@@ -521,6 +521,19 @@
   .ez .e-s div b { display: block; font-size: 13pt; margin-bottom: 3px; }
   .ez .e-ar { display: flex; align-items: center; justify-content: center; color: var(--brown-mid); font-size: 13pt; }
 
+
+  /* 기대효과 (12/14) — .xz 안에서만 */
+  .xz { flex: 1; display: flex; flex-direction: column; gap: 0.16in; min-height: 0; padding: 0.06in 0 0.18in; }
+  .xz .x-hd { display: grid; grid-template-columns: 1.6in 1fr 0.5in 1.25fr; gap: 0.12in; font-size: 10pt; font-weight: 700; letter-spacing: 1.5px; color: var(--sub); padding: 0 0.04in; }
+  .xz .x-r { flex: 1; display: grid; grid-template-columns: 1.6in 1fr 0.5in 1.25fr; gap: 0.12in; align-items: stretch; }
+  .xz .x-w { border-radius: 12px; display: flex; flex-direction: column; justify-content: center; padding: 0 16px; color: #fff; font-family: var(--serif); font-weight: 700; font-size: 17pt; line-height: 1.2; }
+  .xz .x-w small { font-family: var(--sans); font-weight: 400; font-size: 11pt; opacity: 0.85; margin-top: 3px; }
+  .xz .x-w.c { background: var(--brown); } .xz .x-w.m { background: var(--navy); }
+  .xz .x-b { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 18px; font-size: 14pt; color: var(--sub); display: flex; align-items: center; }
+  .xz .x-a { display: flex; align-items: center; justify-content: center; color: var(--brown-mid); font-size: 18pt; }
+  .xz .x-n { background: #fff; border: 2px solid var(--navy); border-radius: 12px; padding: 12px 18px; font-size: 15pt; font-weight: 700; display: flex; align-items: center; }
+  .xz .x-r.c .x-n { border-color: var(--brown); }
+
   /* 문제정의: 수요 · 공백 · 공급 */
   .gapflow { display: grid; grid-template-columns: 1fr 1.7in 1fr; gap: 10px; margin-bottom: 0.12in; }
   .gside { border-radius: 12px; padding: 0.13in 0.2in; background: var(--section); font-size: 11pt; line-height: 1.45; }
@@ -642,13 +655,11 @@
 <div class="slide cover">
   <div class="cv-l">
     <img class="cv-wm" src="img/logo.png" alt="큰장이음" style="margin-top:0.2in">
-    <div class="cv-catch">찍으면 올라가고,<br>물으면 견적이 나온다</div>
-    <div class="cv-lead" style="font-size:15pt;margin-top:0.22in">서문시장 원단 상인과 손님을<br>AI 에이전트로 잇는 서비스</div>
+    <div class="cv-catch">시장 골목의 원단,<br>화면 너머 손님에게 닿다.</div>
+    <div class="cv-lead" style="font-size:15pt;margin-top:0.22in">서문시장 원단 상인과 손님을 AI 에이전트로 잇는 서비스</div>
     <div class="cv-who"><span><b>팀 AXA</b></span><span>이인덕</span><span>2026. 12. 14</span></div>
   </div>
-  <div class="cv-r">
-    <div class="cap"><b>상인은 찍고 말하면 끝,<br>손님은 챗봇에 물으면 끝</b><ul><li><span>상품 등록</span> · 영상과 말로 원단을 올림</li><li><span>주문과 견적 도우미</span> · 필요한 양과 금액까지</li><li><span>자동 배너 생성</span> · 첫 화면 배너를 자동으로</li></ul></div>
-  </div>
+  <div class="cv-r"></div>
 </div>
 
 <!-- 2. 배경 -->
@@ -1079,54 +1090,18 @@
   <div class="pg">14</div>
 </div>
 
-<!-- 15. 기대효과 -->
+<!-- 15. 기대효과 (12/14: 측정 전, 기능으로 바로 생기는 변화만) -->
 <div class="slide">
-  <div class="top"><div><div class="kicker">14 · 기대효과</div><h1>몇 분 걸리던 일이 몇 초로</h1></div><div class="meta">12/17 검증에서 직접 측정</div></div>
-  <table style="font-size:12.5pt">
-    <tr><th style="width:2.2in">해야 하는 일</th><th>지금은</th><th class="c" style="width:1.5in">지금 걸린 시간</th><th>큰장이음으로</th><th class="c" style="width:1.5in">걸린 시간</th></tr>
-    <tr><td><b>상인</b> · 원단 하나 온라인에 올리기</td><td>사진 찍고 편집, 정보 입력, 홍보물 따로 제작</td><td class="c"><span class="t">측정</span></td><td>찍고 말한 뒤 확인만</td><td class="c"><span class="t">측정</span></td></tr>
-    <tr><td><b>손님</b> · 만들 제품에 맞는 원단과 가게 찾기</td><td>검색, 댓글로 "얼마예요? 어디예요?", 직접 방문</td><td class="c"><span class="t">측정</span></td><td>"아기 원피스 만들래요" 한마디</td><td class="c"><span class="t">측정</span></td></tr>
-    <tr><td><b>손님</b> · 얼마나 사야 하고 얼마인지 알기</td><td>직접 계산하거나 가게에 문의</td><td class="c"><span class="t">측정</span></td><td>크기만 알려 주면 양 · 금액</td><td class="c"><span class="t">측정</span></td></tr>
-    <tr><td><b>상인</b> · 홍보물 만들기</td><td>광고비를 쓰거나 손을 놓음</td><td class="c"><span class="t">측정</span></td><td>배너 7장 자동 생성 · 승인만</td><td class="c"><span class="t">측정</span></td></tr>
-  </table>
-  <div class="src">측정 방법: 같은 과제를 기존 방식과 큰장이음으로 각각 수행 · 대상 <span class="t">검증 대상 (12/16 결정)</span> · 결과는 "시연 환경 측정값"으로 표시</div>
-  <div class="eff" style="margin-top:0.18in;flex:1">
-    <div class="ef"><div class="who">손님</div><ul><li>가기 전에 원단·양·금액을 확인 (VOC 2~4위)</li><li>소량으로 살 수 있는지 미리 앎</li><li>헛걸음 없이 온라인에서 견적</li></ul></div>
-    <div class="ef"><div class="who">상인</div><ul><li>적은 시간으로 계속 올리는 온라인 접점</li><li>광고비 없이 3일마다 바뀌는 홍보</li><li>반복 문의("소량 돼요?") 감소</li></ul></div>
-    <div class="ef"><div class="who">서문시장 · 지역</div><ul><li>지원에서 빠졌던 섬유 상가의 온라인 접점</li><li>새로 생긴 20~30대 손님을 시장으로</li><li><span class="t" style="min-width:2.2in">검증 결과로 채움</span></li></ul></div>
+  <div class="top"><div><div class="kicker">14 · 기대효과</div><h1>가기 전에 알고, 손은 덜 든다</h1></div><div class="meta">기능으로 바로 생기는 변화 · 시간 측정은 12/17</div></div>
+  <div class="xz">
+    <div class="x-hd"><span></span><span>지금은</span><span></span><span>큰장이음으로</span></div>
+    <div class="x-r c"><div class="x-w c">손님<small>가격 · 필요한 양</small></div><div class="x-b">댓글로 "얼마예요?" 묻거나 직접 계산</div><div class="x-a">▶</div><div class="x-n">방문 전에 필요한 양과 예상 금액을 바로 확인</div></div>
+    <div class="x-r c"><div class="x-w c">손님<small>소량 구매</small></div><div class="x-b">가게에 가 봐야 소량 판매 여부를 앎</div><div class="x-a">▶</div><div class="x-n">주문 전에 판매 단위 · 최소 단위를 확인</div></div>
+    <div class="x-r"><div class="x-w m">상인<small>상품 등록</small></div><div class="x-b">사진 편집 · 정보 입력 · 홍보물을 따로</div><div class="x-a">▶</div><div class="x-n">영상 한 번 + 말 → AI가 칸을 채우고 확인만</div></div>
+    <div class="x-r"><div class="x-w m">상인<small>홍보</small></div><div class="x-b">광고비를 쓰거나 손을 놓음</div><div class="x-a">▶</div><div class="x-n">3일마다 배너가 자동으로 바뀌고 승인만</div></div>
   </div>
+  <div class="core" style="text-align:center;font-size:14pt">상인은 <b>찍고 말하면</b> 올라가고, 손님은 <b>만들고 싶은 것을 챗봇에 전하면</b> 필요한 양으로 견적을 받는다</div>
   <div class="pg">15</div>
-</div>
-
-<!-- 16. 한계와 확장 -->
-<div class="slide">
-  <div class="top"><div><div class="kicker">15 · 한계와 다음 단계</div><h1>서문시장에서 검증하고, 넓혀 간다</h1></div><div class="meta">팀 AXA</div></div>
-  <div class="cols">
-    <div class="card">
-      <div class="ck">LIMITS</div><h2>솔직한 한계</h2>
-      <div class="pp">
-        <div><b>시연용 가상 데이터</b><br><small>상품·단가·최소 판매 단위·트렌드는 가상 값으로 표시</small></div>
-        <div><b>상인 인터뷰 1명</b><br><small>커튼 상인 1명 의견 · 원단 상인 인터뷰 필요</small></div>
-        <div><b>가격 표시 규칙 확인</b><br><small>한 페이지엔 그 상인 가격만 (12/11 결정) · 비노출 원칙에 충분한지 멘토 확인</small></div>
-        <div><b>수령 방법 없음</b><br><small>진행 상태는 "준비 완료"까지</small></div>
-      </div>
-    </div>
-    <div class="card">
-      <div class="ck">NEXT</div><h2>개선안</h2>
-      <div class="pp">
-        <div class="hot"><b>택배 · 공실 택배 허브</b><br><small>상인회·택배사 협조 필요 (22점, 추후 구현)</small></div>
-        <div class="hot"><b>AI 설치 미리보기 · 색상 바꿔 보기</b><br><small>커튼 상인이 먼저 제안한 기능</small></div>
-        <div><b>상인용 트렌드 · 자주 나가는 품목</b><br><small>검색·문의 기록이 쌓인 뒤 (21점)</small></div>
-        <div><b>실제 결제 · 알림톡</b><br><small>지금은 테스트 결제 · 카카오 알림톡 검토</small></div>
-      </div>
-    </div>
-    <div class="card">
-      <div class="ck">SCALE</div><h2>확장 전략</h2>
-      <div class="todo" style="flex:1">다른 섬유시장 · 전문시장으로 넓히는 계획<br><small>근거 자료 조사 후 채움</small></div>
-      <div class="core" style="font-size:12.5pt;margin-top:0.12in"><span class="k">ONE LINE</span>상인은 <b>찍고 말하면</b> 올라가고, 손님은 <b>만들고 싶은 것을 챗봇에 전하면</b> 필요한 양으로 견적을 받는다.</div>
-    </div>
-  </div>
-  <div class="pg">16</div>
 </div>
 
 </body>
