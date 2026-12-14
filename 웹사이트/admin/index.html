@@ -410,7 +410,8 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
       states[5] = 'skip'; // 자동 승인(변수로 켰을 때)
     }
     if (checkBad) states[4] = 'fail';
-    const held = b.waiting && !pub;
+    // 승인을 기다리는 배너가 있으면 예전 올리기 기록보다 이걸 먼저 알린다 (되돌린 뒤 다시 기다림 포함)
+    const held = Boolean(b.waiting);
     let head = '최근 실행을 읽지 못했어요 (단계 설명만 보여요)';
     if (p) {
       const at = `<a href="${esc(p.url)}" target="_blank" rel="noopener">실행 #${esc(p.number)}</a> · ${esc(kst(p.createdAt))}`;
