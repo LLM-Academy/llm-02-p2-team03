@@ -85,6 +85,8 @@ async function skipCheck({ github, context, core, liveWeek = null, now = new Dat
   const get = async (p) => (await github.request(`GET ${p}`)).data;
   const { made, publishRuns } = await state.gather(get, { repo, now, excludeRunId: context.runId });
   const skip = state.skipReason({ made, publishRuns, liveWeek, now });
+  // 이 배너를 이미 자동 검사에 보낸 적이 있는지 (걸린 배너를 30분마다 또 보내지 않게)
+  if (skip?.item) skip.tried = publishRuns.some((r) => /^배너 승인 (\d+)/.exec(r.display_title || '')?.[1] === String(skip.item.runId) && /자동/.test(r.display_title || ''));
   if (skip) {
     const why = { live: '이 회차 배너는 이미 웹에 올라가 있어요', waiting: '이 회차 배너가 관리자 승인을 기다리는 중이에요', approved: '승인한 배너를 올리는 중이에요', rejected: '오늘 거절해서 다시 만들지 않아요. 다음 날 새벽에 새로 만들어요' }[skip.reason];
     core?.notice?.(`${why}${skip.item ? ` (실행 #${skip.item.number})` : ''}. 바로 다시 만들려면 Run workflow 로 손으로 돌려요.`);
@@ -92,4 +94,15 @@ async function skipCheck({ github, context, core, liveWeek = null, now = new Dat
   return skip;
 }
 
-module.exports = { kstDay, kstMidnightIso, notifyFailure, notifyWaiting, closeWaiting, skipCheck, ADMIN_URL, FAIL_TITLE, WAIT_TITLE };
+/**
+ * 승인을 기다리는 배너를 자동 검사에 한 번 보낸다 (2026-12-14 사용자 요청: 손으로 안 하고 최대한 자동으로).
+ * banner-publish.yml 을 by=자동 으로 깨우면 자동 검사를 통과한 것만 올린다. 이미 보낸 적이 있으면(걸렸던 것) 다시 보내지 않는다.
+ */
+async function autoApproveWaiting({ github, context, core, skip, ref = 'main' }) {
+  if (!skip || skip.reason !== 'waiting' || !skip.item || skip.tried) return false;
+  await github.rest.actions.createWorkflowDispatch({ ...context.repo, workflow_id: 'banner-publish.yml', ref, inputs: { run_id: String(skip.item.runId), action: 'approve', by: '자동' } });
+  core?.notice?.(`승인을 기다리던 ${skip.item.week} 회차 배너(실행 #${skip.item.number})를 자동 검사에 보냈어요. 통과하면 웹에 올라가요.`);
+  return true;
+}
+
+module.exports = { autoApproveWaiting, kstDay, kstMidnightIso, notifyFailure, notifyWaiting, closeWaiting, skipCheck, ADMIN_URL, FAIL_TITLE, WAIT_TITLE };

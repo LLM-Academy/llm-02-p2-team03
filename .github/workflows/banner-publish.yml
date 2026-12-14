@@ -4,8 +4,10 @@
 # - 거절: 아무것도 올리지 않고 승인 대기 이슈만 닫는다. 실행 이름(배너 거절 <run_id>)이 기록이 되어,
 #         그날 자동 실행은 다시 만들지 않는다 (api/_banner_state.cjs).
 # 관리자 서버 함수(api/admin/decide.mjs)가 깃허브 열쇠(BANNER_ADMIN_TOKEN, Actions 읽기·쓰기)로 부른다.
+# 자동 승인(by=자동, 2026-12-14): banner-weekly.yml 이 기다리는 배너를 보낸다. 자동 검사(auto_check.mjs)를 통과해야만 올린다.
+#   걸리면 실패로 끝나고(올리지 않음) 다시 자동으로 보내지 않는다 → 관리자 페이지에서 사람이 승인.
 name: 배너 올리기 (관리자 결정)
-run-name: 배너 ${{ inputs.action == 'approve' && '승인' || '거절' }} ${{ inputs.run_id }}
+run-name: 배너 ${{ inputs.action == 'approve' && '승인' || '거절' }} ${{ inputs.run_id }}${{ inputs.by == '자동' && ' (자동)' || '' }}
 
 on:
   workflow_dispatch:
@@ -61,6 +63,11 @@ jobs:
           run-id: ${{ inputs.run_id }}
           github-token: ${{ github.token }}
           path: 자동 이미지 생성 에이전트/site
+      - name: 자동 검사 (자동 승인일 때)
+        if: inputs.action == 'approve' && inputs.by == '자동'
+        run: |
+          NOW="$(node --input-type=module -e "import { periodStart, todayKst } from './scripts/lib.mjs'; console.log(periodStart(todayKst()))")"
+          node scripts/auto_check.mjs site "$NOW"
       - name: 웹에 올리기
         id: up
         if: inputs.action == 'approve'

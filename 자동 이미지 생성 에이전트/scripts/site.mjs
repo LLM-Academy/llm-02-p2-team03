@@ -83,6 +83,9 @@ export function buildSite({ week, outDir = path.join(ROOT, 'out'), siteDir = pat
   }
   const current = { week, searchWord: plan.searchWord, page: `${week}/banners.html`, updatedAt: now().toISOString(), banners: bannerData(plan, week) };
   fs.writeFileSync(path.join(siteDir, 'current.json'), `${JSON.stringify(current, null, 2)}\n`);
+  // 자동 검사(auto_check.mjs)가 읽는 검수 기록: 칸마다 AI 사진 검수 결과와 남은 규칙 검사 문제 (2026-12-14 자동 올리기)
+  const check = { week, banners: (plan.banners ?? []).map((b) => ({ slot: b.slot, review: b.review?.status ?? null, photos: Object.fromEntries(Object.entries(b.review?.photos ?? {}).map(([k, v]) => [k, Boolean(v?.ok)])), errors: Array.isArray(b.errors) ? b.errors : [] })) };
+  fs.writeFileSync(path.join(siteDir, 'check.json'), `${JSON.stringify(check, null, 2)}\n`);
   const histFile = path.join(outDir, 'history.json');
   const old = fs.existsSync(histFile) ? JSON.parse(fs.readFileSync(histFile, 'utf8')) : [];
   // 사진 장면(scenes)은 가장 최근 회차에만 남긴다: 다음 회차가 '저번과 다른 장면'을 고를 때 읽는다 (scenes.mjs)

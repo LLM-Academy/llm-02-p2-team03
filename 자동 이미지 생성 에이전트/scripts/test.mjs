@@ -967,6 +967,10 @@ await tt('웹 올리기: 이번 주 페이지·쓰는 사진·배너 자료만 �
   assert.deepEqual(cur.banners[0].related, { materials: ['면'], uses: [], colors: [], patterns: [], avoid: [], fill: [], newOnly: false });
   assert.deepEqual(cur.banners[0].relatedIds, ['f1']);
   assert.ok(fsx.existsSync(pathx.join(siteDir, 'embed.js'))); // 웹사이트에 붙이는 스크립트
+  // 자동 검사가 읽는 검수 기록 (2026-12-14)
+  const chk = JSON.parse(fsx.readFileSync(pathx.join(siteDir, 'check.json'), 'utf8'));
+  assert.equal(chk.week, '2027-01-04');
+  assert.ok(chk.banners.every((c) => 'review' in c && Array.isArray(c.errors)));
   // 원단 자료도 승인 묶음에 같이 올린다 (웹사이트가 GitHub 원본을 바로 읽지 않게)
   assert.equal(JSON.parse(fsx.readFileSync(pathx.join(siteDir, 'fabrics.json'), 'utf8')).items.length, 72);
   const firstPhoto = JSON.parse(fsx.readFileSync(pathx.join(siteDir, 'fabrics.json'), 'utf8')).items.find((f) => f.photo)?.photo;
@@ -1503,6 +1507,66 @@ await tt('자동 실행 알림: 실패·승인 대기 이슈, 관리자 결정�
     assert.equal(b.issues[0].state, 'closed');
     assert.match(b.comments.at(-1).body, re);
   }
+});
+
+await tt('자동 검사(auto_check.mjs): 깨끗한 묶음은 통과, 판촉·욕설·연락처·깨진 사진·검수 못 함·칸 빠짐은 걸림. 걸린 배너는 한 번만 자동 승인에 보냄', async () => {
+  const { checkSite, SLOTS } = await import('./auto_check.mjs');
+  const os = await import('node:os');
+  const make = (edit = () => {}, check = true) => {
+    const dir = fsx.mkdtempSync(pathx.join(os.tmpdir(), 'kj-auto-'));
+    const jpg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(20_000, 1)]);
+    fsx.mkdirSync(pathx.join(dir, 'w/images'), { recursive: true });
+    fsx.writeFileSync(pathx.join(dir, 'w/banners.html'), '<html>');
+    fsx.writeFileSync(pathx.join(dir, 'fabrics.json'), '{}');
+    const banners = SLOTS.map((slot) => { fsx.writeFileSync(pathx.join(dir, `w/images/${slot}.jpg`), jpg); return { slot, label: slot, eyebrow: '포근한 겨울', title: '따뜻한 누빔', desc: ['누빔으로 만드는', '겨울 소품'], en: { kicker: 'Winter', title: 'Cozy Days' }, pointColor: '#6B4A33', image: `w/images/${slot}.jpg`, photos: null, aiLabel: { text: 'AI 생성' } }; });
+    const cur = { week: '2026-12-14', page: 'w/banners.html', banners };
+    const chk = { week: '2026-12-14', banners: SLOTS.map((slot) => ({ slot, review: 'pass', photos: { main: true }, errors: [] })) };
+    edit(cur, chk, dir);
+    fsx.writeFileSync(pathx.join(dir, 'current.json'), JSON.stringify(cur));
+    if (check) fsx.writeFileSync(pathx.join(dir, 'check.json'), JSON.stringify(chk));
+    return dir;
+  };
+  assert.deepEqual(checkSite(make(), { period: '2026-12-14' }).problems, []);
+  const bad = (edit, re, check) => { const r = checkSite(make(edit, check), { period: '2026-12-14' }); assert.ok(!r.ok && r.problems.some((p) => re.test(p)), JSON.stringify(r.problems)); };
+  assert.ok(!checkSite(make(), { period: '2026-12-17' }).ok); // 지난 회차는 안 올림
+  bad((c) => { c.banners[0].title = '반값 할인'; }, /판촉 말/);
+  bad((c) => { c.banners[1].desc = ['문의 010-1234-5678']; }, /연락처/);
+  bad((c) => { c.banners[2].en.title = 'Big Sale'; }, /영어 판촉/);
+  bad((c) => { c.banners[3].eyebrow = '도박 같은 재미'; }, /쓰면 안 되는 말/);
+  bad((c) => { c.banners[4].title = 'Winter'; }, /한글 제목/);
+  bad((c) => { c.banners[5].title = '아주아주아주 긴 제목입니다요'; }, /제목이 길어요/);
+  bad((c, k, dir) => { fsx.writeFileSync(pathx.join(dir, 'w/images/new.jpg'), 'x'); }, /너무 작음|그림 파일/);
+  bad((c, k, dir) => { fsx.rmSync(pathx.join(dir, 'w/images/diy.jpg')); }, /파일 없음/);
+  bad((c) => { c.banners.pop(); }, /'new' 칸이 없어요/);
+  bad((c) => { for (const b of c.banners.slice(0, 3)) b.image = null; }, /큰 사진이 있는 칸이 4칸/);
+  bad((c, k) => { k.banners[0].review = 'skipped'; }, /검수를 못 했어요/);
+  bad((c, k) => { k.banners[1].photos.main = false; }, /떨어진 사진이 남아/);
+  bad((c, k) => { k.banners[2].errors = ['제목이 길어요']; }, /규칙 검사 문제/);
+  // 예전 묶음(check.json 없음)은 참고만 남기고 다른 검사로 판단
+  const old = checkSite(make(() => {}, false), { period: '2026-12-14' });
+  assert.ok(old.ok && old.notes.length === 1);
+  // 기다리는 배너를 자동 승인(by=자동)에 한 번만 보낸다
+  const { createRequire } = await import('node:module');
+  const h = createRequire(import.meta.url)('../../.github/scripts/banner-issues.cjs');
+  const sent = [];
+  const github = { rest: { actions: { createWorkflowDispatch: async (a) => { sent.push(a); } } } };
+  const context = { repo: { owner: 'o', repo: 'r' } };
+  const item = { runId: 11, number: 11, week: '2026-12-14' };
+  assert.equal(await h.autoApproveWaiting({ github, context, skip: { reason: 'waiting', item } }), true);
+  assert.deepEqual(sent[0], { owner: 'o', repo: 'r', workflow_id: 'banner-publish.yml', ref: 'main', inputs: { run_id: '11', action: 'approve', by: '자동' } });
+  assert.equal(await h.autoApproveWaiting({ github, context, skip: { reason: 'waiting', item, tried: true } }), false);
+  assert.equal(await h.autoApproveWaiting({ github, context, skip: { reason: 'live', item: null } }), false);
+  assert.equal(sent.length, 1);
+  // '배너 승인 11 (자동)' 실행도 승인 결정으로 읽힌다
+  const S = createRequire(import.meta.url)('../../api/_banner_state.cjs');
+  assert.equal(S.parseDecision({ display_title: '배너 승인 11 (자동)' }).runId, 11);
+  // 워크플로: 자동 검사 → 통과하면 바로 올림, 기다리는 배너를 자동 검사에 보냄
+  const yml = fsx.readFileSync(pathx.join('..', '.github', 'workflows', 'banner-weekly.yml'), 'utf8');
+  assert.match(yml, /node scripts\/auto_check\.mjs site/);
+  assert.match(yml, /if: steps\.auto\.outputs\.ok == 'true'/);
+  assert.match(yml, /autoApproveWaiting/);
+  const pub = fsx.readFileSync(pathx.join('..', '.github', 'workflows', 'banner-publish.yml'), 'utf8');
+  assert.match(pub, /if: inputs\.action == 'approve' && inputs\.by == '자동'\r?\n\s+run: \|[\s\S]*?auto_check\.mjs site/);
 });
 
 await tt('관리자 승인 상태: 승인 대기·2일 지남·거절·올림 판단, 자동 실행이 새로 만들지 말아야 할 때 (api/_banner_state.cjs)', async () => {
