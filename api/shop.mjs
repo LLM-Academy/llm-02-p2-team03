@@ -70708,7 +70708,7 @@ function normalizeQty(p, qtyMa) {
   return Math.round(qtyMa * scale) / scale;
 }
 
-// src/apps/shop-cart.ts
+// src/routes/shop-cart.ts
 var CART_LIMIT = 50;
 var LIKES_LIMIT = 200;
 var NOT_BUYABLE = "\uC9C0\uAE08\uC740 \uC0B4 \uC218 \uC5C6\uC5B4\uC694";
@@ -70801,7 +70801,7 @@ function cartRoutes(deps) {
   };
 }
 
-// src/apps/shop.ts
+// src/routes/shop.ts
 var bodies = {
   confirm: external_exports.object({
     paymentKey: external_exports.string().regex(/^[A-Za-z0-9_-]{1,200}$/),
@@ -80107,7 +80107,7 @@ function createToss(a) {
   };
 }
 
-// src/api/deps.ts
+// src/entry/deps.ts
 function notReady() {
   return new Proxy({}, {
     get(_t, prop) {
@@ -80156,7 +80156,7 @@ function realDeps(env = process.env) {
   };
 }
 
-// src/api/shop.ts
+// src/entry/shop.ts
 var config2 = { maxDuration: 60 };
 var shop_default = nodeHandler(createShopApp(realDeps()), "/api/shop");
 export {

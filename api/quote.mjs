@@ -70713,7 +70713,7 @@ function buildQuoteView(items) {
   return { mode, rows, amountRange: { min: Math.min(...amounts), max: Math.max(...amounts) } };
 }
 
-// src/store/products.ts
+// src/catalog/products.ts
 var USES = ["\uC544\uAE30 \uC637", "\uC637", "\uC18C\uD488", "\uAC00\uBC29", "\uCEE4\uD2BC", "\uCE68\uAD6C"];
 var MATERIALS = ["\uBA74", "\uB9B0\uB128", "\uD3F4\uB9AC", "\uC6B8", "\uAC00\uC8FD"];
 var MAX_RECOMMEND = 3;
@@ -71223,7 +71223,7 @@ function orderFromQuote(q, ids, now) {
   };
 }
 
-// src/apps/quote.ts
+// src/routes/quote.ts
 var sessionId = external_exports.uuid();
 var productId = external_exports.string().min(1).max(20);
 var lengthCm2 = external_exports.number().int().min(1).max(1e3);
@@ -80505,7 +80505,7 @@ function createToss(a) {
   };
 }
 
-// src/api/deps.ts
+// src/entry/deps.ts
 function notReady() {
   return new Proxy({}, {
     get(_t, prop) {
@@ -80554,7 +80554,7 @@ function realDeps(env = process.env) {
   };
 }
 
-// src/api/quote.ts
+// src/entry/quote.ts
 var config2 = { maxDuration: 60 };
 var quote_default = nodeHandler(createQuoteApp(realDeps()), "/api/quote");
 export {

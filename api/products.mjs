@@ -70658,7 +70658,7 @@ function loadRules() {
   return rulesSchema.parse(rules_default);
 }
 
-// src/apps/products.ts
+// src/routes/products.ts
 var text = external_exports.string().max(100);
 var SOURCES = ["\uB9D0", "\uC601\uC0C1", "\uCD94\uC815", "\uC9C1\uC811 \uD655\uC778"];
 function fields(storeId) {
@@ -79698,7 +79698,7 @@ function createToss(a) {
   };
 }
 
-// src/api/deps.ts
+// src/entry/deps.ts
 function notReady() {
   return new Proxy({}, {
     get(_t, prop) {
@@ -79747,7 +79747,7 @@ function realDeps(env = process.env) {
   };
 }
 
-// src/api/products.ts
+// src/entry/products.ts
 var config2 = { maxDuration: 60 };
 var products_default = nodeHandler(createProductsApp(realDeps()), "/api/products");
 export {
