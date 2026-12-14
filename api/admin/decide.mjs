@@ -6,7 +6,7 @@ import { bannerStatus } from './status.mjs';
 export const config = { maxDuration: 30 };
 
 export default async function handler(req, res) {
-  const who = requireAdmin(req, res);
+  const who = await requireAdmin(req, res);
   if (!who) return;
   if (req.method !== 'POST') { res.status(405).json({ error: 'method' }); return; }
   let body = req.body;

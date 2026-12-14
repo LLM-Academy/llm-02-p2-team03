@@ -81,7 +81,7 @@ export async function sitesOnly() {
 }
 
 export default async function handler(req, res) {
-  const who = requireAdmin(req, res);
+  const who = await requireAdmin(req, res);
   if (!who) return;
   if (req.method !== 'GET') { res.status(405).json({ error: 'method' }); return; }
   const [banner, visits] = await Promise.all([safe(bannerStatus()), safe(visitors())]);

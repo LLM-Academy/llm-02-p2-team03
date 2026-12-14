@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>큰장이음 · 견적 요청 (상인)</title>
+<link rel="icon" href="/images/favicon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;700;800&display=swap">
+<link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/quote/quote.css">
+</head>
+<body>
+<header class="q-head">
+  <a class="brand" href="/">큰장이음</a>
+  <h1>견적 요청 · 상인</h1>
+  <nav aria-label="바로가기"><a href="/quote/">손님 화면</a></nav>
+  <p class="lead">손님이 견적을 요청하면 여기에 요약 카드가 떠요. 금액은 사장님 확인 전 예상 금액이에요 (1마 = 90cm 기준).</p>
+</header>
+
+<main class="q-main">
+  <div id="setup" class="notice setup" role="status" hidden></div>
+  <div id="alert" class="notice error" role="alert" hidden></div>
+  <div id="gate" class="notice lock" hidden>
+    <span id="gateText"></span>
+    <a href="/login/" id="gateLink">로그인 화면으로 가기</a>
+  </div>
+  <section id="list" aria-label="견적 요청 목록" aria-live="polite">
+    <div class="empty-list" id="emptyNote">아직 들어온 견적 요청이 없어요.</div>
+  </section>
+  <section id="ordersBox" aria-label="결제된 주문" hidden>
+    <h2 class="q-section">결제된 주문</h2>
+    <div id="orderList" aria-live="polite">
+      <div class="empty-list" id="emptyOrders">결제된 주문이 아직 없어요.</div>
+    </div>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/js/kj-config.js"></script>
+<script src="/js/kj-client.js"></script>
+<script src="/quote/common.js"></script>
+<script src="/quote/merchant.js"></script>
+</body>
+</html>

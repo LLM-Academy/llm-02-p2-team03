@@ -140,17 +140,12 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
 <body>
 <div class="top"><div class="in"><b>큰장이음 관리자</b><span>배너 승인 · 방문자 · 배너 만들기 상태</span><div class="sp"></div><a href="/" style="color:#e9e1d6;font-size:13px">사이트 보기</a><button id="logout" hidden>나가기</button></div></div>
 
-<!-- 로그인: 지금은 임시 비밀번호. 로그인 담당 팀원이 계정 로그인으로 바꿀 자리 (api/_admin_auth.mjs 참고) -->
+<!-- 로그인: 사이트 로그인(/login/)으로 들어온 관리자 계정만 볼 수 있어요 (api/_admin_auth.mjs 참고) -->
 <section class="card login" id="login" hidden>
   <h2>관리자 로그인</h2>
-  <p class="lead">관리자만 볼 수 있어요.</p>
-  <form id="loginForm">
-    <label for="pw" class="note">임시 관리자 비밀번호</label>
-    <input id="pw" type="password" autocomplete="current-password" required>
-    <button class="btn ok" style="width:100%">들어가기</button>
-  </form>
+  <p class="lead">관리자 계정으로 로그인해야 볼 수 있어요.</p>
   <p class="msg err" id="loginMsg" role="alert"></p>
-  <p class="note">계정 로그인은 준비 중이에요. 그때까지 임시 비밀번호로 들어가요.</p>
+  <a class="btn ok" id="loginLink" href="/login/?next=%2Fadmin%2F" style="display:block;text-align:center;text-decoration:none">로그인 화면으로 가기</a>
 </section>
 
 <main id="app" hidden>
@@ -187,13 +182,21 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
   <p class="note" id="updated"></p>
 </main>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/js/kj-config.js"></script>
+<script src="/js/kj-client.js"></script>
 <script>
 (() => {
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const KEY = 'keunjang-admin-key';
-  // 로그인 담당 팀원: 계정 로그인을 붙이면 이 함수가 그 로그인 정보를 보내게 바꾸면 돼요
-  const adminHeaders = () => ({ 'x-admin-key': sessionStorage.getItem(KEY) || '' });
+  const KJ = window.KJ;
+  const LOGIN_URL = '/login/?next=' + encodeURIComponent('/admin/');
+  // 사이트 로그인 토큰을 보내요. 서버(api/_admin_auth.mjs)가 토큰을 확인하고 관리자 계정인지 봐요
+  const adminHeaders = async () => {
+    const r = KJ && KJ.sb ? await KJ.sb.auth.getSession() : null;
+    const token = r && r.data && r.data.session && r.data.session.access_token;
+    return token ? { Authorization: 'Bearer ' + token } : {};
+  };
 
   const SLOT = { holiday: '행사·이벤트', season: '계절 원단', diy: 'DIY 추천', baby: '아기 엄마', trend: '패션 트렌드', search: '많이 찾는 원단', new: '새로 들어온 원단' };
   const STATE = { waiting: ['승인 기다림', 'warn'], expired: ['2일 지남', 'gray'], approved: ['올리는 중', 'ok'], live: ['사이트에 올라감', 'ok'], rejected: ['거절함', 'bad'], old: ['지난 회차', 'gray'] };
@@ -203,9 +206,10 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
   const how = { schedule: '자동(깃허브 예약)', workflow_dispatch: '손으로·자동 깨우기', push: '코드 올림' };
 
   async function api(path, init = {}) {
-    const res = await fetch(path, { ...init, headers: { ...adminHeaders(), ...(init.body ? { 'Content-Type': 'application/json' } : {}) } });
+    const res = await fetch(path, { ...init, headers: { ...(await adminHeaders()), ...(init.body ? { 'Content-Type': 'application/json' } : {}) } });
     const data = await res.json().catch(() => ({}));
-    if (res.status === 401 || res.status === 503 && data.error === 'auth') { showLogin(data.message); throw new Error(data.message); }
+    if (res.status === 401) { location.replace(LOGIN_URL); throw new Error(data.message || '로그인이 필요해요'); } // 로그인 안 함 → 로그인 화면으로
+    if (data.error === 'auth') { showLogin(data.message); throw new Error(data.message); } // 관리자가 아님(403) · 서버 설정 없음(503)
     if (!res.ok) throw new Error(data.message || `${res.status}`);
     return data;
   }
@@ -443,7 +447,6 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
     try {
       const s = await api('/api/admin/status');
       showApp();
-      $('#logout').hidden = !s.locked; // 비밀번호 없이 열어 둔 때는 '나가기'가 필요 없다
       if (s.banner.ok) {
         // 칸을 고르거나 글을 적는 중이면, 또는 상태가 그대로면 비교 화면을 다시 그리지 않는다 (적은 글이 지워지지 않게, 화면을 다시 읽지 않게)
         const busy = document.querySelector('input[data-pick]:checked') || [...document.querySelectorAll('textarea[data-note]')].some((t) => t.value.trim());
@@ -521,9 +524,11 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
     } catch (err) { m.className = 'msg err'; m.textContent = err.message; document.querySelectorAll('button[data-act]').forEach((x) => { x.disabled = false; }); }
   });
 
-  $('#loginForm').addEventListener('submit', (e) => { e.preventDefault(); sessionStorage.setItem(KEY, $('#pw').value); $('#pw').value = ''; load(); });
-  $('#logout').addEventListener('click', () => { sessionStorage.removeItem(KEY); showLogin(''); });
-  load(); // 비밀번호가 없으면 바로 들어가고, 있으면 서버가 401 을 줘서 로그인 칸이 뜬다 (2026-12-14)
+  const signOutAndGo = async (e) => { if (e) e.preventDefault(); try { if (KJ) await KJ.signOut(); } catch { /* 그래도 로그인 화면으로 */ } location.replace(LOGIN_URL); };
+  $('#logout').addEventListener('click', () => signOutAndGo());
+  $('#loginLink').addEventListener('click', signOutAndGo); // 다른 계정으로 들어와 있으면 먼저 내보내요 (안 그러면 로그인 화면이 바로 돌려보내요)
+  if (!KJ || !KJ.ready) showLogin('설정이 필요해요 (Supabase 주소와 열쇠를 kj-config.js에 넣어 주세요)');
+  else load(); // 로그인 안 했으면 서버가 401 을 줘서 로그인 화면으로 가고, 관리자가 아니면 안내가 뜬다
   setInterval(() => { if (!$('#app').hidden) load(); }, 300_000);
 })();
 </script>
