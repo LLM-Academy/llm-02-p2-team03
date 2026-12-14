@@ -693,6 +693,12 @@
   if (quick && 'ResizeObserver' in window) {
     new ResizeObserver(() => document.documentElement.style.setProperty('--qs-h', `${Math.round(quick.offsetHeight)}px`)).observe(quick);
   }
+  // 전체 화면에서 위 메뉴 + 배너 + '빠른 검색' 칸이 한 화면에 딱 들어오도록: 배너 위쪽 높이(메뉴)를 CSS 에 알려 준다 (2026-12-14 사용자 요청)
+  const heroEl = document.querySelector('.hero');
+  const setHead = () => { if (heroEl) document.documentElement.style.setProperty('--hd-h', `${Math.round(heroEl.getBoundingClientRect().top + window.scrollY)}px`); };
+  setHead();
+  window.addEventListener('resize', setHead);
+  window.addEventListener('load', setHead);
 
   let heroShown = false;
   const fallbackTimer = setTimeout(() => { // 배너 에이전트가 늦으면 기본 슬라이드부터

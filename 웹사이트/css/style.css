@@ -848,6 +848,15 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .hero.is-editorial { margin-bottom: 0; }
 @media (min-width: 961px) {
   .hero.is-editorial { aspect-ratio: 1920 / 760; max-height: 800px; }
+  /* 전체 화면 비율 (2026-12-14 사용자 요청): 위 메뉴 + 배너 + '빠른 검색' 칸이 한 화면에 딱 들어오게.
+     배너 높이 = 화면 높이 − 메뉴(--hd-h) − 검색 칸(--qs-h). 너무 낮은 화면은 520px(글이 잘리지 않는 최소), 너무 높은 화면은 820px 에서 멈춤 */
+  @supports (height: 100svh) {
+    .hero.is-editorial { aspect-ratio: auto; max-height: none; height: clamp(520px, calc(100svh - var(--hd-h, 121px) - var(--qs-h, 204px)), 820px); }
+    /* 낮고 넓은 화면에서 큰 글씨 포스터 배너의 제목이 위로 잘리지 않도록 글씨를 화면 높이에도 맞춘다 (body 를 붙여 아래쪽 포스터 규칙보다 앞서게) */
+    body .hero.is-editorial[data-look="sh-poster"] .hero-en { font-size: clamp(40px, min(6vw, 7.6svh), 112px); }
+    body .hero.is-editorial[data-look="sh-poster"] .hero-en.is-long { font-size: clamp(34px, min(3.9vw, 5.4svh), 70px); }
+    body .hero.is-editorial[data-look="sh-poster"] .hero-copy { margin-bottom: clamp(44px, min(6.2%, 5.5svh), 96px); }
+  }
   /* 배너 사진이 아래 '빠른 검색' 칸 뒤까지 이어진다 (2026-12-14 사용자 요청). 검색 칸은 사진 위의 반투명 판.
      --qs-h 는 main.js 가 검색 칸 높이로 넣는다. 글·버튼 자리는 배너 안 그대로 */
   .hero.is-editorial { overflow: visible; isolation: isolate; }
@@ -1100,8 +1109,8 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 @media (min-width: 961px) and (max-width: 1280px) {
   .hero.is-editorial[data-look^="sh-"] .hero-swatches { display: none; }
   .hero-pic[data-shape="sh-cover"] .sh-mast span { display: none; }
-  .hero.is-editorial[data-look="sh-poster"] .hero-en { font-size: clamp(40px, 5vw, 64px); }
-  .hero.is-editorial[data-look="sh-poster"] .hero-copy { margin-bottom: 44px; }
+  body .hero.is-editorial[data-look="sh-poster"] .hero-en { font-size: clamp(40px, min(5vw, 7.6svh), 64px); }
+  body .hero.is-editorial[data-look="sh-poster"] .hero-copy { margin-bottom: 44px; }
   .hero.is-editorial[data-look="sh-cover"] .hero-en { font-size: clamp(36px, 4.2vw, 54px); }
   .hero.is-editorial[data-look="sh-cover"] .hero-copy { margin-bottom: 40px; }
   .hero.is-editorial:is([data-look="sh-window"], [data-look="sh-tag"]) .hero-copy { padding-top: 16px; padding-bottom: 16px; }
