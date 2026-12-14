@@ -630,6 +630,11 @@
   const setHeadHeight = () => document.documentElement.style.setProperty('--head-h', `${Math.round(hero.getBoundingClientRect().top + window.scrollY)}px`);
   setHeadHeight();
   window.addEventListener('resize', setHeadHeight);
+  // 배너 사진이 아래 '빠른 검색' 칸 뒤까지 이어지도록: 그 칸 높이를 CSS 에 알려 준다 (2026-12-14 사용자 요청)
+  const quick = document.getElementById('quick-search');
+  if (quick && 'ResizeObserver' in window) {
+    new ResizeObserver(() => document.documentElement.style.setProperty('--qs-h', `${Math.round(quick.offsetHeight)}px`)).observe(quick);
+  }
 
   let heroShown = false;
   const fallbackTimer = setTimeout(() => { // 배너 에이전트가 늦으면 기본 슬라이드부터
