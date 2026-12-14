@@ -40,6 +40,20 @@ main{max-width:1180px;margin:0 auto;padding:24px max(16px,4vw) 60px;display:grid
 @media (max-width:900px){.pending{grid-template-columns:1fr}}
 .frame{position:relative;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg2);aspect-ratio:16/10}
 .frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+/* 지금 배너 ↔ 승인하면 바뀔 배너 (칸마다 나란히) */
+.cmp{width:100%;border-collapse:separate;border-spacing:0 10px;margin:4px 0 8px}
+.cmp th{font-size:13px;color:var(--sub);font-weight:700;text-align:left;padding:0 8px}
+.cmp td{vertical-align:middle;padding:0 8px}
+.cmp td.slot{width:96px;font-size:13px;color:var(--sub);font-weight:700}
+.cmp td.arrow{width:24px;text-align:center;color:var(--acc);font-size:20px;padding:0}
+.shot{display:flex;flex-direction:column;gap:6px}
+.shot .pic{aspect-ratio:1920/760;border-radius:8px;overflow:hidden;background:var(--bg2);border:1px solid var(--line)}
+.shot .pic img{width:100%;height:100%;object-fit:cover;display:block}
+.shot .pic.none{display:grid;place-items:center;font-size:12px;color:var(--sub)}
+.shot b{font-size:14px}.shot small{font-size:12px;color:var(--sub)}
+.shot.new .pic{border:2px solid var(--ok)}
+.cmp-actions{position:sticky;bottom:0;background:#fff;padding:14px 0 4px;border-top:1px solid var(--line);display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+@media (max-width:700px){.cmp td.slot{display:none}}
 .titles{margin:8px 0 16px;padding:0;list-style:none;display:grid;gap:6px}
 .titles li{display:flex;gap:10px;font-size:14px}.titles em{font-style:normal;color:var(--sub);flex:none;width:92px}
 .actions{display:flex;gap:10px;flex-wrap:wrap}
@@ -151,15 +165,23 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
       return;
     }
     const p = b.preview && b.preview.week === w.week ? b.preview : null;
-    $('#pending').innerHTML = `<div class="pending">
-      <div class="frame">${p && p.page ? `<iframe src="${esc(p.page)}" title="새 배너 미리보기" loading="lazy"></iframe>` : '<div class="empty">미리보기를 불러오지 못했어요</div>'}</div>
-      <div>
-        <p style="margin:0"><span class="tag warn">승인 기다림</span> <b>${md(w.week)} 회차</b></p>
-        <p class="note" style="margin:6px 0 0">만든 시각 ${esc(kst(w.createdAt))} · <a href="${esc(w.url)}" target="_blank" rel="noopener">실행 #${esc(w.number)}</a></p>
-        ${p ? `<ul class="titles">${p.banners.map((x) => `<li><em>${esc(SLOT[x.slot] || x.label || x.slot)}</em><span>${esc(x.title)}</span></li>`).join('')}</ul>` : ''}
-        ${p ? `<p class="note"><a href="${esc(p.url)}" target="_blank" rel="noopener">미리보기 크게 보기 ↗</a></p>` : ''}
-        <div class="actions"><button class="btn ok" data-run="${w.runId}" data-act="approve">승인 (사이트에 올리기)</button><button class="btn no" data-run="${w.runId}" data-act="reject">거절</button></div>
-      </div></div>`;
+    const live = b.live;
+    const shot = (x, cls = '') => x ? `<div class="shot ${cls}"><div class="pic${x.image ? '' : ' none'}">${x.image ? `<img src="${esc(x.image)}" alt="" loading="lazy">` : '사진 없음 (글만)'}</div><b>${esc(x.title)}</b>${x.en ? `<small>${esc(x.en)}</small>` : ''}</div>` : '<div class="shot"><div class="pic none">없음</div></div>';
+    const slots = [...new Set([...(p ? p.banners : []), ...(live ? live.banners : [])].map((x) => x.slot))];
+    const rows = slots.map((slot) => {
+      const now = live && live.banners.find((x) => x.slot === slot);
+      const next = p && p.banners.find((x) => x.slot === slot);
+      return `<tr><td class="slot">${esc(SLOT[slot] || (next || now).label || slot)}</td><td>${shot(now)}</td><td class="arrow">→</td><td>${shot(next, 'new')}</td></tr>`;
+    }).join('');
+    $('#pending').innerHTML = `
+      <p style="margin:0"><span class="tag warn">승인 기다림</span> <b>${md(w.week)} 회차</b> <span class="note">· 만든 시각 ${esc(kst(w.createdAt))} · <a href="${esc(w.url)}" target="_blank" rel="noopener">실행 #${esc(w.number)}</a></span></p>
+      ${p ? `<table class="cmp"><thead><tr><th></th><th>지금 사이트 (${live ? md(live.week) + ' 회차' : '읽지 못함'})</th><th></th><th>승인하면 바뀌는 배너 (${md(w.week)} 회차)</th></tr></thead><tbody>${rows}</tbody></table>`
+          : '<div class="empty">새 배너 미리보기를 불러오지 못했어요</div>'}
+      <div class="cmp-actions">
+        <button class="btn ok" data-run="${w.runId}" data-act="approve">승인 (사이트 배너 바꾸기)</button>
+        <button class="btn no" data-run="${w.runId}" data-act="reject">거절</button>
+        ${p && p.page ? `<a class="note" href="${esc(p.page)}" target="_blank" rel="noopener">새 배너 7장 크게 보기 ↗</a>` : ''}
+      </div>`;
   }
 
   function renderNow(b) {

@@ -1590,6 +1590,12 @@ await tt('관리자 서버 함수: 비밀번호 없으면 막고, 승인은 기�
     const s = await call(status, { headers: { 'x-admin-key': 'pw' } });
     assert.equal(s.status, 200);
     assert.equal(s.body.banner.data.waiting.runId, 11);
+    // 지금·새 배너 비교 사진: 웹사이트와 같은 사진 (행사 칸은 넓은 사진, 나머지는 디자인 사진 먼저)
+    const { pictureOf } = await import(status);
+    assert.equal(pictureOf({ slot: 'holiday', image: 'w/h.jpg', photos: { a: 'w/a.jpg' } }, 'https://x'), 'https://x/w/h.jpg');
+    assert.equal(pictureOf({ slot: 'season', image: 'w/s.jpg', photos: { b: 'w/b.jpg' } }, 'https://x'), 'https://x/w/b.jpg');
+    assert.equal(pictureOf({ slot: 'diy', image: 'w/d.jpg' }, 'https://x'), 'https://x/w/d.jpg');
+    assert.equal(pictureOf({ slot: 'diy' }, 'https://x'), null);
     assert.equal(s.body.visits.data.length, 7);
     // 없는 배너는 거절, 기다리는 배너는 banner-publish 를 승인으로 깨움
     assert.equal((await call(decide, { method: 'POST', headers: { 'x-admin-key': 'pw' }, body: { runId: 5, action: 'approve' } })).status, 409);
