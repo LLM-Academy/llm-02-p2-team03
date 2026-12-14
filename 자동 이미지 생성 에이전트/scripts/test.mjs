@@ -1698,6 +1698,8 @@ await tt('관리자 서버 함수: 비밀번호 없으면 막고, 승인은 기�
       if (url.includes('banner-weekly.yml/runs')) return json({ workflow_runs: [{ id: 11, run_number: 11, status: 'completed', conclusion: 'success', created_at: new Date(Date.now() - 3600_000).toISOString() }] });
       if (url.includes('/runs/11/artifacts')) return json({ artifacts: [{ name: `banner-site-${periodStart(new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10))}`, expired: false }] });
       if (url.includes('banner-publish.yml/runs')) return json({ workflow_runs: [] });
+      if (url.includes('/runs/11/jobs')) return json({ jobs: [{ steps: [{ name: '배너 만들기', status: 'completed', conclusion: 'success' }] }] });
+      if (/\/actions\/runs\/(21|22|23)$/.test(url)) return json({ 21: { path: '.github/workflows/banner-weekly.yml', status: 'completed', conclusion: 'failure', run_number: 21 }, 22: { path: '.github/workflows/banner-weekly.yml', status: 'completed', conclusion: 'success', run_number: 22 }, 23: { path: '.github/workflows/banner-publish.yml', status: 'completed', conclusion: 'failure', run_number: 23 } }[url.slice(-2)]);
       return json({}, 404);
     };
     const call = async (mod, { method = 'GET', headers = {}, body } = {}) => {
@@ -1719,6 +1721,27 @@ await tt('관리자 서버 함수: 비밀번호 없으면 막고, 승인은 기�
     assert.equal(pictureOf({ slot: 'diy', image: 'w/d.jpg' }, 'https://x'), 'https://x/w/d.jpg');
     assert.equal(pictureOf({ slot: 'diy' }, 'https://x'), null);
     assert.equal(s.body.visits.data.length, 7);
+    // 흐름 그림: 최근 실행의 단계
+    assert.deepEqual(s.body.banner.data.progress.steps, [{ name: '배너 만들기', status: 'completed', conclusion: 'success' }]);
+    assert.equal(s.body.banner.data.progress.id, 11);
+    // [해결하기]: 멈춘 배너 만들기 실행만 다시 돌린다
+    const fix = '../../api/admin/fix.mjs';
+    const H = { 'x-admin-key': 'pw' };
+    assert.equal((await call(fix, { method: 'POST', headers: H, body: { runId: 'x' } })).status, 400);
+    assert.equal((await call(fix, { method: 'POST', headers: H, body: { runId: 22 } })).status, 409); // 멈춘 게 아님
+    assert.equal((await call(fix, { method: 'POST', headers: H, body: { runId: 23 } })).status, 400); // 배너 만들기가 아님
+    assert.equal((await call(fix, { method: 'POST', headers: { 'x-admin-key': 'x' }, body: { runId: 21 } })).status, 401);
+    sent.length = 0;
+    assert.equal((await call(fix, { method: 'POST', headers: H, body: { runId: 21 } })).status, 200);
+    assert.ok(sent.some((x) => x.url && x.url.endsWith('/actions/runs/21/rerun-failed-jobs')));
+    const { fixHint } = await import(fix);
+    assert.match(fixHint('배너 만들기').why, /무료 양/);
+    assert.match(fixHint('미리보기 주소에 올리기 (웹 배너는 아직 그대로)').why, /Cloudflare/);
+    assert.match(fixHint('뭔가').how, /배너 담당/);
+    const adminHtml = fsx.readFileSync(pathx.join('..', '웹사이트', 'admin', 'index.html'), 'utf8');
+    assert.match(adminHtml, /data-fix=/);
+    assert.match(adminHtml, /\/api\/admin\/fix/);
+    assert.match(adminHtml, /걸리면 관리자 승인/);
     // 없는 배너는 거절, 기다리는 배너는 banner-publish 를 승인으로 깨움
     assert.equal((await call(decide, { method: 'POST', headers: { 'x-admin-key': 'pw' }, body: { runId: 5, action: 'approve' } })).status, 409);
     assert.equal((await call(decide, { method: 'POST', headers: { 'x-admin-key': 'pw' }, body: { runId: 11, action: 'delete' } })).status, 400);

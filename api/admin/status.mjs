@@ -50,9 +50,9 @@ export async function bannerStatus(now = new Date()) {
   if (last) {
     try {
       const jobs = (await gh(`/repos/${REPO}/actions/runs/${last.id}/jobs?per_page=5`)).jobs || [];
-      progress = { number: last.run_number, status: last.status, conclusion: last.conclusion, createdAt: last.created_at, url: last.html_url,
+      progress = { id: last.id, number: last.run_number, status: last.status, conclusion: last.conclusion, createdAt: last.created_at, url: last.html_url,
         steps: jobs.flatMap((j) => (j.steps || []).map((x) => ({ name: x.name, status: x.status, conclusion: x.conclusion }))) };
-    } catch { progress = { number: last.run_number, status: last.status, conclusion: last.conclusion, createdAt: last.created_at, url: last.html_url, steps: [] }; }
+    } catch { progress = { id: last.id, number: last.run_number, status: last.status, conclusion: last.conclusion, createdAt: last.created_at, url: last.html_url, steps: [] }; }
   }
   return {
     progress,
