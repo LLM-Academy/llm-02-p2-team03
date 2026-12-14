@@ -1,7 +1,7 @@
 // 4단계: AI(제미나이 또는 Claude)가 6칸의 배너 문구·글씨체·포인트 색·사진 주문서·원단 조건을 쓰고, 코드가 규칙을 검사한다.
 // 실행: '자동 이미지 생성 에이전트' 폴더에서 `npm run plan -- 2026-12-21` (트렌드 → 배너 7장 → '더보기' 원단까지 한 번에)
 import fs from 'node:fs';
-import { loadRedo, describeNotes, mergeKept, keepWordsForColor } from './redo.mjs';
+import { loadRedo, describeNotes, mergeKept, keepWordsForColor, noteMode, lookOldPhotos } from './redo.mjs';
 import { LIMITS, BANNED, ENGLISH_BANNED, bannedWords } from './text_rules.mjs';
 export { LIMITS, ENGLISH_BANNED, bannedWords };
 import path from 'node:path';
@@ -391,7 +391,7 @@ export function trendLine(colors = [], patterns = [], max = 20) {
 /** 몇 번째 회차인지 (2026-12-14 = 0) */
 const roundOf = (w) => Math.floor(daysBetween(CYCLE_ANCHOR, w) / CYCLE_DAYS);
 
-export async function planBanners({ ai, week, themes, trends, searchWord, searchFrom = 'search', rules, fabrics = [], previous = null, notes = '' }) {
+export async function planBanners({ ai, week, themes, trends, searchWord, searchFrom = 'search', rules, fabrics = [], previous = null, notes = '', keepScene = [] }) {
   const season = seasonFor(week, rules.season);
   trends = trendsInStock(trends, fabrics, week); // 시장에 있는 트렌드만
   const label = Object.fromEntries(SLOTS.map((s) => [s.slot, s.label]));
@@ -417,7 +417,8 @@ export async function planBanners({ ai, week, themes, trends, searchWord, search
   const check = (banners) => { const dup = sameTitleErrors(banners); return Object.fromEntries(banners.map((b) => {
     const { errors } = checkDraft(b, { theme: slotThemes[b.slot], season });
     errors.push(...(dup[b.slot] ?? []));
-    if (!b.ruleCopy) errors.push(...previousSceneErrors(b, previous)); // 규칙표 문구는 장면이 정해져 있어 바꿀 수 없음
+    // 규칙표 문구는 장면이 정해져 있어 바꿀 수 없음. 관리자가 장면을 지키며 고쳐 달라고 한 칸도 빼기 (redo.mjs noteMode)
+    if (!b.ruleCopy && !keepScene.includes(b.slot)) errors.push(...previousSceneErrors(b, previous));
     if (!mentionsTextRoom(b.imagePrompt)) errors.push(`${b.slot}: imagePrompt 구도에 그 칸의 '사진글자리' 영어 문장을 그대로 적어 주세요`);
     if (b.slot === 'trend' && trends.fallback) { // 검색을 못 한 주에는 근거 없는 '인기·유행' 말을 막는다
       const w = [b.eyebrow, b.title, ...(b.desc ?? [])].join(' ').match(NO_EVIDENCE)?.[0];
@@ -513,10 +514,15 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     let source = null;
     if (redo) {
       const { sourceUrl, fetchSource } = await import('./redo.mjs');
-      source = await fetchSource({ url: sourceUrl(redo.from, process.env.SITE_URL), week, slots: redo.slots, outDir: path.join(ROOT, 'out'), log: (m) => console.log(`   ${m}`) });
+      const srcUrl = sourceUrl(redo.from, process.env.SITE_URL);
+      source = await fetchSource({ url: srcUrl, week, slots: redo.slots, outDir: path.join(ROOT, 'out'), log: (m) => console.log(`   ${m}`) });
+      // 고칠 칸은 고치기 전 사진을 AI 가 직접 보고 장면을 읽는다 (2026-12-14: 가방이 사라진 문제)
+      if (source) source.scenes = await lookOldPhotos({ ai, askJson, url: srcUrl, all: source.all, slots: redo.slots, scenes: source.scenes, log: (m) => console.log(`   ${m}`) });
     }
-    let drafts = await planBanners({ ai, week, themes, trends, searchWord, searchFrom, rules, fabrics, previous, notes: redo ? describeNotes(redo.slots, source?.all ?? []) : '' });
+    let drafts = await planBanners({ ai, week, themes, trends, searchWord, searchFrom, rules, fabrics, previous, notes: redo ? describeNotes(redo.slots, source?.all ?? [], source?.scenes ?? {}) : '', keepScene: redo ? Object.keys(redo.slots).filter((s) => noteMode(redo.slots[s]) !== 'new') : [] });
     if (source) drafts = keepWordsForColor(mergeKept(drafts, source.kept), redo.slots, source.all, week); // 색만 바꿔 달라는 칸은 원단·제목 그대로
+    // 사진 검수가 '고치기 전 사진과 비교해 부탁한 곳만 바뀌었는지' 보게
+    if (source) for (const d of drafts) if (source.scenes?.[d.slot]?.hero && d.redoNote) d.redoBefore = source.scenes[d.slot].hero;
     console.log(`3/3 '더보기' 관련 원단 모으는 중...`);
     const round = Math.floor(daysBetween(CYCLE_ANCHOR, week) / CYCLE_DAYS);
     for (const d of drafts) {
