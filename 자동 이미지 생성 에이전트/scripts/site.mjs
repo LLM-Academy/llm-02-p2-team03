@@ -32,6 +32,38 @@ export async function pullSite({ siteUrl, outDir = path.join(ROOT, 'out'), fetch
     try { data = await res.json(); } catch (err) { throw new Error(`${name} 이 깨져 있어요 (${err.message}). 이번 실행은 멈춰요`); }
     fs.writeFileSync(path.join(outDir, name), `${JSON.stringify(data, null, 2)}\n`);
     log(`  ${name}: 받음`);
+    if (name === 'current.json') await pullPrevious({ base, data, outDir, fetchFn, log });
+  }
+}
+
+/** 받은 파일이 있는 사진 경로 목록 (current.json 한 칸) */
+const picsOf = (b) => [b.image, b.images?.left, b.images?.right, ...Object.values(b.photos || {})].filter(Boolean);
+
+/**
+ * 지금 사이트에 걸린 배너(바뀌기 전)를 out/previous/ 에 글·사진 그대로 받아 둔다.
+ * 새 묶음에 previous/ 로 같이 올려서, 관리자 페이지가 '바뀌기 전 → 지금'을 실제 화면으로 비교한다 (2026-12-14 사용자 요청).
+ * 사진을 못 받아도 배너 만들기는 계속한다 (비교만 빠짐).
+ */
+export async function pullPrevious({ base, data, outDir, fetchFn = fetch, log = () => {} }) {
+  const dir = path.join(outDir, 'previous');
+  fs.rmSync(dir, { recursive: true, force: true });
+  if (!data || !Array.isArray(data.banners) || !data.week) return false;
+  try {
+    for (const rel of new Set(data.banners.flatMap(picsOf))) {
+      const file = path.join(dir, rel);
+      if (!file.startsWith(dir + path.sep)) throw new Error(`사진 위치가 이상해요: ${rel}`);
+      const r = await fetchFn(`${base}/${rel}`);
+      if (!r.ok) throw new Error(`${rel} (${r.status})`);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, Buffer.from(await r.arrayBuffer()));
+    }
+    fs.writeFileSync(path.join(dir, 'current.json'), `${JSON.stringify(data, null, 2)}\n`);
+    log(`  바뀌기 전 배너(${data.week} 회차)도 받아 둠 (관리자 비교용)`);
+    return true;
+  } catch (err) {
+    fs.rmSync(dir, { recursive: true, force: true });
+    log(`  ⚠ 바뀌기 전 배너를 받지 못했어요 (${err.message}). 관리자 비교만 빠져요`);
+    return false;
   }
 }
 
@@ -110,7 +142,13 @@ export function buildSite({ week, outDir = path.join(ROOT, 'out'), siteDir = pat
 <main style="padding:24px;color:#555;line-height:1.7">위 배너는 웹사이트에 아래 두 줄만 넣으면 뜹니다. 3일마다 새벽에 저절로 바뀝니다.<pre style="background:#f4f1ec;padding:12px;border-radius:8px;overflow:auto">&lt;div id="keunjang-banner"&gt;&lt;/div&gt;
 &lt;script src="https://keunjang-banner.pages.dev/embed.js" defer&gt;&lt;/script&gt;</pre></main></body></html>
 `);
+  // 바뀌기 전 배너 (관리자 페이지 비교용, 웹사이트 ?banner=previous)
+  const prev = path.join(outDir, 'previous');
+  if (fs.existsSync(path.join(prev, 'current.json'))) {
+    fs.cpSync(prev, path.join(siteDir, 'previous'), { recursive: true });
+    fs.copyFileSync(path.join(ROOT, 'data', 'fabrics.json'), path.join(siteDir, 'previous', 'fabrics.json'));
+  }
   // 웹사이트가 다른 주소에서 current.json 을 가져갈 수 있게
-  fs.writeFileSync(path.join(siteDir, '_headers'), '/current.json\n  Access-Control-Allow-Origin: *\n  Cache-Control: no-cache\n/embed.js\n  Cache-Control: max-age=300\n/history.json\n  Access-Control-Allow-Origin: *\n  Cache-Control: no-cache\n/fabrics.json\n  Access-Control-Allow-Origin: *\n  Cache-Control: no-cache\n');
+  fs.writeFileSync(path.join(siteDir, '_headers'), '/current.json\n  Access-Control-Allow-Origin: *\n  Cache-Control: no-cache\n/previous/*\n  Access-Control-Allow-Origin: *\n  Cache-Control: no-cache\n/embed.js\n  Cache-Control: max-age=300\n/history.json\n  Access-Control-Allow-Origin: *\n  Cache-Control: no-cache\n/fabrics.json\n  Access-Control-Allow-Origin: *\n  Cache-Control: no-cache\n');
   return { siteDir, files: used.size + 6 };
 }
