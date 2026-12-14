@@ -4,6 +4,7 @@
   "installCommand": "echo skip",
   "buildCommand": "echo static",
   "outputDirectory": "웹사이트",
+  "regions": ["hnd1"],
   "rewrites": [
     { "source": "/api/quote/:path*", "destination": "/api/quote?path=:path*" },
     { "source": "/api/products/:path*", "destination": "/api/products?path=:path*" },
