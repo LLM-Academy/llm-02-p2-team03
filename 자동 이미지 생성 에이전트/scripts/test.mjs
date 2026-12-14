@@ -1852,4 +1852,21 @@ await tt('더보기: 넓은 소재(면)가 많아도 문구에 적힌 다른 소
   assert.deepEqual([...win.BannerAgent.relatedOf({ related: q }, [...cotton, ...linen, ...ribbon], '2026-12-14').ids], R.relatedFabrics([...cotton, ...linen, ...ribbon], q, { round: 0 }).map((f) => f.id));
 });
 
+await tt('배너 깨우기 워커: auto=true 로 main 실행을 깨우고, 열쇠 없음·권한 없음은 알아듣게 실패', async () => {
+  const W = await import('../wake/worker.mjs');
+  const calls = [];
+  const ok = async (url, init) => { calls.push({ url, init }); return { status: 204, text: async () => '' }; };
+  assert.deepEqual(await W.wake({ GH_TOKEN: ' abc \n' }, ok), { ok: true });
+  assert.equal(calls[0].url, 'https://api.github.com/repos/LLM-Academy/llm-02-p2-team03/actions/workflows/banner-weekly.yml/dispatches');
+  assert.equal(calls[0].init.headers.Authorization, 'Bearer abc');
+  assert.deepEqual(JSON.parse(calls[0].init.body), { ref: 'main', inputs: { auto: 'true' } });
+  await assert.rejects(W.wake({}, ok), /BANNER_WAKE_TOKEN/);
+  await assert.rejects(W.wake({ GH_TOKEN: 'x' }, async () => ({ status: 403, text: async () => 'nope' })), /권한/);
+  await assert.rejects(W.wake({ GH_TOKEN: 'x' }, async () => ({ status: 401, text: async () => '' })), /만료/);
+  // 깃허브 쪽: auto=true 도 '오늘 거절한 회차' 확인을 거친다
+  const yml = fsx.readFileSync(pathx.join('..', '.github', 'workflows', 'banner-weekly.yml'), 'utf8');
+  assert.match(yml, /\r?\n      auto:\r?\n/);
+  assert.match(yml, /if: github\.event_name == 'schedule' \|\| inputs\.auto == 'true'/);
+});
+
 console.log(`\n${n}개 통과`);

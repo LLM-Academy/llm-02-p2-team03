@@ -1,0 +1,52 @@
+# 배너 깨우기 워커를 Cloudflare 에 올린다 (2026-12-14 사용자 결정: 깃허브 예약이 빠져도 Cloudflare 예약이 깨우게)
+# - 워커 코드: 자동 이미지 생성 에이전트/wake (매일 05:07 부터 2시간마다 '배너 만들기'를 auto=true 로 깨움)
+# 준비물 — 저장소 Settings → Secrets and variables → Actions → Secrets
+#   BANNER_WAKE_TOKEN : 깃허브 열쇠 (Fine-grained, 이 저장소만, Actions: Read and write). 만료되면 새로 만들어 바꾸고 이 실행을 다시 돌린다
+#   CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN : 이미 있는 것. 열쇠에 'Workers Scripts 편집' 권한이 있어야 한다
+name: 배너 깨우기 올리기 (Cloudflare 예약)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '자동 이미지 생성 에이전트/wake/**'
+      - '.github/workflows/banner-wake-deploy.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: 워커 올리기
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: 자동 이미지 생성 에이전트/wake
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      WAKE_TOKEN: ${{ secrets.BANNER_WAKE_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: 열쇠 확인
+        run: |
+          if [ -z "$(printf '%s' "$WAKE_TOKEN" | tr -d '[:space:]')" ]; then
+            echo "::error::깃허브 Secrets 에 BANNER_WAKE_TOKEN 이 없어요. 넣은 뒤 이 실행을 다시 돌려 주세요."
+            exit 1
+          fi
+      - name: 워커 올리기와 열쇠 넣기
+        run: |
+          export CLOUDFLARE_ACCOUNT_ID="$(printf '%s' "$CLOUDFLARE_ACCOUNT_ID" | tr -d '[:space:]')"
+          export CLOUDFLARE_API_TOKEN="$(printf '%s' "$CLOUDFLARE_API_TOKEN" | tr -d '[:space:]')"
+          npx --yes wrangler@4 deploy
+          printf '%s' "$WAKE_TOKEN" | tr -d '[:space:]' | npx --yes wrangler@4 secret put GH_TOKEN
+          {
+            echo "## 배너 깨우기 워커를 올렸어요"
+            echo ""
+            echo "매일 한국 시간 05:07 부터 2시간마다 '배너 만들기'를 깨워요. 깃허브 예약이 빠져도 배너가 만들어져요."
+          } >> "$GITHUB_STEP_SUMMARY"
