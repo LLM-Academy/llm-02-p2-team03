@@ -854,5 +854,9 @@ Promise.all(['/api/analyze','/api/transcribe'].map(u=>fetch(u).then(r=>r.ok?r.js
 if($('gsw'))$('gsw').innerHTML=[['#ece3d1','#d8cab0',0],['#dfe5ef','#b9c6dc',1],['#efe3e0','#dcc3bd',0],['#f3efe6','#ddd3bf',0]].map((c,i)=>`<div>${sw({c1:c[0],c2:c[1],zoom:i===1,back:i===3},'g'+i)}<span>${i+1}. ${['전체','가까이','만지기','빛에 비추기'][i]}</span></div>`).join('');
 }
 </script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/js/kj-config.js"></script>
+<script src="/js/kj-client.js"></script>
+<script src="/js/kj-seller.js"></script>
 </body>
 </html>

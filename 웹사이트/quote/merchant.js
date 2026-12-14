@@ -244,6 +244,8 @@
   }
 
   async function init() {
+    // 상인 센터(/seller/) 안에 넣어 보여 줄 때는 머리 부분을 감춰요
+    if (/[?&]embed=1(&|$)/.test(location.search)) document.documentElement.classList.add('kj-embed');
     if (!KJ || !KJ.ready) {
       if (KJ) KJ.showSetupNotice($('setup'));
       $('emptyNote').hidden = true;

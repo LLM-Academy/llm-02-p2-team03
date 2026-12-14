@@ -40,7 +40,7 @@
 
   KJ.homeFor = function (role) {
     if (role === 'admin') return ADMIN_HOME;
-    return role === 'merchant' ? '/quote/merchant.html' : '/';
+    return role === 'merchant' ? '/seller/' : '/';
   };
 
   KJ.emailLooksValid = function (s) {
@@ -132,7 +132,7 @@
     var name = String((u && u.name) || '').trim();
     return {
       label: (name || (role === 'admin' ? '관리자' : '회원')) + '님',
-      home: role === 'admin' ? ADMIN_HOME : role === 'merchant' ? '/quote/merchant.html' : '/cart/#orders',
+      home: role === 'admin' ? ADMIN_HOME : role === 'merchant' ? '/seller/' : '/cart/#orders',
     };
   };
 

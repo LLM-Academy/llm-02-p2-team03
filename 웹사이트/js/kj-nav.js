@@ -18,8 +18,8 @@
     '로그인': '/login/',
     '회원가입': '/login/#signup',
     '마이페이지': '/cart/#orders',
-    '상인 입점': '/quote/merchant.html',
-    '상인 입점 신청': '/quote/merchant.html',
+    '상인 입점': '/seller/',
+    '상인 입점 신청': '/seller/',
   };
 
   var KJNav = {};

@@ -48,14 +48,14 @@ test('targetFor: 메뉴 글자마다 갈 곳이 정해져 있고, 모르는 글�
   assert.equal(KJNav.targetFor('로그인'), '/login/');
   assert.equal(KJNav.targetFor(' 회원가입 '), '/login/#signup');
   assert.equal(KJNav.targetFor('마이페이지'), '/cart/#orders');
-  assert.equal(KJNav.targetFor('상인 입점'), '/quote/merchant.html');
-  assert.equal(KJNav.targetFor('상인 입점 신청'), '/quote/merchant.html');
+  assert.equal(KJNav.targetFor('상인 입점'), '/seller/');
+  assert.equal(KJNav.targetFor('상인 입점 신청'), '/seller/');
   assert.equal(KJNav.targetFor('서문시장 상점'), null);
 });
 
 test('아는 메뉴는 주소를 넣고 "준비 중" 표시를 떼며, 모르는 메뉴는 그대로 둔다', () => {
   const { links } = boot();
-  assert.deepEqual(links.map(a => a.attrs.href), ['/login/', '/login/#signup', '/cart/#orders', '/quote/merchant.html', '#']);
+  assert.deepEqual(links.map(a => a.attrs.href), ['/login/', '/login/#signup', '/cart/#orders', '/seller/', '#']);
   assert.deepEqual(links.map(a => 'data-soon' in a.attrs), [false, false, false, false, true]);
 });
 
@@ -96,7 +96,7 @@ test('applyAccount: 로그인한 사람에게는 이름과 로그아웃을 보�
   const kj = { accountLinks: () => ({ label: '다온상회님', home: '/quote/merchant.html' }) };
   assert.equal(KJNav.applyAccount(links.slice(0, 4), { role: 'merchant' }, kj), 3);
   assert.deepEqual(links.slice(0, 4).map(a => [a.textContent, a.attrs.href]), [
-    ['다온상회님', '/quote/merchant.html'], ['로그아웃', '/'], ['마이페이지', '/quote/merchant.html'], ['상인 입점', '/quote/merchant.html'],
+    ['다온상회님', '/quote/merchant.html'], ['로그아웃', '/'], ['마이페이지', '/quote/merchant.html'], ['상인 입점', '/seller/'],
   ]);
   assert.equal('data-kj-logout' in links[1].attrs, true);
   assert.equal(KJNav.applyAccount(boot().links, null, kj), 0, '로그인 안 했으면 그대로');

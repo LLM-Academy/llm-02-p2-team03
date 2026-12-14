@@ -11,6 +11,8 @@ import { realDeps } from './entry/deps.ts';
 // @ts-ignore 타입 선언이 없는 .mjs
 import analyze from '../../api/analyze.mjs';
 // @ts-ignore 타입 선언이 없는 .mjs
+import transcribe from '../../api/transcribe.mjs';
+// @ts-ignore 타입 선언이 없는 .mjs
 import adminStatus from '../../api/admin/status.mjs';
 // @ts-ignore 타입 선언이 없는 .mjs
 import adminDecide from '../../api/admin/decide.mjs';
@@ -39,7 +41,7 @@ export function resolveStatic(urlPath: string, root = ROOT): string | null {
 
 /**
  * Vercel 모양 서버 함수(req.body·req.query, res.status().json())를 로컬에서도 돌린다.
- * 관리자 함수(api/admin/*)가 이 모양이다.
+ * 관리자 함수(api/admin/*)와 상품 등록 함수(api/analyze, api/transcribe)가 이 모양이다.
  */
 export function vercelHandler(fn: (req: any, res: any) => unknown) {
   return async (req: http.IncomingMessage, res: http.ServerResponse) => {
@@ -69,7 +71,8 @@ const apis: [string, (req: http.IncomingMessage, res: http.ServerResponse) => un
   ['/api/quote', nodeHandler(createQuoteApp(deps), '/api/quote')],
   ['/api/products', nodeHandler(createProductsApp(deps), '/api/products')],
   ['/api/shop', nodeHandler(createShopApp(deps), '/api/shop')],
-  ['/api/analyze', analyze],
+  ['/api/analyze', vercelHandler(analyze)],
+  ['/api/transcribe', vercelHandler(transcribe)],
   ['/api/admin/status', vercelHandler(adminStatus)],
   ['/api/admin/decide', vercelHandler(adminDecide)],
   ['/api/admin/make', vercelHandler(adminMake)],
