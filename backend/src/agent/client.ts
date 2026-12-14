@@ -1,4 +1,6 @@
-// 어느 LLM을 쓸지 환경 변수로 고른다. LLM_PROVIDER=gemini면 Gemini, 없거나 claude면 Claude.
+// 어느 LLM을 쓸지 환경 변수로 고른다. LLM_PROVIDER=gemini면 Gemini, claude면 Claude.
+// LLM_PROVIDER가 없으면 있는 열쇠를 보고 정한다: Gemini 열쇠만 있으면 Gemini, 그 밖에는 Claude.
+// (배포 환경에 GEMINI_API_KEY만 넣고 LLM_PROVIDER를 빠뜨려도 대화가 돌게 하려는 것)
 import type { LlmClient } from './run.ts';
 import { createGeminiClient, DEFAULT_GEMINI_MODELS } from './gemini.ts';
 
@@ -13,7 +15,8 @@ export function geminiModels(env: Env): string[] {
 }
 
 export async function createLlmClient(env: Env = process.env): Promise<LlmClient & { provider: Provider; model: string }> {
-  const provider = (env.LLM_PROVIDER || 'claude').toLowerCase();
+  const fallback = env.GEMINI_API_KEY && !env.ANTHROPIC_API_KEY ? 'gemini' : 'claude';
+  const provider = (env.LLM_PROVIDER?.trim() || fallback).toLowerCase();
   if (provider === 'gemini') {
     if (!env.GEMINI_API_KEY) throw new Error('LLM_PROVIDER=gemini인데 GEMINI_API_KEY가 없어요. .env에 넣어 주세요.');
     const models = geminiModels(env);

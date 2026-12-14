@@ -153,3 +153,11 @@ test('geminiModels 기본값은 공유 배열이 아니라 복사본이다', () 
   assert.deepEqual(m, DEFAULT_GEMINI_MODELS);
   assert.notEqual(m, DEFAULT_GEMINI_MODELS);
 });
+
+test('LLM_PROVIDER가 없으면 있는 열쇠로 정한다: Gemini 열쇠만 있으면 Gemini, 그 밖에는 Claude', async () => {
+  assert.equal((await createLlmClient({ GEMINI_API_KEY: KEY })).provider, 'gemini');
+  assert.equal((await createLlmClient({ LLM_PROVIDER: ' ', GEMINI_API_KEY: KEY })).provider, 'gemini');
+  assert.equal((await createLlmClient({ GEMINI_API_KEY: KEY, ANTHROPIC_API_KEY: 'a' })).provider, 'claude');
+  assert.equal((await createLlmClient({ ANTHROPIC_API_KEY: 'a' })).provider, 'claude');
+  assert.equal((await createLlmClient({ LLM_PROVIDER: 'claude', GEMINI_API_KEY: KEY, ANTHROPIC_API_KEY: 'a' })).provider, 'claude');
+});

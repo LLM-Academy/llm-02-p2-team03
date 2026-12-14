@@ -71584,7 +71584,8 @@ function geminiModels(env) {
   return env.GEMINI_MODEL?.trim() ? [env.GEMINI_MODEL.trim()] : [...DEFAULT_GEMINI_MODELS];
 }
 async function createLlmClient(env = process.env) {
-  const provider = (env.LLM_PROVIDER || "claude").toLowerCase();
+  const fallback = env.GEMINI_API_KEY && !env.ANTHROPIC_API_KEY ? "gemini" : "claude";
+  const provider = (env.LLM_PROVIDER?.trim() || fallback).toLowerCase();
   if (provider === "gemini") {
     if (!env.GEMINI_API_KEY) throw new Error("LLM_PROVIDER=gemini\uC778\uB370 GEMINI_API_KEY\uAC00 \uC5C6\uC5B4\uC694. .env\uC5D0 \uB123\uC5B4 \uC8FC\uC138\uC694.");
     const models = geminiModels(env);
