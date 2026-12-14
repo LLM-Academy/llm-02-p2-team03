@@ -147,6 +147,7 @@ h1{font-size:22px;margin:0 0 4px;letter-spacing:-.01em}
       else if (e.key === 'End') { e.preventDefault(); selectTab(1, true); }
     });
   });
+  if (location.hash === '#signup') selectTab(1, false); // 첫 화면의 '회원가입'으로 오면 가입 탭부터 보여요
 
   function busy(form, on) {
     var b = form.querySelector('button[type=submit]');
