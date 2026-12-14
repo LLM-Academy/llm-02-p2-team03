@@ -64,6 +64,7 @@ GitHub Actions 가 3일마다 배너를 만들고, 사람이 승인하면 Cloudf
 |---|---|
 | `index.html` | 화면 구조 (머리글, 첫 화면 배너, 빠른 검색, 인기 원단, 작품 큐레이션, 바닥글) |
 | `css/style.css` | 색·글꼴·배치. 맨 위 `:root` 에서 색을 바꾼다 |
+| `admin/index.html` | 관리자 페이지 (배너 승인·거절, 방문자 수, 배너 만들기 기록). 서버 함수는 저장소 맨 위 `api/admin/*`, `api/hit.mjs` |
 | `js/config.js` | 배너 에이전트 주소 |
 | `js/data.js` | 웹사이트 원단 9개, 종류 칩, 기본 슬라이드 3장. **시연용 가상 데이터** |
 | `js/banner-agent.js` | 배너 에이전트의 current.json·fabrics.json 을 읽어 슬라이드·원단 카드로 바꾼다 |

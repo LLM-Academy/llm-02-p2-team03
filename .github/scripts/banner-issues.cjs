@@ -1,20 +1,19 @@
-// 배너 자동 실행의 알림과 '거절한 회차 다시 만들지 않기' (2026-12-12)
-// banner-weekly.yml 의 actions/github-script 단계에서 부른다:
+// 배너 자동 실행의 알림과 '다시 만들지 않기' 판단 (2026-12-12, 12-14 관리자 페이지 승인으로 바꿈)
+// banner-weekly.yml · banner-publish.yml 의 actions/github-script 단계에서 부른다:
 //   const h = require(`${process.env.GITHUB_WORKSPACE}/.github/scripts/banner-issues.cjs`);
-//   await h.rejectedToday({ github, context, core })
+//   await h.skipCheck({ github, context, core, liveWeek })
 // - 실패하면: '배너 만들기 실패 · <날짜>' 이슈를 열고(이미 있으면 댓글), 팀원 모두 GitHub 알림을 받는다.
-// - 승인 대기면: '배너 승인 대기 · <회차> 회차' 이슈를 연다. 웹에 올리면(또는 회차가 지나 안 올리면) 닫는다.
-// - 오늘(한국 시간) 사람이 거절한 실행이 있으면: 예약 실행은 오늘 다시 만들지 않는다. 다음 날 새벽 실행이 새로 만든다.
-//   (거절할 때마다 2시간 뒤 다시 만들어 제미나이·Cloudflare 사용량을 또 쓰던 것을 막음)
+// - 승인 대기면: '배너 승인 대기 · <회차> 회차' 이슈를 연다. 관리자 페이지에서 승인(올림)·거절하면 닫는다.
+// - 자동 실행은: 이 회차가 승인을 기다리는 중이거나, 오늘 거절했으면 새로 만들지 않는다 (판단은 api/_banner_state.cjs).
 
-const WORKFLOW = 'banner-weekly.yml';
-const PUBLISH_JOB = '올리기 (사람 승인 뒤)';
+const state = require('../../api/_banner_state.cjs');
+const ADMIN_URL = 'https://axaa-three.vercel.app/admin/';
 const FAIL_TITLE = (day) => `배너 만들기 실패 · ${day}`;
 const WAIT_TITLE = (week) => `배너 승인 대기 · ${week} 회차`;
 const WAIT_PREFIX = '배너 승인 대기 · ';
 
 /** 한국 시간 날짜 'YYYY-MM-DD' */
-const kstDay = (now = new Date()) => new Date(now.getTime() + 9 * 3600_000).toISOString().slice(0, 10);
+const kstDay = state.kstDay;
 /** 한국 시간 그날 0시 (UTC ISO) */
 const kstMidnightIso = (now = new Date()) => new Date(Date.parse(`${kstDay(now)}T00:00:00Z`) - 9 * 3600_000).toISOString();
 const runUrl = (context, id = context.runId) => `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${id}`;
@@ -63,38 +62,34 @@ async function notifyFailure({ github, context, core, now = new Date() }) {
 async function notifyWaiting({ github, context, core, week, previewUrl }) {
   const r = await openOrComment({
     github, context, title: WAIT_TITLE(week),
-    body: `새 배너(${week} 회차)가 승인을 기다려요. 승인해야 웹 배너가 바뀌어요.\n\n- 미리보기: ${previewUrl}\n- 승인: ${runUrl(context)} → Review deployments → banner-approval → Approve and deploy\n- 마음에 안 들면 Reject. 그날은 다시 만들지 않고, 다음 날 새벽에 새로 만들어요.\n- 2일 안에 승인하지 않으면 자동으로 취소돼요.`,
+    body: `새 배너(${week} 회차)가 승인을 기다려요. 승인해야 웹 배너가 바뀌어요.\n\n- 미리보기: ${previewUrl}\n- 승인·거절: 관리자 페이지 ${ADMIN_URL}\n- 거절하면 그날은 다시 만들지 않고, 다음 날 새벽에 새로 만들어요.\n- 2일 안에 결정하지 않으면 다음 자동 실행이 새로 만들어요.`,
     comment: `다시 만들어 승인을 기다려요: ${runUrl(context)}`,
   });
   core?.notice?.(`승인 대기 이슈 #${r.number}`);
   return r;
 }
 
-/** 승인 단계가 끝났을 때(올림 / 회차가 지나 안 올림) 승인 대기 이슈를 닫는다 */
-async function closeWaiting({ github, context, week, published }) {
+/** 관리자가 결정했을 때 승인 대기 이슈를 닫는다. result: 'published' | 'late'(회차가 지나 안 올림) | 'rejected' */
+async function closeWaiting({ github, context, week, result }) {
   const issues = await openIssues(github, context, WAIT_TITLE(week));
-  return closeWith({ github, context, issues, body: published ? `웹에 올렸어요: ${runUrl(context)}` : `승인이 늦어 회차가 지나서 올리지 않았어요: ${runUrl(context)}` });
+  const body = { published: `웹에 올렸어요: ${runUrl(context)}`, late: `회차가 지나서 올리지 않았어요: ${runUrl(context)}`, rejected: `관리자가 거절했어요. 그날은 다시 만들지 않고 다음 날 새벽에 새로 만들어요: ${runUrl(context)}` }[result] || runUrl(context);
+  return closeWith({ github, context, issues, body });
 }
 
 /**
- * 오늘(한국 시간) 사람이 거절한(또는 취소된) 승인 단계가 있었는지.
- * '올리기' 단계가 성공도 건너뜀도 아닌 채 끝난 실행 = 미리보기는 만들었는데 웹에 안 올림.
- * 있으면 그 실행을 돌려주고, 열려 있는 승인 대기 이슈를 닫는다.
+ * 자동 실행이 새로 만들지 말아야 하는지 (승인 대기 중 · 승인해서 올리는 중 · 오늘 거절 · 이미 웹에 올림).
+ * 돌려줌: null(만들어도 됨) 또는 { reason, item }
  */
-async function rejectedToday({ github, context, core, now = new Date() }) {
-  const { owner, repo } = context.repo;
-  const { data } = await github.rest.actions.listWorkflowRuns({ owner, repo, workflow_id: WORKFLOW, status: 'completed', created: `>=${kstMidnightIso(now)}`, per_page: 30 });
-  for (const run of data.workflow_runs ?? []) {
-    if (run.id === context.runId) continue;
-    const { data: jobs } = await github.rest.actions.listJobsForWorkflowRun({ owner, repo, run_id: run.id });
-    const pub = (jobs.jobs ?? []).find((j) => j.name === PUBLISH_JOB);
-    if (pub && pub.conclusion && !['success', 'skipped'].includes(pub.conclusion)) {
-      const closed = await closeWith({ github, context, issues: await openIssues(github, context, WAIT_PREFIX, false), body: `오늘 거절(또는 취소)돼서 다시 만들지 않아요. 다음 날 새벽 자동 실행이 새로 만들어요. (${runUrl(context, run.id)})` });
-      core?.notice?.(`오늘 거절된 실행 #${run.run_number} 이 있어 다시 만들지 않아요${closed ? ` (승인 대기 이슈 ${closed}개 닫음)` : ''}. 손으로 돌리면(Run workflow) 바로 만들 수 있어요.`);
-      return run;
-    }
+async function skipCheck({ github, context, core, liveWeek = null, now = new Date() }) {
+  const repo = `${context.repo.owner}/${context.repo.repo}`;
+  const get = async (p) => (await github.request(`GET ${p}`)).data;
+  const { made, publishRuns } = await state.gather(get, { repo, now, excludeRunId: context.runId });
+  const skip = state.skipReason({ made, publishRuns, liveWeek, now });
+  if (skip) {
+    const why = { live: '이 회차 배너는 이미 웹에 올라가 있어요', waiting: '이 회차 배너가 관리자 승인을 기다리는 중이에요', approved: '승인한 배너를 올리는 중이에요', rejected: '오늘 거절해서 다시 만들지 않아요. 다음 날 새벽에 새로 만들어요' }[skip.reason];
+    core?.notice?.(`${why}${skip.item ? ` (실행 #${skip.item.number})` : ''}. 바로 다시 만들려면 Run workflow 로 손으로 돌려요.`);
   }
-  return null;
+  return skip;
 }
 
-module.exports = { kstDay, kstMidnightIso, notifyFailure, notifyWaiting, closeWaiting, rejectedToday, FAIL_TITLE, WAIT_TITLE };
+module.exports = { kstDay, kstMidnightIso, notifyFailure, notifyWaiting, closeWaiting, skipCheck, ADMIN_URL, FAIL_TITLE, WAIT_TITLE };
