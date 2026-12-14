@@ -1618,6 +1618,9 @@ await tt('고른 칸만 다시 만들기(redo.mjs·api/admin/redo.mjs): 고른 �
   assert.match(admin, /\/api\/admin\/redo/);
   assert.match(admin, /data-pick=/);
   assert.match(admin, /textarea data-note=/);
+  assert.match(admin, /id="flow"/); // 에이전트 흐름 그림 (맨 아래)
+  assert.ok(admin.indexOf('id="h-flow"') > admin.indexOf('id="h-runs"'));
+  assert.match(fsx.readFileSync(pathx.join('..', 'api', 'admin', 'status.mjs'), 'utf8'), /actions/runs/${last.id}/jobs/);
   assert.match(admin, /\/\?slot=\$\{encodeURIComponent\(slot\)\}/); // 실제 웹사이트 화면
   const main = fsx.readFileSync(pathx.join('..', '웹사이트', 'js', 'main.js'), 'utf8');
   assert.match(main, /CONFIG\.frameSlot \|\| reduceMotion/); // 비교 화면은 넘기지 않음

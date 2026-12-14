@@ -44,7 +44,18 @@ export async function bannerStatus(now = new Date()) {
   // 지금 만드는 중인 실행 (예전 방식으로 깃허브 승인을 기다리는 실행 waiting 은 만들기가 끝난 것이라 뺀다)
   const making = runs.find((r) => ['queued', 'in_progress', 'pending', 'requested'].includes(r.status)) || null;
   const busy = items.some((m) => m.week === period && ['waiting', 'approved'].includes(m.state));
+  // 에이전트 흐름 그림용: 가장 최근 실행이 어느 단계까지 왔는지 (2026-12-14 사용자 요청: 어떻게 굴러가는지 한눈에)
+  let progress = null;
+  const last = making || runs.find((r) => r.status === 'completed' && r.conclusion !== 'skipped') || runs[0];
+  if (last) {
+    try {
+      const jobs = (await gh(`/repos/${REPO}/actions/runs/${last.id}/jobs?per_page=5`)).jobs || [];
+      progress = { number: last.run_number, status: last.status, conclusion: last.conclusion, createdAt: last.created_at, url: last.html_url,
+        steps: jobs.flatMap((j) => (j.steps || []).map((x) => ({ name: x.name, status: x.status, conclusion: x.conclusion }))) };
+    } catch { progress = { number: last.run_number, status: last.status, conclusion: last.conclusion, createdAt: last.created_at, url: last.html_url, steps: [] }; }
+  }
   return {
+    progress,
     today,
     period,
     nextPeriod: state.nextPeriod(today),
