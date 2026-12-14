@@ -90,3 +90,12 @@ form#send input { flex: 1; }
 /* 상인 센터(/seller/) 안에 넣어 보여 줄 때 */
 .kj-embed body { background: transparent; min-height: 0; }
 .kj-embed .q-head { display: none; }
+
+/* 첫 화면과 같은 머리(로고·계정 메뉴) */
+.kj-top { align-self: stretch; width: 100%; border-bottom: 1px solid var(--line, #e7e0d5); }
+.kj-top .account a[data-kj-logout] { font-weight: 700; }
+/* 견적 도우미: 가게 고르기 */
+.storebar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line, #e7e0d5); font-size: 14px; }
+.storebar label { font-weight: 700; }
+.storebar select { min-height: 36px; padding: 4px 10px; border: 1px solid var(--line, #d9d0c3); border-radius: 8px; background: var(--bg, #fff); font: inherit; }
+.chip.store { background: transparent; border: 1px solid currentColor; }

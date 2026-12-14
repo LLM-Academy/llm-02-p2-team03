@@ -19,6 +19,8 @@
     '회원가입': '/login/#signup',
     '마이페이지': '/cart/#orders',
     '상인 입점': '/seller/',
+    '견적 도우미': '/quote/',
+    '장바구니': '/cart/',
     '상인 입점 신청': '/seller/',
   };
 
@@ -66,12 +68,11 @@
 
   function addQuoteEntries() {
     var nav = document.getElementById('main-nav');
-    if (nav) {
-      var link = document.createElement('a');
-      link.setAttribute('href', QUOTE);
-      link.textContent = '견적 도우미';
-      nav.appendChild(link);
-    }
+    if (!nav) return; // 첫 화면이 아닌 곳(견적 도우미·장바구니)에는 입구를 더 넣지 않아요
+    var link = document.createElement('a');
+    link.setAttribute('href', QUOTE);
+    link.textContent = '견적 도우미';
+    nav.appendChild(link);
     var style = document.createElement('style');
     style.textContent =
       '#kj-quote-fab{position:fixed;right:20px;bottom:20px;z-index:900;display:inline-flex;align-items:center;gap:8px;' +

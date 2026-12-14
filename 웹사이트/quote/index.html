@@ -10,10 +10,21 @@
 <link rel="stylesheet" href="/quote/quote.css">
 </head>
 <body>
+<header class="site-header kj-top">
+  <div class="topbar container">
+    <p class="topbar-note">대구 서문시장 원단 상가 · <strong>큰장이음</strong></p>
+    <a class="logo" href="/" aria-label="큰장이음 첫 화면"><img class="logo-img" src="/images/logo.png" alt="큰장이음" width="720" height="162"></a>
+    <nav class="account" aria-label="계정">
+      <a href="/login/" data-soon>로그인</a>
+      <a href="/login/#signup" data-soon>회원가입</a>
+      <a href="/cart/#orders" data-soon>마이페이지</a>
+      <a href="/quote/" data-soon>견적 도우미</a>
+      <a href="/cart/" data-soon>장바구니</a>
+    </nav>
+  </div>
+</header>
 <header class="q-head">
-  <a class="brand" href="/">큰장이음</a>
   <h1>원단 견적 도우미</h1>
-  <nav aria-label="바로가기"><a href="/quote/merchant.html">상인 화면</a></nav>
   <p class="lead">만들고 싶은 것을 말해 주시면 맞는 원단과 필요한 양, 예상 금액을 알려 드려요.</p>
 </header>
 
@@ -29,6 +40,11 @@
     </details>
 
     <section class="pane" aria-label="대화">
+      <div class="storebar">
+        <label for="storePick">가게</label>
+        <select id="storePick"><option value="">전체 가게</option></select>
+        <span class="fine">가게를 고르면 그 가게 원단에서만 찾아요.</span>
+      </div>
       <div id="log" role="log" aria-live="polite"></div>
       <div id="lockNote" class="notice lock" hidden></div>
       <div id="suggest" aria-label="예시 문장"></div>
@@ -44,6 +60,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="/js/kj-config.js"></script>
 <script src="/js/kj-client.js"></script>
+<script src="/js/kj-nav.js"></script>
 <script src="/quote/common.js"></script>
 <script src="/js/kj-pay.js"></script>
 <script src="/quote/customer.js"></script>

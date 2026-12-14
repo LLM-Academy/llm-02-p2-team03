@@ -40,7 +40,7 @@
 
   KJ.homeFor = function (role) {
     if (role === 'admin') return ADMIN_HOME;
-    return role === 'merchant' ? '/seller/' : '/';
+    return '/'; // 상인도 첫 화면으로 가요. 상인 센터(/seller/)는 '마이페이지'로 들어가요
   };
 
   KJ.emailLooksValid = function (s) {
@@ -131,7 +131,7 @@
     var role = u && u.role;
     var name = String((u && u.name) || '').trim();
     return {
-      label: (name || (role === 'admin' ? '관리자' : '회원')) + '님',
+      label: (function (n) { return /님$/.test(n) ? n : n + '님'; })(name || (role === 'admin' ? '관리자' : '회원')), // '시험손님' → '시험손님' ('님님' 방지)
       home: role === 'admin' ? ADMIN_HOME : role === 'merchant' ? '/seller/' : '/cart/#orders',
     };
   };

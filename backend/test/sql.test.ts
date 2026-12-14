@@ -30,3 +30,12 @@ test('001·002: 브라우저가 직접 읽는 표의 읽기 권한은 남아 있
   for (const t of ['stores', 'products', 'profiles']) assert.match(s1, new RegExp(`grant select on public\\.${t} to anon, authenticated;`));
   assert.match(sql('002_quote.sql'), /grant select on public\.quote_requests to authenticated;/);
 });
+
+test('007: 상인 가입은 새 가게만 만들고, 관리자·남의 가게로는 가입할 수 없다', () => {
+  const s = sql('007_merchant_signup.sql');
+  assert.match(s, /raw_user_meta_data->>'role' = 'merchant' and v_store_name is not null/);
+  assert.match(s, /insert into public\.stores \(id, name, is_demo\) values \(v_store_id, v_store_name, false\)/);
+  assert.doesNotMatch(s, /'admin'/);
+  assert.doesNotMatch(s, /raw_user_meta_data->>'store_id'/);
+  assert.match(s, /values \(new\.id, 'customer', v_name\)/);
+});

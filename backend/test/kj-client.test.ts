@@ -80,7 +80,7 @@ test('safeNext: 같은 사이트 경로만 받는다', () => {
 
 test('homeFor: 상인은 상인 화면, 나머지는 첫 화면', () => {
   const { KJ } = load();
-  assert.equal(KJ.homeFor('merchant'), '/seller/');
+  assert.equal(KJ.homeFor('merchant'), '/');
   assert.equal(KJ.homeFor('customer'), '/');
   assert.equal(KJ.homeFor(undefined), '/');
 });
@@ -257,7 +257,7 @@ test('api: 실패한 Error에 HTTP 상태(status)가 붙는다', async () => {
 test('homeFor: 관리자는 관리자 화면으로 간다', () => {
   const { KJ } = load();
   assert.equal(KJ.homeFor('admin'), '/admin/');
-  assert.equal(KJ.homeFor('merchant'), '/seller/');
+  assert.equal(KJ.homeFor('merchant'), '/');
   assert.equal(KJ.homeFor('customer'), '/');
 });
 
@@ -302,7 +302,8 @@ test('signOut: 서버 로그아웃이 실패해도(네트워크 오류) 이 브�
 
 test('accountLinks: 역할에 따라 내 화면 주소와 이름 표시가 정해진다', () => {
   const { KJ } = load();
-  assert.deepEqual(plain(KJ.accountLinks({ role: 'customer', name: '손님' })), { label: '손님님', home: '/cart/#orders' });
+  assert.deepEqual(plain(KJ.accountLinks({ role: 'customer', name: '김하늘' })), { label: '김하늘님', home: '/cart/#orders' });
+  assert.equal(KJ.accountLinks({ role: 'customer', name: '시험손님' }).label, '시험손님', "이름이 '님'으로 끝나면 또 붙이지 않는다");
   assert.deepEqual(plain(KJ.accountLinks({ role: 'merchant', name: '다온상회' })), { label: '다온상회님', home: '/seller/' });
   assert.deepEqual(plain(KJ.accountLinks({ role: 'admin', name: '' })), { label: '관리자님', home: '/admin/' });
   assert.deepEqual(plain(KJ.accountLinks({ role: 'customer', name: '  ' })), { label: '회원님', home: '/cart/#orders' });

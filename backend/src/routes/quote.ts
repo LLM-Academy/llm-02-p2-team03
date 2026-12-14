@@ -23,7 +23,8 @@ const inputsSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('direct'), item, needCm: z.number().int().min(1).max(10000) }),
 ]);
 const bodies = {
-  chat: z.object({ sessionId, text: z.string().trim().min(1).max(2000) }),
+  // storeId(선택): 손님이 가게를 골랐으면 그 가게 원단에서만 찾는다
+  chat: z.object({ sessionId, text: z.string().trim().min(1).max(2000), storeId: z.string().trim().min(1).max(40).optional() }),
   select: z.object({ sessionId, productIds: z.array(productId).min(1).max(MAX_RECOMMEND) }),
   back: z.object({ sessionId, productId, reason: z.enum(['below_min', 'rejected']), quoteId: z.string().max(20).optional() }),
   confirm: z.object({ sessionId, inputs: inputsSchema.optional() }),
@@ -67,8 +68,13 @@ export function createQuoteApp(deps: Deps): App {
   const { repo, rules } = deps;
 
   // 상품은 요청마다 새로 읽는다. 품절은 추천·선택·견적에서 모두 빠진다
-  const productStore = async (): Promise<ProductStore> =>
-    createProductStore((await repo.listProducts()).filter(p => p.inStock));
+  /** storeId를 주면 '찾기'만 그 가게 원단으로 좁힌다. 이미 고른 원단을 읽는 일(get)은 모든 가게에서 한다 */
+  const productStore = async (storeId?: string): Promise<ProductStore> => {
+    const all = (await repo.listProducts()).filter(p => p.inStock);
+    const store = createProductStore(all);
+    if (!storeId) return store;
+    return { ...store, find: createProductStore(all.filter(p => p.storeId === storeId)).find };
+  };
 
 
   /** 남의 세션은 없는 것과 같다(404) */
@@ -172,7 +178,7 @@ export function createQuoteApp(deps: Deps): App {
       // 처음 쓸 때 만드는 LLM이면 미리 만들어 본다. 설정이 없으면 503 (확인·설명은 코드로 답할 수 있어 부르지 않는다)
       await deps.llm.ready?.();
       const hadItemText = session.itemText !== undefined;
-      const result = await turn(session, b.text, await productStore());
+      const result = await turn(session, b.text, await productStore(b.storeId));
       // 실패한 턴은 저장하지도 기록하지도 않는다. 저장이 막히면(SessionConflict → 409) 기록도 하지 않는다
       if (!result.failed) {
         await save(session, hadItemText, b.text);

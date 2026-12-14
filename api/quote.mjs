@@ -71239,7 +71239,8 @@ var inputsSchema = external_exports.discriminatedUnion("type", [
   external_exports.object({ type: external_exports.literal("direct"), item, needCm: external_exports.number().int().min(1).max(1e4) })
 ]);
 var bodies = {
-  chat: external_exports.object({ sessionId, text: external_exports.string().trim().min(1).max(2e3) }),
+  // storeId(선택): 손님이 가게를 골랐으면 그 가게 원단에서만 찾는다
+  chat: external_exports.object({ sessionId, text: external_exports.string().trim().min(1).max(2e3), storeId: external_exports.string().trim().min(1).max(40).optional() }),
   select: external_exports.object({ sessionId, productIds: external_exports.array(productId).min(1).max(MAX_RECOMMEND) }),
   back: external_exports.object({ sessionId, productId, reason: external_exports.enum(["below_min", "rejected"]), quoteId: external_exports.string().max(20).optional() }),
   confirm: external_exports.object({ sessionId, inputs: inputsSchema.optional() }),
@@ -71264,7 +71265,12 @@ function messagesForView(messages) {
 }
 function createQuoteApp(deps) {
   const { repo, rules } = deps;
-  const productStore = async () => createProductStore((await repo.listProducts()).filter((p) => p.inStock));
+  const productStore = async (storeId) => {
+    const all = (await repo.listProducts()).filter((p) => p.inStock);
+    const store = createProductStore(all);
+    if (!storeId) return store;
+    return { ...store, find: createProductStore(all.filter((p) => p.storeId === storeId)).find };
+  };
   const loadSession = async (id, user) => {
     const s = await repo.getSession(id);
     if (s && s.userId !== user.id) throw new HttpError(404, SESSION_NOT_FOUND);
@@ -71342,7 +71348,7 @@ function createQuoteApp(deps) {
       writable(session);
       await deps.llm.ready?.();
       const hadItemText = session.itemText !== void 0;
-      const result = await turn(session, b.text, await productStore());
+      const result = await turn(session, b.text, await productStore(b.storeId));
       if (!result.failed) {
         await save(session, hadItemText, b.text);
         if (result.searches.length > 0) {
