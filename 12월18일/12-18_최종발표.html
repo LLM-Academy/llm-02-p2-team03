@@ -394,6 +394,49 @@
   .mz .m-src { margin-top: auto; padding-top: 6px; font-size: 8.5pt; color: #9AA1A9; }
   .mz .m-st.dk .m-src { color: #C9B5C0; }
 
+
+  /* 기존 서비스 비교 (시각화판) — .kz 안에서만 */
+  .kz { flex: 1; display: grid; grid-template-columns: 1.35fr 1fr; gap: 0.22in; min-height: 0; }
+  .kz .card { background: #fff; border: 1px solid var(--line); overflow: hidden; }
+  .kz h2 { font-size: 15pt; margin-bottom: 0.08in; }
+  .kz .src { margin-top: auto; padding-top: 6px; }
+  .kz .k-map { position: relative; flex: 1; margin: 0.04in 0 0.22in 0.3in; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 2px; }
+  .kz .k-q { background: var(--bg); border-radius: 6px; }
+  .kz .k-q.hot { background: var(--navy-soft); }
+  .kz .k-ax { position: absolute; font-size: 9.5pt; font-weight: 700; color: var(--brown); white-space: nowrap; }
+  .kz .k-ax.x1 { left: 0; bottom: -0.22in; } .kz .k-ax.x2 { right: 0; bottom: -0.22in; }
+  .kz .k-ax.y1 { left: -0.3in; bottom: 0; transform-origin: left bottom; transform: rotate(-90deg) translate(0, 100%); }
+  .kz .k-ax.y2 { left: -0.3in; top: 0; transform-origin: left top; transform: rotate(-90deg) translate(-100%, 0); }
+  .kz .k-dot { position: absolute; display: flex; align-items: center; gap: 6px; transform: translate(-6px, -50%); font-size: 10.5pt; font-weight: 700; color: var(--ink); white-space: nowrap; }
+  .kz .k-dot::before { content: ""; width: 11px; height: 11px; border-radius: 50%; background: var(--brown); flex: none; }
+  .kz .k-dot.ring::before { background: #fff; border: 2px solid var(--sub); width: 9px; height: 9px; }
+  .kz .k-dot small { font-weight: 400; color: var(--sub); font-size: 8.5pt; }
+  .kz .k-us { position: absolute; left: 75%; top: 25%; transform: translate(-50%, -50%); width: 1.5in; height: 1.5in; border-radius: 50%; border: 2px dashed var(--navy); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  .kz .k-us b { font-family: var(--serif); font-size: 15pt; color: var(--brown); }
+  .kz .k-us span { font-size: 22pt; color: var(--brown); line-height: 1; }
+  .kz .k-us small { font-size: 8.5pt; color: var(--navy); font-weight: 700; line-height: 1.35; margin-top: 3px; }
+  .kz .k-tb { width: 100%; border-collapse: separate; border-spacing: 0 5px; border: 0; background: none; font-size: 11pt; }
+  .kz .k-tb th { background: none; color: var(--sub); font-size: 9.5pt; font-weight: 700; text-align: center; padding: 2px 4px; white-space: normal; line-height: 1.25; }
+  .kz .k-tb td { border: 0; background: var(--bg); padding: 9px 8px; text-align: center; vertical-align: middle; font-size: 14pt; }
+  .kz .k-tb td:first-child { text-align: left; font-size: 11pt; font-weight: 700; border-radius: 8px 0 0 8px; }
+  .kz .k-tb td:last-child { border-radius: 0 8px 8px 0; }
+  .kz .k-tb td small { display: block; font-size: 8.5pt; font-weight: 400; color: var(--sub); }
+  .kz .k-tb .o { color: var(--navy); font-weight: 800; } .kz .k-tb .n { color: #C3BDBA; } .kz .k-tb .m { color: var(--sub); font-size: 11pt; }
+  .kz .k-tb tr.us td { background: var(--brown); color: #fff; }
+  .kz .k-tb tr.us td small { color: #E9DCE3; }
+  .kz .k-tb tr.us .o { color: var(--gold-lt); }
+  .kz .k-note { margin-top: 0.1in; display: flex; align-items: center; gap: 10px; background: var(--section); border-radius: 10px; padding: 9px 12px; font-size: 11pt; }
+  .kz .k-note b { color: var(--brown); }
+
+  .kz .k-tb td { border: 0 !important; box-shadow: none; }
+  .kz .k-tb i { font-style: normal; display: inline-flex; width: 0.3in; height: 0.3in; border-radius: 50%; align-items: center; justify-content: center; font-weight: 800; font-size: 12pt; }
+  .kz .k-tb i.ok { background: var(--navy); color: #fff; }
+  .kz .k-tb i.no { color: #B8B0AD; font-size: 13pt; }
+  .kz .k-tb tr.us i.ok { background: var(--gold-lt); color: var(--brown); }
+  .kz .k-note { background: var(--brown-soft) !important; justify-content: center; }
+  .kz .k-tb tr.us td { box-shadow: 1px 0 0 var(--brown), -1px 0 0 var(--brown) !important; }
+  .kz .k-tb tr:not(.us) td { box-shadow: 1px 0 0 var(--bg), -1px 0 0 var(--bg) !important; }
+
   /* 문제정의: 수요 · 공백 · 공급 */
   .gapflow { display: grid; grid-template-columns: 1fr 1.7in 1fr; gap: 10px; margin-bottom: 0.12in; }
   .gside { border-radius: 12px; padding: 0.13in 0.2in; background: var(--section); font-size: 11pt; line-height: 1.45; }
@@ -674,22 +717,35 @@
 <!-- 6. 기존 서비스 비교 -->
 <div class="slide">
   <div class="top"><div><div class="kicker">05 · 기존 서비스 비교</div><h1>기존 서비스 사이의 빈칸에 들어간다</h1></div><div class="meta">가장 가까운 경쟁자: Weavo (업계용 · 동대문)</div></div>
-  <div class="cols">
-    <div class="mapimg"><img src="img/포지셔닝맵.png" alt="경쟁 서비스 포지셔닝 맵"></div>
-    <div class="card w" style="flex:1">
-      <div class="ck">WHAT THEY DO</div><h2>기존 서비스는 '원단을 아는 사람'용</h2>
-      <table style="font-size:9.5pt" class="cmp">
-        <tr><th>서비스</th><th>상인 쪽 등록</th><th class="c">개인 소량</th><th class="c">시장</th><th class="c">리뷰 ★</th></tr>
-        <tr><td class="k">KIWI</td><td>목록 매일 업데이트 · 업계용</td><td class="c">❓</td><td class="c">동대문</td><td class="c">3.07</td></tr>
-        <tr><td class="k">Weavo</td><td>업체용 앱 · AI 사진 검색 · 업계용</td><td class="c">❓</td><td class="c">동대문</td><td class="c">4.54</td></tr>
-        <tr><td class="k">스와치온</td><td>스와치 디지털화 · 해외 B2B</td><td class="c">✕</td><td class="c">동대문</td><td class="c">—</td></tr>
-        <tr><td class="k">천가게</td><td>자체 재고 (상인 입점 아님)</td><td class="c">○</td><td class="c">✕</td><td class="c">3.70</td></tr>
-        <tr><td class="k">원패브릭</td><td>업체 100곳+ 입점, 직접 관리</td><td class="c">○</td><td class="c">동대문</td><td class="c">4.28</td></tr>
-        <tr><td class="k">스마트스토어 등</td><td><b>상인이 직접</b> 등록·응대</td><td class="c">○</td><td class="c">일부</td><td class="c">—</td></tr>
-        <tr class="us"><td class="k" style="color:var(--brown)">큰장이음</td><td><b>찍고 말하면 AI가</b> 채움</td><td class="c">○ 견적</td><td class="c"><b>서문</b></td><td class="c">—</td></tr>
+  <div class="kz">
+    <div class="card">
+      <div class="ck">POSITIONING MAP</div><h2>기존 서비스는 '원단을 아는 사람'용</h2>
+      <div class="k-map">
+        <div class="k-q"></div><div class="k-q hot"></div><div class="k-q"></div><div class="k-q"></div>
+        <div class="k-ax x1">◀ 업계 (도매·브랜드)</div><div class="k-ax x2">개인 DIY 손님 ▶</div>
+        <div class="k-ax y1">상인이 직접</div><div class="k-ax y2">AI·플랫폼이 대신 ▶</div>
+        <div class="k-dot" style="left:30%;top:20%">Weavo<small>동대문</small></div>
+        <div class="k-dot" style="left:18%;top:40%">KIWI<small>동대문</small></div>
+        <div class="k-dot" style="left:28%;top:66%">원패브릭<small>동대문</small></div>
+        <div class="k-dot ring" style="left:62%;top:58%">천가게<small>자체 재고</small></div>
+        <div class="k-dot" style="left:58%;top:76%">스마트스토어<small>상인 직접</small></div>
+        <div class="k-dot" style="left:66%;top:90%">인스타그램 DM</div>
+        <div class="k-us"><span>★</span><b>큰장이음</b><small>찍고 말하면 AI 등록<br>만들 것 → 견적</small></div>
+      </div>
+      <div class="src">위치는 앱스토어 설명·기사·리뷰를 보고 팀이 판단(추정)</div>
+    </div>
+    <div class="card">
+      <div class="ck">THE EMPTY SPOT</div><h2>세 조건이 겹치는 곳은 없었다</h2>
+      <table class="k-tb">
+        <tr><th style="text-align:left"></th><th>개인<br>소량</th><th>AI가<br>대신 등록</th><th>서문<br>시장</th></tr>
+        <tr><td>KIWI<small>업계용</small></td><td class="m">?</td><td><i class="no">✕</i></td><td><i class="no">✕</i></td></tr>
+        <tr><td>Weavo<small>업계용</small></td><td class="m">?</td><td><i class="no">✕</i></td><td><i class="no">✕</i></td></tr>
+        <tr><td>원패브릭<small>동대문 입점</small></td><td><i class="ok">✓</i></td><td><i class="no">✕</i></td><td><i class="no">✕</i></td></tr>
+        <tr><td>스마트스토어<small>상인 직접</small></td><td><i class="ok">✓</i></td><td><i class="no">✕</i></td><td class="m">일부</td></tr>
+        <tr class="us"><td>큰장이음<small>견적까지</small></td><td><i class="ok">✓</i></td><td><i class="ok">✓</i></td><td><i class="ok">✓</i></td></tr>
       </table>
-      <div class="core" style="font-size:12pt;margin-top:0.12in"><span class="k">THE EMPTY SPOT</span><b>개인 소량 손님</b> × <b>상인 대신 AI가 등록</b> × <b>서문시장</b>, 이 칸에 있는 서비스는 없었다 → 큰장이음이 들어간다</div>
-      <div class="src">경쟁 앱 불만 1순위는 앱 오류 → 설치 없는 웹 · 칭찬 이유는 "대신 찾아 줌" · 서비스 설명은 앱스토어·기사 기준, 리뷰는 팀 수집</div>
+      <div class="k-note">경쟁 앱 불만 1위 <b>앱 오류</b> → <b>설치 없는 웹</b></div>
+      <div class="src">서비스 설명은 앱스토어·기사 기준 · 리뷰는 팀 수집</div>
     </div>
   </div>
   <div class="pg">6</div>
