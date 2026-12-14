@@ -1760,16 +1760,19 @@ await tt('관리자 승인 상태: 승인 대기·2일 지남·거절·올림 �
   assert.deepEqual(g.publishRuns, []); // '배너 올리기' 실행이 아직 없어도 된다
 });
 
-await tt('관리자 서버 함수: 비밀번호 없으면 막고, 승인은 기다리는 배너만 banner-publish 로 보낸다, 방문 기록은 개인 정보 없이', async () => {
+await tt('관리자 서버 함수: 관리자 계정 로그인 없으면 막고, 승인은 기다리는 배너만 banner-publish 로 보낸다, 방문 기록은 개인 정보 없이', async () => {
   const realFetch = globalThis.fetch;
   const env = { ...process.env };
   const sent = [];
   try {
-    process.env.ADMIN_PASSWORD = 'pw'; process.env.BANNER_ADMIN_TOKEN = 'tok';
+    process.env.SUPABASE_URL = 'https://sb.test'; process.env.SUPABASE_SECRET_KEY = 'sk'; process.env.BANNER_ADMIN_TOKEN = 'tok';
     process.env.KV_REST_API_URL = 'https://redis.test'; process.env.KV_REST_API_TOKEN = 'k';
     globalThis.fetch = async (url, init = {}) => {
       url = String(url);
       const json = (o, status = 200) => new Response(JSON.stringify(o), { status });
+      // 사이트 로그인(Supabase, PR #40): 'adm' 은 관리자 계정, 'usr' 는 일반 계정, 나머지는 로그인 안 됨
+      if (url === 'https://sb.test/auth/v1/user') { const tk = String(init.headers?.Authorization || '').replace('Bearer ', ''); return tk === 'adm' ? json({ id: 'u1' }) : tk === 'usr' ? json({ id: 'u2' }) : json({}, 401); }
+      if (url.startsWith('https://sb.test/rest/v1/profiles')) return json(url.includes('eq.u1') ? [{ role: 'admin', name: '관리자' }] : [{ role: 'user', name: '손님' }]);
       if (url.startsWith('https://redis.test')) { sent.push({ redis: JSON.parse(init.body) }); return json(JSON.parse(init.body).map(() => ({ result: 3 }))); }
       if (url.includes('keunjang-banner.pages.dev/current.json')) return json({ week: url.includes('preview') ? '2026-12-14' : '2026-12-11', banners: [] });
       if (init.method === 'POST') { sent.push({ url, auth: init.headers.Authorization, body: JSON.parse(init.body) }); return new Response(null, { status: 204 }); }
@@ -1787,10 +1790,12 @@ await tt('관리자 서버 함수: 비밀번호 없으면 막고, 승인은 기�
     };
     const status = '../../api/admin/status.mjs', decide = '../../api/admin/decide.mjs', hit = '../../api/hit.mjs';
     assert.equal((await call(status)).status, 401);
-    assert.equal((await call(status, { headers: { 'x-admin-key': 'nope' } })).status, 401);
-    const s = await call(status, { headers: { 'x-admin-key': 'pw' } });
+    assert.equal((await call(status, { headers: { authorization: 'Bearer nope' } })).status, 401);
+    const s = await call(status, { headers: { authorization: 'Bearer adm' } });
     assert.equal(s.status, 200);
     assert.equal(s.body.banner.data.waiting.runId, 11);
+    assert.equal(s.body.canAct, true); // 깃허브 열쇠가 있으면 승인 가능 (값은 보내지 않음)
+    assert.ok(!JSON.stringify(s.body).includes('tok'));
     // 지금·새 배너 비교 사진: 웹사이트와 같은 사진 (행사 칸은 넓은 사진, 나머지는 디자인 사진 먼저)
     const { pictureOf } = await import(status);
     assert.equal(pictureOf({ slot: 'holiday', image: 'w/h.jpg', photos: { a: 'w/a.jpg' } }, 'https://x'), 'https://x/w/h.jpg');
@@ -1804,6 +1809,7 @@ await tt('관리자 서버 함수: 비밀번호 없으면 막고, 승인은 기�
     const adminHtml = fsx.readFileSync(pathx.join('..', '웹사이트', 'admin', 'index.html'), 'utf8');
     assert.ok(!/data-fix=|\/api\/admin\/fix/.test(adminHtml)); // [해결하기]는 뺐다 (2026-12-14 사용자 결정)
     assert.match(adminHtml, /빨간 칸에서 멈췄어요/);
+    assert.match(adminHtml, /BANNER_ADMIN_TOKEN\)가 Vercel 에 아직 없어요/); // 열쇠가 없으면 승인 칸 위에 빨갛게
     assert.match(adminHtml, /\{ t: '관리자 승인', d: [^}]*steps: \[\] \}/);
     assert.match(adminHtml, /repeat\(7,minmax/);
     // 실제 문제는 빨간색: 자동 검사 실패, 승인 뒤 올리기 실패
@@ -1816,9 +1822,9 @@ await tt('관리자 서버 함수: 비밀번호 없으면 막고, 승인은 기�
     assert.match(wk, /AUTO_PUBLISH: \$\{\{ vars\.BANNER_AUTO_PUBLISH == 'true' \}\}/);
     assert.match(wk, /if: steps\.auto\.outputs\.ok == 'true' && env\.AUTO_PUBLISH == 'true'/);
     // 없는 배너는 거절, 기다리는 배너는 banner-publish 를 승인으로 깨움
-    assert.equal((await call(decide, { method: 'POST', headers: { 'x-admin-key': 'pw' }, body: { runId: 5, action: 'approve' } })).status, 409);
-    assert.equal((await call(decide, { method: 'POST', headers: { 'x-admin-key': 'pw' }, body: { runId: 11, action: 'delete' } })).status, 400);
-    const d = await call(decide, { method: 'POST', headers: { 'x-admin-key': 'pw' }, body: JSON.stringify({ runId: 11, action: 'approve' }) });
+    assert.equal((await call(decide, { method: 'POST', headers: { authorization: 'Bearer adm' }, body: { runId: 5, action: 'approve' } })).status, 409);
+    assert.equal((await call(decide, { method: 'POST', headers: { authorization: 'Bearer adm' }, body: { runId: 11, action: 'delete' } })).status, 400);
+    const d = await call(decide, { method: 'POST', headers: { authorization: 'Bearer adm' }, body: JSON.stringify({ runId: 11, action: 'approve' }) });
     assert.equal(d.status, 200);
     const disp = sent.find((x) => x.url && x.url.endsWith('/banner-publish.yml/dispatches'));
     assert.deepEqual(disp.body, { ref: 'main', inputs: { run_id: '11', action: 'approve', by: '관리자' } });
@@ -1826,14 +1832,11 @@ await tt('관리자 서버 함수: 비밀번호 없으면 막고, 승인은 기�
     // [지금 새로 만들기]: 승인 기다리는 배너가 있으면 막고, 비밀번호 없으면 막는다
     const make = '../../api/admin/make.mjs';
     assert.equal(s.body.banner.data.missing, false);
-    assert.equal((await call(make, { method: 'POST', headers: { 'x-admin-key': 'pw' } })).status, 409);
-    assert.equal((await call(make, { method: 'POST', headers: { 'x-admin-key': 'x' } })).status, 401); // 비밀번호를 정했으면 틀린 비밀번호는 막음
-    assert.equal(s.body.locked, true);
-    // 비밀번호를 정하지 않았으면 비밀번호 없이 들어간다 (2026-12-14 사용자 결정: 로그인 붙일 때까지 비밀번호 단계 빼기)
-    delete process.env.ADMIN_PASSWORD;
-    const open = await call(status, { headers: {} });
-    assert.equal(open.status, 200);
-    assert.equal(open.body.locked, false);
+    assert.equal((await call(make, { method: 'POST', headers: { authorization: 'Bearer adm' } })).status, 409);
+    assert.equal((await call(make, { method: 'POST', headers: { authorization: 'Bearer usr' } })).status, 403); // 관리자가 아닌 계정은 막음
+    // 로그인 확인용 서버 설정이 없으면 열어 두지 않는다 (503)
+    delete process.env.SUPABASE_SECRET_KEY;
+    assert.equal((await call(status, { headers: { authorization: 'Bearer adm' } })).status, 503);
     // 방문 기록: 뜻 없는 번호만, 이상한 값·로봇은 안 셈
     sent.length = 0;
     assert.equal((await call(hit, { method: 'POST', headers: { 'user-agent': 'Mozilla' }, body: { vid: 'abc123def456' } })).status, 204);
@@ -1844,7 +1847,7 @@ await tt('관리자 서버 함수: 비밀번호 없으면 막고, 승인은 기�
     assert.equal(sent.length, 0);
   } finally {
     globalThis.fetch = realFetch;
-    for (const k of ['ADMIN_PASSWORD', 'BANNER_ADMIN_TOKEN', 'KV_REST_API_URL', 'KV_REST_API_TOKEN']) { if (k in env) process.env[k] = env[k]; else delete process.env[k]; }
+    for (const k of ['SUPABASE_URL', 'SUPABASE_SECRET_KEY', 'BANNER_ADMIN_TOKEN', 'KV_REST_API_URL', 'KV_REST_API_TOKEN']) { if (k in env) process.env[k] = env[k]; else delete process.env[k]; }
   }
 });
 

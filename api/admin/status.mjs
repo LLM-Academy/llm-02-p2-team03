@@ -1,6 +1,6 @@
 // 관리자 페이지 한 화면에 필요한 것: 승인 기다리는 배너, 웹에 올라간 회차, 배너 만들기 실행 기록, 방문자 수
 import { requireAdmin } from '../_admin_auth.mjs';
-import { gh, REPO } from '../_github.mjs';
+import { gh, REPO, hasToken } from '../_github.mjs';
 import { redis } from '../_redis.mjs';
 import state from '../_banner_state.cjs';
 
@@ -87,5 +87,6 @@ export default async function handler(req, res) {
   const [banner, visits] = await Promise.all([safe(bannerStatus()), safe(visitors())]);
   if (!banner.ok) banner.sites = await sitesOnly().catch(() => null);
   res.setHeader('Cache-Control', 'no-store');
-  res.status(200).json({ banner, visits, locked: !who.open });
+  // canAct: 승인·다시 만들기에 쓰는 깃허브 열쇠(BANNER_ADMIN_TOKEN)가 있는지. 없으면 화면이 미리 빨갛게 알려 준다 (값은 보내지 않음)
+  res.status(200).json({ banner, visits, canAct: hasToken() });
 }
