@@ -45,7 +45,7 @@ export default async function handler(req, res) {
       body: JSON.stringify({ ref: 'main', inputs: { redo: JSON.stringify({ from: waiting ? 'preview' : 'live', slots: c.slots }) } }),
     });
     const n = Object.keys(c.slots).length;
-    res.status(200).json({ ok: true, message: `${n}칸을 다시 만들기 시작했어요. 나머지 칸은 그대로예요. 20~30분 뒤 여기 비교표 오른쪽에 새 배너가 떠요. 확인하고 [승인]을 눌러야 사이트가 바뀌어요` });
+    res.status(200).json({ ok: true, message: `${n}칸을 다시 만들기 시작했어요. 나머지 칸은 그대로예요. 보통 1~3분 뒤 이 화면 비교표 오른쪽에 새 배너가 저절로 떠요. 확인하고 [승인]을 눌러야 사이트가 바뀌어요 (승인 뒤 1~2분)` });
   } catch (err) {
     res.status(err.status || 500).json({ error: 'github', message: err.message });
   }
