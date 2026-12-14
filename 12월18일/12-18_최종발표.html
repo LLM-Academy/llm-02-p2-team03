@@ -259,6 +259,53 @@
   .ask { margin-top: 0.14in; background: var(--brown); color: #fff; border-radius: 12px; padding: 0.13in 0.24in; font-family: var(--serif); font-size: 17pt; letter-spacing: -1px; text-align: center; }
   .ask b { color: var(--gold-lt); }
 
+
+  /* 배경 (시각화판) */
+  .vz { flex: 1; display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 0.22in; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+  .vz .card { background: #fff; border: 1px solid var(--line); overflow: hidden; padding-bottom: 0.14in; }
+  .vz h2 { font-size: 16pt; margin-bottom: 0.06in; }
+  .vz .src { margin-top: auto; padding-top: 6px; }
+  .vz .bars { flex: 1; display: flex; flex-direction: row; justify-content: space-around; align-items: flex-end; gap: 0.12in; padding-top: 0.1in; }
+  .vz .bg { display: flex; flex-direction: column; align-items: center; flex: 1; height: 100%; }
+  .vz .bg .pct { font-size: 22pt; font-weight: 800; color: var(--brown); letter-spacing: -1px; line-height: 1; margin-bottom: 24px; }
+  .vz .bg .pair { flex: 1; width: 100%; display: flex; justify-content: center; align-items: flex-end; gap: 6px; border-bottom: 1.5px solid #CFC7C4; }
+  .vz .bg .b { width: 0.42in; border-radius: 6px 6px 0 0; position: relative; }
+  .vz .bg .b.old { background: var(--gray-bar); height: 100%; }
+  .vz .bg .b.new { background: var(--brown); }
+  .vz .bg .b span { position: absolute; top: -16px; left: 50%; transform: translateX(-50%); font-size: 8.5pt; color: var(--sub); white-space: nowrap; }
+  .vz .bg .nm { font-size: 11pt; font-weight: 700; margin-top: 7px; }
+  .vz .lg { display: flex; gap: 14px; font-size: 9pt; color: var(--sub); justify-content: flex-end; }
+  .vz .lg i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+  .vz .trio { display: flex; gap: 6px; align-items: center; justify-content: center; margin: 0.04in 0 0.04in; }
+  .vz .trio span { padding: 6px 12px; border-radius: 999px; background: var(--section); border: 1px solid var(--line); font-size: 11pt; color: var(--sub); }
+  .vz .trio span.me { background: var(--brown); color: #fff; font-weight: 700; border-color: var(--brown); }
+  .vz .cap2 { text-align: center; font-size: 9.5pt; color: var(--sub); margin-bottom: 0.1in; }
+  .vz .waffle { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; width: 2.5in; margin: 0 auto; }
+  .vz .waffle i { aspect-ratio: 1; border-radius: 8px; background: var(--gray-bar); }
+  .vz .waffle i.on { background: var(--navy); }
+  .vz .big2 { text-align: center; font-size: 24pt; font-weight: 800; letter-spacing: -1px; color: var(--navy); line-height: 1.1; margin-top: 8px; }
+  .vz .big2 small { display: block; font-size: 9.5pt; font-weight: 400; color: var(--sub); letter-spacing: 0; }
+  .vz .hbar { display: grid; grid-template-columns: 0.55in 1fr 0.45in; align-items: center; gap: 6px; font-size: 9.5pt; color: var(--sub); margin: 3px 0; }
+  .vz .hbar .f { height: 0.2in; border-radius: 5px; background: var(--gray-bar); }
+  .vz .hbar.now .f { background: var(--brown); }
+  .vz .hbar b { color: var(--ink); font-size: 11pt; }
+  .vz .drop2 { display: flex; justify-content: space-between; align-items: baseline; font-size: 11pt; font-weight: 700; margin-top: 0.14in; }
+  .vz .drop2 em { font-style: normal; font-size: 16pt; color: var(--brown); font-weight: 800; }
+  .vz .demand { display: flex; align-items: flex-end; justify-content: center; gap: 0.3in; height: 1.45in; border-bottom: 1.5px solid #CFC7C4; margin-top: 0.12in; }
+  .vz .demand .col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+  .vz .demand .col div { width: 0.62in; border-radius: 6px 6px 0 0; background: var(--gray-bar); }
+  .vz .demand .col.up div { background: var(--brown); }
+  .vz .demand .col b { font-size: 10pt; color: var(--sub); margin-bottom: 4px; }
+  .vz .demand .col.up b { font-size: 20pt; color: var(--brown); font-weight: 800; }
+  .vz .dlab { display: flex; justify-content: center; gap: 0.3in; font-size: 10pt; color: var(--sub); }
+  .vz .dlab span { width: 0.62in; text-align: center; }
+  .vz .donut { display: flex; align-items: center; gap: 12px; margin-top: 0.14in; }
+  .vz .donut .ring { width: 0.82in; height: 0.82in; border-radius: 50%; background: conic-gradient(var(--brown) 0 60%, var(--gray-bar) 60% 100%); display: flex; align-items: center; justify-content: center; flex: none; }
+  .vz .donut .ring b { width: 0.56in; height: 0.56in; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center; font-size: 13pt; color: var(--brown); }
+  .vz .donut .t2 { font-size: 11pt; line-height: 1.4; }
+  .vz .bub { position: relative; margin-top: 0.14in; background: var(--brown-soft); border-radius: 12px; padding: 9px 12px; font-size: 11pt; line-height: 1.45; }
+  .vz .bub small { display: block; color: var(--sub); font-size: 8.5pt; margin-top: 2px; }
+
   /* 문제정의: 수요 · 공백 · 공급 */
   .gapflow { display: grid; grid-template-columns: 1fr 1.7in 1fr; gap: 10px; margin-bottom: 0.12in; }
   .gside { border-radius: 12px; padding: 0.13in 0.2in; background: var(--section); font-size: 11pt; line-height: 1.45; }
@@ -392,31 +439,39 @@
 <!-- 2. 배경 -->
 <div class="slide">
   <div class="top"><div><div class="kicker">01 · 배경</div><h1>섬유의 도시, 그 이름을 잃고 있다</h1></div><div class="meta">그때와 지금 · 서문시장 · 새 손님</div></div>
-  <div class="cols">
+  <div class="vz">
     <div class="card">
       <div class="ck">THEN → NOW</div><h2>대구 섬유, 30년 사이</h2>
-      <div class="then"><div class="lb">섬유산업 종사자<span class="drop">−89.4%</span></div>
-        <div class="tv"><span>1990</span><div class="fill" style="width:100%"></div><b>14만4천 명</b></div>
-        <div class="tv now"><span>2021</span><div class="fill" style="width:10.6%"></div><b>약 1만5천 명</b></div></div>
-      <div class="then"><div class="lb">섬유업체 수<span class="drop">−79%</span></div>
-        <div class="tv"><span>1990</span><div class="fill" style="width:100%"></div><b>&nbsp;</b></div>
-        <div class="tv now"><span>2021</span><div class="fill" style="width:21%"></div><b>607곳</b></div></div>
-      <div class="then"><div class="lb">섬유 수출<span class="drop">−76.3%</span></div>
-        <div class="tv"><span>1990</span><div class="fill" style="width:100%"></div><b>39억 달러</b></div>
-        <div class="tv now"><span>지금</span><div class="fill" style="width:23.7%"></div><b>전성기 대비</b></div></div>
-      <div class="src">대구일보 2026.5 · 1990년 수출은 지역 제조업 수출의 25%</div>
+      <div class="lg"><span><i style="background:var(--gray-bar)"></i>1990</span><span><i style="background:var(--brown)"></i>2021</span></div>
+      <div class="bars">
+        <div class="bg"><div class="pct">−89%</div><div class="pair"><div class="b old"><span>14.4만 명</span></div><div class="b new" style="height:10.6%"><span>1.5만 명</span></div></div><div class="nm">종사자</div></div>
+        <div class="bg"><div class="pct">−79%</div><div class="pair"><div class="b old"></div><div class="b new" style="height:21%"><span>607곳</span></div></div><div class="nm">업체 수</div></div>
+        <div class="bg"><div class="pct">−76%</div><div class="pair"><div class="b old"><span>39억 달러</span></div><div class="b new" style="height:23.7%"></div></div><div class="nm">수출</div></div>
+      </div>
+      <div class="src">1990년 = 100 기준 · 대구일보 2026.5</div>
     </div>
     <div class="card">
-      <div class="ck">SEOMUN MARKET</div><h2>그중에서도 서문시장</h2>
-      <div class="stat"><div class="v" style="font-size:19pt">3대 시장</div><div class="tx">1980년대 초까지 남대문·동대문과 함께 <b>국내 3대 시장</b><small>매일신문 1999</small></div></div>
-      <div class="stat"><div class="v">10곳 중 7</div><div class="tx">지금도 대구 실·원단·부자재 가게가 <b>서문시장</b>에 모여 있음<small>2026.9 · 소진공 상가정보, 팀 분석</small></div></div>
-      <div class="stat"><div class="v">570→507</div><div class="tx">서문시장 섬유 점포 <b>5년 새 11% 감소</b><small>2021.9 → 2026.9 · 팀 분석</small></div></div>
+      <div class="ck">SEOMUN MARKET</div><h2>그 중심, 서문시장</h2>
+      <div class="trio"><span>남대문</span><span>동대문</span><span class="me">서문시장</span></div>
+      <div class="cap2">1980년대 초 국내 3대 시장</div>
+      <div class="waffle"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i></div>
+      <div class="big2">10곳 중 7곳<small>대구 실·원단·부자재 가게가 서문시장에</small></div>
+      <div class="drop2"><span>서문시장 섬유 점포</span><em>−11%</em></div>
+      <div class="hbar"><span>2021</span><div class="f" style="width:100%"></div><b>570</b></div>
+      <div class="hbar now"><span>2026</span><div class="f" style="width:88.9%"></div><b>507</b></div>
+      <div class="src">매일신문 1999 · 소진공 상가정보 2026.9, 팀 분석</div>
     </div>
-    <div class="card warm">
+    <div class="card">
       <div class="ck">NEW DEMAND</div><h2>그런데, 수요는 늘고 있다</h2>
-      <div class="stat"><div class="v">+105<small>%</small></div><div class="tx">뜨개 카페 이용 건수, 이용자 <b>60%가 20~30대</b><small>2024년 1~10월, 전년 대비 · 신한카드</small></div></div>
-      <div class="quote">"원단만 사서 아이 물건을 직접 만들려는 <b>부모 손님이 확실히 늘었다</b>"<small>서문시장 2지구 원단점 상인 · 매일신문 2026.8</small></div>
-      <div class="stat"><div class="v">79<small>%</small></div><div class="tx">온라인쇼핑 거래액 중 <b>모바일</b> · 20대 44%는 물건을 사려고 SNS를 씀<small>국가데이터처 2026.10 · 언론진흥재단 2024</small></div></div>
+      <div style="font-size:10.5pt;color:var(--sub)">뜨개 카페 이용 건수</div>
+      <div class="demand">
+        <div class="col"><b>100</b><div style="height:42%"></div></div>
+        <div class="col up"><b>×2</b><div style="height:86%"></div></div>
+      </div>
+      <div class="dlab"><span>2023</span><span>2024</span></div>
+      <div class="donut"><div class="ring"><b>60%</b></div><div class="t2">이용자 중<br><b class="br">20~30대</b></div></div>
+      <div class="bub">"아이 물건을 직접 만들려는 <b>부모 손님이 확실히 늘었다</b>"<small>서문시장 원단점 상인 · 매일신문 2026.8</small></div>
+      <div class="src">신한카드 2024년 1~10월, 전년 대비 +105%</div>
     </div>
   </div>
   <div class="ask">손님은 늘고 있는데, <b>왜 서문시장 섬유 가게는 줄어들고 있을까?</b></div>
