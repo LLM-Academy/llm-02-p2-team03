@@ -13,7 +13,9 @@ import { SLOTS } from './calendar.mjs';
 export const LEGACY_SCENE = 'cream-colored room with soft window light, props on a wooden table on the left, right half left empty';
 const MAX = 400; // 칸마다 지난 주문서는 이만큼만 (제미나이에 보내는 글이 너무 길지 않게)
 // 장소·빛·구도는 주문서 맨 끝에 적으므로, 길면 앞(소품)을 자르고 끝을 남긴다 (2026-12-11 점검: 앞을 남겨 장소·빛이 잘렸음)
-const clip = (s) => { const t = String(s ?? '').trim(); return t.length > MAX ? `…${t.slice(-MAX)}` : t; };
+// 2026-12-14: 앞(주인공 원단·물건)도 남긴다. 다시 만들기가 이 주문서로 '같은 장면에서 부탁한 곳만' 고치기 때문 (가방이 사라진 문제)
+const HEAD = 150;
+const clip = (s) => { const t = String(s ?? '').trim(); return t.length > MAX ? `${t.slice(0, HEAD)}…${t.slice(-(MAX - HEAD))}` : t; };
 const readIf = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } };
 
 /** plan.json 의 banners → { slot: { image, design[] } } */

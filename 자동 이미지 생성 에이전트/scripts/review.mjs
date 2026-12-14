@@ -14,7 +14,7 @@ import { makeAi, askJson, explainError } from './ai.mjs';
 import { makeImageSource, explainImageError } from './image.mjs';
 import { textRoomFor } from './text_room.mjs';
 
-export const PROBLEMS = ['글씨', '계절', '실제 가게', '주문서와 다름', '이상한 모양', '글 자리 가림'];
+export const PROBLEMS = ['글씨', '계절', '실제 가게', '주문서와 다름', '이상한 모양', '글 자리 가림', '부탁과 다름'];
 const NOTE_MAX = 60;
 
 const REVIEW_SYSTEM = `너는 원단 쇼핑몰 배너 사진을 올리기 전에 보는 검수자다. 사진마다 아래를 본다.
@@ -25,6 +25,7 @@ const REVIEW_SYSTEM = `너는 원단 쇼핑몰 배너 사진을 올리기 전에
 - 주문서와 다름: 사진 주문서의 주인공(원단·만든 물건)이 사진에 보여야 한다.
 - 이상한 모양: 녹아내린 물건, 손가락 같은 덩어리, 깨진 그림처럼 AI 그림 티가 크게 나면 안 된다.
 - 글 자리 가림(key 가 main 인 넓은 사진만): 사진 주문서에 'uncluttered' 로 적힌 자리(배너마다 가운데·왼쪽·오른쪽·위·아래·모서리 등)에 웹사이트 글이 올라간다. 주인공 원단·완성품이 대부분 그 자리에 있어 글에 가려지면 떨어뜨린다. 그 자리에 흐린 배경이나 작은 소품만 있으면 괜찮다.
+- 부탁과 다름(관리자 부탁이 주어진 사진만): 관리자가 다시 만들어 달라며 적은 부탁대로 되었는지 본다. 부탁에 나온 물건이 사진에 없거나(예: '가방끈을 초록색으로'인데 가방이 없고 끈만 있음) 부탁과 반대로 되었으면 떨어뜨린다.
 조금 아쉬운 정도는 통과(ok: true)다. 손님이 보면 이상하다고 느낄 것만 떨어뜨린다.
 note 는 해요체 한 줄(60자 이하)로 떨어뜨린 까닭이나 통과 이유를 쓴다.`;
 
@@ -66,7 +67,7 @@ export async function reviewPhotos({ ai, banner, photos, dir, readFile = fs.read
     ai,
     system: REVIEW_SYSTEM,
     images,
-    prompt: `배너: [${banner.eyebrow ?? ''}] ${banner.title ?? ''} — ${(banner.desc ?? []).join(' ')}\n주제: ${banner.label ?? banner.slot} · ${banner.theme ?? ''}\n사진 주문서: ${banner.imagePrompt ?? ''}\n\n사진은 위에 순서대로 ${photos.length}장 있어요. 순서대로 key 는 ${keys.join(', ')} 예요.\n사진마다 하나씩 판정해 주세요.`,
+    prompt: `배너: [${banner.eyebrow ?? ''}] ${banner.title ?? ''} — ${(banner.desc ?? []).join(' ')}\n주제: ${banner.label ?? banner.slot} · ${banner.theme ?? ''}\n사진 주문서: ${banner.imagePrompt ?? ''}${banner.redoNote ? `\n관리자 부탁(이번에 다시 만든 이유): ${banner.redoNote}${banner.redoBefore ? `\n고치기 전 사진의 주인공: ${banner.redoBefore} — 부탁한 곳 말고는 이 주인공이 그대로 있어야 해요. 주인공이 없어지거나 다른 물건이 되면 '부탁과 다름'` : ''}` : ''}\n\n사진은 위에 순서대로 ${photos.length}장 있어요. 순서대로 key 는 ${keys.join(', ')} 예요.\n사진마다 하나씩 판정해 주세요.`,
     schema,
     validate: (x) => [
       ...keys.filter((k) => !x.photos.some((p) => p.key === k)).map((k) => `${k} 판정이 빠졌어요`),
@@ -82,7 +83,7 @@ export async function reviewPhotos({ ai, banner, photos, dir, readFile = fs.read
 
 // 다시 그릴 때: 글씨가 끼어들 틈이 없고 일그러질 손·얼굴이 없는 원단 장면으로 (안전하게 다시 그리는 것이라 사람은 빼고 그림)
 // 다시 그릴 때: 그 배너 배치의 글 자리 문장 (text_room.mjs, 2026-12-13 밤: 배너마다 글 자리가 다름)
-export const saferSubject = (subject, look) => `${String(subject ?? '').trim().replace(/\.\s*$/, '')}. Only folded fabrics and handmade fabric objects, absolutely no people, no hands, no faces, no text, no signs. ${look ? `Composition: ${textRoomFor(look)}.` : 'All main items on the left half, the right half empty and softly blurred.'}`;
+export const saferSubject = (subject, look) => `${String(subject ?? '').trim().replace(/\.\s*$/, '')}. Only fabrics and the handmade fabric items named above (keep them), absolutely no people, no hands, no faces, no text, no signs. ${look ? `Composition: ${textRoomFor(look)}.` : 'All main items on the left half, the right half empty and softly blurred.'}`;
 
 function dropMain(b, log) {
   delete b.image; delete b.images; b.imageCredits = {}; b.imageSource = 'none'; delete b.imageReason;

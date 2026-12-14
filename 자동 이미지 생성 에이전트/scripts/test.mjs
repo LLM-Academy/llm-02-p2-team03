@@ -1111,7 +1111,7 @@ await tt('사진 검수: 통과·다시 그려 통과·두 번 떨어지면 글�
   const none = { slot: 'holiday', imageSource: 'none' };
   await reviewBanners({ ai: fakeAi([]), banners: [none], dir, readFile });
   assert.equal(none.review, undefined);
-  assert.ok(saferSubject('a red blanket.').startsWith('a red blanket. Only folded fabrics'));
+  assert.ok(saferSubject('a red blanket.').startsWith('a red blanket. Only fabrics and the handmade fabric items named above'));
 });
 
 t('승인 미리보기: 웹사이트 디자인 사진과 검수 결과를 보여 주고, 빠진 자리는 기본 사진으로 적는다', () => {
@@ -1318,7 +1318,7 @@ await tt('저번과 같은 장면: 낱말이 많이 겹치거나 장소·빛이 
   const { scenesOf } = await import('./scenes.mjs');
   const long = `${'red tartan fabric, quilted ornaments, pine branches, thread spools, '.repeat(8)}on a rustic wooden table by a frosty window, warm morning window light`;
   const kept = scenesOf([{ slot: 'diy', imagePrompt: long }]).diy.image;
-  assert.ok(kept.length <= 401 && kept.endsWith('morning window light'));
+  assert.ok(kept.length <= 401 && kept.endsWith('morning window light') && kept.startsWith('red tartan fabric')); // 앞(주인공)도 남김
   assert.match(sceneTooSimilar('felt stars on a wooden table by the window, morning window light', kept), /장소/);
   assert.equal(sceneTooSimilar('green velvet fabric, felt stars, on a sunny windowsill, bright morning daylight', before), null);
   assert.equal(sceneTooSimilar('anything', null), null);
@@ -1598,7 +1598,8 @@ await tt('고른 칸만 다시 만들기(redo.mjs·api/admin/redo.mjs): 고른 �
   assert.equal(k.photos.a, 'images/design/diy-a.jpg');
   assert.ok(k.kept && k.showMore && !k.imagePrompt && k.imageSource === 'cloudflare'); // 다시 그리지 않음
   const notes = R.describeNotes({ season: '더 밝게' }, [{ slot: 'season', title: '포근한 겨울' }, d]);
-  assert.match(notes, /season: 지난 배너 제목 '포근한 겨울'.*관리자 부탁: "더 밝게"/);
+  assert.match(notes, /season: 관리자가 사진 일부만 고쳐.*관리자 부탁: "더 밝게"/); // 부탁 글이 있으면 장면은 지키고 고침
+  assert.match(R.describeNotes({ season: '완전히 새로 만들어줘' }, [{ slot: 'season', title: '포근한 겨울' }]), /season: 지난 배너 제목 '포근한 겨울'.*제목·장면을 확실히 다르게/);
   assert.match(notes, /바꾸지 않는 칸 제목\(겹치지 않게\): '누빔 방석'/);
   assert.equal(R.describeNotes({}, []), '');
   // 색만 바꿔 달라는 부탁: 원단·제목·글·'더보기'는 그대로, 색은 확실히 다르게 (2026-12-14 시뮬레이션)
@@ -1609,6 +1610,14 @@ await tt('고른 칸만 다시 만들기(redo.mjs·api/admin/redo.mjs): 고른 �
   assert.deepEqual([cw.title, cw.desc, cw.relatedIds, cw.pointColor, cw.imagePrompt, cw.keptWords], ['머스타드 코듀로이 입고', ['골감', '가방'], ['F-1'], '#5A1E2D', 'p', true]);
   assert.notEqual(R.keepWordsForColor([{ slot: 'new', pointColor: '#7A5918' }], { new: '색 바꿔' }, [oldNew])[0].pointColor, '#7A5918'); // 거의 같은 색이면 다른 색으로
   assert.equal(R.keepWordsForColor([{ slot: 'new', title: '새 제목' }], { new: '다른 원단으로' }, [oldNew])[0].title, '새 제목'); // 색만이 아니면 새로 쓴 그대로
+  // 사진 일부만 고치는 부탁: 장면(가방)은 지키고 부탁한 곳만 (2026-12-14: '가방끈을 초록색으로' 했더니 가방이 사라짐)
+  assert.deepEqual(['가방끈을 초록색으로 해줘', '배너 색깔을 바꾸고 싶어요', '', '완전히 새로 만들어줘', '가방 색상을 레드로 수정해줘', '다른 원단으로', '색 바꿔'].map(R.noteMode), ['edit', 'color', 'new', 'new', 'edit', 'edit', 'color']);
+  const sc = { new: { image: 'mustard yellow corduroy tote bag with burgundy straps on a wooden table, thread spools', design: ['close-up of the corduroy tote bag handle'] } };
+  const en = R.describeNotes({ new: '가방끈을 초록색으로 해줘' }, [oldNew], sc);
+  assert.match(en, /사진 일부만 고쳐.*제목 '머스타드 코듀로이 입고'.*tote bag with burgundy straps.*주인공 물건을 빼거나/);
+  assert.match(R.describeNotes({ new: '가방끈을 초록색으로 해줘' }, [oldNew]), /지난 사진 주문서를 몰라요.*가방/);
+  const [ew] = R.keepWordsForColor([{ slot: 'new', title: '초록 끈 코듀로이', desc: ['y'], pointColor: '#2F4A3A', imagePrompt: 'p2' }], { new: '가방끈을 초록색으로 해줘' }, [oldNew], '2026-12-14');
+  assert.deepEqual([ew.title, ew.desc, ew.pointColor, ew.imagePrompt, ew.redoNote], ['머스타드 코듀로이 입고', ['골감', '가방'], '#2F4A3A', 'p2', '가방끈을 초록색으로 해줘']);
   const merged = R.mergeKept([{ slot: 'season', title: '새' }, { slot: 'diy', title: '새로 쓴 것' }], [k]);
   assert.deepEqual(merged.map((x) => x.title), ['새', '누빔 방석']);
   // 원래 배너 받기: 안 고른 칸 사진만 받는다, 회차가 다르면 전부 새로(null)
@@ -1616,8 +1625,10 @@ await tt('고른 칸만 다시 만들기(redo.mjs·api/admin/redo.mjs): 고른 �
   const outDir = fsx.mkdtempSync(pathx.join(os.tmpdir(), 'kj-redo-'));
   const asked = [];
   const fetchFn = async (url) => { asked.push(url); return url.includes('current.json') ? { ok: true, json: async () => ({ week: '2026-12-14', banners: [d, { slot: 'season', title: '포근한 겨울', image: '2026-12-14/images/season.jpg' }] }) } : { ok: true, arrayBuffer: async () => new Uint8Array([1, 2]).buffer }; };
-  const src = await R.fetchSource({ url: 'https://x', week: '2026-12-14', slots: { season: '' }, outDir, fetchFn });
+  const fetchH = async (url) => (url.includes('history.json') ? { ok: true, json: async () => [{ week: '2026-12-14', scenes: { season: { image: 'cozy throw', design: [] } } }] } : fetchFn(url));
+  const src = await R.fetchSource({ url: 'https://x', week: '2026-12-14', slots: { season: '' }, outDir, fetchFn: fetchH });
   assert.deepEqual(src.kept.map((x) => x.slot), ['diy']);
+  assert.equal(src.scenes.season.image, 'cozy throw');
   assert.ok(fsx.existsSync(pathx.join(outDir, '2026-12-14/images/diy.jpg')) && !asked.some((u) => u.includes('season.jpg')));
   assert.equal(await R.fetchSource({ url: 'https://x', week: '2026-12-17', slots: { season: '' }, outDir, fetchFn }), null);
   // 검수는 그대로 둔 칸을 건너뛴다
