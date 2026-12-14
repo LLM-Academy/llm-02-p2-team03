@@ -25,7 +25,7 @@ const IDS = { visible1: 'P9001', hidden1: 'P9002', visible2: 'P9003' };
 // 시험용 회원. 처음 쓸 때 만들고(관리자 API), 모두 끝나면 지운다. 지우면 그 회원의 대화·견적도 같이 지워진다(on delete cascade).
 const createdUsers: string[] = [];
 async function createUser(tag: string): Promise<{ id: string; email: string; password: string }> {
-  const email = `${tag}-${randomUUID()}@keunjang.test`;
+  const email = `t-${randomUUID()}@keunjang.test`;   // 주소에는 한글을 못 써서 이름(tag)은 넣지 않는다
   const password = randomUUID();
   const r = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { name: tag } });
   if (r.error) throw new Error(r.error.message);
@@ -150,7 +150,9 @@ test('supabase: quote_requests는 손님 본인과 그 가게 상인에게만 �
     assert.deepEqual(await ids(clientA), ['QPERM1', 'QPERM2']);
     assert.deepEqual(await ids(await signedIn(b)), ['QPERM3']);
     assert.deepEqual(await ids(await signedIn(merchant)), ['QPERM1']);               // 가게 a 상인
-    assert.deepEqual(await ids(createClient(url, process.env.SUPABASE_PUBLISHABLE_KEY!, opts)), []); // 공개 열쇠만
+    // 공개 열쇠만(로그인 안 함): 표 읽기 권한 자체가 없어서 권한 오류(42501)로 막힌다. 0줄로 답해도 통과.
+    const anon = await createClient(url, process.env.SUPABASE_PUBLISHABLE_KEY!, opts).from('quote_requests').select('id').in('id', ['QPERM1', 'QPERM2', 'QPERM3']);
+    assert.ok(anon.error ? anon.error.code === '42501' : (anon.data ?? []).length === 0);
 
     // chat_sessions: 누구의 토큰으로도 0줄 (권한 오류로 막혀도 0줄로 본다)
     for (const c of [clientA, await signedIn(merchant), createClient(url, process.env.SUPABASE_PUBLISHABLE_KEY!, opts)]) {
