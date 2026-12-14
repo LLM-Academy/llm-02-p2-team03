@@ -437,6 +437,34 @@
   .kz .k-tb tr.us td { box-shadow: 1px 0 0 var(--brown), -1px 0 0 var(--brown) !important; }
   .kz .k-tb tr:not(.us) td { box-shadow: 1px 0 0 var(--bg), -1px 0 0 var(--bg) !important; }
 
+
+  /* 해결 방향 (시각화판) — .jz 안에서만 */
+  .jz { flex: 1; display: grid; grid-template-columns: 1.15fr 1fr; gap: 0.22in; min-height: 0; }
+  .jz .card { background: #fff; border: 1px solid var(--line); overflow: hidden; }
+  .jz h2 { font-size: 15pt; margin-bottom: 0.1in; }
+  .jz .src { margin-top: auto; padding-top: 6px; }
+  .jz .j-map { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 0.45in; }
+  .jz .j-grp { display: grid; grid-template-columns: 0.75in 1fr; gap: 0.14in; align-items: center; }
+  .jz .j-who { width: 0.75in; height: 0.75in; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; font-family: var(--serif); font-weight: 700; font-size: 14pt; }
+  .jz .j-who.m { background: var(--navy); } .jz .j-who.c { background: var(--brown); }
+  .jz .j-lines { display: flex; flex-direction: column; gap: 8px; }
+  .jz .j-ln { display: grid; grid-template-columns: 1fr 0.42in 1.75in; align-items: center; }
+  .jz .j-pb { background: var(--bg); border-radius: 8px; padding: 9px 12px; font-size: 11.5pt; font-weight: 700; color: var(--ink); }
+  .jz .j-ar { height: 2px; background: var(--gray-bar); position: relative; margin: 0 4px; }
+  .jz .j-ar::after { content: ""; position: absolute; right: -2px; top: -5px; border: 6px solid transparent; border-left-color: var(--gray-bar); border-right: 0; }
+  .jz .j-ag { border-radius: 8px; padding: 9px 12px; font-size: 11.5pt; font-weight: 700; color: #fff; text-align: center; }
+  .jz .j-ag.m { background: var(--navy); } .jz .j-ag.c { background: var(--brown); }
+  .jz .j-bars { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 9px; position: relative; }
+  .jz .j-b { display: grid; grid-template-columns: 1.5in 1fr; align-items: center; gap: 10px; }
+  .jz .j-b .nm { font-size: 11.5pt; font-weight: 700; line-height: 1.2; }
+  .jz .j-b .nm small { display: block; font-size: 9pt; font-weight: 400; color: var(--sub); }
+  .jz .j-b .tr { height: 0.36in; background: var(--bg); border-radius: 6px; position: relative; }
+  .jz .j-b .f { height: 100%; border-radius: 6px; background: var(--brown); display: flex; align-items: center; justify-content: flex-end; padding-right: 10px; color: #fff; font-weight: 800; font-size: 13pt; }
+  .jz .j-b.lo .nm { color: var(--sub); } .jz .j-b.lo .f { background: var(--gray-bar); color: var(--sub); }
+  .jz .j-cut { display: grid; grid-template-columns: 1.5in 1fr; gap: 10px; align-items: center; font-size: 9.5pt; font-weight: 700; color: var(--brown); }
+  .jz .j-cut i { display: block; border-top: 2px dashed var(--brown-mid); }
+  .jz .j-note { font-size: 10pt; color: var(--sub); text-align: center; margin-top: 0.08in; }
+
   /* 문제정의: 수요 · 공백 · 공급 */
   .gapflow { display: grid; grid-template-columns: 1fr 1.7in 1fr; gap: 10px; margin-bottom: 0.12in; }
   .gside { border-radius: 12px; padding: 0.13in 0.2in; background: var(--section); font-size: 11pt; line-height: 1.45; }
@@ -754,32 +782,34 @@
 <!-- 7. 해결 방향 -->
 <div class="slide">
   <div class="top"><div><div class="kicker">06 · 해결 방향</div><h1>상인과 손님의 문제를 에이전트 3개로</h1></div><div class="meta">해결책 5개 · 9개 기준 채점</div></div>
-  <div class="cols">
-    <div class="card w" style="flex:1">
+  <div class="jz">
+    <div class="card">
       <div class="ck">PROBLEM → SOLUTION</div><h2>누구의 어떤 문제를, 무엇으로</h2>
-      <div class="wg"><div class="wl">상인</div><div>
-        <div class="pr"><span>촬영·등록이 벅차 온라인에 안 보임<small>1인 점포 57.1% · 인터뷰</small></span><b class="s nv">① 상품 등록</b></div>
-        <div class="pr"><span>홍보가 가장 힘들고 이어 갈 시간이 없음<small>홍보 플랫폼 65.3% · 인터뷰</small></span><b class="s nv">③ 자동 배너 생성</b></div>
-      </div></div>
-      <div class="wg br"><div class="wl">고객</div><div>
-        <div class="pr"><span>가게 찾다 헛걸음 <small>VOC 2위 · 94건</small>가격을 미리 모름 <small>VOC 3위 · 143건</small>가도 소량은 못 삼 <small>VOC 4위 · 74건</small></span><b class="s br">② 주문과 견적 도우미</b></div>
-      </div></div>
-      <div class="idea" style="margin-top:auto">원칙: <b>AI는 숫자를 지어내지 않고</b>, AI가 만든 것은 <b>사람이 확인한 뒤</b> 내보낸다</div>
+      <div class="j-map">
+        <div class="j-grp"><div class="j-who m">상인</div><div class="j-lines">
+          <div class="j-ln"><div class="j-pb">촬영·등록이 벅참</div><div class="j-ar"></div><div class="j-ag m">① 상품 등록</div></div>
+          <div class="j-ln"><div class="j-pb">홍보할 시간이 없음</div><div class="j-ar"></div><div class="j-ag m">③ 자동 배너 생성</div></div>
+        </div></div>
+        <div class="j-grp"><div class="j-who c">손님</div><div class="j-lines">
+          <div class="j-ln"><div class="j-pb">헛걸음 · 가격 · 소량</div><div class="j-ar"></div><div class="j-ag c">② 주문과 견적 도우미</div></div>
+        </div></div>
+      </div>
+      <div class="src">상인: 인터뷰 · 1인 점포 57% · 손님: VOC 2~4위</div>
     </div>
-    <div class="card" style="flex:1.25">
+    <div class="card">
       <div class="ck">SCORING</div><h2>점수로 고른 MVP</h2>
-      <table class="score">
-        <tr><th>해결책</th><th>2주<br>가능</th><th>외부<br>협업</th><th>상인<br>PP</th><th>고객<br>PP</th><th>데이<br>터</th><th>방향<br>성</th><th>차별<br>성</th><th>지속<br>성</th><th>에이<br>전트</th><th>합계</th></tr>
-        <tr class="sel"><td class="nm">① 상품 등록<small>상인</small></td><td>3</td><td>4</td><td class="hi5">5</td><td>3</td><td>3</td><td class="hi5">5</td><td>3</td><td>4</td><td class="hi5">5</td><td class="tot">35</td></tr>
-        <tr class="sel"><td class="nm">② 주문과 견적 도우미<small>고객 → 상인</small></td><td>3</td><td>4</td><td>3</td><td class="hi5">5</td><td>2</td><td class="hi5">5</td><td>4</td><td>3</td><td class="hi5">5</td><td class="tot">34</td></tr>
-        <tr class="sel"><td class="nm">③ 자동 배너 생성<small>고객</small></td><td>4</td><td class="hi5">5</td><td>3</td><td>1</td><td>3</td><td>2</td><td>2</td><td>4</td><td>3</td><td class="tot">27</td></tr>
-        <tr class="low"><td class="nm">택배<small>추후 구현</small></td><td>1</td><td>1</td><td>5</td><td>2</td><td>2</td><td>4</td><td>4</td><td>2</td><td>1</td><td class="tot">22</td></tr>
-        <tr class="low"><td class="nm">추천<small>개선안으로</small></td><td>2</td><td>2</td><td>3</td><td>2</td><td>2</td><td>3</td><td>3</td><td>2</td><td>3</td><td class="tot">21</td></tr>
-      </table>
-      <div class="idea" style="margin-top:0.12in">①·②는 1점 차, ③과는 7점 차 · ③은 만들기 쉽고 팀만으로 되지만 <b>고객 VOC 근거가 없어</b> 점수가 낮음</div>
-      <div class="foot">기준마다 1~5점, 같은 무게 (외부 협업은 적을수록 높은 점수) · 45점 만점 · AI 채점 초안을 팀원 개별 채점과 비교해 확정 <span class="t">게이트 2 결과</span></div>
+      <div class="j-bars">
+        <div class="j-b"><div class="nm">① 상품 등록</div><div class="tr"><div class="f" style="width:77.8%">35</div></div></div>
+        <div class="j-b"><div class="nm">② 주문과 견적 도우미</div><div class="tr"><div class="f" style="width:75.6%">34</div></div></div>
+        <div class="j-b"><div class="nm">③ 자동 배너 생성</div><div class="tr"><div class="f" style="width:60%">27</div></div></div>
+        <div class="j-cut"><span>MVP ▲ · 개선안 ▼</span><i></i></div>
+        <div class="j-b lo"><div class="nm">택배<small>추후 구현</small></div><div class="tr"><div class="f" style="width:48.9%">22</div></div></div>
+        <div class="j-b lo"><div class="nm">추천<small>개선안으로</small></div><div class="tr"><div class="f" style="width:46.7%">21</div></div></div>
+      </div>
+      <div class="j-note">9개 기준 × 1~5점 = 45점 만점 · AI 채점 초안을 팀원 개별 채점과 비교해 확정</div>
     </div>
   </div>
+  <div class="core" style="text-align:center;font-size:15pt">원칙: <b>AI는 숫자를 지어내지 않고</b>, AI가 만든 것은 <b>사람이 확인한 뒤</b> 내보낸다</div>
   <div class="pg">7</div>
 </div>
 
