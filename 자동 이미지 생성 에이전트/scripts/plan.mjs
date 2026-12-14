@@ -1,7 +1,7 @@
 // 4단계: AI(제미나이 또는 Claude)가 6칸의 배너 문구·글씨체·포인트 색·사진 주문서·원단 조건을 쓰고, 코드가 규칙을 검사한다.
 // 실행: '자동 이미지 생성 에이전트' 폴더에서 `npm run plan -- 2026-12-21` (트렌드 → 배너 7장 → '더보기' 원단까지 한 번에)
 import fs from 'node:fs';
-import { loadRedo, describeNotes, mergeKept } from './redo.mjs';
+import { loadRedo, describeNotes, mergeKept, keepWordsForColor } from './redo.mjs';
 import { LIMITS, BANNED, ENGLISH_BANNED, bannedWords } from './text_rules.mjs';
 export { LIMITS, ENGLISH_BANNED, bannedWords };
 import path from 'node:path';
@@ -516,11 +516,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       source = await fetchSource({ url: sourceUrl(redo.from, process.env.SITE_URL), week, slots: redo.slots, outDir: path.join(ROOT, 'out'), log: (m) => console.log(`   ${m}`) });
     }
     let drafts = await planBanners({ ai, week, themes, trends, searchWord, searchFrom, rules, fabrics, previous, notes: redo ? describeNotes(redo.slots, source?.all ?? []) : '' });
-    if (source) drafts = mergeKept(drafts, source.kept);
+    if (source) drafts = keepWordsForColor(mergeKept(drafts, source.kept), redo.slots, source.all, week); // 색만 바꿔 달라는 칸은 원단·제목 그대로
     console.log(`3/3 '더보기' 관련 원단 모으는 중...`);
     const round = Math.floor(daysBetween(CYCLE_ANCHOR, week) / CYCLE_DAYS);
     for (const d of drafts) {
-      if (d.kept) continue; // 원래 배너 그대로 둔 칸
+      if (d.kept || d.keptWords) continue; // 원래 배너 그대로 둔 칸 · 색만 바꾼 칸('더보기'도 그대로)
       if (!d.showMore || d.errors.length) { d.related = null; d.relatedIds = []; continue; }
       // 점수로 고르지 않고, 소재나 용도가 맞는 원단을 전부 (⑦ 칸은 새로 들어온 원단 전부)
       d.related = relatedQuery(d);
