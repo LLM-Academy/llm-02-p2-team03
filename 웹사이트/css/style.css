@@ -844,8 +844,11 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 }
 .hero.is-editorial .hero-counter .sep { display: none; }
 .hero.is-editorial .hero-pic { overflow: hidden; }
-/* 배너 아래 글자 없는 흰 여백 (2026-12-12 사용자 요청) */
-.hero.is-editorial { margin-bottom: clamp(32px, 4vw, 64px); }
+/* 배너 아래 흰 여백은 없애고 그만큼 배너를 늘려 채운다 (2026-12-14 사용자 요청: 끝까지 채우기. 12-12 흰 여백을 바꿈) */
+.hero.is-editorial { margin-bottom: 0; }
+@media (min-width: 961px) {
+  .hero.is-editorial { aspect-ratio: 1920 / 760; max-height: 800px; }
+}
 @media (max-width: 760px) {
   .hero.is-editorial .hero-arrow.prev { left: 12px; right: auto; }
   .hero.is-editorial .hero-arrow.next { right: 12px; left: auto; }
