@@ -1681,7 +1681,18 @@ await tt('바뀌기 전 배너(previous/)를 같이 올리고, 열쇠가 없어�
   }
   // 관리자 화면: 바뀌기 전 → 지금 사이트, 올리기 실행 결과로 흐름 칠하기
   const admin = fsx.readFileSync(pathx.join('..', '웹사이트', 'admin', 'index.html'), 'utf8');
-  assert.match(admin, /mode: 'previous', label: '바뀌기 전'/);
+  assert.match(admin, /function actionBoxes\(w, why, canRedo\)/);
+  assert.match(admin, /<h3>고른 칸 다시 만들기<\/h3>/);
+  assert.match(admin, /<h3>승인하기<\/h3>/);
+  // 되돌린 배너는 다시 승인 대기
+  const stx = (await import('module')).createRequire(import.meta.url)('../../api/_banner_state.cjs');
+  const madeX = [{ runId: 7, week: '2026-12-14', createdAt: '2026-12-14T00:09:00Z', number: 12 }];
+  const pubX = [{ display_title: '배너 승인 7 (자동)', created_at: '2026-12-14T01:39:12Z', status: 'completed', conclusion: 'success' }];
+  assert.equal(stx.classify({ made: madeX, publishRuns: pubX, liveWeek: '2026-12-11', now: new Date('2026-12-14T13:00:00Z') })[0].state, 'waiting');
+  assert.equal(stx.classify({ made: madeX, publishRuns: pubX, liveWeek: '2026-12-11', now: new Date('2026-12-14T01:45:00Z') })[0].state, 'approved');
+  assert.equal(stx.classify({ made: madeX, publishRuns: pubX, liveWeek: '2026-12-14', now: new Date('2026-12-14T13:00:00Z') })[0].state, 'live');
+  // 승인 버튼은 기다리는 배너가 없어도 보인다 (눌리지 않고 이유를 적음)
+  assert.match(admin, /class="cmphead"/);
   assert.match(admin, /b\.lastPublish/);
   assert.match(admin, /states\[i\] === 'skip'\) states\[i\] = 'done'/);
 });
