@@ -15,7 +15,14 @@ async function readJson(url) {
   return r.json();
 }
 
-const brief = (c) => c && ({ week: c.week, updatedAt: c.updatedAt, banners: (c.banners || []).map((b) => ({ slot: b.slot, label: b.label, title: b.title })) });
+/** 칸마다 사이트에 크게 보이는 사진 주소. 관리자 화면에서 지금·새 배너를 나란히 비교 (2026-12-14)
+ *  웹사이트(main.js shapePicHTML)와 같은 규칙: 행사 칸(포스터)은 넓은 사진, 나머지 칸은 디자인 사진(a·b·c) 먼저 */
+export const pictureOf = (b, base) => {
+  const set = ['a', 'b', 'c'].map((k) => b.photos?.[k]).filter(Boolean);
+  const rel = (b.slot === 'holiday' ? b.image : set[0]) || b.image || b.images?.left || set[0] || null;
+  return rel ? `${base}/${String(rel).replace(/^\/+/, '')}` : null;
+};
+const brief = (c, base) => c && ({ week: c.week, updatedAt: c.updatedAt, banners: (c.banners || []).map((b) => ({ slot: b.slot, label: b.label, title: b.title, en: b.en?.title || '', image: pictureOf(b, base) })) });
 
 /** 따로따로 실패해도 나머지는 보이게 */
 const safe = (p) => p.then((data) => ({ ok: true, data }), (err) => ({ ok: false, message: err.message }));
@@ -41,8 +48,8 @@ export async function bannerStatus(now = new Date()) {
     today,
     period,
     nextPeriod: state.nextPeriod(today),
-    live: brief(live),
-    preview: preview ? { ...brief(preview), url: PREVIEW(), page: preview.page ? `${PREVIEW()}/${preview.page}` : null } : null,
+    live: brief(live, SITE()),
+    preview: preview ? { ...brief(preview, PREVIEW()), url: PREVIEW(), page: preview.page ? `${PREVIEW()}/${preview.page}` : null } : null,
     siteUrl: SITE(),
     items: items.slice(0, 8),
     waiting: items.find((m) => m.state === 'waiting') || null,
@@ -55,9 +62,10 @@ export async function bannerStatus(now = new Date()) {
 }
 
 export default async function handler(req, res) {
-  if (!requireAdmin(req, res)) return;
+  const who = requireAdmin(req, res);
+  if (!who) return;
   if (req.method !== 'GET') { res.status(405).json({ error: 'method' }); return; }
   const [banner, visits] = await Promise.all([safe(bannerStatus()), safe(visitors())]);
   res.setHeader('Cache-Control', 'no-store');
-  res.status(200).json({ banner, visits });
+  res.status(200).json({ banner, visits, locked: !who.open });
 }
