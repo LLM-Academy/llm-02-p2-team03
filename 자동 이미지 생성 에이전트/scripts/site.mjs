@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT } from './lib.mjs';
 import { aiLabel } from './render.mjs';
+import { scenesOf } from './scenes.mjs';
 
 export const HISTORY_KEEP = 12;
 
@@ -75,7 +76,11 @@ export function buildSite({ week, outDir = path.join(ROOT, 'out'), siteDir = pat
   fs.writeFileSync(path.join(siteDir, 'current.json'), `${JSON.stringify(current, null, 2)}\n`);
   const histFile = path.join(outDir, 'history.json');
   const old = fs.existsSync(histFile) ? JSON.parse(fs.readFileSync(histFile, 'utf8')) : [];
-  const history = [{ week, searchWord: plan.searchWord }, ...old.filter((h) => h.week !== week)].slice(0, HISTORY_KEEP);
+  // 사진 장면(scenes)은 가장 최근 회차에만 남긴다: 다음 회차가 '저번과 다른 장면'을 고를 때 읽는다 (scenes.mjs)
+  const history = [
+    { week, searchWord: plan.searchWord, scenes: scenesOf(plan.banners) },
+    ...old.filter((h) => h.week !== week).map(({ scenes, ...h }) => h),
+  ].slice(0, HISTORY_KEEP);
   fs.writeFileSync(path.join(siteDir, 'history.json'), `${JSON.stringify(history, null, 2)}\n`);
   fs.writeFileSync(path.join(siteDir, 'index.html'), `<!doctype html><meta charset="utf-8"><title>큰장이음 이번 주 배너</title><meta http-equiv="refresh" content="0; url=${week}/banners.html"><a href="${week}/banners.html">이번 주 배너 보기</a>\n`);
   // 웹사이트에 두 줄만 넣으면 배너가 뜨게 하는 스크립트 + 붙이는 법 예시 페이지

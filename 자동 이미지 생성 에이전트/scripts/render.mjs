@@ -97,7 +97,14 @@ h3.part { max-width:1440px; margin:36px auto 14px; padding:0 24px; font-size:15p
 .recs .where { font-size:12px; color:#8A8178; }
 .recs .why { font-size:13px; color:#5E554C; margin:8px 0 0; line-height:1.5; }
 .helper { font-size:13px; color:#8A8178; margin:0 0 14px; }
-.prompt { margin:10px 24px 0; font-size:12px; color:#A39A90; line-height:1.5; }`;
+.prompt { margin:10px 24px 0; font-size:12px; color:#A39A90; line-height:1.5; }
+.design { margin:12px 24px 0; }
+.design p { margin:0 0 6px; font-size:13px; font-weight:700; color:#6B6158; }
+.design .grid { display:flex; gap:10px; flex-wrap:wrap; align-items:flex-start; }
+.design figure { margin:0; width:180px; }
+.design img, .design .nophoto { width:180px; height:180px; object-fit:cover; border-radius:8px; display:block; background:#EFE8DD; }
+.design .nophoto { display:flex; align-items:center; justify-content:center; font-size:12px; color:#8A8076; }
+.design figcaption { font-size:11px; color:#8A8076; margin-top:4px; line-height:1.4; }`;
 
 function photoHtml(b) {
   if (b.images?.left && b.images?.right) {
@@ -162,6 +169,23 @@ export function creditHtml(b) {
   return `<p class="credit">사진: ${items} · 사진 제공 ${links}</p>`;
 }
 
+/**
+ * 웹사이트 배너 디자인 사진(design_photos 단계). 실제 웹사이트는 이 사진들을 쓰므로 승인하는 사람이 볼 수 있게 보여 준다.
+ * 검수에서 떨어져 빠진 자리는 '웹사이트 기본 사진'으로 적는다. (2026-12-11 사용자 요청: 승인 화면에서 웹사이트 사진도 보이게)
+ */
+export function designPhotosHtml(b) {
+  const keys = Object.keys(b.review?.photos ?? {}).filter((k) => k.startsWith('photo-')).map((k) => k.slice(6));
+  const all = [...new Set([...Object.keys(b.photos ?? {}), ...keys])].sort();
+  if (!all.length) return '';
+  const cells = all.map((k) => {
+    const rel = b.photos?.[k];
+    const v = b.review?.photos?.[`photo-${k}`];
+    const note = v ? `${v.ok ? '검수 통과' : `검수 떨어짐(${(v.problems ?? []).join('·')})`}${v.note ? ` · ${v.note}` : ''}` : '검수 안 함';
+    return `<figure>${rel ? `<img src="${esc(rel)}" alt="">` : '<div class="nophoto">웹사이트 기본 사진</div>'}<figcaption>${esc(k)} · ${esc(note)}</figcaption></figure>`;
+  }).join('');
+  return `<div class="design"><p>웹사이트에 들어갈 사진 ${all.length}장</p><div class="grid">${cells}</div></div>`;
+}
+
 /** 칸별 확인용: 배너 + 검사 결과 + 더보기 원단 + 사진 주문서 */
 export function renderBanner(b, i, fabricsById = new Map()) {
   const errors = b.errors?.length ? `<p class="errors">${b.errors.map(esc).join('<br>')}</p>` : '';
@@ -170,6 +194,7 @@ export function renderBanner(b, i, fabricsById = new Map()) {
   ${bannerHtml(b)}
   ${errors}
   ${recsHtml(b, fabricsById)}
+  ${designPhotosHtml(b)}
   <p class="prompt">사진 주문서: ${esc(b.imagePrompt)}${b.imageReason ? `<br>AI 가 고른 이유: ${esc(b.imageReason)}` : ''}</p>
   ${creditHtml(b)}
 </article>`;

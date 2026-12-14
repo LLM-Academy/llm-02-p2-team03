@@ -9,6 +9,8 @@ import { SLOTS, seasonFor, loadRules, loadHolidays, pickCalendarThemes, pickNewT
 import { askJson, makeAi, explainError } from './ai.mjs';
 import { same, relatedQuery, relatedFabrics } from './recommend.mjs';
 import { summarizeTrends } from './trend.mjs';
+import { PHOTO_SETS, shapeOf } from './design_photos.mjs';
+import { previousScenes, describePrevious } from './scenes.mjs';
 
 // ── 규칙 검사 (AI 없음) ───────────────────────────────
 const LIMITS = { eyebrow: 16, title: 12, desc: 20 };
@@ -107,9 +109,10 @@ const DRAFT_SCHEMA = {
     desc: strs,
     pointColor: { type: 'string' },
     imagePrompt: { type: 'string' },
+    designPrompts: strs,
     fabricQuery: QUERY_SCHEMA,
   },
-  required: ['slot', 'theme', 'eyebrow', 'title', 'titleFont', 'desc', 'pointColor', 'imagePrompt', 'fabricQuery'],
+  required: ['slot', 'theme', 'eyebrow', 'title', 'titleFont', 'desc', 'pointColor', 'imagePrompt', 'designPrompts', 'fabricQuery'],
   additionalProperties: false,
 };
 const PLAN_SCHEMA = { type: 'object', properties: { banners: { type: 'array', items: DRAFT_SCHEMA } }, required: ['banners'], additionalProperties: false };
@@ -118,8 +121,7 @@ const PLAN_SYSTEM = `너는 대구 서문시장 원단 가게들을 잇는 온�
 매주 ${SLOTS.length}칸의 배너를 만든다. 손님은 원단을 사서 직접 만드는 사람(아기 엄마, 소잉·DIY 취미층)이다.
 칸마다 성격이 다르다: ① 행사·이벤트(크리스마스·설날·추석·할로윈·졸업·입학 등), ② 계절 원단, ③ DIY 추천(이번 주 만들기 거리 하나를 콕 집어), ④ 아기 엄마, ⑤ 패션 트렌드, ⑥ 손님이 많이 찾는 원단, ⑦ 새로 들어온 원단. 칸끼리 제목·소품이 겹치지 않게 그 칸 성격이 바로 보이게 쓴다.
 
-배너 모양(사용자가 보내 준 예시와 같은 느낌): 가로로 아주 넓은 배너(16:5) 한 장이 사진이다. 밝은 크림색 방 창가 탁자 위(왼쪽)에 원단으로 손수 만든 소품과 원단이 놓여 있고, 오른쪽은 흐릿하게 비어 있다.
-그 오른쪽 빈 곳 사진 위에 글을 얹는다: eyebrow(작은 감성 한 줄) → title(아주 큰 제목, pointColor 색) → desc(설명 2줄) → 작은 '원단 더보기' 버튼.
+배너 모양: 가로로 아주 넓은 배너(16:5) 한 장이 사진이다. 사진 위 오른쪽에 반투명 크림색 막을 깔고 글을 얹는다: eyebrow(작은 감성 한 줄) → title(아주 큰 제목, pointColor 색) → desc(설명 2줄) → 작은 '원단 더보기' 버튼.
 예시: eyebrow "내 손으로 채우는 연말 무드", title "설레는 크리스마스", desc ["트리 장식, 테이블 데코, 연말 소품까지", "한 번에 준비하는 크리스마스 패브릭"]
 
 지킬 것:
@@ -130,7 +132,9 @@ const PLAN_SYSTEM = `너는 대구 서문시장 원단 가게들을 잇는 온�
 - 원단 이름과 fabricQuery.materials 는 칸마다 준 '쓸 수 있는 소재'에서만 고른다.
 - memorial(기리는 날) 칸은 판매·구매·원단·만들기 말 없이 기리는 문구만 쓴다. titleFont 는 'serif', desc 2번째 줄은 빈 문자열이어도 되고, fabricQuery 는 모두 빈 값이다.
 - early(미리 준비) 칸은 "미리 준비해요" 느낌으로 쓴다.
-- imagePrompt 는 영어 한 문단으로, 이 배너 사진 탁자 위에 놓을 원단과 소품만 자세히 적는다(방·창가 빛·구도·글 자리는 코드가 붙인다). 그 원단으로 손수 만든 완성품(예: 퀼팅 원단으로 만든 트리, 패브릭 선물 포장)을 주인공으로. 그 칸 주제와 원단 조건에 맞는 원단(접힌 원단, 원단 두루마리, 색과 무늬까지), 그 원단으로 손수 만든 소품, 실패·가위·줄자 같은 바느질 도구, 계절 소품을 6~9가지 쉼표로 적는다. 예: "folded red and green tartan plaid fabric, cream quilted fabric christmas tree ornaments, red thread spools, small scissors, dried orange slices, pine branches, warm fairy lights." 사람·손·글자·로고·실제 가게는 넣지 않는다. 칸마다 소품이 겹치지 않게.
+- imagePrompt 는 영어 한 문단으로, 이 배너 사진에 그릴 것을 쉼표로 이어 자세히 적는다. 코드는 장면을 덧붙이지 않고 이 글만 그림 AI 에게 보낸다. 앞쪽에는 그 원단으로 손수 만든 완성품(예: 퀼팅 원단으로 만든 트리, 패브릭 선물 포장)과 그 칸 주제와 원단 조건에 맞는 원단(접힌 원단, 원단 두루마리, 색과 무늬까지)을 주인공으로, 이어서 실패·가위·줄자 같은 바느질 도구, 계절 소품을 적어 6~9가지로 하고, 마지막에 장소·빛·구도를 그 칸에 맞게 네가 정해 적는다. 원단·소품 부분 예: "folded red and green tartan plaid fabric, cream quilted fabric christmas tree ornaments, red thread spools, small scissors, dried orange slices, pine branches, warm fairy lights". 실제 가게는 넣지 않는다. 칸마다 장면과 소품이 겹치지 않게.
+- designPrompts 는 웹사이트 배너 디자인 틀에 들어갈 사진들이다. 칸마다 준 '웹사이트사진자리'의 수만큼, 그 순서대로 영어 한 문단씩 쓴다. 자리 크기(세로로 긴·정사각형·가로로 긴)에 어울리게 장면·빛·구도를 네가 정하고, 그 칸의 원단과 만든 물건이 잘 보이게. 큰 사진(imagePrompt)과도, 서로끼리도 다른 장면으로.
+- '지난 회차 사진'이 주어지면, imagePrompt 와 designPrompts 의 장소·빛·구도·소품 배치를 같은 칸의 지난 사진과 겹치지 않게 새로 정한다. 그 안에서 그 칸 주제에 가장 잘 어울리는 장면을 고른다.
 - 말투는 친근한 해요체.`;
 
 /** 6칸 정보를 AI 에게 보낼 글로 */
@@ -152,6 +156,7 @@ function describeSlots(slotThemes, season, trends) {
       ...(t.daysLeft !== undefined ? { daysLeft: t.daysLeft } : {}),
       ...(t.scene ? { scene: t.scene } : {}),
       ...(t.memorial ? {} : { 쓸수있는소재: allowedMaterials(t, season), 두께: t.thickness ?? season.thickness }),
+      웹사이트사진자리: (PHOTO_SETS[slot] ?? []).map(shapeOf),
     };
     if (slot === 'trend') {
       info.트렌드 = { colors: trends.colors, materials: trends.materials, patterns: trends.patterns, note: '이번 계절 소재와 맞는 조합 하나를 골라 theme 에 적는다' };
@@ -231,7 +236,7 @@ export function ruleBanners(slotThemes, season, opts = {}) {
  * 6칸 배너 초안. 규칙 검사에 걸린 칸이 있으면 문제를 알려 주고 한 번 다시 쓰게 해서,
  * 걸린 칸만 다시 쓴 것으로 바꾼다. 그래도 걸리면 errors 를 남긴다(6단계에서 기본 배너로 바꿈).
  */
-export async function planBanners({ ai, week, themes, trends, searchWord, rules, fabrics = [] }) {
+export async function planBanners({ ai, week, themes, trends, searchWord, rules, fabrics = [], previous = null }) {
   const season = seasonFor(week, rules.season);
   const label = Object.fromEntries(SLOTS.map((s) => [s.slot, s.label]));
   const slotThemes = {
@@ -240,7 +245,7 @@ export async function planBanners({ ai, week, themes, trends, searchWord, rules,
     search: { slot: 'search', label: label.search, theme: searchWord, fabrics: [searchWord], thickness: season.thickness, memorial: false, showMore: true },
     new: themes.new ?? pickNewTheme(week, fabrics, season),
   };
-  const prompt = `${week} 주 (${season.name}) 배너 ${SLOTS.length}칸을 만들어 주세요. 칸마다 하나씩, 아래 순서로.\n\n${describeSlots(slotThemes, season, trends)}`;
+  const prompt = `${week} 주 (${season.name}) 배너 ${SLOTS.length}칸을 만들어 주세요. 칸마다 하나씩, 아래 순서로.\n\n${describeSlots(slotThemes, season, trends)}${describePrevious(previous)}`;
   const structure = (d) => {
     const got = d.banners.map((b) => b.slot);
     return SLOTS.every((s) => got.filter((x) => x === s.slot).length === 1) && got.length === SLOTS.length ? [] : [`${SLOTS.length}칸(${SLOTS.map((s) => s.slot).join(', ')})을 하나씩 써 주세요. 지금: ${got.join(', ')}`];
@@ -302,7 +307,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     else console.log(`   ${{ news: '뉴스 기사 제목(AI)', 'news-words': '뉴스 기사 제목(단어표)' }[trends.via] ?? 'AI 웹 검색'}으로 찾음 · 색 ${trends.colors.join('·')} / 소재 ${trends.materials.join('·')} / 무늬 ${trends.patterns.join('·')}`);
     console.log(`2/3 배너 ${SLOTS.length}장 쓰는 중...`);
     const { items: fabrics } = readJson('data/fabrics.json');
-    const drafts = await planBanners({ ai, week, themes, trends, searchWord, rules, fabrics });
+    const previous = previousScenes(week); // 저번 회차 사진과 다른 장면을 고르게 (2026-12-11 사용자 요청)
+    if (previous) console.log(`   지난 회차(${previous.week}) 사진과 다른 장면으로 써요${previous.legacy ? ' (지난 회차는 고정 장면)' : ''}`);
+    const drafts = await planBanners({ ai, week, themes, trends, searchWord, rules, fabrics, previous });
     console.log(`3/3 '더보기' 관련 원단 모으는 중...`);
     const round = Math.floor(daysBetween(CYCLE_ANCHOR, week) / CYCLE_DAYS);
     for (const d of drafts) {
@@ -314,7 +321,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     }
     const dir = path.join(ROOT, 'out', week);
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, 'plan.json'), `${JSON.stringify({ week, ai: `${ai.name} ${ai.model}`, searchWord, trends, banners: drafts }, null, 2)}\n`);
+    fs.writeFileSync(path.join(dir, 'plan.json'), `${JSON.stringify({ week, ai: `${ai.name} ${ai.model}`, searchWord, trends, freeScene: true, previousWeek: previous?.week ?? null, banners: drafts }, null, 2)}\n`);
 
     const marks = ['①', '②', '③', '④', '⑤', '⑥', '⑦'];
     console.log('');

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>큰장이음 · 상인 상품 등록</title>
+<title>큰장이음 · 상품 등록 (시연 버전)</title>
 <link rel="icon" href="/images/favicon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;700;800&display=swap">
 <style>
@@ -167,6 +167,15 @@ pre{overflow-x:auto;font-size:12px;line-height:1.5;margin:10px 0 0}
 .mode.ok2{background:#eaf3ec;color:var(--ok)}
 .saybox{margin:14px 0 10px;display:grid;gap:8px}
 .saybox label{font-size:13px;color:var(--sub)}.saybox label b{color:var(--ink);font-size:14px;margin-right:6px}
+.tawrap{position:relative}.tawrap textarea{padding-right:80px;min-height:96px}
+.micbtn{position:absolute;right:10px;bottom:12px;width:60px;height:60px;border-radius:50%;border:2px solid var(--acc,#b4552c);background:#fff;color:var(--acc,#b4552c);display:grid;place-items:center;cursor:pointer;padding:0;box-shadow:0 2px 8px rgba(180,85,44,.18);transition:background .15s,color .15s}
+.micbtn svg{pointer-events:none}.micbtn:hover{background:var(--acc,#b4552c);color:#fff}
+.micbtn:focus-visible{outline:3px solid #f2c9b4;outline-offset:2px}
+.micbtn.on{background:#c62828;border-color:#c62828;color:#fff;animation:micpulse 1.2s ease-in-out infinite}
+.micbtn.busy{opacity:.55;cursor:progress}
+@keyframes micpulse{0%,100%{box-shadow:0 0 0 0 rgba(198,40,40,.45)}50%{box-shadow:0 0 0 10px rgba(198,40,40,0)}}
+@media (prefers-reduced-motion:reduce){.micbtn.on{animation:none}}
+.recst{margin:0;font-size:13px;color:var(--sub);min-height:18px}.recst b.dotred{display:inline-block;width:9px;height:9px;border-radius:50%;background:#c62828;margin-right:6px;vertical-align:1px}
 .saybox textarea{width:100%;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;resize:vertical;background:#fff;color:var(--ink)}
 .partial{font-size:13px;color:var(--acc);min-height:0}
 .btn.mic{min-height:44px;font-size:14px}
@@ -396,6 +405,8 @@ p.who{justify-self:end;margin:0;font-size:12px;color:var(--sub);background:none;
 </div>
 <footer class="foot"><div><span><img class="flogo" src="/images/logo-light.png" alt="큰장이음">대구광역시 중구 서문시장 · 원단 상인과 손님을 잇는 웹 연결 플랫폼</span><span>시연 버전 · 등록한 내용은 저장되지 않아요</span></div></footer>
 <script>
+const MICSVG='<svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/><path d="M8 22h8"/></svg>';const STOPSVG='<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>';
+
 {
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id);
@@ -426,7 +437,7 @@ const S={
       {material:'say',widthCm:'say',pricePerMa:'say',blend:'say',inStock:'def',color:'see',pattern:'see',thickness:'see',sheer:'see',stretch:'see',touch:'ai',uses:'sug',name:'sug',intro:'sug',tags:'sug'})}
 };
 const NOTES=[
-  ['1. 촬영','휴대폰으로 15초 안팎(32MB 이하)을 찍어 올려요. 원단은 4구간(전체, 가까이, 만지기, 빛에 비추기)을 끊지 않고 이어 찍어요. 소재·폭·가격은 설명 칸에 적어요.'],
+  ['1. 촬영','휴대폰으로 15초 안팎(32MB 이하)을 찍어 올려요. 원단은 4구간(전체, 가까이, 만지기, 빛에 비추기)을 끊지 않고 이어 찍어요. 소재·폭·가격은 🎙 버튼을 눌러 말하면(Deepgram 음성 인식) 글로 적혀요. 직접 적어도 돼요. 영상 없이 말로만 등록할 수도 있어요.'],
   ['2. 분석','영상에서 구간마다 장면 한 장씩, 4장을 뽑아 서버 함수(/api/analyze)로 보내고, 서버가 Gemini에 물어봐요. API 키는 버셀 환경변수에만 있어요. 손이 보이는지도 함께 판단해요.'],
   ['3. 확인','A 사장님만 아는 것(원단 종류·폭·판매 단위·가격·혼용률·방염·재고), B 영상에서 읽은 것, C AI 제안으로 나눠 보여 줘요. A의 필수 칸을 채워야 등록돼요. 원단 종류는 AI 후보를 사장님이 눌러서 확정해요.'],
   ['4. 등록','확인한 정보로 포스터를 만들고 내 상품에 넣어요. 시연 버전이라 새로고침하면 사라져요. 실제 서비스에서는 영상과 정보가 저장돼요.']];
@@ -488,13 +499,13 @@ function view(){
     <div class="cuts">${[['전체','펼쳐서 위에서, 색과 무늬'],['가까이','짜임과 표면 결'],['만지기','구기고 당기고 늘어뜨리기'],['빛에 비추기','창문 앞에서 비침 정도']].map((c,i)=>`<div class="cut">${sw({c1:'#ece3d1',c2:'#dacdb3',zoom:i===1,back:i===3},'c'+i)}<b>${i+1}. ${c[0]}</b><span>${c[1]}</span></div>`).join('')}</div>
     ${st.file?`<div class="media vwrap"><video src="${st.vurl}" controls playsinline muted></video><button type="button" class="xbtn" id="unfile" data-unfile="1" aria-label="올린 영상 취소" title="영상 취소">✕</button></div><button type="button" class="unfile2" data-unfile="1">✕ 영상 취소</button><p class="muted">${esc(st.file.name)} · ${(st.file.size/1048576).toFixed(1)}MB${big?' · <b class="bad">32MB를 넘어요. 15초 안팎으로 다시 찍거나 화질을 낮춰 주세요.</b>':''}</p>`:''}
     <div class="drop" id="drop"><label class="btn${st.file?' ghost':''}" for="file">${st.file?'다른 영상 고르기':'영상 올리기'}</label><input type="file" id="file" accept="video/*"><p class="drophint">또는 영상 파일을 여기로 끌어다 놓으세요</p></div>
-    ${st.file?`<div class="saybox"><label for="said"><b>원단 설명</b> ${GUIDE}</label>
-      <textarea id="said" rows="3" placeholder="예: 이건 이십수 면이고요, 폭은 백오십이에요. 한 마부터 팔아요.">${esc(st.said)}</textarea><span class="partial" id="partial"></span>
-      ${C.dict?'<button type="button" class="btn ghost mic" id="mic">마이크로 말하기</button>':''}</div>
+    <div class="saybox"><label for="said"><b>원단 설명</b> ${C.stt?'🎙 버튼을 누르고 말로 하셔도 돼요. ':''}${GUIDE}</label>
+      <div class="tawrap"><textarea id="said" rows="3" placeholder="예: 이건 이십수 면이고요, 폭은 백오십이에요. 한 마에 칠천 원이고 한 마부터 팔아요.">${esc(st.said)}</textarea>${C.stt?`<button type="button" class="micbtn${rec.on?' on':''}${rec.busy?' busy':''}" id="mic" aria-pressed="${rec.on}" aria-label="${rec.on?'녹음 멈추기':'말로 설명하기'}" title="${rec.on?'녹음 멈추기':'말로 설명하기'}"${rec.busy?' disabled':''}>${rec.on?STOPSVG:MICSVG}</button>`:''}</div>
+      <p class="recst" id="recst" aria-live="polite">${rec.on?`<b class="dotred"></b>듣는 중 <span id="rect">${fmtT(rec.sec)}</span> · 다 말하면 ■ 버튼을 눌러 주세요`:rec.busy?'말한 내용을 글로 바꾸는 중이에요…':C.stt?'영상 없이 말로만 설명해도 등록할 수 있어요.':''}</p></div>
       ${st.err?`<p class="warn">${esc(st.err)}</p>`:''}
-      <button class="btn" id="go"${big?' disabled':''}>${C.ai?'AI 분석 시작 (Gemini)':'예시 결과로 분석해 보기'}</button>`:''}
+      ${st.file?`<button class="btn" id="go"${big||rec.on||rec.busy?' disabled':''}>${C.ai?'AI 분석 시작 (Gemini)':'예시 결과로 분석해 보기'}</button>`:C.ai?`<button class="btn${st.said.trim()?'':' ghost'}" id="govoice"${rec.on||rec.busy?' disabled':''}>말로만 등록하기 (영상 없이)</button>`:''}
     <p class="or">또는 예시 원단으로 해 보기</p><div class="chips">${Object.entries(S).map(([k,v])=>`<button class="chip" data-k="${k}">${sw(v,'ch'+k)}<span><b>${esc(v.label)}</b><small>“${esc(v.said.slice(0,22))}…”</small></span></button>`).join('')}</div>`}
-  if(st.step===1)return `<h2>AI가 영상을 보고 있어요</h2><p class="muted">보통 20~40초 걸려요.</p><ul class="prog" id="prog">${(st.ex?['예시 불러오기','상품 정보 칸 채우기']:['영상에서 장면 4장 뽑기','Gemini가 색·무늬·두께 읽기','손 없는 대표 사진 고르기','상품 정보 칸 채우기']).map(t=>`<li><span class="dot"></span>${t}</li>`).join('')}</ul>${st.err?`<p class="warn">${esc(st.err)}</p><button class="btn ghost" id="restart">처음으로</button>`:`<button class="btn ghost" id="cancel">분석 취소</button>`}`;
+  if(st.step===1)return `<h2>${st.voiceOnly?'AI가 말한 내용을 정리하고 있어요':'AI가 영상을 보고 있어요'}</h2><p class="muted">${st.voiceOnly?'보통 5~15초 걸려요.':'보통 20~40초 걸려요.'}</p><ul class="prog" id="prog">${(st.ex?['예시 불러오기','상품 정보 칸 채우기']:st.voiceOnly?['사장님 말 정리하기','Gemini가 상품 정보 칸 채우기']:['영상에서 장면 4장 뽑기','Gemini가 색·무늬·두께 읽기','손 없는 대표 사진 고르기','상품 정보 칸 채우기']).map(t=>`<li><span class="dot"></span>${t}</li>`).join('')}</ul>${st.err?`<p class="warn">${esc(st.err)}</p><button class="btn ghost" id="restart">처음으로</button>`:`<button class="btn ghost" id="cancel">분석 취소</button>`}`;
   if(st.step===2){const miss=missing();
     return `<div class="media">${st.vurl?`<video src="${st.vurl}" controls playsinline muted></video>`:pic('m')}</div>
     <div class="said"><b>사장님 설명</b>${st.said?`“${esc(st.said)}”`:'설명이 없어요. 사장님만 아는 칸은 직접 채워 주세요.'}</div>
@@ -593,7 +604,42 @@ function clean(r,said){const x=(r&&r.v)||{},v={},src={};const str=(a,n=60)=>type
   return {hands,thumbFrame:tf,thumbCrop:tc,v,src,warn:r?.notFabric?'AI가 보기에 원단이 아닌 것 같아요. 영상이 맞는지 확인해 주세요.':''}}
 // 실제 분석: 장면 뽑기 → (영상 저장 ‖ AI 분석)
 const toB64=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(b)});
-async function runGemini(){const my=++runId;ac=new AbortController();st={...st,step:1,ex:null,p:null,vals:{},thumb:null,up:null,err:'',frames:null,frameUrls:null,thumbBlob:null,thumbIdx:0,thumbCropped:false,hands:null};render();
+// 말로만 등록: 영상 없이 사장님 말 → Gemini(글만) → 상품 정보 칸
+async function runVoice(){const my=++runId;ac=new AbortController();st={...st,voiceOnly:true,step:1,ex:null,p:null,vals:{},thumb:null,up:null,err:'',frames:null,frameUrls:null,thumbBlob:null,thumbIdx:0,thumbCropped:false,hands:null};render();
+  try{mark(0,'run');await wait(250);mark(0,'done');mark(1,'run');
+    const r=await fetch('/api/analyze',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({said:st.said,images:[]}),signal:ac.signal});
+    const j=await r.json().catch(()=>({}));if(my!==runId)return;
+    if(!r.ok)throw new Error(j.message||('서버 오류 '+r.status));
+    st.p=clean(j.data,st.said);st.p.warn=(st.p.warn?st.p.warn+' ':'')+'영상 없이 말로만 등록해서 색·무늬·두께 칸은 비어 있어요. 아는 대로 골라 주세요.';mark(1,'done');
+    await wait(250);if(my!==runId)return;st.step=2;render()}
+  catch(e){if(my!==runId||e.name==='AbortError')return;st.err='분석하지 못했어요: '+(e&&e.message||'알 수 없는 오류');render()}}
+
+// 말로 설명하기 (Deepgram 음성 인식): 녹음 → /api/transcribe → 설명 칸에 이어 적기
+const rec={on:false,busy:false,sec:0,mr:null,chunks:[],stream:null,timer:null};
+const fmtT=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+function recPaint(){const y=scrollY;st.said=$('said')?.value??st.said;render();scrollTo(0,y)}
+async function recStart(){
+  if(!navigator.mediaDevices||!window.MediaRecorder){toast('이 브라우저는 녹음을 지원하지 않아요. 직접 적어 주세요');return}
+  try{rec.stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true}})}
+  catch(e){toast('마이크를 허용하지 않아 직접 적어 주세요');return}
+  const type=['audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus','audio/mp4'].find(t=>MediaRecorder.isTypeSupported(t))||'';
+  rec.chunks=[];rec.mr=new MediaRecorder(rec.stream,type?{mimeType:type}:{});
+  rec.mr.ondataavailable=e=>{if(e.data&&e.data.size)rec.chunks.push(e.data)};
+  rec.mr.onstop=recSend;rec.mr.start(250);rec.on=true;rec.sec=0;
+  rec.timer=setInterval(()=>{rec.sec++;const el=$('rect');if(el)el.textContent=fmtT(rec.sec);if(rec.sec>=60){toast('1분이 되어 녹음을 멈췄어요');recStop()}},1000);recPaint()}
+function recStop(){if(!rec.on)return;rec.on=false;clearInterval(rec.timer);try{rec.mr.stop()}catch(e){}if(rec.stream)rec.stream.getTracks().forEach(t=>t.stop());rec.busy=true;recPaint()}
+async function recSend(){
+  const mime=(rec.mr&&rec.mr.mimeType)||'audio/webm';const blob=new Blob(rec.chunks,{type:mime});rec.chunks=[];
+  try{if(blob.size<1500)throw new Error('너무 짧아요. 버튼을 누르고 2초 이상 말해 주세요');
+    const audio=await toB64(blob);
+    const r=await fetch('/api/transcribe',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({audio,mime})});
+    const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.message||('서버 오류 '+r.status));
+    if(!j.text)throw new Error('말소리를 알아듣지 못했어요. 조금 더 크게, 가까이서 말해 주세요');
+    const ta=$('said');const cur=(ta?ta.value:st.said).trim();st.said=(cur?cur+' ':'')+j.text;rec.busy=false;
+    const y=scrollY;render();scrollTo(0,y);toast('말한 내용을 적었어요. 틀린 글자는 고쳐 주세요');const t2=$('said');if(t2){t2.focus();t2.setSelectionRange(t2.value.length,t2.value.length)}}
+  catch(e){rec.busy=false;recPaint();toast(e.message||'글로 바꾸지 못했어요')}}
+
+async function runGemini(){const my=++runId;ac=new AbortController();st={...st,voiceOnly:false,step:1,ex:null,p:null,vals:{},thumb:null,up:null,err:'',frames:null,frameUrls:null,thumbBlob:null,thumbIdx:0,thumbCropped:false,hands:null};render();
   try{mark(0,'run');const fr=await frames(st.vurl);if(my!==runId)return;st.frames=fr;st.frameUrls=fr.map(b=>URL.createObjectURL(b));st.thumbBlob=fr[0];st.thumb=st.frameUrls[0];mark(0,'done');
     mark(1,'run');const images=await Promise.all(fr.map(toB64));
     const r=await fetch('/api/analyze',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({said:st.said,images}),signal:ac.signal});
@@ -629,8 +675,6 @@ async function submit(){const miss=missing();if(miss.length){$('warn').textConte
     st.saving=false;st.step=3;render();window.scrollTo({top:0,behavior:'smooth'})}
   catch(e){st.saving=false;st.err='저장하지 못했어요: '+(e&&e.message||'알 수 없는 오류')+' 다시 눌러 주세요.';render()}}
 // 마이크로 설명 받아 적기
-let listening=false;
-function micState(){const b=$('mic');if(b)b.textContent=listening?'듣는 중 · 누르면 멈춤':'마이크로 말하기'}
 const app=$('app');
 app.addEventListener('click',e=>{const t=e.target;
   const ch=t.closest('.chip');if(ch){runExample(ch.dataset.k);return}
@@ -643,8 +687,8 @@ app.addEventListener('click',e=>{const t=e.target;
   if(t.id==='again'||t.id==='restart'){reset();return}
   if(t.id==='cancel'){backToFile('분석을 취소했어요. 영상은 그대로 있어요');return}
   if(t.closest('[data-unfile]')){if(st.vurl)URL.revokeObjectURL(st.vurl);st.file=null;st.vurl=null;st.err='';render();toast('영상을 뺐어요');return}
-  if(t.id==='mic'&&C.dict){if(listening){C.dict.stop().catch(()=>{});return}
-    C.dict.start().catch(err=>{listening=false;micState();if(err&&err.code==='not_granted'){const b=$('mic');if(b)b.remove();toast('마이크를 허용하지 않아 직접 적어 주세요')}})}});
+  if(t.closest('#mic')){if(rec.busy)return;if(rec.on)recStop();else recStart();return}
+  if(t.id==='govoice'){st.said=($('said')?.value||'').trim();if(!st.said){toast('먼저 🎙 버튼을 누르고 원단을 설명해 주세요');$('said')?.focus();return}runVoice();return}});
 function setFile(f){if(!f)return;if(!/^video\//.test(f.type)&&!/\.(mp4|mov|m4v|webm)$/i.test(f.name)){toast('영상 파일만 올릴 수 있어요 (MP4, MOV, WebM)');return}
   if(st.vurl)URL.revokeObjectURL(st.vurl);st.file=f;st.vurl=URL.createObjectURL(f);st.err='';st.said=$('said')?.value||st.said;render()}
 app.addEventListener('change',e=>{if(e.target.id==='file'&&e.target.files[0])setFile(e.target.files[0])});
@@ -788,7 +832,7 @@ render();
 
 // 버셀 시연 버전: 저장소·AI·로그인·마이크 연결 없음
 C.ai=false;C.ready=false;render();
-fetch('/api/analyze').then(r=>r.ok?r.json():null).catch(()=>null).then(j=>{C.ai=!!(j&&j.hasKey);C.ready=true;if(st.step===0)render()});
+Promise.all(['/api/analyze','/api/transcribe'].map(u=>fetch(u).then(r=>r.ok?r.json():null).catch(()=>null))).then(([a,b])=>{C.ai=!!(a&&a.hasKey);C.stt=!!(b&&b.hasKey);C.ready=true;if(st.step===0)render()});
 $('gsw').innerHTML=[['#ece3d1','#d8cab0',0],['#dfe5ef','#b9c6dc',1],['#efe3e0','#dcc3bd',0],['#f3efe6','#ddd3bf',0]].map((c,i)=>`<div>${sw({c1:c[0],c2:c[1],zoom:i===1,back:i===3},'g'+i)}<span>${i+1}. ${['전체','가까이','만지기','빛에 비추기'][i]}</span></div>`).join('');
 }
 </script>

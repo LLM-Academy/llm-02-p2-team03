@@ -1,5 +1,5 @@
 // 6단계: 한 주 배너를 한 번에 만든다.
-//   1) 공휴일 확인(없으면 받기) → 2) 배너 글·더보기 원단(plan) → 3) 사진(images: Cloudflare 먼저, 안 되면 Pixabay) → 3-1) 웹사이트 디자인 사진 세트(design_photos) → 4) 미리보기(render)
+//   1) 공휴일 확인(없으면 받기) → 2) 배너 글·더보기 원단(plan) → 3) 사진(images: Cloudflare 먼저, 안 되면 Pixabay) → 3-1) 웹사이트 디자인 사진 세트(design_photos) → 3-2) 사진 검수(review) → 4) 미리보기(render)
 //   모든 단계가 성공했을 때만 out/current.json 을 이번 주로 바꾼다. 중간에 실패하면 지난주 배너가 그대로 걸려 있다.
 // 실행: 배너에이전트 폴더에서 `npm run weekly` (오늘 기준 다음 월요일 주) 또는 `npm run weekly -- 2026-12-21`
 import fs from 'node:fs';
@@ -28,6 +28,7 @@ export function runWeekly({ week, searchWord = searchWordFor(week), run = runNod
     ['배너 글과 더보기 원단', 'plan.mjs', [week, searchWord]],
     ['배너 사진', 'image.mjs', [week]],
     ['웹사이트 디자인 사진', 'design_photos.mjs', [week]], // 실패해도 멈추지 않음(웹사이트 기본 사진)
+    ['사진 검수', 'review.mjs', [week]], // AI 가 사진을 보고 확인. 떨어지면 다시 그리기 → 그래도 안 되면 글만
     ['미리보기 만들기', 'render.mjs', [week]],
   ];
   log(`${week} 주 배너 만들기 시작 · ⑥칸 단어: ${searchWord}`);

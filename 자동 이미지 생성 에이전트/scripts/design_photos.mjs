@@ -1,6 +1,7 @@
 // 웹사이트 배너 디자인용 사진 세트 그리기 (2026-12-11 사용자 결정: 사진도 회차마다 새로).
 // 웹사이트(큰장이음) 배너는 칸마다 사진 여러 장을 톱니 테두리·둥근 틀·번호표 같은 원단 가게 소재로 배치한다.
-// 이 단계는 그 자리에 맞는 크기·구도로, 이번 회차 배너의 사진 주문서(imagePrompt: AI 가 쓴 원단·소품 목록)를 그린다.
+// 이 단계는 그 자리 크기로, 제미나이가 칸마다 쓴 사진 묘사(designPrompts, 없으면 큰 사진 묘사 imagePrompt)를 그린다.
+// 2026-12-11 사용자: 사진을 만드는 조건은 코드가 정하지 않고 제미나이가 생각해서 정한다 → 코드는 자리 크기만 알려 준다.
 //   저장: out/<회차>/images/design/<칸>-<a|b|c>.jpg, plan.json 의 banner.photos = { a, b, c }
 //   한 장이 안 돼도 회차는 멈추지 않는다. 그 자리는 웹사이트가 넣어 둔 기본 사진을 쓴다.
 // 실행: `npm run design-photos -- 2026-12-21` (다시 그리기: --force)
@@ -10,63 +11,28 @@ import { pathToFileURL } from 'node:url';
 import { ROOT, loadEnv, periodStart, todayKst } from './lib.mjs';
 import { makeCloudflare, withRetry, explainImageError, ImageError } from './image.mjs';
 
-const END = 'Photorealistic lifestyle product photograph for a fabric shop, natural true-to-life fabric colors and textures, high detail. No text, no letters, no numbers, no logos, no people, no hands.';
-const TOOL_WORD = /book|roll|spool|scissor|tape|paper|tag|pin\b|pins|needle|chalk/i;
-const FABRIC_WORD = /fabric|cotton|linen|quilt|fleece|wool|flannel|felt|gauze|knit|corduroy|oxford|canvas|velvet|satin|silk|plaid|tartan|tweed|denim|minky|boucle|sherpa|blanket|throw|cushion|vest|bag|tote|pouch|apron|scarf|made of|handmade|sewn/i;
-
-/** 사진 주문서를 소품 목록으로 나누고, 원단·만든 물건 쪽을 따로 고른다 */
-export function splitSubject(subject) {
-  const items = String(subject ?? '').replace(/\.\s*$/, '').split(/,\s*/).map((s) => s.trim()).filter(Boolean);
-  const fabrics = items.filter((s) => FABRIC_WORD.test(s) && !TOOL_WORD.test(s));
-  return { items, fabrics: fabrics.length ? fabrics : items };
-}
-// '접힌·쌓인·새' 같은 꾸밈말을 떼어 'X 로 만든' 에 넣을 원단 이름만
-export const material = (s) => String(s).replace(/^(a |an |the )?((brand new|stacked|folded|neatly|soft|plain|small|pieces of|piece of) )+/i, '').trim();
-const pick = (list, i) => list[i % Math.max(list.length, 1)] ?? 'neatly folded cotton fabric';
-
-/** 칸마다 웹사이트 배치에 맞춘 사진 자리: 크기와 구도. ({ items, fabrics, all }) => 장면 */
+/** 칸마다 웹사이트 배치에 맞춘 사진 자리 크기 (장면은 정하지 않는다: 제미나이가 designPrompts 로 쓴다) */
 export const PHOTO_SETS = {
-  holiday: [
-    { key: 'a', width: 896, height: 1024, shot: ({ all }) => `Elegant seasonal still life on a dark walnut wooden table: ${all}. Warm moody light, rich shadows, tall vertical composition.` },
-    { key: 'b', width: 896, height: 896, shot: ({ fabrics }) => `Cozy close-up: ${pick(fabrics, 0)} softly draped over a wooden armchair, warm blurred lights in the background, evening glow.` },
-  ],
-  season: [
-    { key: 'a', width: 768, height: 1024, shot: ({ fabrics }) => `Calm minimal interior using ${fabrics.slice(0, 3).join(' and ')} as bedding and throws, soft daylight through sheer curtains, tall vertical composition.` },
-    { key: 'b', width: 896, height: 800, shot: ({ fabrics, items }) => `Minimal still life: ${pick(fabrics, 0)} neatly folded on a wooden stool beside ${pick(items, items.length - 1)}, soft daylight.` },
-    { key: 'c', width: 896, height: 800, shot: ({ fabrics }) => `Minimal still life: ${pick(fabrics, 1)} folded on a wooden bench, soft sunlight and window shadows, warm quiet interior.` },
-  ],
-  diy: [
-    { key: 'a', width: 896, height: 1024, shot: ({ fabrics }) => `A finished handmade item: ${pick(fabrics, 0)}, placed on a simple wooden chair, centered, minimal interior, soft afternoon light.` },
-    { key: 'b', width: 1024, height: 768, shot: ({ fabrics }) => `Top-down flat lay on a green cutting mat: ${pick(fabrics, 1)} with a paper sewing pattern pinned on it, tailor chalk, pins, fabric scissors and a measuring tape.` },
-  ],
-  baby: [
-    { key: 'a', width: 896, height: 1024, shot: ({ fabrics }) => `Airy calm nursery: a white wooden baby crib with ${pick(fabrics, 0)}, gentle morning light, soft pastel tones.` },
-    { key: 'b', width: 896, height: 896, shot: ({ fabrics }) => `Top-down on white linen: a tiny handmade baby item made of ${material(pick(fabrics, 1))}, with knitted ivory booties, soft light.` },
-  ],
-  trend: [
-    { key: 'a', width: 832, height: 1024, shot: ({ fabrics }) => `Editorial fashion still life in a minimal beige room: a garment made of ${material(pick(fabrics, 0))} hanging on a wooden hanger on a wall hook, ${pick(fabrics, 1)} folded on a wooden chair below, soft daylight.` },
-    { key: 'b', width: 896, height: 896, shot: ({ fabrics }) => `Close-up of folded fabrics layered: ${fabrics.slice(0, 3).join(', ')}, crisp weave texture detail, soft light.` },
-  ],
-  search: [
-    { key: 'a', width: 896, height: 896, shot: ({ fabrics }) => `A handmade item made of ${material(pick(fabrics, 0))} hanging on a wooden hanger against a plain warm white wall, soft light, centered.` },
-    { key: 'b', width: 896, height: 896, shot: ({ fabrics }) => `A handmade bag or cushion made of ${material(pick(fabrics, 1))} on a wooden stool, warm white background, soft light, centered.` },
-    { key: 'c', width: 896, height: 896, shot: ({ fabrics }) => `A neat stack of folded fabrics on a wooden table: ${fabrics.slice(0, 3).join(', ')}, soft shadows.` },
-  ],
-  new: [
-    { key: 'a', width: 1024, height: 1024, shot: ({ fabrics }) => `Top-down flat lay of nine neatly folded fabric squares in a 3 by 3 grid on a light linen background, all different: ${fabrics.slice(0, 9).join(', ')}, plus other plain cotton and linen fabrics in harmonious colors. Soft even light.` },
-  ],
+  holiday: [{ key: 'a', width: 896, height: 1024 }, { key: 'b', width: 896, height: 896 }],
+  season: [{ key: 'a', width: 768, height: 1024 }, { key: 'b', width: 896, height: 800 }, { key: 'c', width: 896, height: 800 }],
+  diy: [{ key: 'a', width: 896, height: 1024 }, { key: 'b', width: 1024, height: 768 }],
+  baby: [{ key: 'a', width: 896, height: 1024 }, { key: 'b', width: 896, height: 896 }],
+  trend: [{ key: 'a', width: 832, height: 1024 }, { key: 'b', width: 896, height: 896 }],
+  search: [{ key: 'a', width: 896, height: 896 }, { key: 'b', width: 896, height: 896 }, { key: 'c', width: 896, height: 896 }],
+  new: [{ key: 'a', width: 1024, height: 1024 }],
 };
 
-/** 칸 하나의 사진 주문서들 (기리는 날 칸은 조용한 꽃 정물만) */
+/** 자리 모양을 제미나이에게 알려 줄 말 (예: '896x1024 세로로 긴') */
+export const shapeOf = ({ width, height }) => `${width}x${height} ${width === height ? '정사각형' : width > height ? '가로로 긴' : '세로로 긴'}`;
+
+/** 칸 하나의 사진 주문서들: 제미나이가 쓴 자리별 묘사, 빠진 자리는 큰 사진 묘사 */
 export function designPrompts(banner) {
   const set = PHOTO_SETS[banner.slot];
-  if (!set || !banner.imagePrompt) return [];
-  if (banner.memorial) {
-    return set.map((p) => ({ ...p, prompt: `Quiet calm still life: ${banner.imagePrompt.trim()} Soft natural light, muted tones. ${END}` }));
-  }
-  const { items, fabrics } = splitSubject(banner.imagePrompt);
-  const all = items.join(', ');
-  return set.map((p) => ({ ...p, prompt: `${p.shot({ items, fabrics, all })} ${END}` }));
+  const own = Array.isArray(banner.designPrompts) ? banner.designPrompts : [];
+  if (!set) return [];
+  return set.map((p, i) => ({ ...p, text: String(own[i] ?? '').trim() || String(banner.imagePrompt ?? '').trim() }))
+    .filter((p) => p.text)
+    .map(({ text, ...p }) => ({ ...p, prompt: `Photograph for a fabric shop website banner. ${text}` }));
 }
 
 /** 이번 회차 배너마다 사진 세트를 그려 dir/images/design 에 저장하고 banner.photos 를 채운다 */

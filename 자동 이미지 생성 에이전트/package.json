@@ -15,6 +15,7 @@
     "plan": "node scripts/plan.mjs",
     "images": "node scripts/image.mjs",
     "design-photos": "node scripts/design_photos.mjs",
+    "review": "node scripts/review.mjs",
     "render": "node scripts/render.mjs",
     "serve": "node scripts/serve.mjs",
     "weekly": "node scripts/run_weekly.mjs",
