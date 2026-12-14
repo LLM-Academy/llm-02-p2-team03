@@ -10,6 +10,7 @@ type Opts = {
   supabase?: unknown;
   fetch?: (url: string, init: any) => Promise<any>;
   path?: string;
+  storage?: Record<string, string>;
 };
 
 // 브라우저 대신 가짜 window/document/location/fetch를 넣고 kj-client.js를 실행한다.
@@ -18,7 +19,14 @@ function load(opts: Opts = {}) {
     pathname: '/cart/', search: '?a=1', hash: '', origin: 'http://localhost:4310', href: '',
     ...(opts.path ? { pathname: opts.path } : {}),
   };
-  const win: any = { location, KJ_CONFIG: opts.config };
+  const store = opts.storage ?? {};
+  const localStorage = {
+    get length() { return Object.keys(store).length; },
+    key: (i: number) => Object.keys(store)[i] ?? null,
+    getItem: (k: string) => (k in store ? store[k] : null),
+    removeItem: (k: string) => { delete store[k]; },
+  };
+  const win: any = { location, KJ_CONFIG: opts.config, localStorage };
   if (opts.supabase) win.supabase = opts.supabase;
   const document: any = { getElementById: () => null, createElement: () => ({ style: {}, setAttribute() {} }) };
   const fetchStub = opts.fetch ?? (async () => { throw new Error('fetch가 불리면 안 돼요'); });
@@ -264,4 +272,38 @@ test('requireLogin: 관리자가 손님 화면에 오면 관리자 화면으로 
   const c = load({ config: FULL, supabase: fakeSupabase('tok', { ...admin, role: 'customer' }), path: '/cart/' });
   assert.equal((await c.KJ.requireLogin()).role, 'customer');
   assert.equal(c.location.href, '');
+});
+
+test('signOut: 서버에 로그아웃을 알리고, 이 브라우저에 남은 로그인 토큰을 지운다', async () => {
+  const calls: unknown[] = [];
+  const fs = fakeSupabase('tok');
+  fs.client.auth.signOut = async (o?: unknown) => { calls.push(o ?? 'global'); return {}; };
+  const storage = { 'sb-abc-auth-token': '{}', 'sb-abc-auth-token-code-verifier': 'v', 'kj-other': 'keep' };
+  const { KJ } = load({ config: FULL, supabase: fs, storage });
+  await KJ.signOut();
+  assert.deepEqual(plain(calls), ['global', { scope: 'local' }]);
+  assert.deepEqual(Object.keys(storage), ['kj-other']);
+});
+
+test('signOut: 서버 로그아웃이 실패해도(네트워크 오류) 이 브라우저의 토큰은 지운다', async () => {
+  for (const fail of ['throw', 'error'] as const) {
+    const fs = fakeSupabase('tok');
+    fs.client.auth.signOut = async (o?: any) => {
+      if (o && o.scope === 'local') throw new Error('저장소 오류');
+      if (fail === 'throw') throw new Error('network');
+      return { error: { message: 'network' } };
+    };
+    const storage = { 'sb-abc-auth-token': '{"access_token":"t"}', 'kj-other': 'keep' };
+    const { KJ } = load({ config: FULL, supabase: fs, storage });
+    await KJ.signOut();
+    assert.deepEqual(Object.keys(storage), ['kj-other'], fail);
+  }
+});
+
+test('accountLinks: 역할에 따라 내 화면 주소와 이름 표시가 정해진다', () => {
+  const { KJ } = load();
+  assert.deepEqual(plain(KJ.accountLinks({ role: 'customer', name: '손님' })), { label: '손님님', home: '/cart/#orders' });
+  assert.deepEqual(plain(KJ.accountLinks({ role: 'merchant', name: '다온상회' })), { label: '다온상회님', home: '/quote/merchant.html' });
+  assert.deepEqual(plain(KJ.accountLinks({ role: 'admin', name: '' })), { label: '관리자님', home: '/admin/' });
+  assert.deepEqual(plain(KJ.accountLinks({ role: 'customer', name: '  ' })), { label: '회원님', home: '/cart/#orders' });
 });

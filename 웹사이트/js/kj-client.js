@@ -103,8 +103,59 @@
     return u;
   };
 
+  // 이 브라우저에 남은 Supabase 로그인 토큰(sb-...-auth-token)을 지워요.
+  function clearStoredTokens() {
+    var ls;
+    try { ls = window.localStorage; } catch (e) { return; }
+    if (!ls) return;
+    var keys = [];
+    for (var i = 0; i < ls.length; i++) {
+      var k = ls.key(i);
+      if (k && /^sb-.+-auth-token/.test(k)) keys.push(k);
+    }
+    keys.forEach(function (k) { try { ls.removeItem(k); } catch (e) { /* 다음 열쇠로 */ } });
+  }
+
+  // 로그아웃: ① 서버에 알려 로그인 토큰을 못 쓰게 하고 ② 이 브라우저에 저장된 토큰을 지워요.
+  // ①이 실패해도(인터넷이 끊겼을 때) ②는 꼭 해요. 그래야 다음 사람이 이 브라우저로 들어오지 못해요.
   KJ.signOut = async function () {
-    if (sb) await sb.auth.signOut();
+    if (sb) {
+      try { await sb.auth.signOut(); } catch (e) { /* 아래에서 이 브라우저 것은 지워요 */ }
+      try { await sb.auth.signOut({ scope: 'local' }); } catch (e) { /* 아래에서 직접 지워요 */ }
+    }
+    clearStoredTokens();
+  };
+
+  // 로그인한 사람에게 보여 줄 이름 표시와 '내 화면' 주소
+  KJ.accountLinks = function (u) {
+    var role = u && u.role;
+    var name = String((u && u.name) || '').trim();
+    return {
+      label: (name || (role === 'admin' ? '관리자' : '회원')) + '님',
+      home: role === 'admin' ? ADMIN_HOME : role === 'merchant' ? '/quote/merchant.html' : '/cart/#orders',
+    };
+  };
+
+  // nav 안에 이름과 로그아웃 버튼을 넣어요. 로그아웃하면 after(기본 '/')로 가요.
+  KJ.mountLogout = function (nav, u, after) {
+    if (!nav || !u || (nav.querySelector && nav.querySelector('[data-kj-logout]'))) return null;
+    var who = document.createElement('span');
+    who.setAttribute('data-kj-who', '');
+    who.textContent = KJ.accountLinks(u).label;
+    who.style.cssText = 'margin-left:12px;font-size:14px';
+    var btn = document.createElement('button');
+    btn.setAttribute('type', 'button');
+    btn.setAttribute('data-kj-logout', '');
+    btn.textContent = '로그아웃';
+    btn.style.cssText = 'margin-left:8px;padding:4px 10px;border:1px solid currentColor;border-radius:999px;background:transparent;color:inherit;font:inherit;font-size:13px;cursor:pointer';
+    btn.addEventListener('click', async function () {
+      btn.disabled = true;
+      await KJ.signOut();
+      window.location.href = after || '/';
+    });
+    nav.appendChild(who);
+    nav.appendChild(btn);
+    return btn;
   };
 
   // ── 서버 호출 ──────────────────────────────────────────────
@@ -153,6 +204,16 @@
     });
     return function () { sb.removeChannel(ch); };
   };
+
+  // 견적 도우미·상인·장바구니 화면(머리에 .q-head nav 가 있는 화면)은 로그인했으면 로그아웃을 자동으로 넣어요.
+  function autoMountLogout() {
+    if (!sb || typeof document.querySelector !== 'function') return;
+    var nav = document.querySelector('.q-head nav');
+    if (!nav) return;
+    KJ.user().then(function (u) { if (u) KJ.mountLogout(nav, u); }).catch(function () { /* 화면 쪽에서 따로 알려요 */ });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', autoMountLogout);
+  else autoMountLogout();
 
   window.KJ = KJ;
 })();

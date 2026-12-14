@@ -40,7 +40,7 @@ function boot() {
     handlers.filter(h => h.type === 'click').forEach(h => h.fn(e));
     return e;
   };
-  return { links, cart, nav, body, head, handlers, location, click, KJNav: win.KJNav };
+  return { links, cart, nav, body, head, handlers, location, click, win, KJNav: win.KJNav };
 }
 
 test('targetFor: 메뉴 글자마다 갈 곳이 정해져 있고, 모르는 글자는 null', () => {
@@ -89,4 +89,30 @@ test('견적 도우미 입구: 주 메뉴에 링크 하나, 화면 구석에 떠
 
 test('첫 화면이 kj-nav.js를 main.js 뒤에 불러온다', () => {
   assert.ok(INDEX.indexOf('js/kj-nav.js') > INDEX.indexOf('js/main.js'));
+});
+
+test('applyAccount: 로그인한 사람에게는 이름과 로그아웃을 보여 주고, 마이페이지는 역할에 맞는 화면으로 간다', () => {
+  const { links, KJNav } = boot();
+  const kj = { accountLinks: () => ({ label: '다온상회님', home: '/quote/merchant.html' }) };
+  assert.equal(KJNav.applyAccount(links.slice(0, 4), { role: 'merchant' }, kj), 3);
+  assert.deepEqual(links.slice(0, 4).map(a => [a.textContent, a.attrs.href]), [
+    ['다온상회님', '/quote/merchant.html'], ['로그아웃', '/'], ['마이페이지', '/quote/merchant.html'], ['상인 입점', '/quote/merchant.html'],
+  ]);
+  assert.equal('data-kj-logout' in links[1].attrs, true);
+  assert.equal(KJNav.applyAccount(boot().links, null, kj), 0, '로그인 안 했으면 그대로');
+});
+
+test('로그아웃을 누르면 이동을 막고 토큰을 지운 뒤 첫 화면을 새로 연다', async () => {
+  const b = boot();
+  let out = 0;
+  (b as any).win.KJ = { signOut: async () => { out++; } };
+  b.KJNav.applyAccount(b.links.slice(0, 4), { role: 'customer' }, { accountLinks: () => ({ label: '손님님', home: '/cart/#orders' }) });
+  const e = b.click(b.links[1]);
+  assert.equal(e.prevented, true);
+  assert.equal(e.stopped, true);
+  await new Promise(r => setTimeout(r, 0));
+  assert.equal(out, 1);
+  assert.equal(b.location.href, '/');
+  const name = b.click(b.links[0]);
+  assert.equal(name.prevented, false, '이름 링크는 그냥 이동');
 });
