@@ -43,6 +43,7 @@ const liveDecision = (d) => d && (d.status !== 'completed' || d.conclusion === '
  * liveWeek: 지금 웹에 올라가 있는 회차
  * 돌려줌: 각 made 에 state: 'live'(웹에 올라감) | 'waiting'(승인 기다림) | 'expired'(2일 지남) | 'rejected' | 'approved'(올리는 중·올림) | 'old'(지난 회차)
  */
+const ROLLED_BACK_MIN = 15;
 function classify({ made = [], publishRuns = [], liveWeek = null, now = new Date() }) {
   const decisions = new Map();
   for (const r of publishRuns) {
@@ -60,7 +61,9 @@ function classify({ made = [], publishRuns = [], liveWeek = null, now = new Date
       const live = liveDecision(d) ? d : null;
       let state;
       if (live && live.action === 'reject') state = 'rejected';
-      else if (live && live.action === 'approve') state = liveWeek === m.week ? 'live' : 'approved';
+      else if (live && live.action === 'approve' && liveWeek === m.week) state = 'live';
+      // 승인해서 올렸는데 지금 웹이 다른 회차면(관리자가 되돌림, 2026-12-14 밤): 다시 승인을 기다린다. 올린 지 15분 안이면 아직 올리는 중으로 본다
+      else if (live && live.action === 'approve' && !(d.status === 'completed' && liveWeek && now - Date.parse(d.at) > ROLLED_BACK_MIN * 60_000)) state = 'approved';
       else if (m.week !== period) state = 'old';
       else if (now - Date.parse(m.createdAt) > WAIT_HOURS * 3600_000) state = 'expired';
       else state = 'waiting';

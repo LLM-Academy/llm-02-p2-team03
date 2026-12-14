@@ -1681,7 +1681,18 @@ await tt('바뀌기 전 배너(previous/)를 같이 올리고, 열쇠가 없어�
   }
   // 관리자 화면: 바뀌기 전 → 지금 사이트, 올리기 실행 결과로 흐름 칠하기
   const admin = fsx.readFileSync(pathx.join('..', '웹사이트', 'admin', 'index.html'), 'utf8');
-  assert.match(admin, /mode: 'previous', label: '바뀌기 전'/);
+  assert.match(admin, /function actionBoxes\(w, why, canRedo\)/);
+  assert.match(admin, /<h3>고른 칸 다시 만들기<\/h3>/);
+  assert.match(admin, /<h3>승인하기<\/h3>/);
+  // 되돌린 배너는 다시 승인 대기
+  const stx = (await import('module')).createRequire(import.meta.url)('../../api/_banner_state.cjs');
+  const madeX = [{ runId: 7, week: '2026-12-14', createdAt: '2026-12-14T00:09:00Z', number: 12 }];
+  const pubX = [{ display_title: '배너 승인 7 (자동)', created_at: '2026-12-14T01:39:12Z', status: 'completed', conclusion: 'success' }];
+  assert.equal(stx.classify({ made: madeX, publishRuns: pubX, liveWeek: '2026-12-11', now: new Date('2026-12-14T13:00:00Z') })[0].state, 'waiting');
+  assert.equal(stx.classify({ made: madeX, publishRuns: pubX, liveWeek: '2026-12-11', now: new Date('2026-12-14T01:45:00Z') })[0].state, 'approved');
+  assert.equal(stx.classify({ made: madeX, publishRuns: pubX, liveWeek: '2026-12-14', now: new Date('2026-12-14T13:00:00Z') })[0].state, 'live');
+  // 승인 버튼은 기다리는 배너가 없어도 보인다 (눌리지 않고 이유를 적음)
+  assert.match(admin, /class="cmphead"/);
   assert.match(admin, /b\.lastPublish/);
   assert.match(admin, /states\[i\] === 'skip'\) states\[i\] = 'done'/);
 });
@@ -1785,7 +1796,17 @@ await tt('관리자 서버 함수: 비밀번호 없으면 막고, 승인은 기�
     const adminHtml = fsx.readFileSync(pathx.join('..', '웹사이트', 'admin', 'index.html'), 'utf8');
     assert.ok(!/data-fix=|\/api\/admin\/fix/.test(adminHtml)); // [해결하기]는 뺐다 (2026-12-14 사용자 결정)
     assert.match(adminHtml, /빨간 칸에서 멈췄어요/);
-    assert.match(adminHtml, /걸림: 관리자/);
+    assert.match(adminHtml, /\{ t: '관리자 승인', d: [^}]*steps: \[\] \}/);
+    assert.match(adminHtml, /repeat\(7,minmax/);
+    // 실제 문제는 빨간색: 자동 검사 실패, 승인 뒤 올리기 실패
+    assert.match(adminHtml, /if \(checkBad\) states\[4\] = 'fail'/);
+    assert.match(adminHtml, /states\[6\] = pubRunning \? 'now' : pubFailed \? 'fail' : 'done'/);
+    assert.match(adminHtml, /states\[5\] = 'now'; states\[6\] = ''/);
+    assert.doesNotMatch(adminHtml, /사람 손 없이 바로/);
+    // 자동 승인은 기본 꺼짐 (2026-12-14 밤 사용자 결정): 변수를 'true' 로 켜야만 웹에 올린다
+    const wk = fsx.readFileSync(pathx.join('..', '.github', 'workflows', 'banner-weekly.yml'), 'utf8');
+    assert.match(wk, /AUTO_PUBLISH: \$\{\{ vars\.BANNER_AUTO_PUBLISH == 'true' \}\}/);
+    assert.match(wk, /if: steps\.auto\.outputs\.ok == 'true' && env\.AUTO_PUBLISH == 'true'/);
     // 없는 배너는 거절, 기다리는 배너는 banner-publish 를 승인으로 깨움
     assert.equal((await call(decide, { method: 'POST', headers: { 'x-admin-key': 'pw' }, body: { runId: 5, action: 'approve' } })).status, 409);
     assert.equal((await call(decide, { method: 'POST', headers: { 'x-admin-key': 'pw' }, body: { runId: 11, action: 'delete' } })).status, 400);
