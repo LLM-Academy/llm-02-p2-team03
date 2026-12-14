@@ -1557,6 +1557,17 @@ await tt('자동 검사(auto_check.mjs): 깨끗한 묶음은 통과, 판촉·욕
   assert.deepEqual(sent[0], { owner: 'o', repo: 'r', workflow_id: 'banner-publish.yml', ref: 'main', inputs: { run_id: '11', action: 'approve', by: '자동' } });
   assert.equal(await h.autoApproveWaiting({ github, context, skip: { reason: 'waiting', item, tried: true } }), false);
   assert.equal(await h.autoApproveWaiting({ github, context, skip: { reason: 'live', item: null } }), false);
+  // 실패한 시도는 3번까지 다시 보냄, 도는 중·통과한 시도가 있으면 그만
+  const t = (conclusion, status = 'completed') => ({ display_title: '배너 승인 11 (자동)', status, conclusion });
+  assert.equal(h.autoTried([t('failure')], 11), false);
+  assert.equal(h.autoTried([t('failure'), t('failure'), t('failure')], 11), true);
+  assert.equal(h.autoTried([t(null, 'in_progress')], 11), true);
+  assert.equal(h.autoTried([t('success')], 11), true);
+  assert.equal(h.autoTried([{ display_title: '배너 승인 11', status: 'completed', conclusion: 'failure' }], 11), false); // 사람 승인은 안 셈
+  // 자동 검사는 꾸러미 없이 돈다 (banner-publish.yml 은 npm install 을 하지 않음)
+  const ac = fsx.readFileSync(pathx.join('scripts', 'auto_check.mjs'), 'utf8');
+  assert.ok(!/from '\.\/(plan|ai|calendar|trend|image)\.mjs'/.test(ac));
+  assert.ok(!/^import .* from '(?!node:|\.\/)/m.test(fsx.readFileSync(pathx.join('scripts', 'text_rules.mjs'), 'utf8')));
   assert.equal(sent.length, 1);
   // '배너 승인 11 (자동)' 실행도 승인 결정으로 읽힌다
   const S = createRequire(import.meta.url)('../../api/_banner_state.cjs');

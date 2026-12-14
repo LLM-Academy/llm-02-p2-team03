@@ -86,12 +86,21 @@ async function skipCheck({ github, context, core, liveWeek = null, now = new Dat
   const { made, publishRuns } = await state.gather(get, { repo, now, excludeRunId: context.runId });
   const skip = state.skipReason({ made, publishRuns, liveWeek, now });
   // 이 배너를 이미 자동 검사에 보낸 적이 있는지 (걸린 배너를 30분마다 또 보내지 않게)
-  if (skip?.item) skip.tried = publishRuns.some((r) => /^배너 승인 (\d+)/.exec(r.display_title || '')?.[1] === String(skip.item.runId) && /자동/.test(r.display_title || ''));
+  if (skip?.item) skip.tried = autoTried(publishRuns, skip.item.runId);
   if (skip) {
     const why = { live: '이 회차 배너는 이미 웹에 올라가 있어요', waiting: '이 회차 배너가 관리자 승인을 기다리는 중이에요', approved: '승인한 배너를 올리는 중이에요', rejected: '오늘 거절해서 다시 만들지 않아요. 다음 날 새벽에 새로 만들어요' }[skip.reason];
     core?.notice?.(`${why}${skip.item ? ` (실행 #${skip.item.number})` : ''}. 바로 다시 만들려면 Run workflow 로 손으로 돌려요.`);
   }
   return skip;
+}
+
+/**
+ * 이 배너를 자동 검사에 또 보내지 않아도 되는지. 도는 중·통과한 시도가 있거나, 3번 실패했으면 그만 (2026-12-14:
+ * 첫 시도가 검사 프로그램 오류로 멈춘 일이 있어서, 한 번 실패로 끝내지 않고 3번까지)
+ */
+function autoTried(publishRuns, runId) {
+  const mine = publishRuns.filter((r) => /^배너 승인 (\d+)/.exec(r.display_title || '')?.[1] === String(runId) && /자동/.test(r.display_title || ''));
+  return mine.some((r) => r.status !== 'completed' || r.conclusion === 'success') || mine.filter((r) => r.conclusion === 'failure').length >= 3;
 }
 
 /**
@@ -105,4 +114,4 @@ async function autoApproveWaiting({ github, context, core, skip, ref = 'main' })
   return true;
 }
 
-module.exports = { autoApproveWaiting, kstDay, kstMidnightIso, notifyFailure, notifyWaiting, closeWaiting, skipCheck, ADMIN_URL, FAIL_TITLE, WAIT_TITLE };
+module.exports = { autoTried, autoApproveWaiting, kstDay, kstMidnightIso, notifyFailure, notifyWaiting, closeWaiting, skipCheck, ADMIN_URL, FAIL_TITLE, WAIT_TITLE };
