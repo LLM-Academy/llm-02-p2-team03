@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>큰장이음 · 관리자</title>
+<link rel="icon" href="/images/favicon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;700;800&display=swap">
+<style>
+/* 큰장이음 관리자 (2026-12-14): 배너 승인·거절, 방문자 수, 배너 만들기 상태. 디자인은 상인 화면과 같은 크림·적갈색 */
+:root{--bg:#fff;--bg2:#f4f3f0;--ink:#1d1b19;--sub:#6f685f;--line:#e7e3dd;--acc:#b4552c;--accbg:#f6e7de;--ok:#2f6b47;--okbg:#e6f1ea;--bad:#b8321c;--badbg:#fbe9e4;--warn:#8a5a00;--warnbg:#fbf0d9;--dark:#1d1e20}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg2);color:var(--ink);font:15px/1.6 "Nanum Myeongjo",AppleMyungjo,Batang,serif;word-break:keep-all}
+a{color:var(--acc)}
+.top{background:var(--dark);color:#e9e1d6}
+.top .in{max-width:1180px;margin:0 auto;padding:14px max(16px,4vw);display:flex;align-items:center;gap:16px}
+.top b{font-size:18px;color:#fff}.top span{opacity:.75;font-size:13px}.top .sp{flex:1}
+.top button{background:none;border:1px solid #6b655e;color:#e9e1d6;border-radius:8px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}
+main{max-width:1180px;margin:0 auto;padding:24px max(16px,4vw) 60px;display:grid;gap:20px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px 24px}
+.card h2{margin:0 0 4px;font-size:20px;font-weight:800}
+.card .lead{margin:0 0 16px;color:var(--sub);font-size:14px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media (max-width:900px){.grid2{grid-template-columns:1fr}}
+.btn{border:0;border-radius:10px;padding:12px 22px;font:inherit;font-weight:700;font-size:15px;cursor:pointer}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.ok{background:var(--ok);color:#fff}.btn.no{background:#fff;color:var(--bad);border:1px solid #e3b4a8}
+.btn.plain{background:var(--accbg);color:var(--acc)}
+.tag{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700}
+.tag.ok{background:var(--okbg);color:var(--ok)}.tag.bad{background:var(--badbg);color:var(--bad)}.tag.warn{background:var(--warnbg);color:var(--warn)}.tag.gray{background:var(--bg2);color:var(--sub)}
+.msg{margin-top:12px;font-size:14px}.msg.err{color:var(--bad)}.msg.good{color:var(--ok)}
+/* 로그인 */
+.login{max-width:420px;margin:60px auto}
+.login input{width:100%;border:1px solid var(--line);border-radius:10px;padding:12px 14px;font:inherit;margin:10px 0}
+.note{font-size:12px;color:var(--sub)}
+/* 승인 */
+.pending{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:900px){.pending{grid-template-columns:1fr}}
+.frame{position:relative;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg2);aspect-ratio:16/10}
+.frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+/* 지금 배너 ↔ 승인하면 바뀔 배너 (칸마다 나란히) */
+.cmp{width:100%;border-collapse:separate;border-spacing:0 10px;margin:4px 0 8px}
+.cmp th{font-size:13px;color:var(--sub);font-weight:700;text-align:left;padding:0 8px}
+.cmp td{vertical-align:middle;padding:0 8px}
+.cmp td.slot{width:96px;font-size:13px;color:var(--sub);font-weight:700}
+.cmp td.arrow{width:24px;text-align:center;color:var(--acc);font-size:20px;padding:0}
+.shot{display:flex;flex-direction:column;gap:6px}
+.shot .pic{aspect-ratio:1920/760;border-radius:8px;overflow:hidden;background:var(--bg2);border:1px solid var(--line)}
+.shot .pic img{width:100%;height:100%;object-fit:cover;display:block}
+.shot .pic.none{display:grid;place-items:center;font-size:12px;color:var(--sub)}
+.shot b{font-size:14px}.shot small{font-size:12px;color:var(--sub)}
+.shot.new .pic{border:2px solid var(--ok)}
+/* 칸마다: 실제 웹사이트 화면(줄여서) 지금 ↔ 새 배너 + 다시 만들기 고르기·부탁 글 (2026-12-14) */
+.slots{display:grid;gap:14px;margin:6px 0 8px}
+.slotcard{border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.slotcard.picked{border-color:var(--warn);background:#fffaf2}
+.slothead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;flex-wrap:wrap}
+.slothead b{font-size:14px}.slothead label{font-size:13px;font-weight:700;color:var(--warn);display:flex;align-items:center;gap:6px;cursor:pointer}
+.slothead input{width:18px;height:18px;accent-color:#b8741a}
+.pair{display:grid;grid-template-columns:1fr 24px 1fr;gap:8px;align-items:center}
+.pair.one{grid-template-columns:1fr}
+.pair .arrow{text-align:center;color:var(--acc);font-size:20px}
+.view small{display:block;font-size:12px;color:var(--sub);margin-bottom:4px}
+.site{position:relative;aspect-ratio:1440/900;overflow:hidden;border-radius:8px;border:1px solid var(--line);background:var(--bg2)}
+.site.new{border:2px solid var(--ok)}
+.site iframe{position:absolute;top:0;left:0;width:1440px;height:900px;border:0;transform-origin:0 0;transform:scale(var(--k,.3));pointer-events:none}
+.site .none{position:absolute;inset:0;display:grid;place-items:center;font-size:12px;color:var(--sub)}
+.wish{display:none;margin-top:10px}
+.slotcard.picked .wish{display:block}
+.wish textarea{width:100%;min-height:60px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit;font-size:14px;resize:vertical}
+@media (max-width:700px){.pair{grid-template-columns:1fr}.pair .arrow{transform:rotate(90deg)}}
+/* 에이전트 흐름 (한눈에: 끝남 초록 · 지금 주황 · 걸림 빨강 · 아직 회색) */
+.flow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin:6px 0 14px;counter-reset:st}
+@media (max-width:900px){.flow{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.st{position:relative;border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff}
+.st:not(:last-child)::after{content:'→';position:absolute;right:-12px;top:50%;transform:translateY(-50%);color:var(--sub);font-size:14px;z-index:1}
+@media (max-width:900px){.st::after{display:none}}
+.st .no{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--bg2);color:var(--sub);font-size:12px;font-weight:800}
+.st b{display:block;font-size:14px;margin:8px 0 4px}.st p{margin:0;font-size:12px;color:var(--sub);line-height:1.5}
+.st .who{display:inline-block;margin-top:8px;font-size:11px;font-weight:700;color:var(--sub);background:var(--bg2);border-radius:999px;padding:2px 8px}
+.st.done{border-color:var(--ok)}.st.done .no{background:var(--ok);color:#fff}
+.st.now{border-color:var(--warn);background:#fffaf2}.st.now .no{background:var(--warn);color:#fff;animation:pulse 1.2s ease-in-out infinite}
+.st.fail{border-color:var(--bad);background:#fff6f5}.st.fail .no{background:var(--bad);color:#fff}
+.st.skip{opacity:.55}
+@keyframes pulse{50%{opacity:.4}}
+@media (prefers-reduced-motion:reduce){.st.now .no{animation:none}}
+.branch{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:700px){.branch{grid-template-columns:1fr}}
+.branch div{border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.55}
+.branch .yes{background:var(--okbg)}.branch .no2{background:var(--warnbg)}
+.flowhead{margin:0 0 4px;font-size:14px}
+.fix{border:1px solid var(--bad);background:#fff6f5;border-radius:10px;padding:12px 14px;margin:0 0 12px}
+.fix b{color:var(--bad)}.fix p{margin:6px 0;font-size:13px}
+.cmp-actions{position:sticky;bottom:0;background:#fff;padding:14px 0 4px;border-top:1px solid var(--line);display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+@media (max-width:700px){.cmp td.slot{display:none}}
+.titles{margin:8px 0 16px;padding:0;list-style:none;display:grid;gap:6px}
+.titles li{display:flex;gap:10px;font-size:14px}.titles em{font-style:normal;color:var(--sub);flex:none;width:92px}
+.actions{display:flex;gap:10px;flex-wrap:wrap}
+.empty{padding:22px;border:1px dashed var(--line);border-radius:10px;color:var(--sub);text-align:center}
+/* 숫자 */
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:18px}
+.tile{background:var(--bg2);border-radius:10px;padding:12px 14px}
+.tile small{display:block;color:var(--sub);font-size:12px}.tile b{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
+/* 막대 그래프 (한 가지 색, 범례 없음, 마우스를 올리면 숫자) */
+.chart{position:relative}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart .grid{stroke:#ece8e2;stroke-width:1}
+.chart .axis{fill:var(--sub);font-size:11px;font-family:inherit}
+.chart .bar{fill:var(--acc)}
+.chart .bar.dim{opacity:.35}
+.tip{position:absolute;pointer-events:none;background:var(--dark);color:#fff;border-radius:8px;padding:6px 10px;font-size:12px;white-space:nowrap;transform:translate(-50%,-110%);display:none}
+details{margin-top:10px;font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
+th{color:var(--sub);font-weight:700;font-size:12px}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:14px;margin:0}
+.kv dt{color:var(--sub)}.kv dd{margin:0}
+</style>
+</head>
+<body>
+<div class="top"><div class="in"><b>큰장이음 관리자</b><span>배너 승인 · 방문자 · 배너 만들기 상태</span><div class="sp"></div><a href="/" style="color:#e9e1d6;font-size:13px">사이트 보기</a><button id="logout" hidden>나가기</button></div></div>
+
+<!-- 로그인: 지금은 임시 비밀번호. 로그인 담당 팀원이 계정 로그인으로 바꿀 자리 (api/_admin_auth.mjs 참고) -->
+<section class="card login" id="login" hidden>
+  <h2>관리자 로그인</h2>
+  <p class="lead">관리자만 볼 수 있어요.</p>
+  <form id="loginForm">
+    <label for="pw" class="note">임시 관리자 비밀번호</label>
+    <input id="pw" type="password" autocomplete="current-password" required>
+    <button class="btn ok" style="width:100%">들어가기</button>
+  </form>
+  <p class="msg err" id="loginMsg" role="alert"></p>
+  <p class="note">계정 로그인은 준비 중이에요. 그때까지 임시 비밀번호로 들어가요.</p>
+</section>
+
+<main id="app" hidden>
+  <section class="card" aria-labelledby="h-wait">
+    <h2 id="h-wait">배너 승인·고치기</h2>
+    <p class="lead">새 배너는 자동 검사(글·사진·판촉 말·연락처·깨진 사진 등)를 통과하면 사람 손 없이 바로 바뀌어요. 걸린 배너만 여기서 승인을 기다려요. 마음에 안 드는 칸은 골라서 부탁 글을 적고 그 칸만 바로 다시 만들 수 있어요.</p>
+    <div id="pending"></div>
+    <p class="msg" id="decideMsg" role="status"></p>
+  </section>
+
+  <div class="grid2">
+    <section class="card" aria-labelledby="h-visit">
+      <h2 id="h-visit">방문자</h2>
+      <p class="lead">사이트 첫 화면을 연 사람 수 (한국 시간 하루 기준)</p>
+      <div id="visits"></div>
+    </section>
+    <section class="card" aria-labelledby="h-now">
+      <h2 id="h-now">지금 사이트 배너</h2>
+      <p class="lead">3일마다 새 회차. 새벽 5시부터 자동으로 만들어요.</p>
+      <div id="now"></div>
+    </section>
+  </div>
+
+  <section class="card" aria-labelledby="h-runs">
+    <h2 id="h-runs">배너 만들기 기록</h2>
+    <p class="lead">최근 자동 실행과 승인·거절 기록</p>
+    <div id="runs"></div>
+  </section>
+  <section class="card" aria-labelledby="h-flow">
+    <h2 id="h-flow">에이전트는 이렇게 움직여요</h2>
+    <p class="lead">3일마다 새 배너를 혼자 만들고, 검사를 통과하면 바로 사이트에 올려요. 아래 칸 색이 가장 최근 실행이 어디까지 왔는지 보여 줘요.</p>
+    <div id="flow"></div>
+  </section>
+  <p class="note" id="updated"></p>
+</main>
+
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const KEY = 'keunjang-admin-key';
+  // 로그인 담당 팀원: 계정 로그인을 붙이면 이 함수가 그 로그인 정보를 보내게 바꾸면 돼요
+  const adminHeaders = () => ({ 'x-admin-key': sessionStorage.getItem(KEY) || '' });
+
+  const SLOT = { holiday: '행사·이벤트', season: '계절 원단', diy: 'DIY 추천', baby: '아기 엄마', trend: '패션 트렌드', search: '많이 찾는 원단', new: '새로 들어온 원단' };
+  const STATE = { waiting: ['승인 기다림', 'warn'], expired: ['2일 지남', 'gray'], approved: ['올리는 중', 'ok'], live: ['사이트에 올라감', 'ok'], rejected: ['거절함', 'bad'], old: ['지난 회차', 'gray'] };
+  const kst = (iso) => iso ? new Date(iso).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+  const md = (d) => d ? `${Number(d.slice(5, 7))}월 ${Number(d.slice(8, 10))}일` : '';
+  const runResult = (r) => r.status !== 'completed' ? ['진행 중', 'warn'] : r.conclusion === 'success' ? ['성공', 'ok'] : r.conclusion === 'cancelled' ? ['취소', 'gray'] : ['실패', 'bad'];
+  const how = { schedule: '자동(깃허브 예약)', workflow_dispatch: '손으로·자동 깨우기', push: '코드 올림' };
+
+  async function api(path, init = {}) {
+    const res = await fetch(path, { ...init, headers: { ...adminHeaders(), ...(init.body ? { 'Content-Type': 'application/json' } : {}) } });
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 401 || res.status === 503 && data.error === 'auth') { showLogin(data.message); throw new Error(data.message); }
+    if (!res.ok) throw new Error(data.message || `${res.status}`);
+    return data;
+  }
+
+  function showLogin(msg) { $('#app').hidden = true; $('#logout').hidden = true; $('#login').hidden = false; $('#loginMsg').textContent = msg || ''; }
+  function showApp() { $('#login').hidden = true; $('#app').hidden = false; $('#logout').hidden = false; }
+
+  // 실제 웹사이트 화면을 칸 하나만 띄운다 (웹사이트 ?slot=, 방문자로 안 셈). 줄이는 비율은 fitFrames 가 맞춘다
+  // 실제 웹사이트 화면을 칸 하나만 띄운다 (웹사이트 ?slot=, 방문자로 안 셈). mode: live(지금 사이트) · preview(승인 전 새 배너) · previous(바뀌기 전)
+  const frame = (slot, mode, cls = '') => `<div class="site ${cls}"><iframe src="/?slot=${encodeURIComponent(slot)}${mode === 'live' ? '' : `&banner=${mode}`}" loading="lazy" tabindex="-1" title="${{ live: '지금 사이트', preview: '새 배너', previous: '바뀌기 전' }[mode]} 화면"></iframe></div>`;
+  // 손님 컴퓨터 화면(1440×900) 첫 화면을 칸 넓이에 맞게 줄인다
+  function fitFrames() {
+    document.querySelectorAll('.site').forEach((el) => el.style.setProperty('--k', String(el.clientWidth / 1440)));
+  }
+  window.addEventListener('resize', fitFrames);
+
+  // 칸 카드: 왼쪽 → 오른쪽(초록 테두리)을 실제 화면으로 나란히. 체크하면 부탁 글 칸이 열린다
+  //   left/right = { data, mode, label }
+  function slotCards(slots, { left, right }) {
+    return `<div class="slots">${slots.map((slot) => {
+      const l = left && left.data && left.data.banners.find((x) => x.slot === slot);
+      const r = right && right.data && right.data.banners.find((x) => x.slot === slot);
+      const name = SLOT[slot] || (r || l || {}).label || slot;
+      const view = (x, side, cls) => `<div class="view"><small>${side.label}${x ? ` · ${esc(x.title)}` : ''}</small>${x ? frame(slot, side.mode, cls) : '<div class="site"><span class="none">없음</span></div>'}</div>`;
+      return `<div class="slotcard" data-slot="${esc(slot)}">
+        <div class="slothead"><b>${esc(name)}</b><label><input type="checkbox" data-pick="${esc(slot)}"> 이 칸 다시 만들기</label></div>
+        <div class="pair${right ? '' : ' one'}">${right ? `${view(l, left)}<div class="arrow">→</div>${view(r, right, 'new')}` : view(l, left)}</div>
+        <div class="wish"><textarea data-note="${esc(slot)}" maxlength="200" placeholder="어떻게 바뀌면 좋을지 적어 주세요 (예: 더 밝은 색으로, 아기 이불 사진으로, 제목을 더 짧게). 비워도 돼요"></textarea></div>
+      </div>`;
+    }).join('')}</div>`;
+  }
+  const redoBtn = (runId) => `<button class="btn no" data-redo="1"${runId ? ` data-run="${runId}"` : ''} disabled>고른 칸 다시 만들기 (0칸)</button>`;
+  const ORDER = ['holiday', 'season', 'diy', 'baby', 'trend', 'search', 'new'];
+  const slotsOf = (...cs) => ORDER.filter((x) => cs.some((c) => c && c.banners.some((y) => y.slot === x)));
+
+  // 지금 사이트 배너: 바뀌기 전 배너가 있으면 '바뀌기 전 → 지금 사이트'로 비교 (자동으로 올라간 뒤에도 무엇이 바뀌었는지 보이게)
+  function liveCompare(live, previous) {
+    if (!live) return '';
+    const prev = previous && previous.updatedAt !== live.updatedAt ? previous : null;
+    return `<p style="margin:16px 0 0"><b>${prev ? `바뀌기 전 (${md(prev.week)} 회차) → 지금 사이트 (${md(live.week)} 회차)` : `지금 사이트 배너 (${md(live.week)} 회차)`}</b>
+        <span class="note">· ${prev ? '왼쪽이 바뀌기 전, 초록 테두리가 지금 손님이 보는 배너예요. ' : '바뀌기 전 배너는 다음에 배너가 바뀔 때부터 같이 보여요. '}마음에 안 드는 칸만 골라 부탁 글을 적고 다시 만들 수 있어요</span></p>
+      ${slotCards(slotsOf(live, prev), prev ? { left: { data: prev, mode: 'previous', label: '바뀌기 전' }, right: { data: live, mode: 'live', label: '지금 사이트' } } : { left: { data: live, mode: 'live', label: '지금 사이트' } })}
+      <div class="cmp-actions">${redoBtn(null)}</div>`;
+  }
+
+  function renderPending(b) {
+    const w = b.waiting;
+    const live = b.live;
+    if (!w) {
+      const exp = (b.items || []).find((m) => m.state === 'expired');
+      const makeBtn = (label) => `<button class="btn plain" data-make="1">${label}</button>`;
+      let html;
+      if (b.making) html = `<span class="tag">만드는 중</span> 새 배너를 만들고 있어요 (${esc(kst(b.making.createdAt))} 시작). 20~30분 뒤 자동 검사를 통과하면 바로 바뀌고, 걸리면 여기에 떠요.`;
+      else if (b.missing) html = `<span class="tag warn">이번 회차 배너 없음</span> ${md(b.period)} 회차 배너가 아직 없어요. 새벽 예약이 빠졌을 수 있어요.<br>${makeBtn('지금 새로 만들기')}`;
+      else if (b.offline) html = `<span class="tag gray">기록 못 읽음</span> ${esc(b.offline)}<br>아래 비교는 사이트에서 바로 읽어 보여 줘요.`;
+      else html = `승인할 배너가 없어요. 새 배너는 자동 검사를 통과하면 바로 올라가요. 다음 회차(${md(b.nextPeriod)}) 새벽에 새로 만들어요.<br>${makeBtn('7칸 모두 지금 새로 만들기')}`;
+      if (exp) html += `<br>2일 넘게 결정하지 않은 ${md(exp.week)} 회차 배너가 있어요. <button class="btn plain" data-run="${exp.runId}" data-act="approve">그래도 승인</button>`;
+      $('#pending').innerHTML = `<div class="empty">${html}</div>${b.making ? '' : liveCompare(live, b.previous)}`;
+      fitFrames();
+      return;
+    }
+    const p = b.preview && b.preview.week === w.week ? b.preview : null;
+    $('#pending').innerHTML = `
+      <p style="margin:0"><span class="tag warn">승인 기다림</span> <b>${md(w.week)} 회차</b> <span class="note">· 만든 시각 ${esc(kst(w.createdAt))} · <a href="${esc(w.url)}" target="_blank" rel="noopener">실행 #${esc(w.number)}</a> · 자동 검사에서 걸렸거나 검사 전이에요</span></p>
+      ${p ? slotCards(slotsOf(p, live), { left: { data: live, mode: 'live', label: '지금 사이트' }, right: { data: p, mode: 'preview', label: '승인하면 바뀌는 배너' } }) : '<div class="empty">새 배너 미리보기를 불러오지 못했어요</div>'}
+      <div class="cmp-actions">
+        <button class="btn ok" data-run="${w.runId}" data-act="approve">승인 (사이트 배너 바꾸기)</button>
+        ${redoBtn(w.runId)}
+        <a class="note" href="/?banner=preview" target="_blank" rel="noopener">새 배너로 웹사이트 전체 보기 ↗</a>
+      </div>`;
+    fitFrames();
+  }
+
+  function renderNow(b) {
+    const live = b.live;
+    $('#now').innerHTML = `<dl class="kv">
+      <dt>오늘</dt><dd>${md(b.today)}</dd>
+      <dt>이번 회차</dt><dd>${md(b.period)} ~ (3일)</dd>
+      <dt>사이트 배너</dt><dd>${live ? `${md(live.week)} 회차 ${live.week === b.period ? '<span class="tag ok">이번 회차</span>' : '<span class="tag warn">지난 회차</span>'}` : '읽지 못함'}</dd>
+      <dt>다음 회차</dt><dd>${md(b.nextPeriod)} 새벽</dd>
+    </dl>
+    ${live ? `<ul class="titles" style="margin-top:14px">${live.banners.map((x) => `<li><em>${esc(SLOT[x.slot] || x.label || x.slot)}</em><span>${esc(x.title)}</span></li>`).join('')}</ul>` : ''}`;
+  }
+
+  function renderRuns(b) {
+    const rows = b.runs.map((r) => { const [t, c] = runResult(r); return `<tr><td>${esc(kst(r.createdAt))}</td><td>${esc(how[r.event] || r.event)}</td><td><span class="tag ${c}">${t}</span></td><td><a href="${esc(r.url)}" target="_blank" rel="noopener">#${esc(r.number)}</a></td></tr>`; }).join('');
+    const made = b.items.map((m) => { const [t, c] = STATE[m.state] || [m.state, 'gray']; return `<tr><td>${md(m.week)} 회차</td><td>${esc(kst(m.createdAt))}</td><td><span class="tag ${c}">${t}</span></td><td><a href="${esc(m.url)}" target="_blank" rel="noopener">#${esc(m.number)}</a></td></tr>`; }).join('');
+    $('#runs').innerHTML = `<div class="grid2">
+      <div><h3 style="font-size:15px;margin:0 0 6px">만든 배너</h3>${made ? `<table><thead><tr><th>회차</th><th>만든 시각</th><th>상태</th><th>실행</th></tr></thead><tbody>${made}</tbody></table>` : '<div class="empty">최근 4일 동안 만든 배너가 없어요</div>'}</div>
+      <div><h3 style="font-size:15px;margin:0 0 6px">최근 실행</h3><table><thead><tr><th>시각</th><th>방식</th><th>결과</th><th>실행</th></tr></thead><tbody>${rows}</tbody></table>
+      <p class="note">'성공'은 새 배너를 만들었거나, 만들 필요가 없어 바로 끝난 것 둘 다예요.</p></div></div>`;
+  }
+
+  function renderVisits(v) {
+    const today = v[v.length - 1];
+    const sum = v.reduce((a, d) => a + d.visitors, 0);
+    const W = 520, H = 180, L = 34, B = 24, T = 10;
+    const max = Math.max(1, ...v.map((d) => d.visitors));
+    const step = Math.pow(10, Math.floor(Math.log10(max))) * (max / Math.pow(10, Math.floor(Math.log10(max))) > 5 ? 2 : 1);
+    const top = Math.ceil(max / step) * step;
+    const y = (n) => T + (H - T - B) * (1 - n / top);
+    const bw = (W - L) / v.length;
+    const ticks = []; for (let t = 0; t <= top; t += step) ticks.push(t);
+    const bars = v.map((d, i) => {
+      const x = L + i * bw + bw * 0.2, w = bw * 0.6, h = Math.max(0, y(0) - y(d.visitors));
+      const r = Math.min(4, w / 2, h);
+      // 막대 끝만 둥글게(4px), 바닥은 각지게
+      const path = h ? `M${x},${y(0)}V${y(d.visitors) + r}Q${x},${y(d.visitors)} ${x + r},${y(d.visitors)}H${x + w - r}Q${x + w},${y(d.visitors)} ${x + w},${y(d.visitors) + r}V${y(0)}Z` : '';
+      return `<g data-i="${i}"><rect x="${L + i * bw}" y="${T}" width="${bw}" height="${H - T - B}" fill="transparent"/>${path ? `<path class="bar" d="${path}"/>` : ''}<text class="axis" x="${x + w / 2}" y="${H - 6}" text-anchor="middle">${Number(d.day.slice(8))}일</text></g>`;
+    }).join('');
+    $('#visits').innerHTML = `<div class="tiles">
+      <div class="tile"><small>오늘 방문자</small><b>${today.visitors.toLocaleString()}</b></div>
+      <div class="tile"><small>오늘 본 화면 수</small><b>${today.views.toLocaleString()}</b></div>
+      <div class="tile"><small>최근 7일 방문자 합</small><b>${sum.toLocaleString()}</b></div></div>
+      <div class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="최근 7일 날마다 방문자 수">
+        ${ticks.map((t) => `<line class="grid" x1="${L}" x2="${W}" y1="${y(t)}" y2="${y(t)}"/><text class="axis" x="${L - 6}" y="${y(t) + 4}" text-anchor="end">${t}</text>`).join('')}
+        ${bars}</svg><div class="tip"></div></div>
+      <details><summary>표로 보기</summary><table><thead><tr><th>날짜</th><th style="text-align:right">방문자</th><th style="text-align:right">본 화면 수</th></tr></thead>
+      <tbody>${v.slice().reverse().map((d) => `<tr><td>${md(d.day)}</td><td class="num">${d.visitors}</td><td class="num">${d.views}</td></tr>`).join('')}</tbody></table></details>`;
+    const chart = $('#visits .chart'), tip = chart.querySelector('.tip');
+    chart.querySelectorAll('g[data-i]').forEach((g) => {
+      g.addEventListener('mouseenter', () => {
+        const d = v[g.dataset.i];
+        chart.querySelectorAll('.bar').forEach((b) => b.classList.toggle('dim', b.parentNode !== g));
+        const r = g.getBoundingClientRect(), c = chart.getBoundingClientRect();
+        tip.innerHTML = `${md(d.day)} · 방문자 <b>${d.visitors}</b> · 화면 ${d.views}`;
+        tip.style.left = `${r.left - c.left + r.width / 2}px`; tip.style.top = `${Math.max(16, y(d.visitors) * c.height / H)}px`; tip.style.display = 'block';
+      });
+      g.addEventListener('mouseleave', () => { tip.style.display = 'none'; chart.querySelectorAll('.bar').forEach((b) => b.classList.remove('dim')); });
+    });
+  }
+
+  // 에이전트 흐름: 단계마다 깃허브 실행 단계 이름과 맞춰 색을 칠한다
+  const FLOW = [
+    { t: '깨우기', d: '매일 새벽 5시부터 30분마다 + 아침 6시 40분 한 번 더. 이미 만든 회차면 쉬어요', who: '예약', steps: ['새로 만들어도 되는지 확인', '준비'] },
+    { t: '배너 글 쓰기', d: '공휴일·계절·뉴스 트렌드·많이 찾는 원단을 보고 7칸 글을 써요. 가격·할인 말은 못 써요', who: '제미나이', steps: ['배너 만들기'] },
+    { t: '사진 그리기·검수', d: '칸마다 사진을 그리고 AI가 다시 봐요. 이상하면 다시 그리고, 그래도 안 되면 글만', who: 'Cloudflare AI', steps: ['배너 만들기'] },
+    { t: '미리보기 올리기', d: '사이트는 그대로 두고 미리보기 주소에만 먼저 올려요', who: '자동', steps: ['미리보기 주소에 올리기'] },
+    { t: '자동 검사', d: '글 길이·판촉 말·연락처·욕설, 깨진 사진, 빠진 칸, 검수 결과를 한 번 더 봐요', who: '자동', steps: ['자동 검사'] },
+    { t: '사이트에 올리기', d: '검사 통과 → 사람 손 없이 바로 바뀌어요. 검사에서 걸림 → 관리자가 [승인]을 눌러야 바뀌어요', who: '자동 · 걸리면 관리자 승인', steps: ['자동으로 웹에 올리기'] },
+  ];
+  function stageState(stage, steps, i) {
+    const mine = steps.filter((x) => stage.steps.some((n) => x.name.startsWith(n)));
+    if (!mine.length) return '';
+    if (mine.some((x) => x.conclusion === 'failure')) return 'fail';
+    if (mine.some((x) => x.status === 'in_progress')) return i === 1 ? 'now' : 'now';
+    if (mine.every((x) => x.conclusion === 'skipped')) return 'skip';
+    if (mine.every((x) => x.status === 'completed')) return 'done';
+    return '';
+  }
+  // 빨간 칸(멈춤): 쉬운 이유 (30분 뒤 예약이 자동으로 다시 해 본다)
+  function fixHint(n = '') {
+    if (n.startsWith('배너 만들기')) return ['배너 글이나 사진을 만들다 멈췄어요. 대부분 제미나이·사진 AI 무료 양이 잠깐 모자라거나 인터넷이 끊긴 거예요', '무료 양이 바닥났으면 오전 9시(사진)·오후 4~5시(제미나이)에 다시 채워져요'];
+    if (n.startsWith('미리보기') || n.startsWith('자동으로 웹에 올리기')) return ['배너는 다 만들었는데 사이트 서버(Cloudflare)에 올리다 멈췄어요', '보통 다음 번에 풀려요'];
+    if (n.startsWith('준비') || n.startsWith('새로 만들어도') || n.startsWith('Set up') || n.startsWith('Run actions')) return ['시작 준비(프로그램 받기)에서 멈췄어요. 깃허브 쪽이 잠깐 느린 거예요', '보통 다음 번에 풀려요'];
+    return [`'${n || '알 수 없는 단계'}' 에서 멈췄어요`, '계속 멈추면 배너 담당에게 실행 번호를 알려 주세요'];
+  }
+  function fixBox(p, steps) {
+    if (!p || p.status !== 'completed' || p.conclusion !== 'failure') return '';
+    const bad = steps.find((x) => x.conclusion === 'failure');
+    const [why, how] = fixHint(bad ? bad.name : '');
+    return `<div class="fix"><b>빨간 칸에서 멈췄어요</b><p>${esc(why)}</p><p class="note">30분 뒤 자동으로 다시 해 봐요. ${esc(how)}</p></div>`;
+  }
+  function renderFlow(b) {
+    const p = b.progress;
+    const steps = p ? p.steps : [];
+    const states = FLOW.map((st, i) => stageState(st, steps, i));
+    // '배너 만들기' 한 단계 안에 글·사진이 같이 있어서: 진행 중이면 글 쓰기는 끝, 사진을 하는 중으로 보여 주지 않고 둘 다 '지금'
+    const passed = steps.find((x) => x.name.startsWith('자동 검사'))?.conclusion === 'success' && steps.find((x) => x.name.startsWith('자동으로 웹에 올리기'))?.conclusion === 'success';
+    const held = steps.find((x) => x.name.startsWith('자동 검사')) && steps.find((x) => x.name.startsWith('자동으로 웹에 올리기'))?.conclusion === 'skipped' && steps.find((x) => x.name.startsWith('미리보기'))?.conclusion === 'success';
+    const rested = steps.find((x) => x.name.startsWith('배너 만들기'))?.conclusion === 'skipped';
+    // 기다리던 배너를 따로 '배너 올리기'로 올린 경우 (자동 검사·승인): 그 결과로 5·6단계를 칠한다
+    const pub = b.lastPublish && p && Date.parse(b.lastPublish.createdAt) >= Date.parse(p.createdAt) - 60_000 && /^배너 승인/.test(b.lastPublish.title) ? b.lastPublish : null;
+    if (pub && rested) {
+      const ok = pub.conclusion === 'success'; const running = pub.status !== 'completed';
+      states[4] = running ? 'now' : ok ? 'done' : 'fail';
+      states[5] = running ? '' : ok ? 'done' : 'fail';
+      if (ok) { states[1] = states[1] || 'done'; states[2] = states[2] || 'done'; states[3] = states[3] || 'done'; }
+    }
+    if (held && b.waiting) states[5] = 'now';
+    let head = '최근 실행을 읽지 못했어요 (단계 설명만 보여요)';
+    if (p) {
+      const at = `<a href="${esc(p.url)}" target="_blank" rel="noopener">실행 #${esc(p.number)}</a> · ${esc(kst(p.createdAt))}`;
+      if (p.status !== 'completed') head = `<span class="tag warn">만드는 중</span> ${at} · 주황 칸을 하는 중이에요`;
+      else if (passed) head = `<span class="tag ok">자동으로 올림</span> ${at} · 검사를 통과해서 사이트 배너가 바뀌었어요`;
+      else if (held) head = `<span class="tag warn">관리자 확인 필요</span> ${at} · 자동 검사에서 걸려서 위 '배너 승인·고치기'에서 기다려요`;
+      else if (pub && rested && pub.conclusion === 'success') head = `<span class="tag ok">${/자동/.test(pub.title) ? '자동으로 올림' : '승인해서 올림'}</span> ${at} · 기다리던 배너가 검사를 통과해서 사이트 배너가 바뀌었어요 (<a href="${esc(pub.url)}" target="_blank" rel="noopener">올리기 기록</a>)`;
+      else if (pub && rested && pub.status !== 'completed') head = `<span class="tag warn">올리는 중</span> ${at} · 기다리던 배너를 자동 검사하고 있어요`;
+      else if (rested) head = `<span class="tag gray">쉼</span> ${at} · 이번 회차는 이미 만들어서 쉬었어요`;
+      else if (p.conclusion === 'failure') head = `<span class="tag bad">멈춤</span> ${at} · 빨간 칸에서 멈췄어요. 30분 뒤 다시 해요`;
+      else head = `<span class="tag gray">끝남</span> ${at}`;
+    }
+    $('#flow').innerHTML = `<p class="flowhead">${head}</p>
+      <div class="flow">${FLOW.map((st, i) => `<div class="st ${states[i]}"><span class="no">${states[i] === 'done' ? '✓' : states[i] === 'fail' ? '!' : i + 1}</span><b>${st.t}</b><p>${st.d}</p><span class="who">${i === 5 && held && b.waiting ? '관리자 승인 기다림' : st.who}</span></div>`).join('')}</div>
+      ${fixBox(p, steps)}
+      <div class="branch">
+        <div class="yes"><b>검사 통과</b> → 바로 사이트 배너가 바뀌어요. 할 일 없음</div>
+        <div class="no2"><b>검사에서 걸림</b> → 사이트는 그대로. 위 '배너 승인·고치기'에서 <b>승인</b>하거나, 칸을 골라 부탁 글을 적고 <b>그 칸만 다시 만들기</b></div>
+      </div>`;
+  }
+
+  let lastKey = null;
+  async function load() {
+    try {
+      const s = await api('/api/admin/status');
+      showApp();
+      $('#logout').hidden = !s.locked; // 비밀번호 없이 열어 둔 때는 '나가기'가 필요 없다
+      if (s.banner.ok) {
+        // 칸을 고르거나 글을 적는 중이면, 또는 상태가 그대로면 비교 화면을 다시 그리지 않는다 (적은 글이 지워지지 않게, 화면을 다시 읽지 않게)
+        const busy = document.querySelector('input[data-pick]:checked') || [...document.querySelectorAll('textarea[data-note]')].some((t) => t.value.trim());
+        const key = JSON.stringify([s.banner.data.waiting?.runId, s.banner.data.making?.id || !!s.banner.data.making, s.banner.data.missing, s.banner.data.live?.updatedAt, s.banner.data.preview?.updatedAt, s.banner.data.previous?.updatedAt]);
+        if (!busy && key !== lastKey) { renderPending(s.banner.data); lastKey = key; }
+        renderNow(s.banner.data); renderRuns(s.banner.data); renderFlow(s.banner.data);
+      }
+      else {
+        ['#now', '#runs'].forEach((id) => { $(id).innerHTML = `<div class="empty">배너 상태를 읽지 못했어요: ${esc(s.banner.message)}</div>`; });
+        const sites = s.banner.sites;
+        if (sites && sites.live && !document.querySelector('input[data-pick]:checked')) renderPending({ ...sites, offline: s.banner.message, items: [] });
+        else if (!sites || !sites.live) $('#pending').innerHTML = `<div class="empty">배너 상태를 읽지 못했어요: ${esc(s.banner.message)}</div>`;
+        renderFlow({ progress: null, waiting: null }); // 상태를 못 읽어도 흐름(단계)은 보여 준다
+      }
+      if (s.visits.ok) renderVisits(s.visits.data);
+      else $('#visits').innerHTML = `<div class="empty">방문자 수를 읽지 못했어요: ${esc(s.visits.message)}</div>`;
+      $('#updated').textContent = `${new Date().toLocaleTimeString('ko-KR')} 기준 · 5분마다 새로 고침`;
+    } catch (err) { if (!$('#login').hidden) return; $('#updated').textContent = `불러오지 못했어요: ${err.message}`; }
+  }
+
+  // [지금 새로 만들기]: 깃허브를 열지 않고 배너 만들기를 깨운다 (2026-12-14)
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('button[data-make]');
+    if (!b) return;
+    if (!confirm('지금 배너를 새로 만들까요? 20~30분 걸리고, 다 되면 여기서 승인할 수 있어요.')) return;
+    b.disabled = true;
+    const m = $('#decideMsg'); m.className = 'msg'; m.textContent = '보내는 중…';
+    try {
+      const r = await api('/api/admin/make', { method: 'POST', body: '{}' });
+      m.className = 'msg good'; m.textContent = r.message;
+      setTimeout(load, 8000);
+    } catch (err) { m.className = 'msg err'; m.textContent = err.message; b.disabled = false; }
+  });
+
+  // 칸 고르기: 고른 칸은 부탁 글 칸이 열리고, 버튼에 칸 수가 뜬다
+  document.addEventListener('change', (e) => {
+    const c = e.target.closest('input[data-pick]');
+    if (!c) return;
+    c.closest('.slotcard').classList.toggle('picked', c.checked);
+    const n = document.querySelectorAll('input[data-pick]:checked').length;
+    const r = document.querySelector('button[data-redo]');
+    if (r) { r.disabled = n === 0; r.textContent = `고른 칸 다시 만들기 (${n}칸)`; }
+    if (c.checked) c.closest('.slotcard').querySelector('textarea')?.focus();
+  });
+  // [고른 칸 다시 만들기]: 고른 칸만 부탁 글대로 새로, 나머지 칸은 그대로 (승인 기다리는 배너는 거절로 닫힘)
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('button[data-redo]');
+    if (!b) return;
+    const picked = [...document.querySelectorAll('input[data-pick]:checked')].map((c) => ({ slot: c.dataset.pick, note: (document.querySelector(`textarea[data-note="${c.dataset.pick}"]`)?.value || '').trim() }));
+    if (!picked.length) return;
+    const names = picked.map((x) => SLOT[x.slot] || x.slot).join(', ');
+    if (!confirm(`${names} — ${picked.length}칸을 다시 만들까요? 나머지 칸은 그대로예요.${b.dataset.run ? '\n승인 기다리는 배너는 거절로 닫히고, 사이트 배너는 다시 만든 것이 나올 때까지 그대로예요.' : ''}`)) return;
+    b.disabled = true;
+    const m = $('#decideMsg'); m.className = 'msg'; m.textContent = '보내는 중…';
+    try {
+      const r = await api('/api/admin/redo', { method: 'POST', body: JSON.stringify({ slots: picked, runId: b.dataset.run ? Number(b.dataset.run) : undefined }) });
+      m.className = 'msg good'; m.textContent = r.message;
+      setTimeout(load, 8000);
+    } catch (err) { m.className = 'msg err'; m.textContent = err.message; b.disabled = false; }
+  });
+
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('button[data-act]');
+    if (!b) return;
+    const approve = b.dataset.act === 'approve';
+    if (!confirm(approve ? '이 배너를 사이트에 올릴까요?' : '이 배너를 거절할까요? 오늘은 다시 만들지 않고, 다음 날 새벽에 새로 만들어요.')) return;
+    document.querySelectorAll('button[data-act]').forEach((x) => { x.disabled = true; });
+    const m = $('#decideMsg'); m.className = 'msg'; m.textContent = '보내는 중…';
+    try {
+      const r = await api('/api/admin/decide', { method: 'POST', body: JSON.stringify({ runId: Number(b.dataset.run), action: b.dataset.act }) });
+      m.className = 'msg good'; m.textContent = r.message;
+      setTimeout(load, 4000);
+    } catch (err) { m.className = 'msg err'; m.textContent = err.message; document.querySelectorAll('button[data-act]').forEach((x) => { x.disabled = false; }); }
+  });
+
+  $('#loginForm').addEventListener('submit', (e) => { e.preventDefault(); sessionStorage.setItem(KEY, $('#pw').value); $('#pw').value = ''; load(); });
+  $('#logout').addEventListener('click', () => { sessionStorage.removeItem(KEY); showLogin(''); });
+  load(); // 비밀번호가 없으면 바로 들어가고, 있으면 서버가 401 을 줘서 로그인 칸이 뜬다 (2026-12-14)
+  setInterval(() => { if (!$('#app').hidden) load(); }, 300_000);
+})();
+</script>
+</body>
+</html>
