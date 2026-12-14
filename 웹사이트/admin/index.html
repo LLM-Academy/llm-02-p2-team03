@@ -225,6 +225,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
     try {
       const s = await api('/api/admin/status');
       showApp();
+      $('#logout').hidden = !s.locked; // 비밀번호 없이 열어 둔 때는 '나가기'가 필요 없다
       if (s.banner.ok) { renderPending(s.banner.data); renderNow(s.banner.data); renderRuns(s.banner.data); }
       else ['#pending', '#now', '#runs'].forEach((id) => { $(id).innerHTML = `<div class="empty">배너 상태를 읽지 못했어요: ${esc(s.banner.message)}</div>`; });
       if (s.visits.ok) renderVisits(s.visits.data);
@@ -263,7 +264,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
 
   $('#loginForm').addEventListener('submit', (e) => { e.preventDefault(); sessionStorage.setItem(KEY, $('#pw').value); $('#pw').value = ''; load(); });
   $('#logout').addEventListener('click', () => { sessionStorage.removeItem(KEY); showLogin(''); });
-  if (sessionStorage.getItem(KEY)) load(); else showLogin('');
+  load(); // 비밀번호가 없으면 바로 들어가고, 있으면 서버가 401 을 줘서 로그인 칸이 뜬다 (2026-12-14)
   setInterval(() => { if (!$('#app').hidden) load(); }, 300_000);
 })();
 </script>

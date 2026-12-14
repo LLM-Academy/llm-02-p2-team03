@@ -1603,10 +1603,13 @@ await tt('관리자 서버 함수: 비밀번호 없으면 막고, 승인은 기�
     const make = '../../api/admin/make.mjs';
     assert.equal(s.body.banner.data.missing, false);
     assert.equal((await call(make, { method: 'POST', headers: { 'x-admin-key': 'pw' } })).status, 409);
-    assert.equal((await call(make, { method: 'POST', headers: { 'x-admin-key': 'x' } })).status, 401);
-    // 비밀번호 설정이 없으면 아무도 못 들어감
+    assert.equal((await call(make, { method: 'POST', headers: { 'x-admin-key': 'x' } })).status, 401); // 비밀번호를 정했으면 틀린 비밀번호는 막음
+    assert.equal(s.body.locked, true);
+    // 비밀번호를 정하지 않았으면 비밀번호 없이 들어간다 (2026-12-14 사용자 결정: 로그인 붙일 때까지 비밀번호 단계 빼기)
     delete process.env.ADMIN_PASSWORD;
-    assert.equal((await call(status, { headers: { 'x-admin-key': '' } })).status, 503);
+    const open = await call(status, { headers: {} });
+    assert.equal(open.status, 200);
+    assert.equal(open.body.locked, false);
     // 방문 기록: 뜻 없는 번호만, 이상한 값·로봇은 안 셈
     sent.length = 0;
     assert.equal((await call(hit, { method: 'POST', headers: { 'user-agent': 'Mozilla' }, body: { vid: 'abc123def456' } })).status, 204);

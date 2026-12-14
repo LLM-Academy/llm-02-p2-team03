@@ -55,9 +55,10 @@ export async function bannerStatus(now = new Date()) {
 }
 
 export default async function handler(req, res) {
-  if (!requireAdmin(req, res)) return;
+  const who = requireAdmin(req, res);
+  if (!who) return;
   if (req.method !== 'GET') { res.status(405).json({ error: 'method' }); return; }
   const [banner, visits] = await Promise.all([safe(bannerStatus()), safe(visitors())]);
   res.setHeader('Cache-Control', 'no-store');
-  res.status(200).json({ banner, visits });
+  res.status(200).json({ banner, visits, locked: !who.open });
 }
