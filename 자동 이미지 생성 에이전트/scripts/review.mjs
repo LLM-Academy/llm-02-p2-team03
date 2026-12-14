@@ -96,6 +96,7 @@ function dropMain(b, log) {
 export async function reviewBanners({ ai, banners, dir, redrawWide = null, log = () => {}, now = () => new Date(), readFile, writeFile = fs.writeFileSync }) {
   const tally = { pass: 0, fixed: 0, dropped: 0, skipped: 0 };
   for (const b of banners) {
+    if (b.kept) continue; // 다시 만들기에서 그대로 둔 칸 (이미 검수하고 올렸던 사진)
     const photos = photosOf(b);
     if (!photos.length) continue;
     const review = { status: 'pass', checkedAt: now().toISOString(), rounds: 1, photos: {} };

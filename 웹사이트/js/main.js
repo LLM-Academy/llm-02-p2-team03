@@ -537,7 +537,9 @@
     heroSlides.innerHTML = list.map((s, i) => slideHTML(s, i, list.length)).join('');
     $('#hero-total').textContent = String(list.length).padStart(2, '0');
     hero.classList.remove('is-loading');
-    showSlide(0);
+    // 관리자 비교 화면(?slot=)이면 그 칸 하나에 멈춰 둔다
+    const at = CONFIG.frameSlot ? list.findIndex((s) => s.slot === CONFIG.frameSlot) : 0;
+    showSlide(Math.max(0, at));
     startAuto();
   }
 
@@ -545,7 +547,7 @@
   const hold = { hover: false, focus: false };
   function startAuto() {
     stopAuto();
-    if (reduceMotion || slides.length < 2 || hold.hover || hold.focus || document.hidden) return;
+    if (CONFIG.frameSlot || reduceMotion || slides.length < 2 || hold.hover || hold.focus || document.hidden) return;
     autoTimer = setInterval(() => showSlide(current + 1), CONFIG.bannerIntervalMs || 6500);
   }
   function stopAuto() { clearInterval(autoTimer); }
@@ -680,6 +682,7 @@
   // 방문자 수 (관리자 페이지): 아무 뜻 없는 번호만 한 번 보낸다. 개인 정보는 보내지 않음. 내 컴퓨터 미리보기에서는 안 보냄
   if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
     try {
+      if (CONFIG.frameSlot) throw new Error('관리자 비교 화면은 방문자로 세지 않음');
       let vid = localStorage.getItem('kj-vid');
       if (!vid) { vid = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join(''); localStorage.setItem('kj-vid', vid); }
       fetch('/api/hit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ vid }), keepalive: true }).catch(() => {});

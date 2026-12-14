@@ -46,3 +46,12 @@ if (new URLSearchParams(location.search).get('banner') === 'local') {
 if (new URLSearchParams(location.search).get('banner') === 'preview') {
   window.KEUNJANG_CONFIG.bannerSources = ['https://preview.keunjang-banner.pages.dev/'];
 }
+// 관리자 페이지 비교용: ?slot=season 처럼 붙이면 그 칸 배너 하나만, 넘기지 않고, 배너만 보여 준다 (2026-12-14 사용자 요청: 사진 말고 실제 웹사이트 화면으로 비교)
+//   방문자 수에도 세지 않는다. ?banner=preview 와 같이 쓰면 승인 전 새 배너.
+{
+  const slot = new URLSearchParams(location.search).get('slot');
+  if (slot && /^[a-z]+$/.test(slot)) {
+    window.KEUNJANG_CONFIG.frameSlot = slot;
+    document.documentElement.classList.add('is-frame');
+  }
+}

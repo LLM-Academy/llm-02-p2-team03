@@ -1110,3 +1110,7 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
   .hero.is-editorial[data-tone="dark"] .btn-accent { background: #f6efe5; color: #2b241f; }
   .hero.is-editorial[data-tone="dark"] .swatch-list button { border-color: rgba(255,255,255,.35); }
 }
+
+/* 관리자 비교 화면(?slot=): 손님이 보는 첫 화면 그대로, 누르거나 넘기지 못하게만 (config.js frameSlot, 2026-12-14) */
+html.is-frame, html.is-frame body{overflow:hidden}
+html.is-frame body{pointer-events:none}
