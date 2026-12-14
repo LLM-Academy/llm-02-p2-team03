@@ -60,6 +60,7 @@ export async function bannerStatus(now = new Date()) {
     period,
     nextPeriod: state.nextPeriod(today),
     live: brief(live, SITE()),
+    previous: await readJson(`${SITE()}/previous/current.json`).then((c) => brief(c, `${SITE()}/previous`), () => null),
     preview: preview ? { ...brief(preview, PREVIEW()), url: PREVIEW(), page: preview.page ? `${PREVIEW()}/${preview.page}` : null } : null,
     siteUrl: SITE(),
     items: items.slice(0, 8),
@@ -68,8 +69,15 @@ export async function bannerStatus(now = new Date()) {
     // 이번 회차 배너가 웹에도 없고, 승인 대기·만드는 중도 아님 → 예약이 빠졌을 수 있다 (관리자 페이지에 [지금 새로 만들기])
     missing: live?.week !== period && !busy && !making,
     runs: runs.map((r) => ({ id: r.id, number: r.run_number, event: r.event, status: r.status, conclusion: r.conclusion, createdAt: r.created_at, url: r.html_url })),
+    lastPublish: publishRuns[0] ? { title: publishRuns[0].display_title, status: publishRuns[0].status, conclusion: publishRuns[0].conclusion, createdAt: publishRuns[0].created_at, url: publishRuns[0].html_url } : null,
     publishes: publishRuns.slice(0, 8).map((r) => ({ title: r.display_title, status: r.status, conclusion: r.conclusion, createdAt: r.created_at, url: r.html_url })),
   };
+}
+
+/** 깃허브를 못 읽을 때도 비교는 보이게: 사이트·미리보기·바뀌기 전 배너만 */
+export async function sitesOnly() {
+  const [live, preview, previous] = await Promise.all([readJson(`${SITE()}/current.json`).catch(() => null), readJson(`${PREVIEW()}/current.json`).catch(() => null), readJson(`${SITE()}/previous/current.json`).catch(() => null)]);
+  return { live: brief(live, SITE()), preview: preview && brief(preview, PREVIEW()), previous: previous && brief(previous, `${SITE()}/previous`) };
 }
 
 export default async function handler(req, res) {
@@ -77,6 +85,7 @@ export default async function handler(req, res) {
   if (!who) return;
   if (req.method !== 'GET') { res.status(405).json({ error: 'method' }); return; }
   const [banner, visits] = await Promise.all([safe(bannerStatus()), safe(visitors())]);
+  if (!banner.ok) banner.sites = await sitesOnly().catch(() => null);
   res.setHeader('Cache-Control', 'no-store');
   res.status(200).json({ banner, visits, locked: !who.open });
 }

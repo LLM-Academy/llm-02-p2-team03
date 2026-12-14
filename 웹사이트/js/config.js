@@ -46,6 +46,11 @@ if (new URLSearchParams(location.search).get('banner') === 'local') {
 if (new URLSearchParams(location.search).get('banner') === 'preview') {
   window.KEUNJANG_CONFIG.bannerSources = ['https://preview.keunjang-banner.pages.dev/'];
 }
+// 관리자 페이지 비교용: ?banner=previous 는 바뀌기 전 배너 (새 배너를 올릴 때 previous/ 로 같이 올림, 2026-12-14)
+if (new URLSearchParams(location.search).get('banner') === 'previous') {
+  window.KEUNJANG_CONFIG.bannerSources = ['https://keunjang-banner.pages.dev/previous/'];
+  window.KEUNJANG_CONFIG.fabricsUrls = ['{base}fabrics.json', 'https://keunjang-banner.pages.dev/fabrics.json'];
+}
 // 관리자 페이지 비교용: ?slot=season 처럼 붙이면 그 칸 배너 하나만, 넘기지 않고, 배너만 보여 준다 (2026-12-14 사용자 요청: 사진 말고 실제 웹사이트 화면으로 비교)
 //   방문자 수에도 세지 않는다. ?banner=preview 와 같이 쓰면 승인 전 새 배너.
 {

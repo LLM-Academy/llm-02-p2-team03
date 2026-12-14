@@ -1638,6 +1638,54 @@ await tt('고른 칸만 다시 만들기(redo.mjs·api/admin/redo.mjs): 고른 �
   assert.match(main, /if \(CONFIG\.frameSlot\) throw/); // 방문자로 안 셈
 });
 
+await tt('바뀌기 전 배너(previous/)를 같이 올리고, 열쇠가 없어도 깃허브를 읽어 관리자 비교를 보여 준다', async () => {
+  const os = await import('node:os');
+  const { pullPrevious } = await import('./site.mjs');
+  const outDir = fsx.mkdtempSync(pathx.join(os.tmpdir(), 'kj-prev-'));
+  const data = { week: '2026-12-11', banners: [{ slot: 'diy', image: '2026-12-11/images/diy.jpg', photos: { a: '2026-12-11/images/design/diy-a.jpg' } }] };
+  const asked = [];
+  const ok = await pullPrevious({ base: 'https://x', data, outDir, fetchFn: async (u) => { asked.push(u); return { ok: true, arrayBuffer: async () => new Uint8Array([1]).buffer }; } });
+  assert.equal(ok, true);
+  assert.ok(fsx.existsSync(pathx.join(outDir, 'previous/2026-12-11/images/design/diy-a.jpg')));
+  assert.equal(JSON.parse(fsx.readFileSync(pathx.join(outDir, 'previous/current.json'), 'utf8')).week, '2026-12-11');
+  assert.deepEqual(asked, ['https://x/2026-12-11/images/diy.jpg', 'https://x/2026-12-11/images/design/diy-a.jpg']);
+  // 사진을 못 받으면 비교만 빠지고(폴더 지움) 멈추지 않는다
+  assert.equal(await pullPrevious({ base: 'https://x', data, outDir, fetchFn: async () => ({ ok: false, status: 404 }), log: () => {} }), false);
+  assert.ok(!fsx.existsSync(pathx.join(outDir, 'previous')));
+  assert.equal(await pullPrevious({ base: 'https://x', data: { week: 'w', banners: [{ slot: 'a', image: '../../evil.jpg' }] }, outDir, fetchFn: async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(1) }), log: () => {} }), false);
+  // 웹사이트 ?banner=previous
+  const cfg = fsx.readFileSync(pathx.join('..', '웹사이트', 'js', 'config.js'), 'utf8');
+  assert.match(cfg, /get\('banner'\) === 'previous'/);
+  assert.match(fsx.readFileSync(pathx.join('scripts', 'site.mjs'), 'utf8'), /path\.join\(siteDir, 'previous'\)/);
+  // 열쇠 없이: 읽기는 열쇠 없이 보내고, 쓰기는 막는다
+  const realFetch = globalThis.fetch; const env = { ...process.env };
+  try {
+    delete process.env.BANNER_ADMIN_TOKEN;
+    const seen = [];
+    globalThis.fetch = async (url, init = {}) => { seen.push({ url: String(url), auth: init.headers?.Authorization }); return new Response('{"ok":1}', { status: 200 }); };
+    const { gh } = await import('../../api/_github.mjs');
+    assert.deepEqual(await gh('/repos/x/y'), { ok: 1 });
+    assert.equal(seen[0].auth, undefined);
+    await assert.rejects(gh('/repos/x/y/dispatches', { method: 'POST', body: '{}' }), /BANNER_ADMIN_TOKEN/);
+    globalThis.fetch = async () => new Response('rate', { status: 403 });
+    await assert.rejects(gh('/repos/x/y'), /열쇠 없이 읽지 못했어요/);
+    // 깃허브를 못 읽어도 사이트·미리보기·바뀌기 전 배너는 보인다
+    globalThis.fetch = async (url) => { url = String(url); if (url.includes('pages.dev')) return new Response(JSON.stringify({ week: url.includes('previous') ? '2026-12-11' : '2026-12-14', updatedAt: url.includes('previous') ? 'a' : 'b', banners: [{ slot: 'diy', title: 't' }] }), { status: 200 }); return new Response('x', { status: 403 }); };
+    const { sitesOnly } = await import('../../api/admin/status.mjs');
+    const so = await sitesOnly();
+    assert.equal(so.live.week, '2026-12-14');
+    assert.equal(so.previous.week, '2026-12-11');
+  } finally {
+    globalThis.fetch = realFetch;
+    if ('BANNER_ADMIN_TOKEN' in env) process.env.BANNER_ADMIN_TOKEN = env.BANNER_ADMIN_TOKEN; else delete process.env.BANNER_ADMIN_TOKEN;
+  }
+  // 관리자 화면: 바뀌기 전 → 지금 사이트, 올리기 실행 결과로 흐름 칠하기
+  const admin = fsx.readFileSync(pathx.join('..', '웹사이트', 'admin', 'index.html'), 'utf8');
+  assert.match(admin, /mode: 'previous', label: '바뀌기 전'/);
+  assert.match(admin, /b\.lastPublish/);
+  assert.match(admin, /states\[i\] === 'skip'\) states\[i\] = 'done'/);
+});
+
 await tt('관리자 승인 상태: 승인 대기·2일 지남·거절·올림 판단, 자동 실행이 새로 만들지 말아야 할 때 (api/_banner_state.cjs)', async () => {
   const { createRequire } = await import('node:module');
   const S = createRequire(import.meta.url)('../../api/_banner_state.cjs');
@@ -1737,7 +1785,7 @@ await tt('관리자 서버 함수: 비밀번호 없으면 막고, 승인은 기�
     const adminHtml = fsx.readFileSync(pathx.join('..', '웹사이트', 'admin', 'index.html'), 'utf8');
     assert.ok(!/data-fix=|\/api\/admin\/fix/.test(adminHtml)); // [해결하기]는 뺐다 (2026-12-14 사용자 결정)
     assert.match(adminHtml, /빨간 칸에서 멈췄어요/);
-    assert.match(adminHtml, /걸리면 관리자 승인/);
+    assert.match(adminHtml, /걸림: 관리자/);
     // 없는 배너는 거절, 기다리는 배너는 banner-publish 를 승인으로 깨움
     assert.equal((await call(decide, { method: 'POST', headers: { 'x-admin-key': 'pw' }, body: { runId: 5, action: 'approve' } })).status, 409);
     assert.equal((await call(decide, { method: 'POST', headers: { 'x-admin-key': 'pw' }, body: { runId: 11, action: 'delete' } })).status, 400);
