@@ -1,6 +1,7 @@
 // 4단계: AI(제미나이 또는 Claude)가 6칸의 배너 문구·글씨체·포인트 색·사진 주문서·원단 조건을 쓰고, 코드가 규칙을 검사한다.
 // 실행: '자동 이미지 생성 에이전트' 폴더에서 `npm run plan -- 2026-12-21` (트렌드 → 배너 7장 → '더보기' 원단까지 한 번에)
 import fs from 'node:fs';
+import { loadRedo, describeNotes, mergeKept } from './redo.mjs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ROOT, readJson, loadEnv, periodStart, todayKst, daysBetween, CYCLE_ANCHOR, CYCLE_DAYS } from './lib.mjs';
@@ -397,7 +398,7 @@ export function trendLine(colors = [], patterns = [], max = 20) {
 /** 몇 번째 회차인지 (2026-12-14 = 0) */
 const roundOf = (w) => Math.floor(daysBetween(CYCLE_ANCHOR, w) / CYCLE_DAYS);
 
-export async function planBanners({ ai, week, themes, trends, searchWord, searchFrom = 'search', rules, fabrics = [], previous = null }) {
+export async function planBanners({ ai, week, themes, trends, searchWord, searchFrom = 'search', rules, fabrics = [], previous = null, notes = '' }) {
   const season = seasonFor(week, rules.season);
   trends = trendsInStock(trends, fabrics, week); // 시장에 있는 트렌드만
   const label = Object.fromEntries(SLOTS.map((s) => [s.slot, s.label]));
@@ -415,7 +416,7 @@ export async function planBanners({ ai, week, themes, trends, searchWord, search
   }
   // 이번 회차의 칸별 배치: 7장이 모두 다르고 회차마다 바뀐다 (text_room.mjs, 2026-12-13 밤)
   const looks = assignLooks(roundOf(week));
-  const prompt = `${week} 주 (${season.name}) 배너 ${SLOTS.length}칸을 만들어 주세요. 칸마다 하나씩, 아래 순서로.\n\n${describeSlots(slotThemes, season, trends, looks)}${describePrevious(previous)}`;
+  const prompt = `${week} 주 (${season.name}) 배너 ${SLOTS.length}칸을 만들어 주세요. 칸마다 하나씩, 아래 순서로.\n\n${describeSlots(slotThemes, season, trends, looks)}${describePrevious(previous)}${notes}`; // notes: 관리자 다시 만들기 부탁 (redo.mjs)
   const structure = (d) => {
     const got = d.banners.map((b) => b.slot);
     return SLOTS.every((s) => got.filter((x) => x === s.slot).length === 1) && got.length === SLOTS.length ? [] : [`${SLOTS.length}칸(${SLOTS.map((s) => s.slot).join(', ')})을 하나씩 써 주세요. 지금: ${got.join(', ')}`];
@@ -514,10 +515,19 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const { items: fabrics } = readJson('data/fabrics.json');
     const previous = previousScenes(week); // 저번 회차 사진과 다른 장면을 고르게 (2026-12-11 사용자 요청)
     if (previous) console.log(`   지난 회차(${previous.week}) 사진과 다른 장면으로 써요${previous.legacy ? ' (지난 회차는 고정 장면)' : ''}`);
-    const drafts = await planBanners({ ai, week, themes, trends, searchWord, searchFrom, rules, fabrics, previous });
+    // 관리자가 고른 칸만 다시 만들기 (redo.mjs, 2026-12-14): 고른 칸은 부탁 글을 주고 새로, 나머지는 원래 배너 그대로
+    const redo = loadRedo();
+    let source = null;
+    if (redo) {
+      const { sourceUrl, fetchSource } = await import('./redo.mjs');
+      source = await fetchSource({ url: sourceUrl(redo.from, process.env.SITE_URL), week, slots: redo.slots, outDir: path.join(ROOT, 'out'), log: (m) => console.log(`   ${m}`) });
+    }
+    let drafts = await planBanners({ ai, week, themes, trends, searchWord, searchFrom, rules, fabrics, previous, notes: redo ? describeNotes(redo.slots, source?.all ?? []) : '' });
+    if (source) drafts = mergeKept(drafts, source.kept);
     console.log(`3/3 '더보기' 관련 원단 모으는 중...`);
     const round = Math.floor(daysBetween(CYCLE_ANCHOR, week) / CYCLE_DAYS);
     for (const d of drafts) {
+      if (d.kept) continue; // 원래 배너 그대로 둔 칸
       if (!d.showMore || d.errors.length) { d.related = null; d.relatedIds = []; continue; }
       // 점수로 고르지 않고, 소재나 용도가 맞는 원단을 전부 (⑦ 칸은 새로 들어온 원단 전부)
       d.related = relatedQuery(d);
@@ -526,7 +536,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     }
     const dir = path.join(ROOT, 'out', week);
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, 'plan.json'), `${JSON.stringify({ week, ai: `${ai.name} ${ai.model}`, searchWord, searchFrom, trends, freeScene: true, previousWeek: previous?.week ?? null, banners: drafts }, null, 2)}\n`);
+    fs.writeFileSync(path.join(dir, 'plan.json'), `${JSON.stringify({ week, ai: `${ai.name} ${ai.model}`, searchWord, searchFrom, trends, freeScene: true, previousWeek: previous?.week ?? null, ...(redo ? { redo } : {}), banners: drafts }, null, 2)}\n`);
 
     const marks = ['①', '②', '③', '④', '⑤', '⑥', '⑦'];
     console.log('');

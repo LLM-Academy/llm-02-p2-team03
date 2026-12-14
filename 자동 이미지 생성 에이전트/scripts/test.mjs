@@ -1,3 +1,4 @@
+import { pathToFileURL } from 'node:url';
 // 네트워크 없는 검사. 실행: 배너에이전트 폴더에서 `npm test`
 import assert from 'node:assert/strict';
 import { weekStart, periodStart, addDays, daysBetween, readJson, cleanEnv, CYCLE_ANCHOR, CYCLE_DAYS } from './lib.mjs';
@@ -1567,6 +1568,60 @@ await tt('자동 검사(auto_check.mjs): 깨끗한 묶음은 통과, 판촉·욕
   assert.match(yml, /autoApproveWaiting/);
   const pub = fsx.readFileSync(pathx.join('..', '.github', 'workflows', 'banner-publish.yml'), 'utf8');
   assert.match(pub, /if: inputs\.action == 'approve' && inputs\.by == '자동'\r?\n\s+run: \|[\s\S]*?auto_check\.mjs site/);
+});
+
+await tt('고른 칸만 다시 만들기(redo.mjs·api/admin/redo.mjs): 고른 칸은 부탁 글과 새로, 나머지는 원래 배너 그대로', async () => {
+  const R = await import('./redo.mjs');
+  const r = R.parseRedo(JSON.stringify({ from: 'preview', slots: { season: '더 밝게\n<b>니트</b>', baby: '' } }));
+  assert.deepEqual(r, { from: 'preview', slots: { season: '더 밝게 b니트/b', baby: '' } });
+  assert.equal(R.parseRedo({ from: 'x', slots: { new: '' } }).from, 'live');
+  assert.throws(() => R.parseRedo({ slots: {} }), /하나 이상/);
+  assert.throws(() => R.parseRedo({ slots: { hack: '' } }), /없는 칸/);
+  assert.equal(R.parseRedo({ slots: { diy: 'x'.repeat(500) } }).slots.diy.length, 200);
+  assert.equal(R.sourceUrl('preview', 'https://keunjang-banner.pages.dev/'), 'https://preview.keunjang-banner.pages.dev');
+  assert.equal(R.sourceUrl('live', 'https://keunjang-banner.pages.dev'), 'https://keunjang-banner.pages.dev');
+  assert.throws(() => R.sourceUrl('live', ''), /SITE_URL/);
+  const d = { slot: 'diy', label: 'DIY', eyebrow: 'e', title: '누빔 방석', desc: ['a'], image: '2026-12-14/images/diy.jpg', photos: { a: '2026-12-14/images/design/diy-a.jpg' }, aiLabel: { text: 'AI 생성' }, related: { materials: ['면'] }, relatedIds: ['f1'] };
+  const k = R.keptBanner(d, '2026-12-14');
+  assert.equal(k.image, 'images/diy.jpg');
+  assert.equal(k.photos.a, 'images/design/diy-a.jpg');
+  assert.ok(k.kept && k.showMore && !k.imagePrompt && k.imageSource === 'cloudflare'); // 다시 그리지 않음
+  const notes = R.describeNotes({ season: '더 밝게' }, [{ slot: 'season', title: '포근한 겨울' }, d]);
+  assert.match(notes, /season: 지난 배너 제목 '포근한 겨울'.*관리자 부탁: "더 밝게"/);
+  assert.match(notes, /바꾸지 않는 칸 제목\(겹치지 않게\): '누빔 방석'/);
+  assert.equal(R.describeNotes({}, []), '');
+  const merged = R.mergeKept([{ slot: 'season', title: '새' }, { slot: 'diy', title: '새로 쓴 것' }], [k]);
+  assert.deepEqual(merged.map((x) => x.title), ['새', '누빔 방석']);
+  // 원래 배너 받기: 안 고른 칸 사진만 받는다, 회차가 다르면 전부 새로(null)
+  const os = await import('node:os');
+  const outDir = fsx.mkdtempSync(pathx.join(os.tmpdir(), 'kj-redo-'));
+  const asked = [];
+  const fetchFn = async (url) => { asked.push(url); return url.includes('current.json') ? { ok: true, json: async () => ({ week: '2026-12-14', banners: [d, { slot: 'season', title: '포근한 겨울', image: '2026-12-14/images/season.jpg' }] }) } : { ok: true, arrayBuffer: async () => new Uint8Array([1, 2]).buffer }; };
+  const src = await R.fetchSource({ url: 'https://x', week: '2026-12-14', slots: { season: '' }, outDir, fetchFn });
+  assert.deepEqual(src.kept.map((x) => x.slot), ['diy']);
+  assert.ok(fsx.existsSync(pathx.join(outDir, '2026-12-14/images/diy.jpg')) && !asked.some((u) => u.includes('season.jpg')));
+  assert.equal(await R.fetchSource({ url: 'https://x', week: '2026-12-17', slots: { season: '' }, outDir, fetchFn }), null);
+  // 검수는 그대로 둔 칸을 건너뛴다
+  const { reviewBanners } = await import('./review.mjs');
+  const t = await reviewBanners({ ai: { ask: async () => { throw new Error('부르면 안 됨'); } }, banners: [{ ...k }], dir: outDir });
+  assert.deepEqual(t, { pass: 0, fixed: 0, dropped: 0, skipped: 0 });
+  // 관리자 API: 받은 값 다듬기
+  const api = await import(pathToFileURL(pathx.join('..', 'api', 'admin', 'redo.mjs')).href);
+  assert.deepEqual(api.cleanRedo({ slots: [{ slot: 'baby', note: ' 아기 이불\n사진 ' }] }), { slots: { baby: '아기 이불 사진' } });
+  assert.match(api.cleanRedo({ slots: [] }).error, /하나 이상/);
+  assert.match(api.cleanRedo({ slots: [{ slot: '../x' }] }).error, /없는 칸/);
+  // 워크플로·관리자 화면·웹사이트 비교 화면
+  const yml = fsx.readFileSync(pathx.join('..', '.github', 'workflows', 'banner-weekly.yml'), 'utf8');
+  assert.match(yml, /redo:\r?\n\s+description/);
+  assert.match(yml, /export BANNER_REDO=/);
+  const admin = fsx.readFileSync(pathx.join('..', '웹사이트', 'admin', 'index.html'), 'utf8');
+  assert.match(admin, /\/api\/admin\/redo/);
+  assert.match(admin, /data-pick=/);
+  assert.match(admin, /textarea data-note=/);
+  assert.match(admin, /\/\?slot=\$\{encodeURIComponent\(slot\)\}/); // 실제 웹사이트 화면
+  const main = fsx.readFileSync(pathx.join('..', '웹사이트', 'js', 'main.js'), 'utf8');
+  assert.match(main, /CONFIG\.frameSlot \|\| reduceMotion/); // 비교 화면은 넘기지 않음
+  assert.match(main, /if \(CONFIG\.frameSlot\) throw/); // 방문자로 안 셈
 });
 
 await tt('관리자 승인 상태: 승인 대기·2일 지남·거절·올림 판단, 자동 실행이 새로 만들지 말아야 할 때 (api/_banner_state.cjs)', async () => {
