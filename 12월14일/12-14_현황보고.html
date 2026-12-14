@@ -534,6 +534,16 @@
   .xz .x-n { background: #fff; border: 2px solid var(--navy); border-radius: 12px; padding: 12px 18px; font-size: 15pt; font-weight: 700; display: flex; align-items: center; }
   .xz .x-r.c .x-n { border-color: var(--brown); }
 
+
+  /* 표지 (깔끔판) */
+  .cv2 { background: #fff; flex-direction: column; padding: 0.55in 0.7in 0.5in; }
+  .cv2 .c2-catch { align-self: flex-end; text-align: right; font-size: 21pt; line-height: 1.4; color: #5C5458; letter-spacing: -0.5px; }
+  .cv2 .c2-catch b { color: var(--brown); font-weight: 800; }
+  .cv2 .c2-mid { flex: 1; display: flex; align-items: center; justify-content: center; position: relative; }
+  .cv2 .c2-logo { width: 7.4in; margin-left: -0.6in; }
+  .cv2 .c2-char { height: 2.75in; margin-left: -0.35in; margin-top: 0.35in; }
+  .cv2 .c2-who { text-align: center; font-size: 11pt; line-height: 1.7; color: var(--sub); }
+
   /* 문제정의: 수요 · 공백 · 공급 */
   .gapflow { display: grid; grid-template-columns: 1fr 1.7in 1fr; gap: 10px; margin-bottom: 0.12in; }
   .gside { border-radius: 12px; padding: 0.13in 0.2in; background: var(--section); font-size: 11pt; line-height: 1.45; }
@@ -652,14 +662,13 @@
 <body>
 
 <!-- 1. 표지 -->
-<div class="slide cover">
-  <div class="cv-l">
-    <img class="cv-wm" src="img/logo.png" alt="큰장이음" style="margin-top:0.2in">
-    <div class="cv-catch">시장 골목의 원단,<br>화면 너머 손님에게 닿다.</div>
-    <div class="cv-lead" style="font-size:15pt;margin-top:0.22in">서문시장 원단 상인과 손님을 AI 에이전트로 잇는 서비스</div>
-    <div class="cv-who"><span><b>팀 AXA</b></span><span>이인덕</span><span>2026. 12. 14</span></div>
+<div class="slide cover cv2">
+  <div class="c2-catch">시장 골목의 원단,<br><b>화면 너머 손님에게 닿다.</b></div>
+  <div class="c2-mid">
+    <img class="c2-logo" src="img/logo.png" alt="큰장이음">
+    <img class="c2-char" src="img/디자이너권.png" alt="챗봇 캐릭터 디자이너 권">
   </div>
-  <div class="cv-r"></div>
+  <div class="c2-who">데이터 서비스 트랙 · 2026. 12. 14<br>Team AXA 김서영 석유진 이인덕 조인철</div>
 </div>
 
 <!-- 2. 배경 -->
