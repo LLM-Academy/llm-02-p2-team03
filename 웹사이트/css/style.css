@@ -1003,3 +1003,110 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
   .hero.is-editorial:is([data-look="band"], [data-look="top"]) .hero-en { font-size: clamp(34px, 3.8vw, 52px); }
   .hero.is-editorial[data-look="magazine"] .hero-en { font-size: clamp(36px, 4.2vw, 56px); }
 }
+
+/* ══ 칸마다 다른 모양 7가지 (2026-12-14 사용자 결정: "배너가 너무 비슷해, 칸마다 모양 다르게") ══
+   main.js SHAPES: ①행사 포스터 ②계절 반반 판 ③DIY 패턴 종이 ④아기 둥근 창 ⑤트렌드 잡지 표지 ⑥많이 찾는 순위표 ⑦새 원단 입고 꼬리표.
+   다른 쇼핑몰 배너를 베끼지 않고 원단 가게 소재로 새로 짰다. 961px 이상에서만 모양대로, 그보다 좁으면 사진 한 장 + 아래 글 */
+.hero-pic.is-shape .sh-mobile { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.hero-pic.is-shape .sh-stage { display: none; }
+@media (min-width: 961px) {
+  .hero-pic.is-shape .sh-mobile { display: none; }
+  /* 무대: 배너 높이만큼 (사진이 검색 칸 뒤로 이어지는 부분은 바탕만) */
+  .hero-pic.is-shape .sh-stage { display: block; position: absolute; left: 0; right: 0; top: 0; height: calc(100% - var(--qs-h, 0px)); }
+  .hero-pic.is-shape .sh-stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: none; transition: none; }
+  .hero-pic.is-shape .sh-stage > * { position: absolute; margin: 0; }
+  .hero.is-editorial[data-look^="sh-"] .hero-copy { position: relative; z-index: 1; }
+  .hero.is-editorial[data-look^="sh-"] .hero-media::after { display: none; }
+
+  /* ① 행사 포스터: 사진 전체 + 이중 액자선 + 가운데 아래 제목 */
+  .hero-pic[data-shape="sh-poster"] .sh-full { left: 0; right: 0; top: 0; height: calc(100% + var(--qs-h, 0px)); }
+  .hero-pic[data-shape="sh-poster"] .sh-full::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(14,9,6,.86) 0%, rgba(14,9,6,.55) 38%, rgba(14,9,6,.08) 70%, rgba(14,9,6,.2) 100%); }
+  .hero-pic[data-shape="sh-poster"] .sh-frame { inset: 2.4% 1.8%; border: 1px solid rgba(255,244,226,.75); outline: 1px solid rgba(255,244,226,.45); outline-offset: 6px; pointer-events: none; }
+  .hero.is-editorial[data-look="sh-poster"] .hero-inner { justify-content: center; align-items: flex-end; }
+  .hero.is-editorial[data-look="sh-poster"] .hero-copy { width: min(64%, 900px); margin: 0 0 clamp(54px, 6.2%, 96px); text-align: center; }
+  .hero.is-editorial[data-look="sh-poster"] .hero-kicker { justify-content: center; }
+  .hero.is-editorial[data-look="sh-poster"] .hero-title::after { margin-left: auto; margin-right: auto; }
+  .hero.is-editorial[data-look="sh-poster"] :is(.hero-swatches, .hero-actions) { justify-content: center; }
+  .hero.is-editorial[data-look="sh-poster"] .hero-en { font-size: clamp(48px, 6vw, 112px); }
+  .hero.is-editorial[data-look="sh-poster"] .hero-counter { left: 50%; transform: translateX(-50%); bottom: clamp(20px, 2.6%, 34px); }
+
+  /* ② 계절 반반 판: 왼쪽 짙은 색 판 + 큰 계절 글씨, 오른쪽 사진 */
+  .hero-pic[data-shape="sh-split"] { background: color-mix(in srgb, var(--point) 62%, #140d09); }
+  .hero-pic[data-shape="sh-split"] .sh-photo { right: 0; top: 0; width: 54%; height: calc(100% + var(--qs-h, 0px)); }
+  .hero-pic[data-shape="sh-split"] .sh-photo::before { content: ""; position: absolute; z-index: 1; left: 0; top: 0; bottom: 0; width: 6px; background: #d9b77e; }
+  .hero-pic[data-shape="sh-split"] .sh-word { left: 3%; bottom: -3%; font-family: "Cormorant Garamond", var(--serif); font-style: italic; font-size: 10.5vw; line-height: 1; color: rgba(255,240,220,.07); white-space: nowrap; pointer-events: none; }
+  .hero.is-editorial[data-look="sh-split"] .hero-copy { width: min(36%, 540px); margin-left: clamp(24px, 6.5%, 130px); }
+  .hero.is-editorial[data-look="sh-split"] .hero-en em { color: #e7c78f; }
+
+  /* ③ DIY 패턴 종이: 모눈 종이 + 가위 점선 상자(글) + 기울인 사진 두 장과 테이프 */
+  .hero-pic[data-shape="sh-paper"] { background: #f4eee2; }
+  .hero-pic[data-shape="sh-paper"] .sh-grid { inset: 0; height: calc(100% + var(--qs-h, 0px)); background-image: linear-gradient(color-mix(in srgb, var(--point) 13%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--point) 13%, transparent) 1px, transparent 1px); background-size: 28px 28px; }
+  .hero-pic[data-shape="sh-paper"] .sh-cut { left: 3.4%; top: 6%; width: 44%; height: 80%; border: 2px dashed color-mix(in srgb, var(--point) 60%, #6b5a4c); border-radius: 4px; }
+  .hero-pic[data-shape="sh-paper"] .sh-cut::before { content: "\2702"; position: absolute; top: -.72em; left: 8%; padding: 0 6px; background: #f4eee2; color: color-mix(in srgb, var(--point) 70%, #3a2e26); font-size: clamp(20px, 1.8vw, 30px); line-height: 1.2; }
+  .hero-pic[data-shape="sh-paper"] .sh-polar { background: #fff; padding: .9% .9% 3.2%; box-shadow: 0 14px 34px rgba(60,40,20,.22); }
+  .hero-pic[data-shape="sh-paper"] .sh-polar img { position: relative; inset: auto; display: block; height: 100%; }
+  .hero-pic[data-shape="sh-paper"] .sh-polar.is-a { right: 6%; top: 9%; width: 33%; height: 76%; transform: rotate(2.5deg); }
+  .hero-pic[data-shape="sh-paper"] .sh-polar.is-b { left: 50.5%; top: 34%; width: 15%; height: 52%; transform: rotate(-5deg); }
+  .hero-pic[data-shape="sh-paper"] .sh-tape { width: 9%; height: 5.5%; background: rgba(226,206,160,.78); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .hero-pic[data-shape="sh-paper"] .sh-tape.is-a { right: 17%; top: 5.6%; transform: rotate(-4deg); }
+  .hero-pic[data-shape="sh-paper"] .sh-tape.is-b { left: 52.5%; top: 31%; transform: rotate(8deg); }
+  .hero.is-editorial[data-look="sh-paper"] .hero-copy { width: min(36%, 540px); margin-left: clamp(40px, 7%, 140px); }
+  .hero.is-editorial[data-look="sh-paper"] .hero-title::after { width: 72px; background: repeating-linear-gradient(90deg, var(--point) 0 7px, transparent 7px 12px); }
+
+  /* ④ 아기 둥근 창: 점무늬 파스텔 바탕 + 아치 창 사진 + 작은 동그라미 사진 + 둥근 글 카드 */
+  .hero-pic[data-shape="sh-window"] { background: color-mix(in srgb, var(--e-solid) 72%, #fff); }
+  .hero-pic[data-shape="sh-window"] .sh-dots { inset: 0; height: calc(100% + var(--qs-h, 0px)); background-image: radial-gradient(circle, color-mix(in srgb, var(--point) 22%, transparent) 2.5px, transparent 3px); background-size: 30px 30px; }
+  .hero-pic[data-shape="sh-window"] .sh-arch { right: 8%; top: 7%; width: 31%; height: 86%; overflow: hidden; border: clamp(6px, .6vw, 11px) solid #fff; border-radius: 999px 999px 28px 28px; box-shadow: 0 18px 44px rgba(80,60,40,.16); }
+  .hero-pic[data-shape="sh-window"] .sh-bubble { right: 35%; bottom: 7%; width: 15%; aspect-ratio: 1; overflow: hidden; border: clamp(5px, .5vw, 9px) solid #fff; border-radius: 50%; box-shadow: 0 12px 30px rgba(80,60,40,.16); }
+  .hero.is-editorial[data-look="sh-window"] .hero-copy { width: min(38%, 560px); margin-left: clamp(24px, 6.5%, 130px); padding: clamp(20px, 2.4vw, 42px); border-radius: 32px; background: rgba(255,255,255,.82); box-shadow: 0 14px 40px rgba(80,60,40,.1); }
+  .hero.is-editorial[data-look="sh-window"] .btn-accent { border-radius: 999px; }
+
+  /* ⑤ 트렌드 잡지 표지: 위 머리띠 + 오른쪽 큰 사진 + 단어마다 줄을 바꾼 큰 영어 제목 */
+  .hero-pic[data-shape="sh-cover"] { background: #f3eee6; }
+  .hero-pic[data-shape="sh-cover"] .sh-mast { left: 4%; right: 4%; top: 4.5%; display: flex; align-items: baseline; justify-content: space-between; padding-bottom: 10px; border-bottom: 3px solid #1d1b19; color: #1d1b19; }
+  .hero-pic[data-shape="sh-cover"] .sh-mast b { font-family: "Lato", var(--sans); font-size: clamp(18px, 1.9vw, 34px); font-weight: 900; letter-spacing: .32em; }
+  .hero-pic[data-shape="sh-cover"] .sh-mast span { font-size: clamp(11px, .85vw, 14px); letter-spacing: .1em; opacity: .7; }
+  .hero-pic[data-shape="sh-cover"] .sh-photo { right: 4%; top: 17%; width: 49%; height: 77%; overflow: hidden; }
+  .hero.is-editorial[data-look="sh-cover"] .hero-copy { width: min(41%, 620px); margin: 7% 0 0 4%; }
+  .hero.is-editorial[data-look="sh-cover"] .hero-en { font-size: clamp(44px, 4.6vw, 86px); line-height: .95; }
+  .hero.is-editorial[data-look="sh-cover"] .hero-title::after { width: 100%; height: 1px; background: #1d1b19; }
+  .hero.is-editorial[data-look="sh-cover"] .hero-counter { left: 4%; }
+
+  /* ⑥ 많이 찾는 순위표: 짙은 바탕 + 1·2·3위 꼬리표 (사진 + 순위 + 원단 이름) */
+  .hero-pic[data-shape="sh-rank"] { background: #2a211b; background-image: repeating-linear-gradient(45deg, rgba(255,255,255,.025) 0 2px, transparent 2px 14px); }
+  .hero-pic[data-shape="sh-rank"] .sh-ranks { right: 4.5%; top: 9%; bottom: 9%; width: 55%; padding: 0; list-style: none; display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 1.6%; align-items: end; }
+  .hero-pic[data-shape="sh-rank"] .sh-ranks li { position: relative; display: flex; flex-direction: column; height: 100%; padding: 3.5% 3.5% 0; background: #fbf7f0; color: #2b241f; box-shadow: 0 16px 40px rgba(0,0,0,.3); }
+  .hero-pic[data-shape="sh-rank"] .sh-ranks li.r2 { height: 87%; }
+  .hero-pic[data-shape="sh-rank"] .sh-ranks li.r3 { height: 76%; }
+  .hero-pic[data-shape="sh-rank"] .sh-ph { position: relative; flex: 1; overflow: hidden; }
+  .hero-pic[data-shape="sh-rank"] .sh-ranks b { position: absolute; left: -6%; top: -4%; display: grid; place-items: center; width: clamp(40px, 3.6vw, 66px); aspect-ratio: 1; border-radius: 50%; background: var(--point); color: #fff; font-family: "Cormorant Garamond", var(--serif); font-style: italic; font-size: clamp(24px, 2.4vw, 44px); box-shadow: 0 6px 16px rgba(0,0,0,.25); }
+  .hero-pic[data-shape="sh-rank"] .sh-ranks li.r1 b { background: #c9a24f; }
+  .hero-pic[data-shape="sh-rank"] .sh-ranks span { display: block; min-height: 2.8em; padding: .7em .2em; font-size: clamp(12px, .95vw, 16px); font-weight: 700; line-height: 1.35; text-align: center; }
+  .hero.is-editorial[data-look="sh-rank"] .hero-copy { width: min(33%, 500px); margin-left: clamp(24px, 6%, 120px); }
+
+  /* ⑦ 새 원단 입고 꼬리표: 크라프트 종이 + 흰 액자 사진 + NEW 도장 + 구멍 뚫린 꼬리표(글) */
+  .hero-pic[data-shape="sh-tag"] { background: #c8a678; }
+  .hero-pic[data-shape="sh-tag"] .sh-kraft { inset: 0; height: calc(100% + var(--qs-h, 0px)); background-image: repeating-linear-gradient(12deg, rgba(110,78,40,.07) 0 1px, transparent 1px 5px), repeating-linear-gradient(-28deg, rgba(255,255,255,.06) 0 1px, transparent 1px 7px); }
+  .hero-pic[data-shape="sh-tag"] .sh-box { right: 6%; top: 8%; width: 46%; height: 82%; overflow: hidden; border: clamp(8px, .8vw, 14px) solid #fffaf2; box-shadow: 0 20px 46px rgba(60,38,16,.3); transform: rotate(-1.4deg); }
+  .hero-pic[data-shape="sh-tag"] .sh-stamp { right: 42.5%; top: 4%; width: 12%; aspect-ratio: 1; display: grid; place-items: center; border: 4px double color-mix(in srgb, var(--point) 85%, #000); border-radius: 50%; background: rgba(255,250,240,.9); color: color-mix(in srgb, var(--point) 85%, #000); font-family: "Lato", var(--sans); font-weight: 900; font-size: clamp(11px, 1.05vw, 18px); letter-spacing: .14em; line-height: 1.25; text-align: center; transform: rotate(-14deg); box-shadow: 0 6px 16px rgba(60,38,16,.2); }
+  .hero.is-editorial[data-look="sh-tag"] .hero-copy { width: min(36%, 540px); margin-left: clamp(40px, 7%, 140px); padding: clamp(22px, 2.4vw, 42px) clamp(22px, 2.4vw, 42px) clamp(22px, 2.4vw, 42px) clamp(46px, 4.4vw, 74px); background: #fbf6ec; border-radius: 4px 14px 14px 4px; clip-path: polygon(0 12%, 7% 0, 100% 0, 100% 100%, 7% 100%, 0 88%); box-shadow: 0 16px 36px rgba(60,38,16,.2); }
+  .hero.is-editorial[data-look="sh-tag"] .hero-counter { left: auto; right: clamp(24px, 4%, 70px); bottom: 14px; }
+  .hero.is-editorial[data-look="sh-tag"] .hero-copy::before { content: ""; position: absolute; left: clamp(14px, 1.5vw, 24px); top: 50%; width: clamp(12px, 1vw, 16px); aspect-ratio: 1; border-radius: 50%; background: #c8a678; box-shadow: inset 0 0 0 2px rgba(0,0,0,.12); transform: translateY(-50%); }
+}
+/* 961~1280px: 배너가 낮아 모양 안 글을 조금 줄인다 */
+@media (min-width: 961px) and (max-width: 1280px) {
+  .hero.is-editorial[data-look^="sh-"] .hero-swatches { display: none; }
+  .hero-pic[data-shape="sh-cover"] .sh-mast span { display: none; }
+  .hero.is-editorial[data-look="sh-poster"] .hero-en { font-size: clamp(40px, 5vw, 64px); }
+  .hero.is-editorial[data-look="sh-poster"] .hero-copy { margin-bottom: 44px; }
+  .hero.is-editorial[data-look="sh-cover"] .hero-en { font-size: clamp(36px, 4.2vw, 54px); }
+  .hero.is-editorial[data-look="sh-cover"] .hero-copy { margin-bottom: 40px; }
+  .hero.is-editorial:is([data-look="sh-window"], [data-look="sh-tag"]) .hero-copy { padding-top: 16px; padding-bottom: 16px; }
+}
+/* 960px 이하: 배너 색이 짙은 칸(tone dark)은 사진 아래 글도 밝은 글씨 (예전부터 짙은 초록 위 짙은 글씨였음, 2026-12-14) */
+@media (max-width: 960px) {
+  .hero.is-editorial[data-tone="dark"] { color: #f6efe5; }
+  .hero.is-editorial[data-tone="dark"] .hero-en em { color: #ecd3ab; }
+  .hero.is-editorial[data-tone="dark"] .btn-accent { background: #f6efe5; color: #2b241f; }
+  .hero.is-editorial[data-tone="dark"] .swatch-list button { border-color: rgba(255,255,255,.35); }
+}

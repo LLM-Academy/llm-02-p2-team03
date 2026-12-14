@@ -350,7 +350,7 @@
     const i = LOOK_SLOTS.indexOf(slot);
     return i < 0 ? '' : LOOK_ORDER[(i + shift) % n];
   }
-  const DARK_LOOKS = new Set(['center', 'right', 'left', 'band', 'top']);
+  const DARK_LOOKS = new Set(['center', 'right', 'left', 'band', 'top', 'sh-poster', 'sh-split', 'sh-rank']);
   // 꾸밈: 같은 배치라도 느낌을 바꾼다 (웹사이트에서만, 사진과 상관없음). 배치 9 × 꾸밈 4·2·3·4·3 = 2,592가지
   const DECOS = {
     card: ['square', 'round', 'pinked', 'stitched'], // 글 카드 모양: 각진·둥근·핑킹가위 톱니·바느질 선
@@ -367,6 +367,50 @@
       h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0;
       return [k, list[((h ^ (h >>> 13)) >>> 0) % list.length]]; // >>> 0: 음수가 되면 고를 수 없음 (2026-12-14 고침)
     }));
+  }
+  /* ── 칸마다 다른 모양 (2026-12-14 사용자 결정: "배너가 너무 비슷해, 칸마다 모양 다르게") ──
+   * 9가지 배치는 모두 '사진 전체 + 글'이라 비슷해 보여서, 칸마다 성격이 다른 모양을 고정한다 (config.js bannerShapes: false 면 예전 배치).
+   * 다른 쇼핑몰 배너를 베끼지 않고 원단 가게 소재(패턴 종이·순위 꼬리표·입고 꼬리표)로 새로 짰다.
+   * 넓은 화면(961px~)에서만 모양대로, 그보다 좁으면 사진 한 장 + 아래 글(예전 그대로). */
+  const SHAPES = { holiday: 'sh-poster', season: 'sh-split', diy: 'sh-paper', baby: 'sh-window', trend: 'sh-cover', search: 'sh-rank', new: 'sh-tag' };
+  const isShape = (look) => String(look || '').startsWith('sh-');
+  function shapePicHTML(s, lazy) {
+    // 넓은 AI 사진(s.image)에는 예전 배치용 '빈 글 자리'가 그려져 있어서, 글이 사진 밖에 있는 모양은 디자인 사진(a·b·c)을 먼저 쓴다.
+    // 글이 사진 위에 얹히는 포스터만 넓은 사진.
+    const p = s.photos || {};
+    const set = [p.a, p.b, p.c].filter(Boolean);
+    const main = (s.look === 'sh-poster' ? s.image : set[0]) || s.image || set[0] || '';
+    const b = set.find((u) => u !== main) || s.image || main;
+    const c = set.find((u) => u !== main && u !== b) || s.image || main;
+    const img = (u, cls = '', pos = '') => u ? `<img${cls ? ` class="${cls}"` : ''} src="${esc(u)}" alt=""${pos ? ` style="object-position:${esc(pos)}"` : ''}${lazy}>` : '';
+    const mobile = main ? img(main, 'sh-mobile') : `<div class="sh-mobile is-pattern" data-pattern="${esc(PATTERNS[s.slot] || 'quilt')}" style="--pt:${esc(s.pointColor || '#6b4a33')}"></div>`;
+    const fab = (s.swatches || []).map((f) => f.name);
+    let stage = '';
+    switch (s.look) {
+      case 'sh-poster': // 행사: 사진 전체 + 액자 테두리 + 가운데 아래 제목
+        stage = `<div class="sh-full">${img(main)}</div><div class="sh-frame"></div>`;
+        break;
+      case 'sh-split': // 계절: 왼쪽 색 판(큰 계절 글씨) + 오른쪽 사진
+        stage = `<div class="sh-word" lang="en">${esc(s.en ? String(s.en.title).split(' ').pop() : '')}</div><div class="sh-photo">${img(main)}</div>`;
+        break;
+      case 'sh-paper': // DIY: 패턴 종이 위 기울인 사진 두 장 + 테이프 + 가위 선
+        stage = `<div class="sh-grid"></div><div class="sh-cut"></div><figure class="sh-polar is-a">${img(main)}</figure><figure class="sh-polar is-b">${img(b, '', '30% 50%')}</figure><i class="sh-tape is-a"></i><i class="sh-tape is-b"></i>`;
+        break;
+      case 'sh-window': // 아기: 점무늬 바탕 + 둥근 창 사진 + 작은 동그라미 사진
+        stage = `<div class="sh-dots"></div><div class="sh-arch">${img(main)}</div><div class="sh-bubble">${img(b, '', '60% 40%')}</div>`;
+        break;
+      case 'sh-cover': // 트렌드: 잡지 표지 (위 머리띠 + 큰 사진 + 제목이 사진에 걸침)
+        stage = `<div class="sh-mast"><b>THE FABRIC ISSUE</b><span>큰장이음 · 서문시장 원단</span></div><div class="sh-photo">${img(main)}</div>`;
+        break;
+      case 'sh-rank': // 많이 찾는: 1·2·3위 꼬리표
+        stage = `<ol class="sh-ranks">${[main, b, c].map((u, i) => `<li class="r${i + 1}"><div class="sh-ph">${img(u, '', ['50% 50%', '20% 50%', '80% 50%'][i])}</div><b>${i + 1}</b><span>${esc(fab[i] || '')}</span></li>`).join('')}</ol>`;
+        break;
+      case 'sh-tag': // 새 원단: 크라프트 종이 + 액자 사진 + NEW 도장
+        stage = `<div class="sh-kraft"></div><div class="sh-box">${img(main)}</div><div class="sh-stamp" lang="en"><span>NEW<br>ARRIVAL</span></div>`;
+        break;
+      default:
+    }
+    return `<div class="hero-pic is-shape" data-shape="${esc(s.look)}">${mobile}<div class="sh-stage">${stage}</div></div>`;
   }
   const PATTERNS = { holiday: 'tartan', season: 'quilt', diy: 'stitch', baby: 'dots', trend: 'stripe', search: 'quilt', new: 'blocks' };
   function lookPicHTML(s, lazy) {
@@ -387,6 +431,7 @@
 
   function picHTML(s, i) {
     const lazy = i ? ' loading="lazy"' : '';
+    if (s.editorial && isShape(s.look)) return shapePicHTML(s, lazy);
     if (s.editorial && s.look) return lookPicHTML(s, lazy);
     if (s.editorial) { // 사진 중심 배너 (2026-12-12): 넓은 AI 사진이 있으면 꽉 채우고, 없으면 색 면 + 사진 한 장
       const src = s.image || s.fallbackImg;
@@ -587,8 +632,10 @@
         s.solid = d ? d.solid : '#efe6d8';
         s.tone = d ? d.tone : 'light';
         // 칸마다 다른 배치 (config.js bannerLooks: false 면 예전처럼 한 가지). 기리는 날은 조용한 기본 모양
-        s.look = (window.KEUNJANG_CONFIG || {}).bannerLooks === false || s.memorial ? '' : (LOOK_ORDER.includes(s.look) ? s.look : lookFor(s.slot, s.round));
-        s.deco = s.look ? decoFor(s.slot, s.round) : null;
+        const cfg = window.KEUNJANG_CONFIG || {};
+        s.look = cfg.bannerLooks === false || s.memorial ? '' : (LOOK_ORDER.includes(s.look) ? s.look : lookFor(s.slot, s.round));
+        if (s.look && cfg.bannerShapes !== false && SHAPES[s.slot]) s.look = SHAPES[s.slot]; // 칸마다 다른 모양 (2026-12-14)
+        s.deco = s.look && !isShape(s.look) ? decoFor(s.slot, s.round) : null;
         if (!s.image) { s.ai = { text: 'AI 생성', title: '이 배너의 사진과 문구는 AI로 만들었어요' }; s.credits = []; }
         continue;
       }
