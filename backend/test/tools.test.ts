@@ -144,3 +144,15 @@ test('searches에는 등록된 소재만 남기고 고객 문장 조각은 버�
   run('find_fabrics', { materials: ['면', '김철수 010-1234'] }, ctx);
   assert.deepEqual(ctx.searches, [{ word: '면', kind: 'material' }]);
 });
+
+test('check_inputs: 되물을 때(ask) 빠진 값마다 설명과 예시(hints)를 준다. 옷 사이즈는 규칙 표의 값만', () => {
+  const ctx = mkCtx();
+  const r = JSON.parse(run('check_inputs', { type: 'clothes', item: '아기 원피스' }, ctx).content);
+  assert.equal(r.status, 'ask');
+  assert.deepEqual(Object.keys(r.hints), ['size', 'count']);
+  assert.match(r.hints.size, /80, 90, 100/);
+  const ctx2 = mkCtx();
+  const c = JSON.parse(run('check_inputs', { type: 'curtain', item: '창문 커튼', windowWidthCm: 200 }, ctx2).content);
+  assert.deepEqual(Object.keys(c.hints), ['windowHeightCm', 'pleat']);
+  assert.match(c.hints.pleat, /보통 또는 풍성/);
+});

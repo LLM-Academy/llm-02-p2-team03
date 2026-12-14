@@ -32,6 +32,26 @@ export const REQUIRED_FIELDS: Record<'clothes' | 'flat' | 'curtain' | 'direct', 
 };
 
 export const NO_RULE_TEXT = '이 제품은 필요한 양 계산이 아직 안 돼요';
+
+/**
+ * 빠진 값을 되물을 때 함께 알려 줄 설명과 예시. 모델이 예시를 지어내지 않도록 도구가 준다.
+ * 옷 사이즈는 계산 규칙 표에 실제로 있는 값만 알려 준다.
+ */
+export function fieldHints(type: keyof typeof REQUIRED_FIELDS, item: string, rules: Rules, missing: string[]): Record<string, string> {
+  const sizes = type === 'clothes' ? Object.keys(rules.clothes[item]?.table ?? {}).map(Number).sort((a, b) => a - b) : [];
+  const all: Record<string, string> = {
+    size: sizes.length > 0 ? `입을 사람의 키에 맞는 사이즈. 계산할 수 있는 사이즈: ${sizes.join(', ')}` : '입을 사람의 키에 맞는 사이즈. 예: 90',
+    count: '몇 개(벌) 만들지. 예: 1',
+    widthCm: '완성했을 때 가로 길이(cm). 예: 20',
+    heightCm: '완성했을 때 세로 길이(cm). 예: 15',
+    windowWidthCm: '창문 가로 길이(cm). 예: 200',
+    windowHeightCm: '창문 세로 길이(cm). 예: 220',
+    pleat: '주름을 얼마나 잡을지. 보통 또는 풍성',
+    amount: '필요한 양(숫자). 예: 2',
+    unit: '양의 단위. 마 또는 cm (1마 = 90cm)',
+  };
+  return Object.fromEntries(missing.filter(f => f in all).map(f => [f, all[f]]));
+}
 export const NO_FABRIC_TEXT = '맞는 원단이 아직 등록되어 있지 않아요';
 
 const won = (n: number) => `${n.toLocaleString('ko-KR')}원`;
@@ -134,7 +154,7 @@ const checkInputs: ToolDef = {
     '뼘, 손바닥처럼 길이가 정해지지 않은 단위는 넘기지 말고 고객에게 cm로 다시 묻는다. 고객이 말하지 않은 값은 지어내지 말고 비워 둔다. ' +
     'type: 옷은 clothes(size, count), 평면 소품은 flat(widthCm, heightCm, count), 커튼은 curtain(windowWidthCm, windowHeightCm, pleat), ' +
     '계산 규칙이 없는 제품에서 고객이 필요한 양을 직접 말하면 direct(amount, unit). ' +
-    '결과 status: ask면 빠진 값을 한 번에 묻는다. form이면 화면의 폼을 채워 달라고만 말한다. complete면 확인 카드를 봐 달라고만 말한다. no_rule이면 필요한 양을 마나 cm로 알려 달라고 한다. ' +
+    '결과 status: ask면 빠진 값을 한 번에 묻고, 결과의 hints에 있는 설명과 예시를 함께 알려 준다. form이면 화면의 폼을 채워 달라고만 말한다. complete면 확인 카드를 봐 달라고만 말한다. no_rule이면 필요한 양을 마나 cm로 알려 달라고 한다. ' +
     '이 도구는 계산하지 않는다.',
   input_schema: {
     type: 'object',
@@ -181,7 +201,7 @@ const checkInputs: ToolDef = {
       session.pendingInputs = { type, item, ...values };
       if (!session.askedOnce) {
         session.askedOnce = true;
-        return ok({ status: 'ask', missing });
+        return ok({ status: 'ask', missing, hints: fieldHints(type, item, ctx.rules, missing) });
       }
       ctx.cards.push({ type: 'form', inputs: { type, item, ...values }, missing });
       return ok({ status: 'form', missing });
