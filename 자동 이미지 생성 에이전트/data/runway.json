@@ -1,0 +1,66 @@
+{
+  "about": "트렌드 칸(⑤) 근거: 서울패션위크 공식 컬렉션을 사람이 직접 보고 색·소재·무늬 '단어만' 적는다. 사진은 저장·복제하지 않는다(서울패션위크 이용약관 제13조: 이미지·디자인 무단 복제·가공 금지). 자동 수집하지 않는다(팀 규칙: 크롤링 금지). 시즌마다(2월 F/W, 9월 S/S 쇼 뒤) 한 번 갱신. 각 시즌은 validFrom~validTo 동안만 쓴다(지난 해 자료를 다시 쓰지 않게).",
+  "provider": "서울특별시 뷰티패션산업과 (서울패션위크)",
+  "seasons": [
+    {
+      "id": "2026FW",
+      "name": "2026 F/W 서울패션위크",
+      "validFrom": "2026-09-01",
+      "validTo": "2027-02-28",
+      "observed": "2026-12-13",
+      "observedBy": "배너 에이전트 작업 중 컬렉션 페이지에서 룩 약 16개를 보고 정리",
+      "source": {
+        "title": "서울패션위크 2026 F/W 컬렉션 (서울특별시)",
+        "url": "https://seoulfashionweek.org/hmpg/fawk/high/seapHigtListPage.do"
+      },
+      "colors": [
+        "레드",
+        "네이비",
+        "브라운",
+        "블랙",
+        "그린"
+      ],
+      "materials": [
+        "누빔",
+        "뽀글이",
+        "레더",
+        "새틴",
+        "니트",
+        "울"
+      ],
+      "patterns": [
+        "플라워",
+        "체크"
+      ],
+      "seen": "블랙이 가장 많고, 레드(레더 재킷·수트·누빔 코트)가 포인트. 퍼·시어링(우리 원단표 '뽀글이'), 누빔 코트, 새틴, 시스루, 크로셰 니트, 플라워 자카드 스커트. 체크는 무대 배경의 하운드투스."
+    },
+    {
+      "id": "2027SS",
+      "name": "2027 S/S 서울패션위크",
+      "validFrom": "2027-03-01",
+      "validTo": "2027-08-31",
+      "observed": null,
+      "source": {
+        "title": "서울패션위크 2027 S/S 컬렉션 (서울특별시)",
+        "url": "https://seoulfashionweek.org/hmpg/fawk/high/seapHigtListPage.do"
+      },
+      "colors": [],
+      "materials": [],
+      "patterns": [],
+      "todo": "2월 말까지 2027 S/S 컬렉션을 보고 채우기 (비어 있으면 쓰지 않음)"
+    }
+  ],
+  "colorOfYear": [
+    {
+      "year": 2027,
+      "from": "2027-03-01",
+      "name": "PANTONE 14-4812 Aqua Splash",
+      "color": "민트",
+      "source": {
+        "title": "Pantone Color of the Year 2027 (2026-12-01 발표)",
+        "url": "https://www.pantone.com/color-of-the-year"
+      },
+      "why": "겨울(12~2월)에는 겨울 원단과 안 맞아서 3월부터 씀"
+    }
+  ]
+}

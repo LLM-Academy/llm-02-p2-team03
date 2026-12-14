@@ -7,8 +7,8 @@
   <meta name="description" content="대구 서문시장 원단 상가의 원단과 부자재를 소재·용도별로 찾고, 상인과 바로 연결되는 원단 쇼핑몰(시연판).">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <!-- 글씨체: 한글은 나눔명조, 손글씨 메모는 나눔손글씨 펜, 영문 장식은 Cormorant Garamond -->
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;700;800&family=Nanum+Pen+Script&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&display=swap">
+  <!-- 글씨체: 한글은 나눔명조, 손글씨 메모는 나눔손글씨 펜, 배너 큰 영어 제목·영문 장식은 Cormorant Garamond, 배너 작은 영어 줄은 Lato -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;700;800&family=Nanum+Pen+Script&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500;1,600&family=Lato:wght@400;700&display=swap">
   <link rel="stylesheet" href="css/style.css">
   <link rel="icon" type="image/png" href="images/favicon.png">
   <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
@@ -63,7 +63,7 @@
   </div>
 
   <main id="main">
-    <!-- 첫 화면: 배너 에이전트가 연결되면 그 배너(6장), 아니면 기본 슬라이드(3장). main.js 가 채운다 -->
+    <!-- 첫 화면: 배너 에이전트가 연결되면 그 배너(7장), 아니면 기본 슬라이드(3장). main.js 가 채운다 -->
     <section class="hero is-loading" id="top" aria-roledescription="carousel" aria-label="이번 주 배너">
       <h1 class="sr-only">큰장이음 · 서문시장 원단을 내 작업실까지</h1>
       <div class="hero-media" id="hero-media" aria-hidden="true"></div>
@@ -94,7 +94,7 @@
       <button class="hero-arrow next" type="button" aria-label="다음 배너" id="hero-next">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg>
       </button>
-      <p class="hero-counter"><span id="hero-index">1</span> / <span id="hero-total">3</span></p>
+      <p class="hero-counter"><span id="hero-index">1</span><span class="sep"> / </span><span id="hero-total">3</span></p>
     </section>
 
     <!-- 원단 종류·용도별 빠른 검색 -->

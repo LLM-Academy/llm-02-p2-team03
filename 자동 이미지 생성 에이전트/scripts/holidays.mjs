@@ -1,5 +1,5 @@
 // 2단계: 한국천문연구원 특일 정보 API(공공데이터포털 15012690)에서 공휴일을 받아 rules/holidays_<해>.json 에 저장한다.
-// 실행: 배너에이전트 폴더에서 `npm run holidays -- 2026 2027`
+// 실행: '자동 이미지 생성 에이전트' 폴더에서 `npm run holidays -- 2026 2027`
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';

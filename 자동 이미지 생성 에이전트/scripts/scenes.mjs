@@ -11,8 +11,9 @@ import { SLOTS } from './calendar.mjs';
 
 /** PR #6 전까지 코드가 모든 큰 사진에 붙이던 장면. 주문서에 넣지 않고, '지난번 장면이니 피하라'고 알려 주는 데만 쓴다 */
 export const LEGACY_SCENE = 'cream-colored room with soft window light, props on a wooden table on the left, right half left empty';
-const MAX = 240; // 칸마다 지난 주문서는 이만큼만 (제미나이에 보내는 글이 너무 길지 않게)
-const clip = (s) => { const t = String(s ?? '').trim(); return t.length > MAX ? `${t.slice(0, MAX)}…` : t; };
+const MAX = 400; // 칸마다 지난 주문서는 이만큼만 (제미나이에 보내는 글이 너무 길지 않게)
+// 장소·빛·구도는 주문서 맨 끝에 적으므로, 길면 앞(소품)을 자르고 끝을 남긴다 (2026-12-11 점검: 앞을 남겨 장소·빛이 잘렸음)
+const clip = (s) => { const t = String(s ?? '').trim(); return t.length > MAX ? `…${t.slice(-MAX)}` : t; };
 const readIf = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } };
 
 /** plan.json 의 banners → { slot: { image, design[] } } */
@@ -47,4 +48,44 @@ export function describePrevious(previous) {
     if (s.design?.length) lines.push(`  ${label} 웹사이트 사진: ${s.design.join(' / ')}`);
   }
   return lines.length > 1 ? `\n\n${lines.join('\n')}` : '';
+}
+
+// ── 저번과 같은 장면인지 코드로 확인 (2026-12-11 점검: '저번과 다르게'를 제미나이에게만 맡겨 확인이 없었음) ──
+/** 장소(어디서) */
+const PLACES = ['kitchen', 'table', 'desk', 'bed', 'sofa', 'couch', 'shelf', 'floor', 'rug', 'window', 'windowsill', 'studio', 'workshop',
+  'garden', 'porch', 'balcony', 'bench', 'basket', 'chair', 'counter', 'room', 'nursery', 'mantel', 'fireplace', 'wall', 'crate', 'tray', 'drawer'];
+/** 빛(언제·어떤 빛) */
+const LIGHTS = ['morning', 'afternoon', 'evening', 'night', 'sunset', 'sunrise', 'golden', 'candle', 'candlelight', 'lamp', 'fairy', 'daylight',
+  'sunlight', 'overcast', 'moody', 'bright', 'dim', 'spotlight', 'backlight', 'window'];
+
+const words = (s) => String(s ?? '').toLowerCase().match(/[a-z]+/g) ?? [];
+const pick = (list, s) => new Set(words(s).map((w) => w.replace(/s$/, '')).filter((w) => list.includes(w)));
+const sameSet = (a, b) => a.size > 0 && a.size === b.size && [...a].every((x) => b.has(x));
+
+/**
+ * 이번 주문서가 저번 것과 같은 장면인지. 같으면 까닭(한국어), 아니면 null.
+ * 장소 낱말과 빛 낱말이 저번과 똑같을 때만 같은 장면으로 본다.
+ * 소품·원단 낱말은 보지 않는다: 크리스마스처럼 몇 회차 이어지는 주제는 소품이 겹치는 게 당연하다
+ * (2026-12-11 점검: 낱말 겹침으로 보니 장소·빛을 바꾼 좋은 주문서도 75% 겹침으로 걸렸음).
+ */
+export function sceneTooSimilar(now, before) {
+  if (!now || !before) return null;
+  const [pa, pb, la, lb] = [pick(PLACES, now), pick(PLACES, before), pick(LIGHTS, now), pick(LIGHTS, before)];
+  if (sameSet(pa, pb) && sameSet(la, lb)) return `장소(${[...pa].join('·')})와 빛(${[...la].join('·')})이 똑같아요`;
+  return null;
+}
+
+/** 배너 한 칸이 지난 회차 같은 칸 사진과 비슷한지 검사 → 문제 글 목록 */
+export function previousSceneErrors(banner, previous) {
+  if (!previous) return [];
+  const prev = previous.scenes?.[banner.slot];
+  const errors = [];
+  const main = prev?.image ?? (previous.legacy ? LEGACY_SCENE : null);
+  const why = sceneTooSimilar(banner.imagePrompt, main);
+  if (why) errors.push(`${banner.slot}: 큰 사진(imagePrompt)이 지난 회차(${previous.week})와 비슷해요 — ${why}. 장소·빛·구도를 바꿔 주세요`);
+  (banner.designPrompts ?? []).forEach((d, i) => {
+    const w = sceneTooSimilar(d, prev?.design?.[i]);
+    if (w) errors.push(`${banner.slot}: 웹사이트 사진 ${i + 1}번이 지난 회차와 비슷해요 — ${w}. 장면을 바꿔 주세요`);
+  });
+  return errors;
 }

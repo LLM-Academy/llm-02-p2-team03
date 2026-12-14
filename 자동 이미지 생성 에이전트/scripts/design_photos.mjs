@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ROOT, loadEnv, periodStart, todayKst } from './lib.mjs';
-import { makeCloudflare, withRetry, explainImageError, ImageError } from './image.mjs';
+import { makeCloudflare, withRetry, explainImageError, ImageError, isDailyLimit, fitPrompt } from './image.mjs';
 
 /** 칸마다 웹사이트 배치에 맞춘 사진 자리 크기 (장면은 정하지 않는다: 제미나이가 designPrompts 로 쓴다) */
 export const PHOTO_SETS = {
@@ -32,7 +32,7 @@ export function designPrompts(banner) {
   if (!set) return [];
   return set.map((p, i) => ({ ...p, text: String(own[i] ?? '').trim() || String(banner.imagePrompt ?? '').trim() }))
     .filter((p) => p.text)
-    .map(({ text, ...p }) => ({ ...p, prompt: `Photograph for a fabric shop website banner. ${text}` }));
+    .map(({ text, ...p }) => ({ ...p, prompt: fitPrompt(`Photograph for a fabric shop website banner. ${text}`) }));
 }
 
 /** 이번 회차 배너마다 사진 세트를 그려 dir/images/design 에 저장하고 banner.photos 를 채운다 */
@@ -67,8 +67,8 @@ export async function drawDesignPhotos({ draw, banners, dir, force = false, log 
   return { made, failed };
 }
 
-// 하루 무료 양(10,000 뉴런)을 다 쓴 것: 다시 해도 소용없으니 바로 멈춘다 (2026-12-11 확인: 429 + code 4006)
-export const isDailyLimit = (err) => /daily free allocation|code 4006/i.test(String(err?.message ?? err));
+// 하루 무료 양(10,000 뉴런)을 다 쓴 것: 다시 해도 소용없으니 바로 멈춘다 (image.mjs 에 있는 규칙을 같이 쓴다)
+export { isDailyLimit };
 
 /** Cloudflare 로 원하는 크기 한 장 (flux-2 는 multipart) */
 export function makeDesignDrawer({ account, token, model, fetchFn = fetch, log = () => {} }) {

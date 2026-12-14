@@ -8,5 +8,11 @@
     { "source": "/api/quote/:path*", "destination": "/api/quote?path=:path*" },
     { "source": "/api/products/:path*", "destination": "/api/products?path=:path*" },
     { "source": "/api/shop/:path*", "destination": "/api/shop?path=:path*" }
+  ],
+  "crons": [
+    {
+      "path": "/api/cron/wake",
+      "schedule": "40 21 * * *"
+    }
   ]
 }

@@ -10,6 +10,7 @@
     "themes": "node scripts/calendar.mjs",
     "holidays": "node scripts/holidays.mjs",
     "fabrics": "node scripts/make_demo_fabrics.mjs",
+    "fabrics:real": "node scripts/import_real_fabrics.mjs",
     "recommend": "node scripts/recommend.mjs",
     "trend": "node scripts/trend.mjs",
     "plan": "node scripts/plan.mjs",

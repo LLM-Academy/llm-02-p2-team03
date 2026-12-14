@@ -1,0 +1,106 @@
+# 배너 올리기: 관리자 페이지(https://axaa-three.vercel.app/admin/)의 승인·거절이 이 실행을 깨운다 (2026-12-14 사용자 결정)
+# - 승인: '배너 만들기' 실행(run_id)이 남긴 올릴 묶음(banner-site-<회차>)을 진짜 주소에 올린다.
+#         회차가 지났으면 올리지 않는다 (지난 회차 배너가 웹에 다시 뜨지 않게).
+# - 거절: 아무것도 올리지 않고 승인 대기 이슈만 닫는다. 실행 이름(배너 거절 <run_id>)이 기록이 되어,
+#         그날 자동 실행은 다시 만들지 않는다 (api/_banner_state.cjs).
+# 관리자 서버 함수(api/admin/decide.mjs)가 깃허브 열쇠(BANNER_ADMIN_TOKEN, Actions 읽기·쓰기)로 부른다.
+# 자동 승인(by=자동, 2026-12-14): banner-weekly.yml 이 기다리는 배너를 보낸다. 자동 검사(auto_check.mjs)를 통과해야만 올린다.
+#   걸리면 실패로 끝나고(올리지 않음) 다시 자동으로 보내지 않는다 → 관리자 페이지에서 사람이 승인.
+name: 배너 올리기 (관리자 결정)
+run-name: 배너 ${{ inputs.action == 'approve' && '승인' || '거절' }} ${{ inputs.run_id }}${{ inputs.by == '자동' && ' (자동)' || '' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "'배너 만들기' 실행 번호(id)"
+        required: true
+      action:
+        description: 'approve(승인) 또는 reject(거절)'
+        required: true
+      by:
+        description: '누른 사람 (관리자 페이지가 넣음)'
+        required: false
+
+concurrency:
+  group: banner-publish
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read   # 다른 실행이 남긴 올릴 묶음 받기
+  issues: write   # 승인 대기 이슈 닫기
+
+jobs:
+  publish:
+    name: 올리기
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: 자동 이미지 생성 에이전트
+    env:
+      TZ: Asia/Seoul
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      RUN_ID: ${{ inputs.run_id }}
+      ACTION: ${{ inputs.action }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: 입력 확인
+        run: |
+          if ! [[ "$RUN_ID" =~ ^[0-9]+$ ]]; then echo "실행 번호가 숫자가 아니에요: $RUN_ID"; exit 1; fi
+          if [ "$ACTION" != "approve" ] && [ "$ACTION" != "reject" ]; then echo "approve 나 reject 만 돼요: $ACTION"; exit 1; fi
+      - name: 올릴 묶음 받기
+        if: inputs.action == 'approve'
+        uses: actions/download-artifact@v4
+        with:
+          pattern: banner-site*
+          merge-multiple: true
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+          path: 자동 이미지 생성 에이전트/site
+      - name: 자동 검사 (자동 승인일 때)
+        if: inputs.action == 'approve' && inputs.by == '자동'
+        run: |
+          NOW="$(node --input-type=module -e "import { periodStart, todayKst } from './scripts/lib.mjs'; console.log(periodStart(todayKst()))")"
+          node scripts/auto_check.mjs site "$NOW"
+      - name: 웹에 올리기
+        id: up
+        if: inputs.action == 'approve'
+        env:
+          CF_PAGES_PROJECT: ${{ vars.CF_PAGES_PROJECT }}
+        run: |
+          MADE="$(node -e "console.log(JSON.parse(require('fs').readFileSync('site/current.json','utf8')).week)")"
+          NOW="$(node --input-type=module -e "import { periodStart, todayKst } from './scripts/lib.mjs'; console.log(periodStart(todayKst()))")"
+          echo "week=$MADE" >> "$GITHUB_OUTPUT"
+          if [ "$MADE" != "$NOW" ]; then
+            echo "회차가 지났어요 (만든 회차 $MADE, 지금 회차 $NOW). 올리지 않아요."
+            echo "result=late" >> "$GITHUB_OUTPUT"
+            echo "## 회차가 지나서 올리지 않았어요 ($MADE)" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          export CLOUDFLARE_ACCOUNT_ID="$(printf '%s' "$CLOUDFLARE_ACCOUNT_ID" | tr -d '[:space:]')"
+          export CLOUDFLARE_API_TOKEN="$(printf '%s' "$CLOUDFLARE_API_TOKEN" | tr -d '[:space:]')"
+          npx --yes wrangler@4 pages deploy site --project-name="$(printf '%s' "$CF_PAGES_PROJECT" | tr -d '[:space:]')" --branch=main --commit-dirty=true
+          echo "result=published" >> "$GITHUB_OUTPUT"
+          echo "## $MADE 회차 배너를 웹에 올렸어요" >> "$GITHUB_STEP_SUMMARY"
+      - name: 승인 대기 이슈 닫기
+        continue-on-error: true
+        if: always() && (steps.up.outputs.result != '' || inputs.action == 'reject')
+        uses: actions/github-script@v7
+        env:
+          RESULT: ${{ inputs.action == 'reject' && 'rejected' || steps.up.outputs.result }}
+        with:
+          script: |
+            const h = require(`${process.env.GITHUB_WORKSPACE}/.github/scripts/banner-issues.cjs`);
+            const state = require(`${process.env.GITHUB_WORKSPACE}/api/_banner_state.cjs`);
+            const { data: run } = await github.rest.actions.getWorkflowRun({ ...context.repo, run_id: Number(process.env.RUN_ID) });
+            const { data: arts } = await github.rest.actions.listWorkflowRunArtifacts({ ...context.repo, run_id: run.id });
+            const art = arts.artifacts.find((a) => state.artifactWeek(a.name, run.created_at));
+            const week = art ? state.artifactWeek(art.name, run.created_at) : null;
+            if (week) await h.closeWaiting({ github, context, week, result: process.env.RESULT });
+            if (process.env.RESULT === 'rejected') core.summary.addHeading(`${week ?? ''} 회차 배너를 거절했어요`).write();

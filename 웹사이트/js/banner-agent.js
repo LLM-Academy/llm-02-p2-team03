@@ -2,16 +2,18 @@
  * 배너 에이전트 연결: 에이전트가 올린 current.json(배너)·fabrics.json(원단)을 읽어
  * 웹사이트 첫 화면 슬라이드와 '원단 더보기' 원단 카드로 바꾼다.
  *
- * current.json 모양 (배너에이전트/scripts/site.mjs 의 bannerData)
+ * current.json 모양 ('자동 이미지 생성 에이전트/scripts/site.mjs' 의 bannerData)
  *   { week, searchWord, page, updatedAt,
- *     banners: [{ slot, label, eyebrow, title, titleFont, desc[], pointColor, textSide,
- *                 image | images{left,right}, memorial, credits, aiLabel{text,title},
- *                 related{materials[], uses[], newOnly}, relatedIds[] }] }
+ *     banners: [{ slot, label, eyebrow, title, titleFont, en{kicker,title}, desc[], pointColor, textSide,
+ *                 image | images{left,right}, photos, memorial, credits, aiLabel{text,title},
+ *                 related{materials[], uses[], colors[], patterns[], avoid[], fill[], newOnly}, relatedIds[] }] }
+ *   (예전 모양: related 대신 recommendations[], en 없음 → 그 목록과 기본 영어 제목을 쓴다)
  *
  * '원단 더보기' = 배너와 관련된 원단 전부 (2026-12-11 결정: 점수로 고르는 추천은 하지 않음)
- *   관련 = 소재 또는 용도가 하나라도 맞는 원단 (새로 들어온 원단 칸은 그 원단들)
- *   품절·숨김은 뺀다. 누를 때마다 원단 자료를 새로 읽어서, 상인이 품절을 누르면 바로 빠진다.
- *   순서는 점수 없이 가게를 돌아가며, 회차마다 가게 순서를 한 칸씩 민다.
+ *   관련 = 소재·용도(⑤ 트렌드 칸은 색·무늬도)가 맞는 원단 (새로 들어온 원단 칸은 그 원단들). 가장 잘 맞는 것부터 30개까지 (2026-12-13 밤).
+ *   품절·숨김·피할 원단(avoid)은 뺀다. 누를 때마다 원단 자료를 새로 읽어서, 상인이 품절을 누르면 바로 빠진다.
+ *   순서는 점수 없이 잘 맞는 묶음부터(relatedOf), 묶음 안에서는 가게를 돌아가며, 회차마다 가게 순서를 한 칸씩 민다.
+ *   4개보다 적으면 fill 소재의 비슷한 원단으로 8개까지 채운다. 규칙은 에이전트 scripts/recommend.mjs 와 같다.
  */
 window.BannerAgent = (() => {
   'use strict';
@@ -112,7 +114,8 @@ window.BannerAgent = (() => {
       source: 'agent',
       category: categoryOf(f),
       name: f.name,
-      shop: [f.store, f.floor].filter(Boolean).join(' · '),
+      // 실제 원단 데이터(SWATCHON)는 서문시장 가게가 아니라 공급사라 출처를 함께 적는다 (2026-12-12)
+      shop: [f.source === 'SWATCHON' ? `SWATCHON ${f.store}` : f.store, f.floor].filter(Boolean).join(' · '),
       spec: [f.widthCm ? `폭 ${f.widthCm}cm` : '', mats, f.thickness].filter(Boolean).join(' · '),
       uses: f.uses || [],
       price: null, // 에이전트 원단 자료에는 가격이 없다 → '가격 문의'
@@ -144,30 +147,62 @@ window.BannerAgent = (() => {
   function relatedOf(b, items, week) {
     const rq = b && b.related;
     if (!rq || b.memorial) return null;
-    const firstHit = (qs, vs) => (qs || []).find((q) => (vs || []).some((v) => same(q, v)));
+    // 원단 쪽이 조건을 품을 때만 (recommend.mjs covers 와 같음)
+    const covers = (q, v) => { const x = norm(q); const y = norm(v); return x === y || y.includes(x); };
+    // 빈 글자 조건은 무시 (모든 원단과 맞아 버림, recommend.mjs relatedQuery 와 같음)
+    const firstHit = (qs, vs) => (qs || []).find((q) => norm(q || '') && (vs || []).some((v) => covers(q, v)));
     const newSet = new Set(b.relatedIds || []);
     const why = {};
+    // 배너 에이전트 recommend.mjs 의 relatedTier 와 같은 규칙 (2026-12-13 다시 정함)
+    // 0: 소재·무늬 + (용도 또는 색)  1: 소재·무늬만  2: 용도+색  3: 용도만  4: 색만  5: 채우기(fill, 4개 미만일 때만)
+    const tier = {};
+    const rank = {};
+    const avoid = (rq.avoid || []).filter((a) => norm(a || ''));
+    // 한 글자 말('울')은 이름이 아니라 소재로만 비교 (recommend.mjs avoided 와 같음)
+    const avoided = (f) => avoid.some((a) => [...(norm(a).length > 1 ? [f.name] : []), ...(f.materials || [])].some((v) => v && same(a, v)));
     const ok = items.filter((f) => {
-      if (!f || !f.id || f.hidden || f.soldOut) return false;
-      if (rq.newOnly) { if (!newSet.has(f.id)) return false; why[f.id] = '새로 들어온 원단'; return true; }
+      if (!f || !f.id || f.hidden || f.soldOut || avoided(f)) return false;
+      if (rq.newOnly) { if (!newSet.has(f.id)) return false; why[f.id] = '새로 들어온 원단'; tier[f.id] = 0; rank[f.id] = 0; return true; }
       const m = firstHit(rq.materials, f.materials);
       const u = firstHit(rq.uses, f.uses);
-      if (!m && !u) return false;
-      why[f.id] = [m ? `소재 ${m}` : '', u ? `${u}용` : ''].filter(Boolean).join(' · ') + ' 원단';
+      const p = firstHit((rq.patterns || []).filter((x) => !['무지', '솔리드', '민무늬'].includes(norm(x))), f.patterns); // 무지는 무늬가 아님
+      const c = firstHit(rq.colors, f.colors);
+      const strong = m || p;
+      const fl = !strong && !u && !c ? firstHit(rq.fill, f.materials) : null;
+      if (!strong && !u && !c && !fl) return false;
+      tier[f.id] = strong && (u || c) ? 0 : strong ? 1 : u && c ? 2 : u ? 3 : c ? 4 : 5;
+      // 같은 묶음 안에서는 맞은 조건(소재·무늬·용도·색)이 많은 원단이 앞 (recommend.mjs relatedHits 와 같음)
+      if (tier[f.id] !== 5) tier[f.id] = tier[f.id] * 10 + (4 - [m, p, u, c].filter(Boolean).length);
+      // 같은 자리 안에서는 문구에 적힌 소재끼리 번갈아 (recommend.mjs relatedRank·mix 와 같음)
+      const mi = (rq.materials || []).findIndex((q) => norm(q || '') && (f.materials || []).some((v) => covers(q, v)));
+      rank[f.id] = mi < 0 ? 9 : Math.min(mi, 9);
+      why[f.id] = fl ? `비슷한 ${fl} 원단` : [c ? `${c} 색` : '', m ? `소재 ${m}` : '', p ? `${p} 무늬` : '', u ? `${u}용` : ''].filter(Boolean).join(' · ') + ' 원단';
       return true;
     });
-    const byStore = new Map();
-    for (const f of [...ok].sort((a, c) => a.id.localeCompare(c.id))) {
-      const k = f.store || '';
-      if (!byStore.has(k)) byStore.set(k, []);
-      byStore.get(k).push(f);
-    }
-    const stores = [...byStore.keys()].sort((a, c) => a.localeCompare(c));
-    const n = stores.length;
-    const shift = n ? ((roundOf(week) % n) + n) % n : 0;
-    const order = [...stores.slice(shift), ...stores.slice(0, shift)].map((k) => byStore.get(k));
-    const ids = [];
-    for (let i = 0; order.some((l) => l[i]); i++) for (const l of order) if (l[i]) ids.push(l[i].id);
+    const n0 = (list) => {
+      const byStore = new Map();
+      for (const f of [...list].sort((a, c) => a.id.localeCompare(c.id))) {
+        const k = f.store || '';
+        if (!byStore.has(k)) byStore.set(k, []);
+        byStore.get(k).push(f);
+      }
+      const stores = [...byStore.keys()].sort((a, c) => a.localeCompare(c));
+      const n = stores.length;
+      const shift = n ? ((roundOf(week) % n) + n) % n : 0;
+      const order = [...stores.slice(shift), ...stores.slice(0, shift)].map((k) => byStore.get(k));
+      const out = [];
+      for (let i = 0; order.some((l) => l[i]); i++) for (const l of order) if (l[i]) out.push(l[i].id);
+      return out;
+    };
+    const keys = [...new Set(ok.map((f) => tier[f.id]).filter((t) => t !== 5))].sort((a, c) => a - c);
+    const mix = (list) => {
+      const lanes = [...new Set(list.map((f) => rank[f.id]))].sort((a, c) => a - c).map((r) => n0(list.filter((f) => rank[f.id] === r)));
+      const out = [];
+      for (let i = 0; lanes.some((l) => l[i]); i++) for (const l of lanes) if (l[i]) out.push(l[i]);
+      return out;
+    };
+    const ids = keys.flatMap((t) => mix(ok.filter((f) => tier[f.id] === t))).slice(0, 30); // MAX_RELATED 30
+    if (ids.length < 4) ids.push(...n0(ok.filter((f) => tier[f.id] === 5)).slice(0, 8 - ids.length)); // FILL_MIN 4 · FILL_UPTO 8
     return { ids, why };
   }
 
@@ -175,8 +210,32 @@ window.BannerAgent = (() => {
   function safeColor(c) { return /^#[0-9a-fA-F]{3,8}$/.test(c || '') ? c : '#8a2d2d'; }
   function url(base, rel) { return rel ? new URL(rel, new URL(base, location.href)).href : null; }
 
+  /* 큰 영어 제목: 에이전트가 정해 둔 표(자동 이미지 생성 에이전트/scripts/english.mjs)에서 골라 보낸다.
+     예전 배너처럼 en 이 없으면 아래 기본 표로 채운다 (판매 말은 넣지 않는다) */
+  const EN_TITLE = {
+    holiday: { kicker: 'Seasonal Days', title: 'Celebrate Handmade' },
+    season: { kicker: 'Winter Fabric', title: 'Winter Warmth' },
+    diy: { kicker: 'Weekend Project', title: 'Make Something Cozy' },
+    baby: { kicker: 'Gentle on Skin', title: 'Soft for Little Ones' },
+    trend: { kicker: 'Trend Report', title: 'Color of the Season' },
+    search: { kicker: 'Seomun Market', title: 'Most Loved Fabrics' },
+    new: { kicker: 'Fresh from the Shop', title: 'Just Arrived' },
+  };
+  function englishOf(b, week) {
+    if (b.memorial) return null;
+    if (b.en && typeof b.en.title === 'string' && b.en.title.trim()) return { kicker: String(b.en.kicker || ''), title: b.en.title.trim() };
+    const m = /^\d{4}-(\d{2})-(\d{2})/.exec(String(week || ''));
+    const month = m ? Number(m[1]) : 0;
+    if (b.slot === 'holiday' && month === 12 && Number(m[2]) <= 25) return { kicker: 'Handmade Holiday', title: 'Merry Christmas' };
+    if (b.slot === 'season' && month) {
+      const ko = [, '겨울', '겨울', '봄', '봄', '봄', '여름', '여름', '여름', '가을', '가을', '가을', '겨울'][month];
+      return { 겨울: EN_TITLE.season, 봄: { kicker: 'Spring Fabric', title: 'Spring Bloom' }, 여름: { kicker: 'Summer Fabric', title: 'Summer Breeze' }, 가을: { kicker: 'Autumn Fabric', title: 'Autumn Layers' } }[ko];
+    }
+    return EN_TITLE[b.slot] || null;
+  }
+
   function toSlide(b, base, cards, items, week) {
-    // 새 모양(related) 이 있으면 관련 원단 전부, 옛 모양(recommendations) 이면 그 목록
+    // 새 모양(related) 이 있으면 관련 원단(잘 맞는 30개까지), 옛 모양(recommendations) 이면 그 목록
     const rel = relatedOf(b, items, week);
     const recs = b.memorial ? [] : (b.recommendations || []);
     const recIds = rel ? rel.ids : recs.map((r) => r.fabricId);
@@ -188,6 +247,7 @@ window.BannerAgent = (() => {
       label: b.label || '',
       theme: 'light',
       eyebrow: b.eyebrow || '',
+      en: englishOf(b, week),
       titleLines: [String(b.title || '')],
       titleFont: b.titleFont === 'serif' ? 'serif' : 'sans',
       descLines: [].concat(b.desc || []).filter(Boolean),
@@ -198,6 +258,9 @@ window.BannerAgent = (() => {
       photos: b.photos && typeof b.photos === 'object' ? Object.fromEntries(Object.entries(b.photos).filter(([k, v]) => /^[a-c]$/.test(k) && v).map(([k, v]) => [k, url(base, v)])) : null,
       images: b.images ? { left: url(base, b.images.left), right: url(base, b.images.right) } : null,
       memorial: Boolean(b.memorial),
+      // 배너 배치 (에이전트 text_room.mjs 가 회차마다 정함, 7장이 모두 다름). 없으면 main.js 가 같은 규칙으로 정한다
+      look: typeof b.look === 'string' ? b.look : null,
+      round: roundOf(week),
       ai: { text: (b.aiLabel && b.aiLabel.text) || 'AI 생성', title: (b.aiLabel && b.aiLabel.title) || '이 배너는 AI로 만들었어요' },
       credits: credits.map((c) => ({ name: c.photographer, source: c.source || '', url: /^https:\/\//.test(c.url || '') ? c.url : '' })),
       swatchLabel: rel ? '이 배너와 관련된 원단' : '이 배너 추천 원단',
@@ -224,8 +287,11 @@ window.BannerAgent = (() => {
    * 배너와 원단을 읽는다. 쓸 만한 배너가 하나도 없으면 null (→ 기본 슬라이드)
    * @returns {Promise<null | {week, updatedAt, searchWord, slides, cards}>}
    */
+  // 큰 사진이 없어도(검수에서 떨어짐·무료 양 끝) 잡지형 디자인이 있는 칸은 디자인 사진·기본 사진으로 보여 준다
+  // (2026-12-11 점검: 큰 사진이 빠진 칸이 웹사이트에서 사라져, 승인한 미리보기와 달라졌음)
+  const hasDesign = (slot) => Boolean(window.BANNER_DESIGNS && window.BANNER_DESIGNS[slot]);
   const usableBanners = (current) => (current && Array.isArray(current.banners) ? current.banners : [])
-    .filter((b) => b && (b.image || b.images) && b.title);
+    .filter((b) => b && b.title && (b.image || b.images || hasDesign(b.slot)));
   const fabricItems = (data) => (Array.isArray(data) ? data : (data && Array.isArray(data.items) ? data.items : []));
 
   /**
@@ -238,7 +304,8 @@ window.BannerAgent = (() => {
       let href = new URL(tpl.replace('{base}', root), location.href).href;
       if (fresh) href += (href.includes('?') ? '&' : '?') + 't=' + Date.now(); // 누를 때마다 '지금' 재고
       const items = fabricItems(await getJson(href, timeoutMs)); // 올린 묶음에 없으면 html 이 와서 건너뛴다
-      if (items.length) return items;
+      // 원단 사진(fabric-photos/<원단코드>.jpg)은 fabrics.json 이 있는 곳 기준 주소로 바꾼다 (2026-12-12: 실제 원단 사진)
+      if (items.length) return items.map((f) => (f && f.photo && !/^(https?:|data:)/.test(f.photo) ? { ...f, photo: new URL(f.photo, href).href } : f));
     }
     return [];
   }
@@ -293,5 +360,5 @@ window.BannerAgent = (() => {
     };
   }
 
-  return { load, relatedNow, swatchBackground };
+  return { load, relatedNow, swatchBackground, relatedOf }; // relatedOf: 배너 에이전트 시험이 같은 규칙인지 비교할 때 씀
 })();

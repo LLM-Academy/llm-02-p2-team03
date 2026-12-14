@@ -1,6 +1,7 @@
 // 6단계: 사진 검수 (기획서 '에이전트 작동 흐름' 6번, 2026-12-11 사용자 요청으로 추가).
-// AI(제미나이 무료)가 배너 사진을 직접 보고 글씨·사람(손·얼굴)·계절·실제 가게처럼 보이는지·주문서와 맞는지 본다.
-//   배너 큰 사진: 한 번 떨어지면 사람 없는 원단 장면으로 다시 그려 한 번 더 본다. 두 번 떨어지면 사진 없이 글만(기본 배너).
+// AI(제미나이 무료)가 배너 사진을 직접 보고 글씨·계절·실제 가게처럼 보이는지·주문서와 맞는지·이상한 모양을 본다.
+// 사람은 나와도 된다 (2026-12-13 사용자 결정). 다만 일그러진 손·얼굴은 '이상한 모양'으로 떨어뜨린다.
+//   배너 큰 사진: 한 번 떨어지면 글씨가 끼어들 틈이 없는 원단 장면으로 다시 그려 한 번 더 본다. 두 번 떨어지면 사진 없이 글만(기본 배너).
 //   웹사이트 디자인 사진(photos): 떨어지면 그 자리를 비운다 → 웹사이트가 넣어 둔 기본 사진을 쓴다(다시 그리지 않음, 무료 양 아끼기).
 //   AI 를 못 부르는 날은 검수를 건너뛰고 그 사실을 기록한다(지금까지처럼 올라감). 회차는 멈추지 않는다.
 // 결과는 plan.json 의 banner.review 에 남는다(9단계 기록).
@@ -11,17 +12,19 @@ import { pathToFileURL } from 'node:url';
 import { ROOT, loadEnv, periodStart, todayKst } from './lib.mjs';
 import { makeAi, askJson, explainError } from './ai.mjs';
 import { makeImageSource, explainImageError } from './image.mjs';
+import { textRoomFor } from './text_room.mjs';
 
-export const PROBLEMS = ['글씨', '사람', '계절', '실제 가게', '주문서와 다름', '이상한 모양'];
+export const PROBLEMS = ['글씨', '계절', '실제 가게', '주문서와 다름', '이상한 모양', '글 자리 가림'];
 const NOTE_MAX = 60;
 
 const REVIEW_SYSTEM = `너는 원단 쇼핑몰 배너 사진을 올리기 전에 보는 검수자다. 사진마다 아래를 본다.
 - 글씨: 글자·숫자·로고·간판·상표가 보이면 안 된다(원단 무늬처럼 읽히지 않는 모양은 괜찮다).
-- 사람: 사람·얼굴·손·팔·발이 보이면 안 된다.
+- 사람: 사람·손이 나와도 괜찮다(바느질하는 손, 원단을 고르는 모습 등). 다만 원단·만든 물건이 주인공이어야 하고, 손가락 수가 이상하거나 얼굴이 일그러진 것은 '이상한 모양'으로 떨어뜨린다.
 - 계절: 배너 주제의 계절과 어긋나는 소품(예: 한겨울 배너에 수박·바다)이 없어야 한다.
 - 실제 가게: 실제 가게 간판, 시장 풍경, 특정 브랜드처럼 보이면 안 된다.
 - 주문서와 다름: 사진 주문서의 주인공(원단·만든 물건)이 사진에 보여야 한다.
 - 이상한 모양: 녹아내린 물건, 손가락 같은 덩어리, 깨진 그림처럼 AI 그림 티가 크게 나면 안 된다.
+- 글 자리 가림(key 가 main 인 넓은 사진만): 사진 주문서에 'uncluttered' 로 적힌 자리(배너마다 가운데·왼쪽·오른쪽·위·아래·모서리 등)에 웹사이트 글이 올라간다. 주인공 원단·완성품이 대부분 그 자리에 있어 글에 가려지면 떨어뜨린다. 그 자리에 흐린 배경이나 작은 소품만 있으면 괜찮다.
 조금 아쉬운 정도는 통과(ok: true)다. 손님이 보면 이상하다고 느낄 것만 떨어뜨린다.
 note 는 해요체 한 줄(60자 이하)로 떨어뜨린 까닭이나 통과 이유를 쓴다.`;
 
@@ -77,8 +80,9 @@ export async function reviewPhotos({ ai, banner, photos, dir, readFile = fs.read
   }));
 }
 
-// 다시 그릴 때: 사람·글씨가 끼어들 틈이 없는 원단 장면으로
-export const saferSubject = (subject) => `${String(subject ?? '').trim().replace(/\.\s*$/, '')}. Only folded fabrics and handmade fabric objects, absolutely no people, no hands, no faces, no text, no signs.`;
+// 다시 그릴 때: 글씨가 끼어들 틈이 없고 일그러질 손·얼굴이 없는 원단 장면으로 (안전하게 다시 그리는 것이라 사람은 빼고 그림)
+// 다시 그릴 때: 그 배너 배치의 글 자리 문장 (text_room.mjs, 2026-12-13 밤: 배너마다 글 자리가 다름)
+export const saferSubject = (subject, look) => `${String(subject ?? '').trim().replace(/\.\s*$/, '')}. Only folded fabrics and handmade fabric objects, absolutely no people, no hands, no faces, no text, no signs. ${look ? `Composition: ${textRoomFor(look)}.` : 'All main items on the left half, the right half empty and softly blurred.'}`;
 
 function dropMain(b, log) {
   delete b.image; delete b.images; b.imageCredits = {}; b.imageSource = 'none'; delete b.imageReason;
@@ -92,6 +96,7 @@ function dropMain(b, log) {
 export async function reviewBanners({ ai, banners, dir, redrawWide = null, log = () => {}, now = () => new Date(), readFile, writeFile = fs.writeFileSync }) {
   const tally = { pass: 0, fixed: 0, dropped: 0, skipped: 0 };
   for (const b of banners) {
+    if (b.kept) continue; // 다시 만들기에서 그대로 둔 칸 (이미 검수하고 올렸던 사진)
     const photos = photosOf(b);
     if (!photos.length) continue;
     const review = { status: 'pass', checkedAt: now().toISOString(), rounds: 1, photos: {} };
@@ -129,8 +134,8 @@ export async function reviewBanners({ ai, banners, dir, redrawWide = null, log =
     const canRedraw = redrawWide && b.image && b.imageSource === 'cloudflare';
     if (!canRedraw) { dropMain(b, log); review.status = 'dropped'; tally.dropped++; continue; }
     try {
-      log('  사람 없는 원단 장면으로 다시 그려요...');
-      writeFile(path.join(dir, b.image), await redrawWide({ subject: saferSubject(b.imagePrompt), textSide: b.textSide ?? 'right' }));
+      log('  원단만 있는 장면으로 다시 그려요...');
+      writeFile(path.join(dir, b.image), await redrawWide({ subject: saferSubject(b.imagePrompt, b.look), textSide: b.textSide ?? 'right' }));
       review.rounds = 2;
       const again = await reviewPhotos({ ai, banner: b, photos: [{ key: 'main', rel: b.image }], dir, readFile });
       review.photos.main = again.main;
