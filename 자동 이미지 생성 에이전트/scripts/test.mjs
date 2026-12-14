@@ -1268,9 +1268,10 @@ await tt('글 자리: 제미나이 주문서에 왼쪽·오른쪽 구도가 없�
   assert.equal(withTextRoom(withTextRoom('red fabric.', 'band'), 'band'), withTextRoom('red fabric.', 'band'));
   assert.match(saferSubject('red fabric.', 'left'), /left side softly blurred/);
   // 웹사이트(main.js)도 같은 배치 순서·돌리는 규칙
-  const mainJs = fsx.readFileSync(pathx.join('..', '웹사이트', 'js', 'main.js'), 'utf8');
+  // Windows 에서 git 이 CRLF 로 꺼내도 같은 검사가 되게 줄바꿈을 LF 로 맞춘다
+  const mainJs = fsx.readFileSync(pathx.join('..', '웹사이트', 'js', 'main.js'), 'utf8').replace(/\r\n/g, '\n');
   assert.ok(mainJs.includes(`const LOOK_ORDER = ${JSON.stringify(LOOK_ORDER).replace(/"/g, "'").replace(/,/g, ', ')};`), 'main.js LOOK_ORDER');
-  const css = fsx.readFileSync(pathx.join('..', '웹사이트', 'css', 'style.css'), 'utf8');
+  const css = fsx.readFileSync(pathx.join('..', '웹사이트', 'css', 'style.css'), 'utf8').replace(/\r\n/g, '\n');
   for (const look of LOOK_ORDER) assert.ok(css.includes(`[data-look="${look}"]`), `style.css ${look}`);
   // 칸마다 다른 모양(2026-12-14): 7칸 모두 다른 모양이고, 모양마다 넓은 화면 CSS 가 있다
   const shapes = /const SHAPES = (\{[^}]*\});/.exec(mainJs);
@@ -2011,6 +2012,149 @@ await tt('남은 것 정리(12/13): 트렌드 소재·영어 문구 돌리기·�
   const items = readJson('data/fabrics.json').items;
   const front = (slot) => relatedFabrics(items, relatedQuery(drafts.find((d) => d.slot === slot))).slice(0, 4).map((f) => f.id).join();
   assert.notEqual(front('trend'), front('season'));
+});
+
+await tt('트렌드 근거 칸: 트렌드 배너에만 어디서 봤는지·본 내용·출처를 싣고, 빈 낱말과 링크 아닌 출처는 뺀다', async () => {
+  const { runwayFor, withRunway } = await import('./trend.mjs');
+  const { bannerData, trendBasis } = await import('./site.mjs');
+  const rw = runwayFor('2026-12-14');
+  assert.match(rw.seen, /블랙/); // 사람이 컬렉션을 보고 적은 글
+  const down = withRunway({ fallback: true, searchError: 'quota' }, rw);
+  const b1 = trendBasis(down);
+  assert.equal(b1.via, 'runway');
+  assert.match(b1.runway, /서울패션위크/);
+  assert.match(b1.runwaySeen, /블랙/);
+  assert.ok(b1.sources.some((x) => /seoulfashionweek/.test(x.url)));
+  const news = { colors: ['골드'], materials: ['레더'], patterns: ['', '헤링본'], summary: '기사', sources: [{ title: '기사 하나', url: 'https://news.example/a' }, { title: '주소 없음', url: '' }], fallback: false, via: 'news' };
+  const b2 = trendBasis(news);
+  assert.deepEqual(b2.words.patterns, ['헤링본']); // 빈 낱말은 뺀다
+  assert.equal(b2.sources.length, 1);
+  assert.equal(b2.runway, null);
+  assert.equal(trendBasis({ ...news, fallback: true }).via, 'season');
+  const out = bannerData({ trends: news, banners: [{ slot: 'trend', title: 't' }, { slot: 'season', title: 's' }] }, '2026-12-14');
+  assert.equal(out[0].basis.via, 'news');
+  assert.equal(out[1].basis.via, 'season-table'); // 다른 칸도 근거가 있다 (아래 시험)
+  assert.equal(bannerData({ banners: [{ slot: 'trend', title: 't' }] }, '2026-12-14')[0].basis, null); // 트렌드 자료가 없던 옛 회차
+});
+
+await tt('행사 색: 크리스마스는 행사표의 색(레드·그린…)을 주제·AI 설명·더보기 조건에 싣고, AI 가 적은 색은 쓰지 않는다', async () => {
+  const cal = await import('./calendar.mjs');
+  const { relatedQuery, relatedFabrics } = await import('./recommend.mjs');
+  const rules = cal.loadRules();
+  const t = cal.pickEventTheme('2026-12-14', cal.loadHolidays('2026-12-14').items, rules);
+  assert.equal(t.theme, '크리스마스·연말');
+  assert.deepEqual(t.colors.slice(0, 2), ['레드', '그린']);
+  const plan = fsx.readFileSync(new URL('./plan.mjs', import.meta.url), 'utf8');
+  assert.match(plan, /info\.행사색 = \{ colors: t\.colors/); // AI 에게 문구·사진을 이 색 위주로
+  assert.match(plan, /slot === 'holiday' \? \{ colors: slotThemes\.holiday\.colors \?\? \[\] \}/); // 색은 행사표 그대로
+  const q = relatedQuery({ slot: 'holiday', fabricQuery: { materials: ['플란넬'], colors: ['레드', '그린'] } });
+  assert.deepEqual(q.colors, ['레드', '그린']);
+  assert.deepEqual(relatedQuery({ slot: 'season', fabricQuery: { materials: ['기모'], colors: ['레드'] } }).colors, []); // 다른 칸은 색 조건 없음
+  // 같은 플란넬이면 레드가 앞에, 색만 맞는 원단(레드 면)은 넣지 않는다
+  const fs3 = [
+    { id: 'P1', name: '플란넬 (베이지)', materials: ['플란넬'], colors: ['베이지'], patterns: [], uses: [] },
+    { id: 'P2', name: '플란넬 (레드)', materials: ['플란넬'], colors: ['레드'], patterns: [], uses: [] },
+    { id: 'C1', name: '면 (레드)', materials: ['면'], colors: ['레드'], patterns: [], uses: [] },
+  ];
+  assert.deepEqual(relatedFabrics(fs3, q).map((f) => f.id), ['P2', 'P1']);
+});
+
+await tt('근거 다시 맞추기: 근거 없이 올라간 12-14 회차 배너 7장에 규칙표·자료로 근거를 채우고, 트렌드는 출처 없는 단어를 따로 적는다', async () => {
+  const { backfillBasis, trendBackfill, recentFromHistory } = await import('./backfill_basis.mjs');
+  const rel = (materials, extra = {}) => ({ materials, uses: [], colors: [], patterns: [], avoid: [], fill: [], newOnly: false, ...extra });
+  // 2026-12-14 03:36 에 올라간 실제 회차와 같은 모양 (basis 없음)
+  const current = {
+    week: '2026-12-14', searchWord: '기모', updatedAt: '2026-12-14T03:36:30.839Z',
+    banners: [
+      { slot: 'holiday', label: '행사·기념일', title: '설레는 크리스마스', related: rel(['체크 기모', '플란넬', '펠트']) },
+      { slot: 'season', label: '계절 원단', title: '포근한 겨울 텍스처', related: rel(['누빔', '뽀글이', '플리스']) },
+      { slot: 'diy', label: 'DIY 추천', title: '포근 방한 소품 만들기', related: rel(['플리스', '극세사', '기모'], { uses: ['넥워머', '핫팩 파우치', '워머'] }) },
+      { slot: 'baby', label: '아기 엄마', title: '아가의 첫 겨울 안식처', related: rel(['극세사', '누빔', '기모']) },
+      { slot: 'trend', label: '패션 트렌드', title: '멋스러운 울 코트 룩', related: rel(['울', '기모'], { colors: ['네이비', '차콜', '블랙', '레드', '브라운', '그린'], patterns: ['플라워', '체크'] }) },
+      { slot: 'search', label: '손님이 많이 찾는 원단', title: '기모 원단', related: rel(['기모']) },
+      { slot: 'new', label: '새로 들어온 원단', title: '머스타드 코듀로이 입고', related: rel(['코듀로이', '울 혼방'], { newOnly: true }) },
+    ],
+  };
+  const history = [{ week: '2026-12-14', searchWord: '기모' }, { week: '2026-12-11', searchWord: '누빔' }];
+  assert.deepEqual(recentFromHistory(history, '2026-12-14'), ['누빔']); // 바로 전 회차(3일 전) 단어
+  const r = backfillBasis(current, { history });
+  assert.equal(r.week, '2026-12-14');
+  assert.equal(r.updatedAt, '2026-12-14T03:36:30.839Z'); // 웹사이트는 같은 시각에 만든 배너에만 쓴다
+  assert.deepEqual(r.missing, []);
+  assert.deepEqual(Object.keys(r.banners), ['holiday', 'season', 'diy', 'baby', 'trend', 'search', 'new']);
+  assert.ok(Object.values(r.banners).every((x) => x.backfilled === true)); // 다시 맞춘 근거라고 밝히게
+  const { holiday: h, diy: d, trend: t, search: q, new: n } = r.banners;
+  assert.equal(h.date, '2026-12-25'); // 배너 원단이 행사표와 맞아서 날짜까지
+  assert.ok(h.words.colors.includes('레드')); // 색을 넣기 전 회차에도 행사표의 행사 색을 근거로
+  assert.equal(h.daysLeft, 11);
+  assert.equal(d.project, '포근한 넥워머·핫팩 파우치'); // 용도에 넥워머가 있어 만들기 목록과 맞음
+  assert.equal(q.word, '기모');
+  assert.equal(q.rank, 2); // 1위가 아니라 2위
+  assert.deepEqual(q.skipped, [{ word: '누빔', why: 'recent' }]); // 1위 누빔은 지난 회차에 써서 건너뜀
+  assert.equal(q.demo, true);
+  assert.equal(n.count, 6);
+  assert.equal(n.demo, true);
+  assert.ok(t.fromRunway.includes('울') && t.fromRunway.includes('네이비') && t.fromRunway.includes('체크'));
+  assert.deepEqual(t.fromSeason, ['기모']); // 서울패션위크 단어표엔 없고 겨울 계절표에 있음
+  assert.deepEqual(t.unsourced, ['차콜']); // 어디에도 없어 출처를 댈 수 없는 단어는 따로
+  assert.ok(t.sources.length && t.sources.every((x) => /^https:\/\//.test(x.url)));
+  // 배너에 이미 근거가 있으면 건드리지 않는다
+  const withBasis = { ...current, banners: current.banners.map((b) => (b.slot === 'season' ? { ...b, basis: { via: 'season-table' } } : b)) };
+  assert.ok(!('season' in backfillBasis(withBasis, { history }).banners));
+  // 행사표와 원단이 다른 배너는 날짜를 붙이지 않는다
+  const odd = { ...current, banners: [{ slot: 'holiday', label: '행사·기념일', title: '봄 소풍', related: rel(['린넨']) }] };
+  assert.equal(backfillBasis(odd, { history }).banners.holiday.date, null);
+  // 서울패션위크 단어표가 없는 철이면 트렌드는 계절표·출처 없음으로만
+  const t2 = trendBackfill(current.banners[4], '2026-12-14', { runway: null, season: { name: '겨울', materials: ['기모', '울'], colors: [], patterns: [] } });
+  assert.equal(t2.via, 'season');
+  assert.equal(t2.runway, null);
+  assert.deepEqual(t2.fromRunway, []);
+  assert.ok(t2.unsourced.includes('차콜') && t2.unsourced.includes('플라워'));
+});
+
+await tt('칸마다 근거 칸: 행사는 달력·행사표, 계절·아기는 계절표, DIY는 만들기 목록, 검색은 검색 숫자(시연이면 밝힘), 새 원단은 입고일', async () => {
+  const { bannerData, slotBasis } = await import('./site.mjs');
+  const week = '2026-12-14';
+  const plan = {
+    searchWord: '누빔', searchFrom: 'search',
+    banners: [
+      { slot: 'holiday', theme: '크리스마스·연말', title: 'h' },
+      { slot: 'season', theme: '겨울 원단', title: 's' },
+      { slot: 'diy', theme: '포근한 넥워머·핫팩 파우치', title: 'd' },
+      { slot: 'baby', theme: '겨울 아기 원단', title: 'b' },
+      { slot: 'search', theme: '누빔', title: 'q' },
+      { slot: 'new', label: '새로 들어온 원단', newIds: ['F-0021', 'F-0056'], title: 'n' },
+      { slot: 'holiday', theme: '현충일', memorial: true, title: 'm' },
+    ],
+  };
+  const [h, s, d, baby, q, n, m] = bannerData(plan, week).map((x) => x.basis);
+  assert.equal(h.via, 'calendar');
+  assert.equal(h.event, '크리스마스·연말');
+  assert.equal(h.date, '2026-12-25');
+  assert.equal(h.daysLeft, 11);
+  assert.deepEqual(h.words.materials, ['체크 기모', '펠트', '플란넬']); // 행사표에 적어 둔 원단
+  assert.ok(h.words.colors.includes('레드') && h.words.colors.includes('그린')); // 행사 색 (2026-12-14 사용자: 크리스마스는 색도)
+  assert.ok(h.sources.every((x) => /^https:\/\//.test(x.url)));
+  assert.equal(s.season, '겨울');
+  assert.ok(s.words.materials.includes('기모') && s.months.includes(12));
+  assert.equal(d.project, '포근한 넥워머·핫팩 파우치');
+  assert.ok(d.choices.includes('포근한 넥워머·핫팩 파우치') && d.choices.length >= 2); // 돌아가며 고르는 목록
+  assert.ok(baby.words.materials.length >= 1);
+  assert.equal(q.via, 'search');
+  assert.equal(q.word, '누빔');
+  assert.equal(q.counts.at(-1), 95); // 이번 회차 주의 검색 수
+  assert.equal(q.top[0].word, '누빔');
+  assert.equal(q.demo, true); // 시연용 가상 숫자라고 밝히게
+  assert.equal(n.via, 'new-arrivals');
+  assert.equal(n.count, 2);
+  assert.ok(n.words.materials.includes('코듀로이'));
+  assert.equal(m, null); // 기리는 날은 '더보기'가 없으니 근거 칸도 없다
+  // 배너를 만든 때와 규칙이 달라 맞춰 볼 수 없으면 날짜·원단은 비운다
+  const other = slotBasis({ slot: 'holiday', theme: '없는 행사' }, plan, week);
+  assert.equal(other.event, '없는 행사');
+  assert.equal(other.date, null);
+  // 검색 자료가 없거나 오래돼 계절 소재로 고른 회차
+  assert.equal(slotBasis({ slot: 'search', theme: '기모' }, { searchWord: '기모', searchFrom: 'season' }, week).via, 'season');
 });
 
 await tt('트렌드 근거: 서울패션위크(사람이 본 단어)·올해의 컬러를 더하고, 검색·뉴스가 막히면 계절 기본값 대신 서울패션위크', async () => {

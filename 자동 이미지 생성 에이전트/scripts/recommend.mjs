@@ -144,7 +144,10 @@ export function relatedQuery(banner) {
     materials: words(q.materials),
     uses: words(q.uses),
     // ⑤ 트렌드 칸은 뉴스에서 찾은 색·무늬로도 원단을 찾는다 (2026-12-13 사용자 결정)
-    colors: banner.slot === 'trend' ? words(q.colors) : [],
+    // ① 행사 칸은 행사표의 행사 색 (2026-12-14 사용자: "크리스마스에 색깔도 참고")
+    colors: ['trend', 'holiday'].includes(banner.slot) ? words(q.colors) : [],
+    // 행사 색은 순서만 정한다: 색만 맞는 원단(레드 면 등)은 넣지 않는다. 트렌드 칸은 예전처럼 색만 맞아도 넣는다 (웹사이트 banner-agent.js 도 같음)
+    ...(banner.slot === 'holiday' ? { colorAlone: false } : {}),
     // '무지'는 무늬가 아니라서 빼요 (원단 대부분이 무지라 넣으면 거의 다 걸림)
     patterns: banner.slot === 'trend' ? words(q.patterns).filter((p) => !NOT_PATTERN.has(p.replace(/\s+/g, ''))) : [],
     avoid: words(q.avoid),
@@ -175,7 +178,7 @@ export function relatedTier(f, rq) {
   if (strong) return 1;
   if (use && color) return 2;
   if (use) return 3;
-  if (color) return 4;
+  if (color && rq.colorAlone !== false) return 4;
   if (hit(rq.fill, f.materials)) return 5;
   return null;
 }
