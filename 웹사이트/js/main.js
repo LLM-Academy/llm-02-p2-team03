@@ -630,6 +630,14 @@
   const setHeadHeight = () => document.documentElement.style.setProperty('--head-h', `${Math.round(hero.getBoundingClientRect().top + window.scrollY)}px`);
   setHeadHeight();
   window.addEventListener('resize', setHeadHeight);
+  // 방문자 수 (관리자 페이지): 아무 뜻 없는 번호만 한 번 보낸다. 개인 정보는 보내지 않음. 내 컴퓨터 미리보기에서는 안 보냄
+  if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
+    try {
+      let vid = localStorage.getItem('kj-vid');
+      if (!vid) { vid = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join(''); localStorage.setItem('kj-vid', vid); }
+      fetch('/api/hit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ vid }), keepalive: true }).catch(() => {});
+    } catch { /* 저장소를 못 쓰는 브라우저면 넘어감 */ }
+  }
   // 배너 사진이 아래 '빠른 검색' 칸 뒤까지 이어지도록: 그 칸 높이를 CSS 에 알려 준다 (2026-12-14 사용자 요청)
   const quick = document.getElementById('quick-search');
   if (quick && 'ResizeObserver' in window) {

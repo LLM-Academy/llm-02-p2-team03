@@ -1462,11 +1462,10 @@ await tt('제미나이: 모델을 찾을 수 없으면(404, 모델을 내림) �
   await assert.rejects(both.json({ system: 's', prompt: 'p', schema: { type: 'object' } }), (e) => e.httpStatus === 404);
 });
 
-await tt('자동 실행 알림: 실패·승인 대기 이슈, 오늘 거절한 회차는 다시 만들지 않기 (.github/scripts/banner-issues.cjs)', async () => {
+await tt('자동 실행 알림: 실패·승인 대기 이슈, 관리자 결정으로 닫기 (.github/scripts/banner-issues.cjs)', async () => {
   const { createRequire } = await import('node:module');
   const h = createRequire(import.meta.url)('../../.github/scripts/banner-issues.cjs');
-  // 가짜 GitHub: 이슈 목록과 실행·단계 기록
-  const fake = ({ runs = [], jobs = {} } = {}) => {
+  const fake = () => {
     const issues = []; const comments = []; let no = 0;
     const rest = {
       issues: {
@@ -1475,46 +1474,134 @@ await tt('자동 실행 알림: 실패·승인 대기 이슈, 오늘 거절한 �
         createComment: async ({ issue_number, body }) => { comments.push({ issue_number, body }); },
         update: async ({ issue_number, state }) => { issues.find((i) => i.number === issue_number).state = state; },
       },
-      actions: {
-        listWorkflowRuns: async (q) => { fake.last = q; return { data: { workflow_runs: runs } }; },
-        listJobsForWorkflowRun: async ({ run_id }) => ({ data: { jobs: jobs[run_id] ?? [] } }),
-      },
     };
     return { github: { rest, paginate: async (fn, args) => (await fn(args)).data }, issues, comments };
   };
   const context = { runId: 99, serverUrl: 'https://github.com', repo: { owner: 'o', repo: 'r' } };
-  const now = new Date('2026-12-14T01:00:00Z'); // 한국 시간 12/14 10시
-
-  assert.equal(h.kstDay(new Date('2026-12-13T16:00:00Z')), '2026-12-14'); // 한국 자정 넘으면 다음 날
+  const now = new Date('2026-12-14T01:00:00Z');
+  assert.equal(h.kstDay(new Date('2026-12-13T16:00:00Z')), '2026-12-14');
   assert.equal(h.kstMidnightIso(now), '2026-12-13T15:00:00.000Z');
-
-  // 실패: 처음엔 이슈를 열고, 같은 날 또 실패하면 댓글만
   const a = fake();
   await h.notifyFailure({ github: a.github, context, now });
   await h.notifyFailure({ github: a.github, context, now });
   assert.deepEqual(a.issues.map((i) => i.title), ['배너 만들기 실패 · 2026-12-14']);
   assert.equal(a.comments.length, 1);
+  // 승인 대기 이슈는 관리자 페이지 주소를 알려 주고, 결정하면 닫힌다
+  for (const [result, re] of [['published', /웹에 올렸어요/], ['rejected', /거절했어요/], ['late', /회차가 지나서/]]) {
+    const b = fake();
+    await h.notifyWaiting({ github: b.github, context, week: '2026-12-14', previewUrl: 'https://preview.x.pages.dev' });
+    assert.match(b.issues[0].body, /preview\.x\.pages\.dev/);
+    assert.ok(b.issues[0].body.includes(h.ADMIN_URL) && !/Review deployments/.test(b.issues[0].body));
+    assert.equal(await h.closeWaiting({ github: b.github, context, week: '2026-12-14', result }), 1);
+    assert.equal(b.issues[0].state, 'closed');
+    assert.match(b.comments.at(-1).body, re);
+  }
+});
 
-  // 승인 대기 → 올리면 닫힘
-  const b = fake();
-  await h.notifyWaiting({ github: b.github, context, week: '2026-12-14', previewUrl: 'https://preview.x.pages.dev' });
-  assert.match(b.issues[0].body, /preview\.x\.pages\.dev/);
-  assert.equal(await h.closeWaiting({ github: b.github, context, week: '2026-12-14', published: true }), 1);
-  assert.equal(b.issues[0].state, 'closed');
-  assert.match(b.comments.at(-1).body, /웹에 올렸어요/);
+await tt('관리자 승인 상태: 승인 대기·2일 지남·거절·올림 판단, 자동 실행이 새로 만들지 말아야 할 때 (api/_banner_state.cjs)', async () => {
+  const { createRequire } = await import('node:module');
+  const S = createRequire(import.meta.url)('../../api/_banner_state.cjs');
+  // 회차 계산이 에이전트(lib.mjs)와 같다
+  assert.equal(S.CYCLE_ANCHOR, CYCLE_ANCHOR); assert.equal(S.CYCLE_DAYS, CYCLE_DAYS);
+  for (const d of ['2026-12-13', '2026-12-14', '2026-12-16', '2026-12-17', '2027-03-01']) assert.equal(S.periodStart(d), periodStart(d));
+  assert.equal(S.nextPeriod('2026-12-15'), '2026-12-17');
+  assert.equal(S.artifactWeek('banner-site-2026-12-14', '2026-12-14T00:00:00Z'), '2026-12-14');
+  assert.equal(S.artifactWeek('banner-site', '2026-12-15T16:00:00Z'), '2026-12-14'); // 예전 이름: 실행한 날의 회차 (한국 12/16)
+  assert.equal(S.artifactWeek('other', '2026-12-14T00:00:00Z'), null);
+  const now = new Date('2026-12-14T03:00:00Z'); // 한국 12/14 12시
+  const made = [{ runId: 11, number: 11, week: '2026-12-14', createdAt: '2026-12-14T00:01:00Z' }];
+  const pub = (action, runId, at, conclusion = 'success', status = 'completed') => ({ display_title: `배너 ${action === 'approve' ? '승인' : '거절'} ${runId}`, created_at: at, conclusion, status });
+  // 결정 없음 → 승인 대기, 자동 실행은 만들지 않음
+  assert.equal(S.classify({ made, now })[0].state, 'waiting');
+  assert.equal(S.skipReason({ made, publishRuns: [], liveWeek: '2026-12-11', now }).reason, 'waiting');
+  // 이미 이 회차가 웹에 올라가 있으면 만들지 않음
+  assert.equal(S.skipReason({ made: [], publishRuns: [], liveWeek: '2026-12-14', now }).reason, 'live');
+  // 오늘 거절 → 오늘은 만들지 않음, 다음 날은 만든다
+  const rej = [pub('reject', 11, '2026-12-14T02:00:00Z')];
+  assert.equal(S.classify({ made, publishRuns: rej, now })[0].state, 'rejected');
+  assert.equal(S.skipReason({ made, publishRuns: rej, liveWeek: '2026-12-11', now }).reason, 'rejected');
+  assert.equal(S.skipReason({ made, publishRuns: rej, liveWeek: '2026-12-11', now: new Date('2026-12-14T22:00:00Z') }), null);
+  // 승인했고 올리는 중 → 만들지 않음 / 올리기가 실패했으면 다시 승인 대기
+  assert.equal(S.skipReason({ made, publishRuns: [pub('approve', 11, '2026-12-14T02:00:00Z', null, 'in_progress')], liveWeek: '2026-12-11', now }).reason, 'approved');
+  assert.equal(S.classify({ made, publishRuns: [pub('approve', 11, '2026-12-14T02:00:00Z', 'failure')], now })[0].state, 'waiting');
+  assert.equal(S.classify({ made, publishRuns: [pub('approve', 11, '2026-12-14T02:00:00Z')], liveWeek: '2026-12-14', now })[0].state, 'live');
+  // 2일 넘게 결정 없음 → 지난 것으로 보고 새로 만든다
+  const late = new Date('2026-12-16T01:00:00Z');
+  assert.equal(S.classify({ made, now: late })[0].state, 'expired');
+  assert.equal(S.skipReason({ made, publishRuns: [], liveWeek: '2026-12-11', now: late }), null);
+  // 회차가 바뀌면 지난 회차
+  assert.equal(S.classify({ made, now: new Date('2026-12-17T01:00:00Z') })[0].state, 'old');
+  // gather: 성공한 실행(또는 예전 방식 승인 대기)의 올릴 묶음만, 자기 실행은 빼고
+  const api = {
+    '/actions/workflows/banner-weekly.yml/runs': { workflow_runs: [
+      { id: 1, run_number: 1, status: 'completed', conclusion: 'success', created_at: '2026-12-14T00:00:00Z' },
+      { id: 2, run_number: 2, status: 'completed', conclusion: 'failure', created_at: '2026-12-14T00:00:00Z' },
+      { id: 3, run_number: 3, status: 'waiting', conclusion: null, created_at: '2026-12-14T00:00:00Z' },
+      { id: 4, run_number: 4, status: 'completed', conclusion: 'success', created_at: '2026-12-14T00:00:00Z' },
+      { id: 99, run_number: 9, status: 'in_progress', conclusion: null, created_at: '2026-12-14T00:00:00Z' }] },
+    '/actions/runs/1/artifacts': { artifacts: [{ name: 'banner-site-2026-12-14', expired: false }] },
+    '/actions/runs/3/artifacts': { artifacts: [{ name: 'banner-site', expired: false }] },
+    '/actions/runs/4/artifacts': { artifacts: [] },
+  };
+  const get = async (p) => { const k = Object.keys(api).find((x) => p.includes(x)); if (!k) throw new Error('404'); return api[k]; };
+  const g = await S.gather(get, { repo: 'o/r', now, excludeRunId: 99 });
+  assert.deepEqual(g.made.map((m) => [m.runId, m.week]), [[1, '2026-12-14'], [3, '2026-12-14']]);
+  assert.deepEqual(g.publishRuns, []); // '배너 올리기' 실행이 아직 없어도 된다
+});
 
-  // 오늘 거절된 실행이 있으면 건너뛰고, 열려 있던 승인 대기 이슈를 닫는다
-  const c = fake({ runs: [{ id: 5, run_number: 5 }, { id: 99, run_number: 9 }], jobs: { 5: [{ name: '만들기 (미리보기)', conclusion: 'success' }, { name: '올리기 (사람 승인 뒤)', conclusion: 'failure' }] } });
-  await h.notifyWaiting({ github: c.github, context, week: '2026-12-14', previewUrl: 'u' });
-  const rej = await h.rejectedToday({ github: c.github, context, now });
-  assert.equal(rej.id, 5);
-  assert.equal(c.issues[0].state, 'closed');
-  assert.match(c.comments.at(-1).body, /다시 만들지 않아요/);
-
-  // 올렸거나(success) 승인 단계가 없었으면(skipped·없음) 건너뛰지 않는다
-  for (const pub of [{ conclusion: 'success' }, { conclusion: 'skipped' }, null]) {
-    const d = fake({ runs: [{ id: 6, run_number: 6 }], jobs: { 6: [{ name: '만들기 (미리보기)', conclusion: 'success' }, ...(pub ? [{ name: '올리기 (사람 승인 뒤)', ...pub }] : [])] } });
-    assert.equal(await h.rejectedToday({ github: d.github, context, now }), null);
+await tt('관리자 서버 함수: 비밀번호 없으면 막고, 승인은 기다리는 배너만 banner-publish 로 보낸다, 방문 기록은 개인 정보 없이', async () => {
+  const realFetch = globalThis.fetch;
+  const env = { ...process.env };
+  const sent = [];
+  try {
+    process.env.ADMIN_PASSWORD = 'pw'; process.env.BANNER_ADMIN_TOKEN = 'tok';
+    process.env.KV_REST_API_URL = 'https://redis.test'; process.env.KV_REST_API_TOKEN = 'k';
+    globalThis.fetch = async (url, init = {}) => {
+      url = String(url);
+      const json = (o, status = 200) => new Response(JSON.stringify(o), { status });
+      if (url.startsWith('https://redis.test')) { sent.push({ redis: JSON.parse(init.body) }); return json(JSON.parse(init.body).map(() => ({ result: 3 }))); }
+      if (url.includes('keunjang-banner.pages.dev/current.json')) return json({ week: url.includes('preview') ? '2026-12-14' : '2026-12-11', banners: [] });
+      if (init.method === 'POST') { sent.push({ url, auth: init.headers.Authorization, body: JSON.parse(init.body) }); return new Response(null, { status: 204 }); }
+      if (url.includes('banner-weekly.yml/runs')) return json({ workflow_runs: [{ id: 11, run_number: 11, status: 'completed', conclusion: 'success', created_at: new Date(Date.now() - 3600_000).toISOString() }] });
+      if (url.includes('/runs/11/artifacts')) return json({ artifacts: [{ name: `banner-site-${periodStart(new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10))}`, expired: false }] });
+      if (url.includes('banner-publish.yml/runs')) return json({ workflow_runs: [] });
+      return json({}, 404);
+    };
+    const call = async (mod, { method = 'GET', headers = {}, body } = {}) => {
+      const out = { status: 200, body: null };
+      const res = { status(c) { out.status = c; return this; }, setHeader() {}, json(o) { out.body = o; }, end() {} };
+      await (await import(mod)).default({ method, headers, body }, res);
+      return out;
+    };
+    const status = '../../api/admin/status.mjs', decide = '../../api/admin/decide.mjs', hit = '../../api/hit.mjs';
+    assert.equal((await call(status)).status, 401);
+    assert.equal((await call(status, { headers: { 'x-admin-key': 'nope' } })).status, 401);
+    const s = await call(status, { headers: { 'x-admin-key': 'pw' } });
+    assert.equal(s.status, 200);
+    assert.equal(s.body.banner.data.waiting.runId, 11);
+    assert.equal(s.body.visits.data.length, 7);
+    // 없는 배너는 거절, 기다리는 배너는 banner-publish 를 승인으로 깨움
+    assert.equal((await call(decide, { method: 'POST', headers: { 'x-admin-key': 'pw' }, body: { runId: 5, action: 'approve' } })).status, 409);
+    assert.equal((await call(decide, { method: 'POST', headers: { 'x-admin-key': 'pw' }, body: { runId: 11, action: 'delete' } })).status, 400);
+    const d = await call(decide, { method: 'POST', headers: { 'x-admin-key': 'pw' }, body: JSON.stringify({ runId: 11, action: 'approve' }) });
+    assert.equal(d.status, 200);
+    const disp = sent.find((x) => x.url && x.url.endsWith('/banner-publish.yml/dispatches'));
+    assert.deepEqual(disp.body, { ref: 'main', inputs: { run_id: '11', action: 'approve', by: '관리자' } });
+    assert.equal(disp.auth, 'Bearer tok');
+    // 비밀번호 설정이 없으면 아무도 못 들어감
+    delete process.env.ADMIN_PASSWORD;
+    assert.equal((await call(status, { headers: { 'x-admin-key': '' } })).status, 503);
+    // 방문 기록: 뜻 없는 번호만, 이상한 값·로봇은 안 셈
+    sent.length = 0;
+    assert.equal((await call(hit, { method: 'POST', headers: { 'user-agent': 'Mozilla' }, body: { vid: 'abc123def456' } })).status, 204);
+    assert.deepEqual(sent[0].redis.map((c) => c[0]), ['INCR', 'EXPIRE', 'PFADD', 'EXPIRE']);
+    assert.equal((await call(hit, { method: 'POST', headers: { 'user-agent': 'Mozilla' }, body: { vid: '<script>' } })).status, 400);
+    sent.length = 0;
+    await call(hit, { method: 'POST', headers: { 'user-agent': 'Googlebot' }, body: { vid: 'abc123def456' } });
+    assert.equal(sent.length, 0);
+  } finally {
+    globalThis.fetch = realFetch;
+    for (const k of ['ADMIN_PASSWORD', 'BANNER_ADMIN_TOKEN', 'KV_REST_API_URL', 'KV_REST_API_TOKEN']) { if (k in env) process.env[k] = env[k]; else delete process.env[k]; }
   }
 });
 
@@ -1867,6 +1954,8 @@ await tt('배너 깨우기 워커: auto=true 로 main 실행을 깨우고, 열�
   const yml = fsx.readFileSync(pathx.join('..', '.github', 'workflows', 'banner-weekly.yml'), 'utf8');
   assert.match(yml, /\r?\n      auto:\r?\n/);
   assert.match(yml, /if: github\.event_name == 'schedule' \|\| inputs\.auto == 'true'/);
+  assert.ok(!/environment:|banner-approval/.test(yml.replace(/^#.*$/gm, '')), '깃허브 승인 환경을 쓰지 않음 (관리자 페이지로)');
+  assert.match(yml, /name: banner-site-\$\{\{ steps\.preview\.outputs\.week \}\}/);
 });
 
 console.log(`\n${n}개 통과`);

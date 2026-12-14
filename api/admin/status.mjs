@@ -1,0 +1,56 @@
+// 관리자 페이지 한 화면에 필요한 것: 승인 기다리는 배너, 웹에 올라간 회차, 배너 만들기 실행 기록, 방문자 수
+import { requireAdmin } from '../_admin_auth.mjs';
+import { gh, REPO } from '../_github.mjs';
+import { redis } from '../_redis.mjs';
+import state from '../_banner_state.cjs';
+
+export const config = { maxDuration: 30 };
+
+const SITE = () => (process.env.BANNER_SITE_URL || 'https://keunjang-banner.pages.dev').replace(/\/+$/, '');
+const PREVIEW = () => (process.env.BANNER_PREVIEW_URL || 'https://preview.keunjang-banner.pages.dev').replace(/\/+$/, '');
+
+async function readJson(url) {
+  const r = await fetch(`${url}?t=${Date.now()}`);
+  if (!r.ok) throw new Error(`${r.status}`);
+  return r.json();
+}
+
+const brief = (c) => c && ({ week: c.week, updatedAt: c.updatedAt, banners: (c.banners || []).map((b) => ({ slot: b.slot, label: b.label, title: b.title })) });
+
+/** 따로따로 실패해도 나머지는 보이게 */
+const safe = (p) => p.then((data) => ({ ok: true, data }), (err) => ({ ok: false, message: err.message }));
+
+export async function visitors(days = 7, now = new Date()) {
+  const list = Array.from({ length: days }, (_, i) => state.addDays(state.kstDay(now), i - days + 1));
+  const out = await redis(list.flatMap((d) => [['GET', `pv:${d}`], ['PFCOUNT', `uv:${d}`]]));
+  return list.map((day, i) => ({ day, views: Number(out[i * 2] || 0), visitors: Number(out[i * 2 + 1] || 0) }));
+}
+
+export async function bannerStatus(now = new Date()) {
+  const [live, preview] = await Promise.all([readJson(`${SITE()}/current.json`).catch(() => null), readJson(`${PREVIEW()}/current.json`).catch(() => null)]);
+  const get = (p) => gh(p);
+  const { made, publishRuns } = await state.gather(get, { repo: REPO, now });
+  const items = state.classify({ made, publishRuns, liveWeek: live?.week ?? null, now });
+  const runs = (await gh(`/repos/${REPO}/actions/workflows/banner-weekly.yml/runs?per_page=10`)).workflow_runs || [];
+  const today = state.kstDay(now);
+  return {
+    today,
+    period: state.periodStart(today),
+    nextPeriod: state.nextPeriod(today),
+    live: brief(live),
+    preview: preview ? { ...brief(preview), url: PREVIEW(), page: preview.page ? `${PREVIEW()}/${preview.page}` : null } : null,
+    siteUrl: SITE(),
+    items: items.slice(0, 8),
+    waiting: items.find((m) => m.state === 'waiting') || null,
+    runs: runs.map((r) => ({ id: r.id, number: r.run_number, event: r.event, status: r.status, conclusion: r.conclusion, createdAt: r.created_at, url: r.html_url })),
+    publishes: publishRuns.slice(0, 8).map((r) => ({ title: r.display_title, status: r.status, conclusion: r.conclusion, createdAt: r.created_at, url: r.html_url })),
+  };
+}
+
+export default async function handler(req, res) {
+  if (!requireAdmin(req, res)) return;
+  if (req.method !== 'GET') { res.status(405).json({ error: 'method' }); return; }
+  const [banner, visits] = await Promise.all([safe(bannerStatus()), safe(visitors())]);
+  res.setHeader('Cache-Control', 'no-store');
+  res.status(200).json({ banner, visits });
+}
