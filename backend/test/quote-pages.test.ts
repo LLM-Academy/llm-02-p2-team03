@@ -938,3 +938,32 @@ test('화면 코드는 innerHTML 등 마크업 해석을 쓰지 않는다 (견�
     assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write/.test(src), name);
   }
 });
+
+test('상인: 빈 목록 안내가 화면에서 빠진 뒤(id로 못 찾음)에도 다음 갱신에서 오류가 나지 않는다', async () => {
+  const subs: any[] = [];
+  let quotes: any[] = [];
+  const kj = {
+    ready: true, user: async () => MERCHANT_USER, requireLogin: async () => MERCHANT_USER,
+    api: async (path: string) => (path.includes('order') ? [] : quotes),
+    onChange: (t: string, _f: string, cb: () => void) => { subs.push({ t, cb }); return () => {}; },
+  };
+  const p = boot('merchant', kj);
+  await flush();
+  const note = p.$('emptyNote');
+  const list = p.$('list');
+  // 진짜 브라우저처럼: 목록에서 빠진 안내는 id로 찾아도 없다(null)
+  const real = p.document.getElementById.bind(p.document);
+  p.document.getElementById = (id: string) =>
+    id === 'emptyNote' && !list.children.includes(note) ? null : real(id);
+  const refresh = subs.find(x => x.t === 'quote_requests').cb;
+  quotes = [{ id: 'QNOTE01', status: 'requested', customerName: '손님', storeId: 's01', productId: 'P001', createdAt: '2026-12-14T00:00:00Z', quantity: { requiredMa: 1, purchaseMa: 1 }, amount: 5000, product: { name: '원단', pricePerMa: 5000 } }];
+  await refresh(); await flush();
+  assert.equal(list.children.includes(note), false, '카드가 들어오면 안내는 목록에서 빠진다');
+  quotes = [{ ...quotes[0], status: 'accepted' }];
+  await refresh(); await flush();
+  assert.equal(String(p.$('alert').textContent || ''), '', '두 번째 갱신에서 오류 안내가 뜨면 안 된다');
+  quotes = [];
+  await refresh(); await flush();
+  assert.equal(list.children.includes(note), true, '목록이 비면 안내가 돌아온다');
+  assert.equal(note.hidden, false);
+});

@@ -130,7 +130,7 @@
 
   function draw(list) {
     var root = $('list');
-    var note = $('emptyNote');
+    var note = keepNote('emptyNote');
     var els = [];
     list.forEach(function (q) {
       var json = JSON.stringify(q);
@@ -216,7 +216,7 @@
 
   function drawOrders(list) {
     var root = $('orderList');
-    var note = $('emptyOrders');
+    var note = keepNote('emptyOrders');
     var els = [];
     list.forEach(function (o) {
       var items = (o.items || []).filter(function (it) { return Q.itemView(it).visible; }); // 결제 전(pending) 줄은 안 보여요
@@ -232,6 +232,10 @@
     if (!same) root.replaceChildren.apply(root, els.length ? els : [note]);
     note.hidden = els.length > 0;
   }
+
+  // 빈 목록 안내는 카드가 들어오면 화면에서 빠져요. 빠진 뒤에는 id로 다시 찾을 수 없어서 처음 찾은 것을 기억해 둬요.
+  var notes = {};
+  function keepNote(id) { return notes[id] || (notes[id] = $(id)); }
 
   function gate(text) {
     $('gateText').textContent = text;
