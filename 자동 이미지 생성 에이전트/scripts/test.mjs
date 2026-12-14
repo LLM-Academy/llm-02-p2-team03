@@ -1545,14 +1545,18 @@ await tt('관리자 승인 상태: 승인 대기·2일 지남·거절·올림 �
       { id: 2, run_number: 2, status: 'completed', conclusion: 'failure', created_at: '2026-12-14T00:00:00Z' },
       { id: 3, run_number: 3, status: 'waiting', conclusion: null, created_at: '2026-12-14T00:00:00Z' },
       { id: 4, run_number: 4, status: 'completed', conclusion: 'success', created_at: '2026-12-14T00:00:00Z' },
+      { id: 5, run_number: 5, status: 'completed', conclusion: 'cancelled', created_at: '2026-12-14T00:00:00Z' },
+      { id: 6, run_number: 6, status: 'completed', conclusion: 'cancelled', created_at: '2026-12-14T00:00:00Z' },
       { id: 99, run_number: 9, status: 'in_progress', conclusion: null, created_at: '2026-12-14T00:00:00Z' }] },
     '/actions/runs/1/artifacts': { artifacts: [{ name: 'banner-site-2026-12-14', expired: false }] },
     '/actions/runs/3/artifacts': { artifacts: [{ name: 'banner-site', expired: false }] },
     '/actions/runs/4/artifacts': { artifacts: [] },
+    '/actions/runs/5/artifacts': { artifacts: [{ name: 'banner-site', expired: false }] }, // 깃허브 승인을 없애며 취소한 것(#11): 관리자 페이지에서 승인
+    '/actions/runs/6/artifacts': { artifacts: [] },                                       // 만들다 취소: 묶음 없음
   };
   const get = async (p) => { const k = Object.keys(api).find((x) => p.includes(x)); if (!k) throw new Error('404'); return api[k]; };
   const g = await S.gather(get, { repo: 'o/r', now, excludeRunId: 99 });
-  assert.deepEqual(g.made.map((m) => [m.runId, m.week]), [[1, '2026-12-14'], [3, '2026-12-14']]);
+  assert.deepEqual(g.made.map((m) => [m.runId, m.week]), [[1, '2026-12-14'], [3, '2026-12-14'], [5, '2026-12-14']]);
   assert.deepEqual(g.publishRuns, []); // '배너 올리기' 실행이 아직 없어도 된다
 });
 
@@ -1595,6 +1599,11 @@ await tt('관리자 서버 함수: 비밀번호 없으면 막고, 승인은 기�
     const disp = sent.find((x) => x.url && x.url.endsWith('/banner-publish.yml/dispatches'));
     assert.deepEqual(disp.body, { ref: 'main', inputs: { run_id: '11', action: 'approve', by: '관리자' } });
     assert.equal(disp.auth, 'Bearer tok');
+    // [지금 새로 만들기]: 승인 기다리는 배너가 있으면 막고, 비밀번호 없으면 막는다
+    const make = '../../api/admin/make.mjs';
+    assert.equal(s.body.banner.data.missing, false);
+    assert.equal((await call(make, { method: 'POST', headers: { 'x-admin-key': 'pw' } })).status, 409);
+    assert.equal((await call(make, { method: 'POST', headers: { 'x-admin-key': 'x' } })).status, 401);
     // 비밀번호 설정이 없으면 아무도 못 들어감
     delete process.env.ADMIN_PASSWORD;
     assert.equal((await call(status, { headers: { 'x-admin-key': '' } })).status, 503);
@@ -1946,23 +1955,36 @@ await tt('더보기: 넓은 소재(면)가 많아도 문구에 적힌 다른 소
   assert.deepEqual([...win.BannerAgent.relatedOf({ related: q }, [...cotton, ...linen, ...ribbon], '2026-12-14').ids], R.relatedFabrics([...cotton, ...linen, ...ribbon], q, { round: 0 }).map((f) => f.id));
 });
 
-await tt('배너 깨우기 워커: auto=true 로 main 실행을 깨우고, 열쇠 없음·권한 없음은 알아듣게 실패', async () => {
-  const W = await import('../wake/worker.mjs');
+await tt('예약 깨우기(Vercel 예약 → api/cron/wake): auto=true 로 깨우고, 예약이 아닌 부름은 막는다. 깃허브는 매시간 두 번 예약', async () => {
+  const realFetch = globalThis.fetch;
+  const env = { ...process.env };
   const calls = [];
-  const ok = async (url, init) => { calls.push({ url, init }); return { status: 204, text: async () => '' }; };
-  assert.deepEqual(await W.wake({ GH_TOKEN: ' abc \n' }, ok), { ok: true });
-  assert.equal(calls[0].url, 'https://api.github.com/repos/LLM-Academy/llm-02-p2-team03/actions/workflows/banner-weekly.yml/dispatches');
-  assert.equal(calls[0].init.headers.Authorization, 'Bearer abc');
-  assert.deepEqual(JSON.parse(calls[0].init.body), { ref: 'main', inputs: { auto: 'true' } });
-  await assert.rejects(W.wake({}, ok), /BANNER_WAKE_TOKEN/);
-  await assert.rejects(W.wake({ GH_TOKEN: 'x' }, async () => ({ status: 403, text: async () => 'nope' })), /권한/);
-  await assert.rejects(W.wake({ GH_TOKEN: 'x' }, async () => ({ status: 401, text: async () => '' })), /만료/);
+  try {
+    process.env.BANNER_ADMIN_TOKEN = 'tok'; delete process.env.CRON_SECRET;
+    globalThis.fetch = async (url, init = {}) => { calls.push({ url: String(url), init }); return new Response(null, { status: 204 }); };
+    const call = async (headers) => { const out = { status: 200 }; await (await import('../../api/cron/wake.mjs')).default({ method: 'GET', headers }, { status(c) { out.status = c; return this; }, json(o) { out.body = o; } }); return out; };
+    assert.equal((await call({ 'user-agent': 'Mozilla' })).status, 401);
+    assert.equal(calls.length, 0);
+    assert.equal((await call({ 'user-agent': 'vercel-cron/1.0' })).status, 200);
+    assert.equal(calls[0].url, 'https://api.github.com/repos/LLM-Academy/llm-02-p2-team03/actions/workflows/banner-weekly.yml/dispatches');
+    assert.deepEqual(JSON.parse(calls[0].init.body), { ref: 'main', inputs: { auto: 'true' } });
+    process.env.CRON_SECRET = 's3';
+    assert.equal((await call({ 'user-agent': 'vercel-cron/1.0' })).status, 401); // 비밀값이 있으면 그것만
+    assert.equal((await call({ authorization: 'Bearer s3' })).status, 200);
+    const v = JSON.parse(fsx.readFileSync(pathx.join('..', 'vercel.json'), 'utf8'));
+    assert.deepEqual(v.crons.map((c) => c.path), ['/api/cron/wake']);
+  } finally {
+    globalThis.fetch = realFetch;
+    for (const k of ['BANNER_ADMIN_TOKEN', 'CRON_SECRET']) { if (k in env) process.env[k] = env[k]; else delete process.env[k]; }
+  }
+  assert.ok(!fsx.existsSync(pathx.join('..', '.github', 'workflows', 'banner-wake-deploy.yml')), '깃허브 비밀 칸이 필요한 Cloudflare 깨우기는 없앰');
   // 깃허브 쪽: auto=true 도 '오늘 거절한 회차' 확인을 거친다
   const yml = fsx.readFileSync(pathx.join('..', '.github', 'workflows', 'banner-weekly.yml'), 'utf8');
   assert.match(yml, /\r?\n      auto:\r?\n/);
   assert.match(yml, /if: github\.event_name == 'schedule' \|\| inputs\.auto == 'true'/);
   assert.ok(!/environment:|banner-approval/.test(yml.replace(/^#.*$/gm, '')), '깃허브 승인 환경을 쓰지 않음 (관리자 페이지로)');
   assert.match(yml, /name: banner-site-\$\{\{ steps\.preview\.outputs\.week \}\}/);
+  assert.match(yml, /cron: '17,47 /); // 매시간 두 번 (한 번 빠져도 30분 뒤)
 });
 
 console.log(`\n${n}개 통과`);

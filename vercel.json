@@ -3,5 +3,11 @@
   "framework": null,
   "installCommand": "echo skip",
   "buildCommand": "echo static",
-  "outputDirectory": "웹사이트"
+  "outputDirectory": "웹사이트",
+  "crons": [
+    {
+      "path": "/api/cron/wake",
+      "schedule": "40 21 * * *"
+    }
+  ]
 }

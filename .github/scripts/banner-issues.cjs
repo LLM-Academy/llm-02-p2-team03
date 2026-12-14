@@ -51,7 +51,7 @@ async function notifyFailure({ github, context, core, now = new Date() }) {
   const url = runUrl(context);
   const r = await openOrComment({
     github, context, title: FAIL_TITLE(day),
-    body: `배너 자동 실행이 실패했어요. 웹 배너는 지난 회차 그대로예요.\n\n- 실행 기록: ${url}\n- 예약 실행이 2시간 뒤 다시 시도해요(밤 11시까지). 계속 실패하면 실행 기록의 빨간 단계를 확인해 주세요.\n- 열쇠 문제면 Actions 의 '열쇠 확인'을 돌려 보세요.`,
+    body: `배너 자동 실행이 실패했어요. 웹 배너는 지난 회차 그대로예요.\n\n- 실행 기록: ${url}\n- 예약 실행이 30분 뒤 다시 시도해요(밤 11시 반까지). 관리자 페이지의 [지금 새로 만들기]로도 돼요. 계속 실패하면 실행 기록의 빨간 단계를 확인해 주세요.\n- 열쇠 문제면 Actions 의 '열쇠 확인'을 돌려 보세요.`,
     comment: `또 실패했어요: ${url}`,
   });
   core?.notice?.(`실패 알림 이슈 #${r.number}`);
