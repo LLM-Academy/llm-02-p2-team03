@@ -122,26 +122,17 @@
     }
   }
 
-  // ── 가게 고르기 ──────────────────────────────────────────
-  // 가게와 상품은 누구나 읽을 수 있는 표라 브라우저가 바로 읽어요. 못 읽으면 '전체 가게'만 남아요.
-  var storeOf = {}; // 상품 번호 → 가게 이름 (추천 카드에 보여 줘요)
-  function withStore(body) {
-    var pick = $('storePick');
-    if (pick && pick.value) body.storeId = pick.value;
-    return body;
-  }
+  // ── 가게 이름 ────────────────────────────────────────────
+  // 추천 카드에 어느 가게 원단인지 보여 줘요. 가게와 상품은 누구나 읽을 수 있는 표라 브라우저가 바로 읽어요.
+  var storeOf = {}; // 상품 번호 → 가게 이름
   async function loadStores() {
-    var pick = $('storePick');
-    if (!pick || !KJ || !KJ.sb) return;
+    if (!KJ || !KJ.sb) return;
     try {
       var got = await Promise.all([KJ.sb.from('stores').select('id,name'), KJ.sb.from('products').select('id,store_id')]);
-      var stores = got[0].data || [], products = got[1].data || [];
-      var nameOf = {}, has = {};
-      stores.forEach(function (s) { nameOf[s.id] = s.name; });
-      products.forEach(function (p) { has[p.store_id] = true; if (nameOf[p.store_id]) storeOf[p.id] = nameOf[p.store_id]; });
-      stores.filter(function (s) { return has[s.id]; }).sort(function (a, b) { return a.name.localeCompare(b.name, 'ko'); })
-        .forEach(function (s) { pick.appendChild(h('option', { value: s.id }, s.name)); });
-    } catch (e) { /* 전체 가게만 */ }
+      var nameOf = {};
+      (got[0].data || []).forEach(function (s) { nameOf[s.id] = s.name; });
+      (got[1].data || []).forEach(function (p) { if (nameOf[p.store_id]) storeOf[p.id] = nameOf[p.store_id]; });
+    } catch (e) { /* 가게 이름 없이 보여 줘요 */ }
   }
 
   function show(result) {
@@ -155,7 +146,7 @@
     if (!text || busy || locked || !sessionId) return;
     var my = epoch;
     user(text); $('text').value = ''; suggest([]);
-    var r = await call('/chat', withStore({ sessionId: sessionId, text: text }));
+    var r = await call('/chat', { sessionId: sessionId, text: text });
     if (my !== epoch) return;
     show(r);
     if (!locked) $('text').focus();
@@ -201,7 +192,7 @@
       // 이미 크기를 확인했으면 다시 묻지 않고 바로 견적을 낸다
       if (pendingConfirm) { var inputs = pendingConfirm; pendingConfirm = null; await confirmInputs(inputs); }
       else if (sel.hasConfirmedInputs) show(await call('/confirm', { sessionId: sessionId }));
-      else show(await call('/chat', withStore({ sessionId: sessionId, text: '이 원단으로 볼게요: ' + names.join(', ') })));
+      else show(await call('/chat', { sessionId: sessionId, text: '이 원단으로 볼게요: ' + names.join(', ') }));
     }) }, '이 원단으로 견적 보기');
     function sync() {
       var n = checks.filter(function (x) { return x.checked; }).length;

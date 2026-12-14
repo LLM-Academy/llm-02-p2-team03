@@ -634,12 +634,3 @@ test('GET /sessions/:id는 한 메시지의 글 블록을 줄바꿈으로 잇는
   assert.deepEqual((await call('GET', '/sessions/' + id, 'c1')).json.messages, [{ role: 'assistant', text: '첫 줄\n둘째 줄' }]);
 });
 
-test('가게를 골라 대화하면 그 가게 원단만 추천한다 (고르지 않으면 모든 가게)', async () => {
-  const { call } = setup();
-  const idsOf = (r: any) => (r.json.cards.find((c: any) => c.type === 'recommend')?.items ?? []).map((i: any) => i.productId);
-  const all = await call('POST', '/chat', 'c1', { sessionId: sid(), text: '아기 원피스 만들고 싶어요' });
-  assert.deepEqual(idsOf(all).sort(), ['P001', 'P002']);
-  const s2 = await call('POST', '/chat', 'c1', { sessionId: sid(), text: '아기 원피스 만들고 싶어요', storeId: 'S02' });
-  assert.deepEqual(idsOf(s2), ['P002']);
-  assert.equal((await call('POST', '/chat', 'c1', { sessionId: sid(), text: '안녕', storeId: '' })).status, 400);
-});
