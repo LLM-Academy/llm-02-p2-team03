@@ -30,8 +30,13 @@ const baseParams = (model?: string) => ({
 const keepBlocks = (content: any[]): ChatBlock[] =>
   content.filter(b => b?.type === 'text' || b?.type === 'tool_use' || b?.type === 'tool_result') as ChatBlock[];
 
+/** 서버가 손님 확인을 모델에 알릴 때 앞에 붙이는 표시. 모델이 답에 따라 적어도 손님에게는 보이지 않게 지운다. */
+export const CONFIRM_MARK = '[고객 확인 완료]';
+export const cleanReply = (text: string): string =>
+  text.split(CONFIRM_MARK).map(t => t.trim()).filter(Boolean).join(' ').replace(/ ([.,!?])/g, '$1');
+
 const textOf = (content: any[]): string =>
-  content.filter(b => b?.type === 'text').map(b => b.text as string).join('').trim();
+  cleanReply(content.filter(b => b?.type === 'text').map(b => b.text as string).join(''));
 
 export async function runTurn(a: {
   client: LlmClient; session: Session; userText: string;

@@ -6,7 +6,7 @@ import { buildQuoteView } from '../calc/view.ts';
 import { createProductStore, MAX_RECOMMEND, type ProductStore } from '../catalog/products.ts';
 import { newSession, type ChatMessage, type Session } from '../agent/session.ts';
 import { quoteItems, recommend, supportedItems, type Card, type ToolContext } from '../agent/tools.ts';
-import { explainCounter, runTurn, type TurnResult } from '../agent/run.ts';
+import { CONFIRM_MARK, cleanReply, explainCounter, runTurn, type TurnResult } from '../agent/run.ts';
 import { counterDiff, customerDecide, merchantRespond, newRequest, type QuoteRequest, type Status } from '../quote/transitions.ts';
 import { randomId } from '../ids.ts';
 import { newItemId, newOrderId, orderFromQuote } from '../shop/rules.ts';
@@ -51,7 +51,7 @@ function forMerchant(q: QuoteRequest): Omit<QuoteRequest, 'userId' | 'sessionId'
 }
 
 /** 화면용 대화 기록: 글만 남기고 도구 블록만 있던 메시지는 뺀다 */
-function messagesForView(messages: ChatMessage[]): { role: ChatMessage['role']; text: string }[] {
+export function messagesForView(messages: ChatMessage[]): { role: ChatMessage['role']; text: string }[] {
   return messages
     .map(m => ({
       role: m.role,
@@ -59,6 +59,7 @@ function messagesForView(messages: ChatMessage[]): { role: ChatMessage['role']; 
         ? m.content
         : m.content.flatMap(b => (b.type === 'text' ? [b.text] : [])).join('\n').trim(),
     }))
+    .map(m => (m.role === 'assistant' ? { ...m, text: cleanReply(m.text) } : m))
     .filter(m => m.text !== '');
 }
 
@@ -232,7 +233,7 @@ export function createQuoteApp(deps: Deps): App {
       session.itemText = inputs.item;
       const ids = session.selectedProductIds;
       const products = await productStore();
-      const result = await turn(session, `[고객 확인 완료] 고른 원단: ${ids.join(', ')}`, products);
+      const result = await turn(session, `${CONFIRM_MARK} 고른 원단: ${ids.join(', ')}`, products);
       // 숫자는 어차피 코드가 만든다. LLM이 실패했거나 견적 도구를 부르지 않았으면 코드가 카드를 직접 만든다.
       let out: unknown = reply(result);
       if (!result.cards.some(c => c.type === 'quote' || c.type === 'unsupported')) {

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { runTurn, explainCounter, FAIL_TEXT, type LlmClient } from '../src/agent/run.ts';
+import { runTurn, explainCounter, FAIL_TEXT, cleanReply, type LlmClient } from '../src/agent/run.ts';
+import { messagesForView } from '../src/routes/quote.ts';
 import { buildSystemPrompt } from '../src/agent/prompt.ts';
 import { newSession } from '../src/agent/session.ts';
 import { createProductStore, MATERIALS, USES } from '../src/catalog/products.ts';
@@ -163,4 +164,19 @@ test('남는 블록이 없는 응답은 실패한 턴이다', async () => {
   const session = newSession('s', 'U1', NOW);
   const r = await runTurn({ client: c, session, userText: 'x', products, rules });
   assert.deepEqual([r.failed, r.text, session.messages.length], ['api_error', FAIL_TEXT, 0]);
+});
+
+test('도우미 답에 내부 표시 글자([고객 확인 완료])가 섞여 와도 손님에게는 보이지 않는다', async () => {
+  const c = fake([{ stop_reason: 'end_turn', content: [{ type: 'text', text: '[고객 확인 완료] 원단은 20수 면 평직이고, 아기 원피스 90 사이즈 1벌이에요.' }] }]);
+  const session = newSession('s-mark', 'U1', NOW);
+  const r = await runTurn({ client: c, session, userText: '이 원단으로 볼게요', products, rules });
+  assert.equal(r.text, '원단은 20수 면 평직이고, 아기 원피스 90 사이즈 1벌이에요.');
+  // 지난 대화를 다시 읽을 때도 같다. 손님 쪽 글은 그대로 둔다(화면이 따로 감춘다).
+  const view = messagesForView([
+    { role: 'user', content: '[고객 확인 완료] 고른 원단: P001' },
+    ...session.messages.slice(-1),
+    { role: 'assistant', content: '네, [고객 확인 완료]  확인했어요.' },
+  ]);
+  assert.deepEqual(view.map(m => m.text), ['[고객 확인 완료] 고른 원단: P001', '원단은 20수 면 평직이고, 아기 원피스 90 사이즈 1벌이에요.', '네, 확인했어요.']);
+  assert.equal(cleanReply('[고객 확인 완료]'), '');
 });

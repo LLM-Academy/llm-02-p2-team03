@@ -71078,7 +71078,7 @@ function buildSystemPrompt(a) {
 </\uD06C\uAE30_\uD655\uC778>
 
 <\uACAC\uC801>
-- "[\uACE0\uAC1D \uD655\uC778 \uC644\uB8CC]"\uB85C \uC2DC\uC791\uD558\uB294 \uBA54\uC2DC\uC9C0\uB97C \uBC1B\uC73C\uBA74 \uADF8 \uBA54\uC2DC\uC9C0\uC5D0 \uC801\uD78C \uC0C1\uD488 ID\uB85C quote\uB97C \uBD88\uB7EC\uC694. \uADF8 \uC804\uC5D0\uB294 \uBD80\uB974\uC9C0 \uC54A\uC544\uC694. \uCE58\uC218\uB294 \uB118\uAE30\uC9C0 \uC54A\uC544\uC694.
+- "[\uACE0\uAC1D \uD655\uC778 \uC644\uB8CC]"\uB85C \uC2DC\uC791\uD558\uB294 \uBA54\uC2DC\uC9C0\uB97C \uBC1B\uC73C\uBA74 \uADF8 \uBA54\uC2DC\uC9C0\uC5D0 \uC801\uD78C \uC0C1\uD488 ID\uB85C quote\uB97C \uBD88\uB7EC\uC694. \uADF8 \uC804\uC5D0\uB294 \uBD80\uB974\uC9C0 \uC54A\uC544\uC694. \uCE58\uC218\uB294 \uB118\uAE30\uC9C0 \uC54A\uC544\uC694. \uC774 \uD45C\uC2DC\uB294 \uC2DC\uC2A4\uD15C\uC774 \uBD99\uC774\uB294 \uAC83\uC774\uB77C \uB2F5\uC5D0\uB294 \uC808\uB300 \uC801\uC9C0 \uC54A\uC544\uC694.
 - \uD544\uC694\uD55C \uC591, \uC0AC\uC57C \uD558\uB294 \uC591, \uAE08\uC561\uC740 \uB3C4\uAD6C \uACB0\uACFC\uC5D0 \uC788\uB294 \uAC12\uB9CC \uB9D0\uD574\uC694. \uB354\uD558\uAC70\uB098 \uACF1\uD558\uC9C0 \uC54A\uC544\uC694.
 - \uAE08\uC561\uC744 \uB9D0\uD560 \uB54C\uB294 "\uC0AC\uC7A5\uB2D8 \uD655\uC778 \uC804 \uC608\uC0C1 \uAE08\uC561"\uC774\uB77C\uACE0 \uBD99\uC5EC\uC694. \uAE08\uC561\uC740 \uB3C4\uAD6C \uACB0\uACFC\uC758 amountText\uB098 amountRangeText \uAE00\uC790\uB97C \uADF8\uB300\uB85C \uC368\uC694.
 - \uACB0\uACFC\uC5D0 belowMin: true\uAC00 \uC788\uC73C\uBA74 \uCD5C\uC18C \uD310\uB9E4 \uB2E8\uC704(minMa), \uB0A8\uB294 \uC591(leftoverMa), \uAE08\uC561(\uC788\uC744 \uB54C\uB9CC)\uC744 \uC54C\uB9AC\uACE0 \uADF8 \uC591\uC73C\uB85C \uACAC\uC801\uC744 \uC694\uCCAD\uD560\uC9C0 \uBB3C\uC5B4\uC694.
@@ -71108,7 +71108,9 @@ var baseParams = (model) => ({
   output_config: { effort: "medium" }
 });
 var keepBlocks = (content) => content.filter((b) => b?.type === "text" || b?.type === "tool_use" || b?.type === "tool_result");
-var textOf = (content) => content.filter((b) => b?.type === "text").map((b) => b.text).join("").trim();
+var CONFIRM_MARK = "[\uACE0\uAC1D \uD655\uC778 \uC644\uB8CC]";
+var cleanReply = (text) => text.split(CONFIRM_MARK).map((t) => t.trim()).filter(Boolean).join(" ").replace(/ ([.,!?])/g, "$1");
+var textOf = (content) => cleanReply(content.filter((b) => b?.type === "text").map((b) => b.text).join(""));
 async function runTurn(a) {
   const { session } = a;
   const startLength = session.messages.length;
@@ -71257,7 +71259,7 @@ function messagesForView(messages) {
   return messages.map((m) => ({
     role: m.role,
     text: typeof m.content === "string" ? m.content : m.content.flatMap((b) => b.type === "text" ? [b.text] : []).join("\n").trim()
-  })).filter((m) => m.text !== "");
+  })).map((m) => m.role === "assistant" ? { ...m, text: cleanReply(m.text) } : m).filter((m) => m.text !== "");
 }
 function createQuoteApp(deps) {
   const { repo, rules } = deps;
@@ -71394,7 +71396,7 @@ function createQuoteApp(deps) {
       session.itemText = inputs.item;
       const ids = session.selectedProductIds;
       const products = await productStore();
-      const result = await turn(session, `[\uACE0\uAC1D \uD655\uC778 \uC644\uB8CC] \uACE0\uB978 \uC6D0\uB2E8: ${ids.join(", ")}`, products);
+      const result = await turn(session, `${CONFIRM_MARK} \uACE0\uB978 \uC6D0\uB2E8: ${ids.join(", ")}`, products);
       let out = reply(result);
       if (!result.cards.some((c) => c.type === "quote" || c.type === "unsupported")) {
         const card = quoteCard(inputs, ids, products);
