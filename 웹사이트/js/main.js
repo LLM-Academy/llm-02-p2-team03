@@ -9,6 +9,7 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const PAGE = 4; // 시안처럼 처음에는 한 줄(4개)만 보여 준다
+  const STEP = 24; // '원단 더 보기'를 누를 때마다 더 보여 줄 개수
 
   /* ── 알림 ─────────────────────────────── */
   const toastEl = $('#toast');
@@ -50,50 +51,93 @@
   const state = {
     category: 'all',
     query: '',
-    ids: null,          // 배너 더보기·기획전·작품 재료처럼 정해진 원단만 볼 때
+    ids: null,          // 배너 더보기·기획전처럼 정해진 원단만 볼 때
     idsLabel: '',
     byShop: false,      // 배너 '더보기' 목록은 가게별로 묶어 보여 준다 (2026-12-13 밤)
+    basis: null,        // 트렌드 배너 '더보기'일 때 트렌드 근거 (2026-12-14)
     sort: 'popular',
     thickness: new Set(),
     width: new Set(),
     price: new Set(),
-    expanded: false,
+    stretch: new Set(),
+    fiber: new Set(),   // 소재 (원단 자료의 fibers)
+    pattern: new Set(), // 무늬 묶음 (patternGroups)
+    use: new Set(),     // 용도 묶음 (useGroups)
+    store: '',          // 가게 하나만 볼 때 그 가게 id
+    limit: PAGE,        // 지금 몇 개까지 보여 주는지
   };
+  const SPEC_KEYS = ['thickness', 'width', 'price', 'stretch', 'fiber', 'pattern', 'use'];
   const liked = new Set();
   const cart = new Map();
 
+  /* ── 원단 실제데이터 500개 (data/catalog.json): 가상 가게 5곳 × 100개 (2026-12-14) ─────────
+     사양·색·가격은 SWATCHON 공개 자료, 가게 이름·위치는 가상. 만드는 법은 tools/build-catalog.py */
+  let catalog = { categories: CATEGORIES, stores: [], facets: {}, palette: {} };
+  let catalogState = 'loading'; // loading | ready | failed (failed 면 예전 시연 원단 9개)
+  let catalogIds = [];
+  let CATS = CATEGORIES;
+  const storeById = {};
+  const hexOf = (name) => (catalog.palette || {})[name] || '#d9d4cc';
+  function catalogCard(f) {
+    const st = storeById[f.storeId] || {};
+    return {
+      ...f, source: 'catalog', unit: '1마', badge: f.isNew ? 'new' : null, colorCount: f.colors.length,
+      shop: `${st.name || ''} · ${(st.place || '').replace('서문시장 ', '')}`,
+      spec: `폭 ${f.widthCm}cm · ${f.blend}`,
+    };
+  }
+  const catalogReady = fetch('data/catalog.json', { cache: 'no-cache' })
+    .then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  // 근거(basis) 없이 올라간 회차 배너에 다시 맞춰 둔 근거 (에이전트 scripts/backfill_basis.mjs, 2026-12-14 사용자 "근거 채워넣어")
+  let basisFill = null;
+  let agentMeta = null; // 지금 보여 주는 에이전트 배너의 회차·만든 시각 (같은 배너에만 basisFill 을 쓴다)
+  const basisFillReady = fetch('data/banner-basis.json', { cache: 'no-cache' })
+    .then((r) => (r.ok ? r.json() : null)).catch(() => null);
+
   const grid = $('#product-grid');
   const moreBtn = $('#more-btn');
+  let lastCount = 0; // 지금 조건에 맞는 원단 수 (더 보기 단추가 씀)
   const note = $('#result-note');
+  const basisBox = $('#more-basis');
 
   function matches(f) {
     if (state.category !== 'all' && f.category !== state.category) return false;
+    if (state.store && f.storeId !== state.store) return false;
     if (state.query) {
       const words = state.query.toLowerCase().split(/\s+/).filter(Boolean);
-      const hay = `${f.name} ${f.spec} ${f.shop} ${f.alt} ${(f.uses || []).join(' ')}`.toLowerCase();
+      const hay = [f.id, f.name, f.nameEn, f.kind, f.blend, f.spec, f.shop, f.alt, ...(f.uses || []), ...(f.patterns || []),
+        ...(f.finishes || []), ...(f.colors || [])].join(' ').toLowerCase();
       if (!words.every((w) => hay.includes(w))) return false;
     }
     if (state.thickness.size && !state.thickness.has(f.thickness)) return false;
     if (state.width.size) {
-      const ok = (state.width.has('narrow') && f.widthCm !== null && f.widthCm <= 110)
-        || (state.width.has('wide') && f.widthCm !== null && f.widthCm >= 140);
+      const ok = (state.width.has('narrow') && f.widthCm != null && f.widthCm < 140)
+        || (state.width.has('wide') && f.widthCm != null && f.widthCm >= 140);
       if (!ok) return false;
     }
     if (state.price.size) {
       if (f.price == null) return false;
       const ok = (state.price.has('under7000') && f.price <= 7000)
-        || (state.price.has('over10000') && f.price >= 10000);
+        || (state.price.has('mid') && f.price > 7000 && f.price < 12000)
+        || (state.price.has('over12000') && f.price >= 12000);
       if (!ok) return false;
     }
+    if (state.stretch.size === 1 && !!f.stretch !== state.stretch.has('yes')) return false;
+    const any = (set, vals) => !set.size || (vals || []).some((v) => set.has(v));
+    if (!any(state.fiber, f.fibers) || !any(state.pattern, f.patternGroups) || !any(state.use, f.useGroups)) return false;
     return true;
   }
 
-  // 가격·주문 수가 없는 원단(배너 에이전트 원단)은 뒤로
+  // 가격이 없는 원단(배너 에이전트 원단)은 뒤로. 추천순 = 가게를 번갈아 가며 (원단 자료의 rank)
+  const byRank = (a, b) => (a.rank ?? 1e9) - (b.rank ?? 1e9);
   const SORTS = {
-    popular: (a, b) => (b.orders ?? -1) - (a.orders ?? -1),
-    new: (a, b) => (b.addedAt || '').localeCompare(a.addedAt || ''),
+    popular: (a, b) => byRank(a, b) || (b.orders ?? -1) - (a.orders ?? -1),
+    new: (a, b) => (b.isNew === true) - (a.isNew === true) || (b.addedAt || '').localeCompare(a.addedAt || '') || byRank(a, b),
     low: (a, b) => (a.price ?? Infinity) - (b.price ?? Infinity),
     high: (a, b) => (b.price ?? -1) - (a.price ?? -1),
+    colors: (a, b) => (b.colorCount ?? 0) - (a.colorCount ?? 0) || byRank(a, b),
+    light: (a, b) => (a.gsm ?? Infinity) - (b.gsm ?? Infinity),
+    heavy: (a, b) => (b.gsm ?? -1) - (a.gsm ?? -1),
   };
 
   function currentList() {
@@ -102,8 +146,9 @@
       const list = state.ids.map((id) => byId[id]).filter(Boolean).filter(matches);
       return state.sort === 'popular' ? list : [...list].sort(SORTS[state.sort]);
     }
-    // 검색할 때는 배너 에이전트 원단까지 찾는다
-    const pool = state.query ? [...FABRICS.map((f) => byId[f.id]), ...agentIds.map((id) => byId[id])] : FABRICS.map((f) => byId[f.id]);
+    // 원단 실제데이터 500개. 못 읽었을 때만 예전 시연 원단(검색은 배너 에이전트의 시연 원단까지)
+    const base = catalogState === 'ready' ? catalogIds : catalogState === 'failed' ? FABRICS.map((f) => f.id) : [];
+    const pool = (state.query && catalogState !== 'ready' ? [...base, ...agentIds] : base).map((id) => byId[id]).filter(Boolean);
     return pool.filter(matches).sort(SORTS[state.sort]);
   }
 
@@ -113,18 +158,31 @@
       : `<div class="swatch-art" role="img" aria-label="${esc(f.alt)}" style="background:${esc(f.swatch)}"></div>`;
   }
 
+  // 카드의 색 점: 앞쪽 색 6개(같은 색은 한 번) + 나머지 개수
+  function colorDotsHTML(f) {
+    if (!f.colors || !f.colors.length) return '';
+    const uniq = [...new Set(f.colors.map(hexOf))];
+    const dots = uniq.slice(0, 6).map((hx) => `<span class="dot" style="background:${esc(hx)}"></span>`).join('');
+    return `<p class="product-colors" aria-label="색 ${f.colors.length}가지">${dots}<span class="dot-more">${f.colors.length}색</span></p>`;
+  }
+
   function cardHTML(f) {
     const badge = f.badge ? BADGES[f.badge] : null;
+    const isCat = f.source === 'catalog';
     const reason = state.ids && reasons[f.id];
     const price = f.price != null
       ? `<span class="product-price">${won(f.price)}원<small>/ ${esc(f.unit)}</small></span>`
       : '<span class="product-price is-ask">가격 문의</span>';
-    const side = f.orders != null
-      ? `<span class="product-orders">주문 ${won(f.orders)}</span>`
-      : `<span class="product-orders">${esc((f.uses || []).slice(0, 2).join('·'))}</span>`;
+    const side = isCat
+      ? `<span class="product-orders">${esc(f.thickness)} · ${f.gsm}g/㎡</span>`
+      : f.orders != null
+        ? `<span class="product-orders">주문 ${won(f.orders)}</span>`
+        : `<span class="product-orders">${esc((f.uses || []).slice(0, 2).join('·'))}</span>`;
     const action = f.soldOut
       ? '<button class="quick-add" type="button" disabled>품절</button>'
-      : f.price != null
+      : isCat
+        ? `<button class="quick-add" type="button" data-open="${esc(f.id)}">색 고르고 담기</button>`
+        : f.price != null
         ? `<button class="quick-add" type="button" data-add="${esc(f.id)}">장바구니 담기</button>`
         : `<button class="quick-add" type="button" data-ask="${esc(f.id)}">상인에게 문의하기</button>`;
     return `
@@ -140,8 +198,9 @@
           </div>
           <div class="product-body">
             <p class="product-shop">${esc(f.shop)}</p>
-            <h3 class="product-name">${esc(f.name)}</h3>
+            <h3 class="product-name">${isCat ? `<button class="product-open" type="button" data-open="${esc(f.id)}">${esc(f.name)}</button>` : esc(f.name)}</h3>
             ${f.spec ? `<p class="product-spec">${esc(f.spec)}</p>` : ''}
+            ${isCat ? colorDotsHTML(f) : ''}
             ${reason ? `<p class="product-reason"><span class="product-reason-tag">추천 이유</span>${esc(reason)}</p>` : ''}
             <div class="product-foot">${price}${side}</div>
           </div>
@@ -177,38 +236,195 @@
   function render() {
     syncListTitle();
     const list = currentList();
-    const shown = state.expanded ? list : list.slice(0, PAGE);
+    const shown = list.slice(0, state.limit);
+    lastCount = list.length;
 
-    grid.innerHTML = list.length
+    grid.innerHTML = catalogState === 'loading' && !state.ids
+      ? '<li class="empty"><strong>원단 500가지를 불러오는 중이에요</strong>잠시만 기다려 주세요.</li>'
+      : list.length
       ? (state.ids && state.byShop && state.sort === 'popular' ? shopGroupsHTML(shown) : shown.map(cardHTML).join(''))
       : `<li class="empty"><strong>조건에 맞는 원단이 아직 없어요</strong>다른 종류를 고르거나 필터를 풀어 보세요.<br><br><button class="btn btn-line btn-sm" type="button" data-reset>전체 원단 보기</button></li>`;
 
+    const rest = list.length - shown.length;
     moreBtn.hidden = list.length <= PAGE;
-    moreBtn.textContent = state.expanded ? '접기' : `원단 더 보기 (${list.length - PAGE}개 더)`;
+    moreBtn.textContent = rest > 0 ? `원단 더 보기 (${Math.min(STEP, rest)}개 · 남은 원단 ${won(rest)}개)` : '처음 4개만 보기';
 
-    // 지금 걸린 조건 설명
-    const parts = [];
-    if (state.idsLabel) parts.push(esc(state.idsLabel));
-    if (state.category !== 'all') parts.push(esc(CATEGORIES.find((c) => c.id === state.category).label));
-    if (state.query) parts.push(`‘${esc(state.query)}’ 검색`);
-    const specCount = state.thickness.size + state.width.size + state.price.size;
-    if (specCount) parts.push(`상세 필터 ${specCount}개`);
-    note.hidden = parts.length === 0;
-    note.innerHTML = parts.length
-      ? `<span>${parts.join(' · ')} — <strong>${list.length}개</strong></span><button type="button" data-reset>조건 모두 지우기</button>`
+    // 고른 조건 꼬리표: 하나씩 × 로 빼거나 모두 지우기
+    const tags = [];
+    if (state.idsLabel) tags.push(['ids', '', state.idsLabel]);
+    if (state.store) tags.push(['store', '', `${(storeById[state.store] || {}).name || ''} 가게`]);
+    if (state.category !== 'all') tags.push(['cat', '', catLabel()]);
+    if (state.query) tags.push(['query', '', `‘${state.query}’ 검색`]);
+    SPEC_KEYS.forEach((k) => state[k].forEach((v) => tags.push([k, v, tagText(k, v)])));
+    note.hidden = tags.length === 0;
+    note.innerHTML = tags.length
+      ? `<span class="rn-count">조건에 맞는 원단 <strong>${won(list.length)}개</strong></span>`
+        + tags.map(([k, v, t]) => `<button class="rn-tag" type="button" data-untag="${esc(k)}" data-value="${esc(v)}" aria-label="${esc(t)} 조건 빼기">${esc(t)}${X_ICON}</button>`).join('')
+        + '<button class="rn-reset" type="button" data-reset>모두 지우기</button>'
       : '';
+    syncFilterBar();
+    // 트렌드 배너 '더보기': 맨 위에 트렌드 근거
+    basisBox.hidden = !state.basis;
+    basisBox.innerHTML = state.basis ? basisHTML(state.basis) : '';
   }
 
-  /* ── 종류 칩 ─────────────────────────────── */
-  const chipsEl = $('#chips');
-  chipsEl.innerHTML = CATEGORIES.map((c) => `
-    <button class="chip" type="button" data-cat="${c.id}" aria-pressed="${c.id === 'all'}">
-      <span>${c.label}</span><span class="chip-count">${won(c.count)}</span>
-    </button>`).join('');
+  /* ── 원단 고르기 조건: 한 줄 단추 + 누르면 펼침 (2026-12-14 사용자 요청: 가안) ─────────────────────────────── */
+  // 단추 하나 = 묶음 하나. 누르면 그 묶음의 선택지만 아래에 펼치고, 고른 것은 목록 위 꼬리표로 모인다.
+  const FILTER_GROUPS = [
+    { id: 'kind', label: '종류' },
+    { id: 'fiber', label: '소재', keys: ['fiber'] },
+    { id: 'use', label: '용도', keys: ['use'] },
+    { id: 'pattern', label: '무늬', keys: ['pattern'] },
+    { id: 'price', label: '가격', keys: ['price'] },
+    { id: 'body', label: '두께·폭·스판', keys: ['thickness', 'width', 'stretch'] },
+  ];
+  const FIXED_OPTIONS = {
+    thickness: [['얇음', '얇음'], ['보통', '보통'], ['두꺼움', '두꺼움']],
+    width: [['narrow', '폭 140cm 미만'], ['wide', '대폭 140cm 이상']],
+    price: [['under7000', '7,000원 이하'], ['mid', '7,000~12,000원'], ['over12000', '12,000원 이상']],
+    stretch: [['yes', '스판 있음'], ['no', '스판 없음']],
+  };
+  const KEY_TITLE = { thickness: '두께', width: '원단 폭', stretch: '신축성', price: '가격 (1마)', fiber: '소재', pattern: '무늬', use: '용도' };
+  const FACET_OF = { fiber: 'fibers', pattern: 'patternGroups', use: 'useGroups' };
+  const X_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+  const fbBar = $('#filter-bar');
+  const fbRow = $('#fb-row');
+  const fbPanel = $('#fb-panel');
+  let openGroup = '';
+
+  function optionsOf(key) {
+    if (FIXED_OPTIONS[key]) return FIXED_OPTIONS[key].map(([value, label]) => ({ value, label }));
+    return (catalog.facets[FACET_OF[key]] || []).map((o) => ({ value: o.value, label: o.value, count: o.count }));
+  }
+  function tagText(key, value) {
+    const o = optionsOf(key).find((x) => x.value === value);
+    const label = o ? o.label : value;
+    return key === 'thickness' ? `두께 ${label}` : label;
+  }
+  function catLabel() { return (CATS.find((c) => c.id === state.category) || {}).label || ''; }
+  const groupOf = (id) => FILTER_GROUPS.find((g) => g.id === id);
+  function groupCount(g) {
+    return g.keys ? g.keys.reduce((n, k) => n + state[k].size, 0) : Number(state.category !== 'all');
+  }
+
+  function renderFilterBar() {
+    fbRow.innerHTML = FILTER_GROUPS.map((g) => `
+      <button class="fb-btn" type="button" data-group="${g.id}" aria-expanded="false" aria-controls="fb-panel">
+        <span>${esc(g.label)}</span><span class="fb-count"></span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
+      </button>`).join('');
+    syncFilterBar();
+  }
+  function panelHTML(g) {
+    const head = `<div class="fb-panel-head"><strong>${esc(g.label)}</strong><span>${g.keys ? '여러 개 고를 수 있어요' : '하나만 고를 수 있어요'}</span>`
+      + `<button class="fb-close" type="button" aria-label="닫기">${X_ICON}</button></div>`;
+    if (!g.keys) {
+      return head + `<div class="fb-opts">${CATS.map((c) => `
+        <button class="fb-opt" type="button" data-cat="${esc(c.id)}" aria-pressed="false">${esc(c.label)}<span class="fb-n">${won(c.count)}</span></button>`).join('')}</div>`;
+    }
+    const many = g.keys.length > 1;
+    return head + g.keys.map((k) => `
+      ${many ? `<p class="fb-sub">${KEY_TITLE[k]}</p>` : ''}
+      <div class="fb-opts">${optionsOf(k).map((o) => `
+        <button class="fb-opt" type="button" data-key="${k}" data-value="${esc(o.value)}" aria-pressed="false">${esc(o.label)}${o.count != null ? `<span class="fb-n">${won(o.count)}</span>` : ''}</button>`).join('')}</div>`).join('')
+      + `<div class="fb-panel-foot" hidden><button class="fb-clear" type="button" data-clear-group="${g.id}">이 조건 지우기</button></div>`;
+  }
+  // 단추의 숫자·눌림, 펼친 칸의 눌림을 지금 조건에 맞춘다 (render 때마다)
+  function syncFilterBar() {
+    $$('.fb-btn', fbRow).forEach((b) => {
+      const g = groupOf(b.dataset.group);
+      const n = groupCount(g);
+      b.classList.toggle('is-on', n > 0);
+      $('.fb-count', b).textContent = !n ? '' : g.keys ? ` ${n}` : ` · ${catLabel()}`;
+      b.setAttribute('aria-expanded', String(openGroup === g.id));
+    });
+    $$('.fb-opt[data-key]', fbPanel).forEach((o) => o.setAttribute('aria-pressed', String(state[o.dataset.key].has(o.dataset.value))));
+    $$('.fb-opt[data-cat]', fbPanel).forEach((o) => o.setAttribute('aria-pressed', String(o.dataset.cat === state.category)));
+    const foot = $('.fb-panel-foot', fbPanel);
+    if (foot && openGroup) foot.hidden = !groupCount(groupOf(openGroup));
+  }
+  function placePanel() {
+    const btn = $(`.fb-btn[data-group="${openGroup}"]`, fbRow);
+    if (!btn || matchMedia('(max-width: 760px)').matches) { fbPanel.style.left = ''; return; }
+    const left = btn.getBoundingClientRect().left - fbBar.getBoundingClientRect().left;
+    fbPanel.style.left = `${Math.max(0, Math.min(left, fbBar.clientWidth - fbPanel.offsetWidth))}px`;
+  }
+  function openFilter(id) {
+    if (openGroup === id) { closeFilter(); return; }
+    const g = groupOf(id);
+    openGroup = id;
+    fbPanel.innerHTML = panelHTML(g);
+    fbPanel.setAttribute('aria-label', `${g.label} 고르기`);
+    fbPanel.hidden = false;
+    placePanel();
+    syncFilterBar();
+  }
+  function closeFilter(focusBtn = false) {
+    if (!openGroup) return;
+    const id = openGroup;
+    openGroup = '';
+    fbPanel.hidden = true;
+    fbPanel.innerHTML = '';
+    syncFilterBar();
+    if (focusBtn) $(`.fb-btn[data-group="${id}"]`, fbRow).focus();
+  }
+  renderFilterBar();
+
+  fbRow.addEventListener('click', (e) => {
+    const b = e.target.closest('.fb-btn');
+    if (b) openFilter(b.dataset.group);
+  });
+  fbPanel.addEventListener('click', (e) => {
+    if (e.target.closest('.fb-close')) { closeFilter(true); return; }
+    const clear = e.target.closest('[data-clear-group]');
+    if (clear) {
+      groupOf(clear.dataset.clearGroup).keys.forEach((k) => state[k].clear());
+      state.limit = STEP;
+      render();
+      $('.fb-opt', fbPanel).focus();
+      return;
+    }
+    const cat = e.target.closest('.fb-opt[data-cat]');
+    if (cat) {
+      clearIds();
+      state.limit = PAGE;
+      setCategory(cat.dataset.cat);
+      closeFilter(true); // 종류는 하나만 고르니 고르면 닫는다
+      return;
+    }
+    const opt = e.target.closest('.fb-opt[data-key]');
+    if (opt) {
+      const set = state[opt.dataset.key];
+      set.has(opt.dataset.value) ? set.delete(opt.dataset.value) : set.add(opt.dataset.value);
+      state.limit = STEP;
+      render();
+    }
+  });
+  // 바깥을 누르거나 Esc 를 누르면 닫는다
+  document.addEventListener('click', (e) => {
+    if (openGroup && !e.target.closest('#filter-bar')) closeFilter();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && openGroup) closeFilter(true);
+  });
+  window.addEventListener('resize', () => { if (openGroup) placePanel(); });
+
+  // 꼬리표 × : 그 조건 하나만 뺀다
+  note.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-untag]');
+    if (!t) return;
+    const k = t.dataset.untag;
+    if (k === 'ids') clearIds();
+    else if (k === 'store') { state.store = ''; storeSelect.value = ''; }
+    else if (k === 'query') { state.query = ''; searchInput.value = ''; }
+    else if (k !== 'cat') state[k].delete(t.dataset.value);
+    state.limit = PAGE;
+    if (k === 'cat') setCategory('all'); else render();
+    ($('.rn-tag', note) || $('.fb-btn', fbRow)).focus();
+  });
 
   function setCategory(cat) {
     state.category = cat;
-    $$('.chip', chipsEl).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.cat === cat)));
     $$('.main-nav [data-cat]').forEach((a) => {
       const on = a.dataset.cat === cat;
       a.classList.toggle('is-current', on);
@@ -216,19 +432,12 @@
     });
     render();
   }
-  function clearIds() { state.ids = null; state.idsLabel = ''; state.byShop = false; reasons = {}; }
-  chipsEl.addEventListener('click', (e) => {
-    const chip = e.target.closest('.chip');
-    if (!chip) return;
-    clearIds();
-    state.expanded = false;
-    setCategory(chip.dataset.cat);
-  });
+  function clearIds() { state.ids = null; state.idsLabel = ''; state.byShop = false; state.basis = null; reasons = {}; }
 
   // 주 메뉴의 원단 종류 링크
   $$('.main-nav [data-cat]').forEach((a) => a.addEventListener('click', () => {
     clearIds();
-    state.expanded = false;
+    state.limit = PAGE;
     setCategory(a.dataset.cat);
     closeMenu();
   }));
@@ -237,26 +446,231 @@
   /* ── 정렬 ─────────────────────────────── */
   $('#sort').addEventListener('change', (e) => { state.sort = e.target.value; render(); });
 
-  /* ── 상세 스펙 필터 ─────────────────────────────── */
-  const specToggle = $('#spec-toggle');
-  const specPanel = $('#spec-panel');
-  specToggle.addEventListener('click', () => {
-    const open = specPanel.hidden;
-    specPanel.hidden = !open;
-    specToggle.setAttribute('aria-expanded', String(open));
-    specToggle.firstChild.textContent = open ? '상세 스펙 필터 닫기 ' : '상세 스펙 필터 열기 ';
+  /* ── 가게: 목록 위 고르기 + '서문시장 상점' 칸 ─────────────────────────────── */
+  const storeSelect = $('#store-select');
+  function showStore(id) {
+    clearIds();
+    state.store = id; storeSelect.value = id;
+    state.limit = id ? STEP : PAGE;
+    setCategory('all');
+  }
+  storeSelect.addEventListener('change', () => showStore(storeSelect.value));
+  function renderStores() {
+    storeSelect.innerHTML = '<option value="">전체 가게</option>'
+      + catalog.stores.map((s) => `<option value="${esc(s.id)}">${esc(s.name)} (${s.count})</option>`).join('');
+    $('#store-grid').innerHTML = catalog.stores.map((s) => `
+      <li>
+        <article class="store-card">
+          <div class="store-cover" aria-hidden="true">${(s.cover || []).map((src) => `<img src="${esc(src)}" alt="" loading="lazy" width="400" height="400">`).join('')}</div>
+          <div class="store-body">
+            <p class="store-place">${esc(s.place)} <span class="store-virtual">가상 가게</span></p>
+            <h3 class="store-name">${esc(s.name)}</h3>
+            <p class="store-specialty">${esc(s.specialty)}</p>
+            <p class="store-intro">${esc(s.intro)}</p>
+            <p class="store-meta">원단 <strong>${s.count}</strong>가지 · 1마 ${won(s.minPrice)}원부터</p>
+            <button class="btn btn-line btn-sm" type="button" data-store="${esc(s.id)}">이 가게 원단 보기</button>
+          </div>
+        </article>
+      </li>`).join('');
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-store]');
+    if (!b) return;
+    if (dlg.open) dlg.close();
+    state.query = ''; searchInput.value = '';
+    showStore(b.dataset.store);
+    goToFabrics();
   });
-  specPanel.addEventListener('change', (e) => {
-    const box = e.target;
-    if (!box.name || !state[box.name]) return;
-    box.checked ? state[box.name].add(box.value) : state[box.name].delete(box.value);
-    state.expanded = false;
-    render();
+
+  /* ── 원단 자세히 보기 ─────────────────────────────── */
+  const dlg = $('#fabric-dialog');
+  const dlgInner = $('#fd-inner');
+  let pick = null; // { id, color, qty }
+  function specRows(f) {
+    return [
+      ['원단 번호', f.id],
+      ['종류', f.kind],
+      ['혼용률', f.blend],
+      ['폭', `${f.widthCm}cm (${Math.round(f.widthCm / 2.54)}인치)`],
+      ['무게·두께', `${f.gsm}g/㎡ · ${f.thickness}${f.thicknessMm ? ` (${f.thicknessMm}mm)` : ''}`],
+      ['신축성', f.stretch ? '스판 있음' : '스판 없음'],
+      ['무늬', f.patterns.join(', ')],
+      f.finishes.length && ['가공', f.finishes.join(', ')],
+      f.functions.length && ['기능', f.functions.join(', ')],
+      f.features.length && ['특징', f.features.join(', ')],
+      f.uses.length && ['추천 용도', f.uses.join(', ')],
+      f.care.length && ['세탁', f.care.join(' · ')],
+      ['생산', f.origin],
+    ].filter(Boolean);
+  }
+  function syncPick() {
+    const f = byId[pick.id];
+    $('#fd-color-name').textContent = `#${pick.color + 1} ${f.colors[pick.color]}`;
+    $('#fd-qty').textContent = `${pick.qty}마`;
+    $('#fd-total').textContent = `${won(f.price * pick.qty)}원`;
+    const like = $('[data-fd-like]', dlgInner);
+    like.setAttribute('aria-pressed', String(liked.has(f.id)));
+    like.textContent = liked.has(f.id) ? '찜했어요' : '찜하기';
+  }
+  /**
+   * 비슷한 원단 (2026-12-14): 같은 조직(골지·트윌…)이 가장 크게, 그다음 소재·무늬·두께(무게)·용도·신축성·가격이 가까울수록 점수.
+   * 같은 가게에서 4개, 다른 가게에서 4개(한 가게에서 2개까지). 이유는 맞은 것 중 앞의 두 가지.
+   */
+  function similarTo(f) {
+    const fib = new Set(f.fibers || []);
+    const pat = new Set(f.patternGroups || []);
+    const use = new Set(f.useGroups || []);
+    const weave = (f.kind || '').split(' · ').pop();
+    const scored = [];
+    for (const id of catalogIds) {
+      if (id === f.id) continue;
+      const g = byId[id];
+      let score = 0;
+      const why = [];
+      if (g.kind === f.kind) { score += 5; why.push(`같은 ${weave}`); } else if (g.category === f.category) score += 2;
+      const sameFib = (g.fibers || []).filter((v) => fib.has(v));
+      const sameMain = g.fibers && f.fibers && g.fibers[0] === f.fibers[0];
+      if (sameFib.length) { score += 2 + (sameMain ? 1 : 0); why.push(sameMain ? `${g.fibers[0]} 소재` : `${sameFib[0]} 섞임`); }
+      const samePat = (g.patternGroups || []).filter((v) => pat.has(v));
+      if (samePat.length) { score += samePat[0] === '무지' ? 1 : 2.5; why.push(samePat[0] === '무지' ? '무지' : `${samePat[0]} 무늬`); }
+      const dg = Math.abs(g.gsm - f.gsm) / Math.max(g.gsm, f.gsm);
+      if (dg < 0.2) { score += 2 * (1 - dg / 0.2); why.push('비슷한 두께'); }
+      if (!!g.stretch === !!f.stretch) score += 0.5;
+      score += Math.min((g.useGroups || []).filter((v) => use.has(v)).length, 3) * 0.5;
+      if (Math.abs(g.price - f.price) / Math.max(g.price, f.price) < 0.25) score += 1;
+      scored.push({ g, score, why: why.slice(0, 2) });
+    }
+    scored.sort((a, b) => b.score - a.score || byRank(a.g, b.g));
+    const seen = new Set([f.name]); // 이름이 똑같은 원단은 한 번만
+    const fresh = scored.filter((x) => !seen.has(x.g.name) && seen.add(x.g.name));
+    const same = fresh.filter((x) => x.g.storeId === f.storeId).slice(0, 4);
+    const other = [];
+    const perStore = {};
+    for (const x of fresh) {
+      if (x.g.storeId === f.storeId || (perStore[x.g.storeId] || 0) >= 2) continue;
+      perStore[x.g.storeId] = (perStore[x.g.storeId] || 0) + 1;
+      other.push(x);
+      if (other.length === 4) break;
+    }
+    return { same, other };
+  }
+  function simCardHTML({ g, why }, base) {
+    const st = storeById[g.storeId] || {};
+    const diff = g.price - base.price;
+    const diffHTML = diff === 0 ? '<span class="sim-diff">같은 값</span>'
+      : `<span class="sim-diff ${diff < 0 ? 'is-cheaper' : 'is-pricier'}">${diff < 0 ? '−' : '+'}${won(Math.abs(diff))}원</span>`;
+    return `
+      <li>
+        <button class="sim-card" type="button" data-open="${esc(g.id)}">
+          <img src="${esc(g.image)}" alt="" loading="lazy" width="400" height="400">
+          <span class="sim-body">
+            <span class="sim-shop">${esc(st.name)}</span>
+            <span class="sim-name">${esc(g.name)}</span>
+            ${why.length ? `<span class="sim-why">${why.map((w) => `<span>${esc(w)}</span>`).join('')}</span>` : ''}
+            <span class="sim-price">${won(g.price)}원<small>/1마</small>${diffHTML}</span>
+          </span>
+        </button>
+      </li>`;
+  }
+  function similarHTML(f) {
+    const { same, other } = similarTo(f);
+    const st = storeById[f.storeId] || {};
+    const group = (title, sub, list, more) => list.length ? `
+      <div class="fd-sim-group">
+        <div class="fd-sim-head">
+          <div><h3 class="fd-sim-title">${title}</h3><p class="fd-sim-sub">${sub}</p></div>
+          ${more || ''}
+        </div>
+        <ul class="fd-sim-list">${list.map((x) => simCardHTML(x, f)).join('')}</ul>
+      </div>` : '';
+    return `
+      <section class="fd-similar" aria-labelledby="fd-sim-label">
+        <h2 class="sr-only" id="fd-sim-label">비슷한 원단</h2>
+        ${group(`${esc(st.name)}의 비슷한 원단`, '같은 가게라 한 번에 주문하기 좋아요.', same,
+          `<button class="fd-sim-more" type="button" data-store="${esc(f.storeId)}">이 가게 원단 모두 보기 →</button>`)}
+        ${group('다른 가게의 비슷한 원단', '값과 색을 다른 가게 원단과 견줘 보세요. 값 옆 숫자는 이 원단과의 차이예요.', other)}
+      </section>`;
+  }
+
+  function openFabric(id) {
+    const f = byId[id];
+    if (!f || f.source !== 'catalog') return;
+    const wasOpen = dlg.open;
+    const st = storeById[f.storeId] || {};
+    pick = { id, color: 0, qty: 1 };
+    dlgInner.innerHTML = `
+      <button class="fd-close" type="button" data-close aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      <div class="fd-media">
+        <img src="${esc(f.image)}" alt="${esc(f.alt)}" width="400" height="400">
+        ${f.swatch ? '<span class="badge light">견본(스와치) 가능</span>' : ''}
+      </div>
+      <div class="fd-body">
+        <p class="fd-shop"><button class="fd-store" type="button" data-store="${esc(f.storeId)}">${esc(st.name)}</button> · ${esc(st.place)} · ${esc(st.specialty)}</p>
+        <h2 class="fd-name" id="fd-name">${esc(f.name)}</h2>
+        <p class="fd-en">${esc(f.nameEn)}</p>
+        <p class="fd-price"><strong>${won(f.price)}원</strong><small>/ 1마 (약 90cm)</small></p>
+        <fieldset class="fd-colors">
+          <legend>색 고르기 <span id="fd-color-name"></span> <span class="fd-color-total">전체 ${f.colors.length}색</span></legend>
+          <div class="fd-color-list">
+            ${f.colors.map((c, i) => `<label class="fd-color" title="#${i + 1} ${esc(c)}"><input type="radio" name="fd-color" value="${i}"${i === 0 ? ' checked' : ''}><span class="fd-chip" style="background:${esc(hexOf(c))}"></span><span class="sr-only">#${i + 1} ${esc(c)}</span></label>`).join('')}
+          </div>
+        </fieldset>
+        <div class="fd-buy">
+          <div class="fd-stepper" role="group" aria-label="수량 (마)">
+            <button type="button" data-qty="-1" aria-label="1마 빼기">−</button>
+            <output id="fd-qty" aria-live="polite">1마</output>
+            <button type="button" data-qty="1" aria-label="1마 더하기">+</button>
+          </div>
+          <p class="fd-total">합계 <strong id="fd-total"></strong></p>
+        </div>
+        <div class="fd-actions">
+          <button class="btn btn-accent" type="button" data-fd-add>장바구니 담기</button>
+          <button class="btn btn-line" type="button" data-fd-like aria-pressed="false">찜하기</button>
+        </div>
+        <p class="fd-note">화면에 따라 실제 색과 조금 달라 보일 수 있어요.${f.swatch ? ' 색이 걱정되면 견본(스와치)을 먼저 받아 보세요.' : ''}</p>
+        <dl class="fd-spec">${specRows(f).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+        <p class="fd-source">원단 정보: <a href="${esc(f.sourceUrl)}" target="_blank" rel="noopener">SWATCHON 공개 자료</a> · 가게는 시연용 가상 가게예요</p>
+      </div>
+      ${similarHTML(f)}`;
+    syncPick();
+    if (!dlg.open) dlg.showModal();
+    if (wasOpen) $('.fd-close', dlgInner).focus(); // 추천 원단을 눌러 바뀌었을 때 초점이 사라지지 않게
+    dlgInner.scrollTop = 0;
+    history.replaceState(null, '', `#fabric-${f.id}`);
+  }
+  dlg.addEventListener('close', () => {
+    if (location.hash.startsWith('#fabric-')) history.replaceState(null, '', location.pathname + location.search + '#fabrics');
   });
-  $('#spec-reset').addEventListener('click', () => {
-    $$('input', specPanel).forEach((i) => { i.checked = false; });
-    state.thickness.clear(); state.width.clear(); state.price.clear();
-    render();
+  const openFromHash = () => {
+    const m = /^#fabric-(.+)$/.exec(decodeURIComponent(location.hash));
+    if (m && byId[m[1]] && byId[m[1]].source === 'catalog') openFabric(m[1]);
+  };
+  window.addEventListener('hashchange', openFromHash);
+  dlg.addEventListener('click', (e) => {
+    if (e.target === dlg || e.target.closest('[data-close]')) { dlg.close(); return; }
+    const sim = e.target.closest('[data-open]');
+    if (sim) { openFabric(sim.dataset.open); return; }
+    const q = e.target.closest('[data-qty]');
+    if (q) { pick.qty = Math.min(99, Math.max(1, pick.qty + Number(q.dataset.qty))); syncPick(); return; }
+    const f = pick && byId[pick.id];
+    if (!f) return;
+    if (e.target.closest('[data-fd-like]')) {
+      liked.has(f.id) ? liked.delete(f.id) : liked.add(f.id);
+      const card = $(`[data-like="${CSS.escape(f.id)}"]`, grid);
+      if (card) card.setAttribute('aria-pressed', String(liked.has(f.id)));
+      syncPick();
+      return;
+    }
+    if (e.target.closest('[data-fd-add]')) {
+      const key = `${f.id}#${pick.color}`;
+      cart.set(key, (cart.get(key) || 0) + pick.qty);
+      updateCart();
+      toast(`${f.name} (#${pick.color + 1} ${f.colors[pick.color]}) ${pick.qty}마를 장바구니에 담았어요.`);
+      dlg.close();
+    }
+  });
+  dlg.addEventListener('change', (e) => {
+    if (e.target.name === 'fd-color') { pick.color = Number(e.target.value); syncPick(); }
   });
 
   /* ── 검색 ─────────────────────────────── */
@@ -265,7 +679,7 @@
     e.preventDefault();
     state.query = searchInput.value.trim();
     clearIds();
-    state.expanded = true;
+    state.limit = STEP;
     setCategory('all');
     goToFabrics();
   });
@@ -276,9 +690,10 @@
   function resetAll() {
     state.query = ''; searchInput.value = '';
     clearIds();
-    state.thickness.clear(); state.width.clear(); state.price.clear();
-    $$('input', specPanel).forEach((i) => { i.checked = false; });
-    state.expanded = false;
+    SPEC_KEYS.forEach((k) => state[k].clear());
+    closeFilter();
+    state.store = ''; storeSelect.value = '';
+    state.limit = PAGE;
     setCategory('all');
   }
   document.addEventListener('click', (e) => {
@@ -296,24 +711,17 @@
     }, reduceMotion ? 0 : 450);
   }
 
-  /* ── 정해진 원단만 보기: 배너 더보기, 기획전, 작품 재료 ─────────────────────────────── */
-  function showOnly(ids, label, why = {}, byShop = false) {
+  /* ── 정해진 원단만 보기: 배너 더보기, 기획전 ─────────────────────────────── */
+  function showOnly(ids, label, why = {}, byShop = false, basis = null) {
     state.query = ''; searchInput.value = '';
-    state.ids = ids; state.idsLabel = label; state.byShop = byShop;
+    state.ids = ids; state.idsLabel = label; state.byShop = byShop; state.basis = basis;
     reasons = why;
-    state.expanded = true;
+    state.store = ''; storeSelect.value = '';
+    state.limit = STEP;
     setCategory('all');
     goToFabrics();
   }
-  $('.main-nav .is-event').addEventListener('click', (e) => {
-    e.preventDefault();
-    closeMenu();
-    showOnly(FABRICS.filter((f) => f.event).map((f) => f.id), '오늘행사 · 연말 기획전');
-  });
-  $$('[data-show-materials]').forEach((btn) => btn.addEventListener('click', () => {
-    const title = btn.closest('.maker-card').querySelector('.maker-title').textContent.replace(/\s+/g, ' ').trim();
-    showOnly(btn.dataset.showMaterials.split(','), `‘${title}’에 쓴 원단·부자재`);
-  }));
+  // '오늘행사' 메뉴는 뺐다 (2026-12-14 사용자 요청 "일단 없애줘")
 
   /* ── 첫 화면 배너 ─────────────────────────────── */
   const hero = $('.hero');
@@ -514,8 +922,8 @@
       heroPrimary.innerHTML = '원단 더보기 <span aria-hidden="true">→</span>';
       heroPrimary.setAttribute('href', '#fabrics');
     } else {
-      heroPrimary.innerHTML = '원단 빠른 검색하기 <span aria-hidden="true">→</span>';
-      heroPrimary.setAttribute('href', '#quick-search');
+      heroPrimary.innerHTML = '원단 둘러보기 <span aria-hidden="true">→</span>';
+      heroPrimary.setAttribute('href', '#fabrics');
     }
 
     // AI 생성 표시(지우지 말 것)와 사진 출처
@@ -578,13 +986,14 @@
   function moreOf(s) {
     if (!s.more) return null;
     const label = s.more.related ? `‘${s.more.title}’ 배너 관련 원단 · 가게별` : `‘${s.more.title}’ 배너 추천 원단`;
-    return [s.more.ids, label, s.more.reasons, true]; // 가게별로 묶기
+    return [s.more.ids, label, s.more.reasons, true, s.more.basis || null]; // 가게별로 묶기
   }
   /** 더보기를 누른 순간 원단 자료를 새로 읽어서, 상인이 방금 품절로 바꾼 원단은 빼고 보여 준다 */
   async function openMore(s) {
     const more = moreOf(s);
     if (!more) return false;
     showOnly(...more);
+    if (s.more.catalog) return true; // 원단 500개에서 고른 목록은 그대로 (아래는 원단 자료를 못 읽은 날의 시연 원단)
     const now = await window.BannerAgent.relatedNow(s.more).catch(() => null);
     if (!now || state.ids !== more[0]) return true; // 못 읽었거나, 그새 다른 목록으로 바꿨으면 그대로
     for (const [id, card] of Object.entries(now.cards)) if (!byId[id] || byId[id].source === 'agent') byId[id] = card;
@@ -594,7 +1003,7 @@
     return true;
   }
   heroPrimary.addEventListener('click', (e) => {
-    if (!moreOf(slides[current])) return; // 기본: #quick-search 로 이동
+    if (!moreOf(slides[current])) return; // 기본: #fabrics 로 이동
     e.preventDefault();
     openMore(slides[current]);
   });
@@ -606,12 +1015,337 @@
       openMore(slides[current]);
     } else {
       resetAll();
-      state.expanded = true;
+      state.limit = STEP;
       render();
       goToFabrics();
     }
     flashCard(id);
   });
+
+  /* ── 배너 관련 원단: 원단 실제데이터 500개에서 고른다 (2026-12-14 사용자 요청) ─────────────────────────────── */
+  // 배너 에이전트가 정한 조건(related: 소재·무늬·용도·색·피할 것·채우기)을 원단 500개의 조직·가공·혼용률·무늬·용도에 맞춰 본다.
+  // 색은 원단마다 여러 색이 있어서 색만 맞는 원단은 넣지 않는다 (트렌드 배너에 색만 같은 원단이 섞이던 것을 고침).
+  const RELATED_MAX = 24;
+  const kindIs = (f, re) => re.test(f.kind || '');
+  const nameHas = (f, re) => re.test(f.name || '');
+  const finHas = (f, re) => (f.finishes || []).some((x) => re.test(x));
+  const fiberHas = (f, g) => (f.fibers || []).includes(g);
+  const fiberMain = (f, g) => (f.fibers || [])[0] === g;
+  const isLeather = (f) => kindIs(f, /가죽 대체/);
+  const brushed = (f) => !isLeather(f) && (finHas(f, /기모/) || kindIs(f, /플란넬|플리스/) || nameHas(f, /기모/));
+  const woolish = (f) => nameHas(f, /(^|\s)울|캐시미어|모직/) || kindIs(f, /멜톤/) || fiberMain(f, '울·캐시미어'); // '물방울'의 울은 아님
+  const isCheck = (f) => (f.patterns || []).some((p) => /체크|하운드투스/.test(p)); // 헤링본은 체크가 아니다
+  // [배너의 말, 맞는 원단인가, 추천 이유 (없으면 '<말> 소재')]
+  const MATERIAL_RULES = [
+    [/체크기모|기모체크/, (f) => brushed(f) && isCheck(f), '체크 기모 원단'],
+    [/플란넬|^융$/, (f) => kindIs(f, /플란넬/), '플란넬 원단'],
+    [/플리스|후리스/, (f) => kindIs(f, /플리스/), '플리스 원단'],
+    [/뽀글이|부클|시어링|보아/, (f) => kindIs(f, /뽀글이/) || nameHas(f, /뽀글|부클|보아/), '뽀글이 원단'],
+    [/극세사|밍크/, (f) => nameHas(f, /극세사|밍크/), '극세사 원단'],
+    [/누빔|퀼팅/, (f) => nameHas(f, /누빔|퀼팅/), '누빔 원단'],
+    [/펠트/, (f) => kindIs(f, /멜톤/), '펠트처럼 도톰한 멜톤'],
+    [/기모/, brushed, '기모 원단'],
+    [/코듀로이|골덴|코르덴/, (f) => kindIs(f, /골덴|코듀로이/), '코듀로이(골덴)'],
+    [/트위드/, (f) => kindIs(f, /트위드/), '트위드'],
+    [/울|캐시미어|모직|코트지/, woolish, '울 소재'],
+    [/레더|가죽|피혁|스웨이드/, isLeather, '비건 레더·스웨이드'],
+    [/벨벳|벨로아/, (f) => kindIs(f, /벨벳|벨베틴/), '벨벳'],
+    [/새틴|공단/, (f) => kindIs(f, /새틴|샤무즈/), '새틴'],
+    [/쉬폰|시폰|조젯/, (f) => kindIs(f, /쉬폰|조젯/), '쉬폰'],
+    [/오간자|노방/, (f) => kindIs(f, /오간자/), '오간자'],
+    [/레이스/, (f) => kindIs(f, /레이스/), '레이스'],
+    [/튤|망사|메쉬/, (f) => kindIs(f, /튤|메쉬/), '튤·메쉬'],
+    [/데님|청지/, (f) => kindIs(f, /데님|샴브레이/), '데님'],
+    [/린넨|리넨|^마$/, (f) => fiberHas(f, '린넨·라미'), '린넨 소재'],
+    [/인견|레이온|모달|리오셀|텐셀/, (f) => fiberHas(f, '레이온·리오셀'), '레이온 소재'],
+    [/실크/, (f) => fiberHas(f, '실크'), '실크 소재'],
+    [/거즈/, (f) => kindIs(f, /거즈/), '거즈'],
+    [/시어서커/, (f) => kindIs(f, /시어서커/), '시어서커'],
+    [/옥스포드/, (f) => kindIs(f, /옥스포드/), '옥스포드'],
+    [/캔버스/, (f) => kindIs(f, /캔버스/), '캔버스'],
+    [/방수|발수/, (f) => (f.functions || []).some((x) => /방수|발수/.test(x)) || finHas(f, /발수/) || kindIs(f, /PVC/), '방수·발수 원단'],
+    [/나일론/, (f) => fiberMain(f, '나일론'), '나일론 소재'],
+    [/폴리/, (f) => fiberMain(f, '폴리'), '폴리 소재'],
+    [/니트|저지|다이마루/, (f) => f.category === 'knit', '니트'],
+    [/면|코튼/, (f) => fiberMain(f, '면'), '면 소재'],
+  ];
+  // '피할 것'에만 나오는 말 (먼저 본다)
+  const AVOID_RULES = [
+    [/얇은니트/, (f) => f.category === 'knit' && f.thickness === '얇음'],
+    [/여름면/, (f) => fiberMain(f, '면') && f.thickness === '얇음'],
+    [/여름(소재|원단)/, (f) => f.thickness === '얇음' && (fiberHas(f, '린넨·라미') || kindIs(f, /시어서커|보일|거즈/))],
+    [/비침|비치|시스루/, (f) => f.category === 'sheer' || kindIs(f, /보일|오간자|튤|메쉬/)],
+    [/얇은|가벼운/, (f) => f.thickness === '얇음'],
+    [/코팅/, (f) => finHas(f, /코팅|라미네이트/)],
+    [/까슬/, woolish],
+    [/형광|화려/, () => false],
+  ];
+  const PATTERN_RULES = [
+    [/헤링본/, (f) => (f.patterns || []).includes('헤링본'), '헤링본'],
+    [/하운드투스/, (f) => (f.patterns || []).includes('하운드투스'), '하운드투스'],
+    [/체크|타탄|깅엄|격자/, isCheck, '체크'],
+    [/플라워|꽃|플로럴/, (f) => (f.patternGroups || []).includes('꽃·자연'), '꽃'],
+    [/도트|물방울/, (f) => (f.patterns || []).includes('도트'), '도트'],
+    [/스트라이프|줄무늬/, (f) => (f.patternGroups || []).includes('스트라이프'), '스트라이프'],
+  ];
+  // 배너의 용도 말 → 원단 500개의 용도 묶음. 식탁보·오너먼트 같은 소품 용도는 원단 자료에 없어서 견주지 않는다
+  const USE_RULES = [
+    [/잠옷|파자마|수면|홈웨어|실내복/, '잠옷·홈웨어'],
+    [/코트|자켓|재킷|아우터|점퍼|조끼|베스트/, '아우터·코트'],
+    [/팬츠|바지|슬랙스|청바지/, '바지·청바지'],
+    [/원피스|블라우스|스커트|치마/, '원피스·블라우스'],
+    [/셔츠|티셔츠|맨투맨|후드/, '셔츠·티셔츠'],
+    [/정장|수트/, '정장'],
+    [/파티|웨딩|드레스/, '파티·웨딩'],
+    [/운동복|레깅스|수영복/, '운동복·수영복'],
+    [/안감/, '안감'],
+  ];
+  const COLOR_SAME = { 검정: '블랙', 검은색: '블랙', 회색: '그레이', 흰색: '화이트', 버건디: '와인', 갈색: '브라운', 남색: '네이비', 빨강: '레드', 초록: '그린' };
+  const squash = (x) => String(x || '').replace(/\s+/g, '');
+  const ruleFor = (rules, term) => { const t = squash(term); return t ? rules.find(([re]) => re.test(t)) : null; };
+  function termTest(term) {
+    const t = squash(term);
+    if (!t) return null;
+    const r = ruleFor(MATERIAL_RULES, t);
+    if (r) return { term: t, test: r[1], label: r[2] };
+    return { term: t, test: (f) => squash(`${f.name}${f.kind}`).includes(t), label: `${t} 원단` }; // 표에 없는 말: 원단 이름·조직에 그대로 있으면
+  }
+  /** 배너 한 장의 관련 원단 { ids, why }. 조건이 없는 배너·기리는 날·원단 자료를 못 읽었으면 null */
+  function relatedFromCatalog(b, extraFill = []) {
+    const rq = b && b.related;
+    if (!rq || b.memorial || catalogState !== 'ready') return null;
+    const mats = (rq.materials || []).map(termTest).filter(Boolean);
+    const pats = (rq.patterns || []).filter((t) => !/무지|솔리드|민무늬/.test(squash(t)))
+      .map((t) => { const r = ruleFor(PATTERN_RULES, t); return r ? { test: r[1], label: r[2] } : null; }).filter(Boolean);
+    const uses = (rq.uses || []).map((t) => { const r = ruleFor(USE_RULES, t); return r ? { group: r[1], label: squash(t) } : null; }).filter(Boolean);
+    const colors = (rq.colors || []).map((c) => COLOR_SAME[squash(c)] || squash(c)).filter(Boolean);
+    const avoids = (rq.avoid || []).map((t) => { const r = ruleFor(AVOID_RULES, t); return r ? { test: r[1] } : termTest(t); }).filter(Boolean);
+    const pool = catalog.fabrics.filter((f) => !avoids.some((a) => a.test(f)));
+    const why = {};
+    const score = {};
+    const hit = [];
+    for (const f of pool) {
+      const m = mats.find((x) => x.test(f));
+      const p = pats.find((x) => x.test(f));
+      const u = uses.find((x) => (f.useGroups || []).includes(x.group));
+      const c = colors.find((x) => (f.colors || []).includes(x));
+      // 소재가 맞아야 한다. 배너에 소재 조건이 없을 때만 무늬·용도로. 색만 맞는 원단은 넣지 않는다
+      if (!(m || (p && (u || !mats.length)) || (u && !mats.length && !pats.length))) continue;
+      const fresh = Boolean((rq.newOnly || b.slot === 'new') && f.isNew); // '새로 들어온 원단' 칸은 원단 500개의 새 원단을 앞에
+      // 배너가 앞에 적은 소재일수록 앞에 (예: '코듀로이 입고' 배너는 코듀로이가 먼저)
+      // 색: ① 행사 칸은 행사 색(크리스마스 레드·그린 등)이 맞으면 같은 원단 안에서 확실히 앞에 (2026-12-14 사용자 "크리스마스에 색깔도 참고"), 다른 칸은 순서만 살짝
+      score[f.id] = (m ? 3 + (mats.length - 1 - mats.indexOf(m)) * 2.5 : 0) + (p ? 2 : 0) + (u ? 1.5 : 0) + (c ? (b.slot === 'holiday' ? 2 : 0.5) : 0) + (fresh ? 2 : 0);
+      why[f.id] = [fresh ? '새로 들어온 원단' : '', m ? m.label : '', p ? `${p.label} 무늬` : '', u ? `${u.label}용` : '', c ? `${c} 색 있음` : ''].filter(Boolean).join(' · ');
+      hit.push(f);
+    }
+    // 점수가 같으면 원단 자료 순서(가게를 번갈아 놓은 추천순)
+    hit.sort((a, c) => score[c.id] - score[a.id] || a.rank - c.rank);
+    const ids = hit.slice(0, RELATED_MAX).map((f) => f.id);
+    if (ids.length < 4) { // 맞는 원단이 적으면 비슷한 원단(fill)으로 채운다
+      // 배너의 채우기 목록이 비었으면(예전 회차) 같은 회차 계절 칸의 원단으로
+      const terms = ((rq.fill && rq.fill.length ? rq.fill : extraFill) || []).map(termTest).filter(Boolean);
+      const each = Math.ceil(12 / Math.max(1, terms.length)); // 한 가지 원단에 몰리지 않게 나눠서 (모두 12개까지)
+      for (const t of terms) {
+        const stop = Math.min(12, ids.length + each);
+        for (const f of pool) {
+          if (ids.length >= stop) break;
+          if (!ids.includes(f.id) && t.test(f)) { ids.push(f.id); why[f.id] = `비슷한 ${t.term} 원단`; }
+        }
+      }
+    }
+    return { ids, why, matched: Math.min(hit.length, RELATED_MAX) }; // matched: 조건에 맞은 원단 수 (나머지는 비슷한 원단으로 채움)
+  }
+  /** 에이전트 배너의 관련 원단·견본을 원단 500개에서 다시 고른다. 바뀐 것이 있으면 true */
+  function useCatalogForSlides(list) {
+    if (catalogState !== 'ready') return false;
+    let changed = false;
+    const seasonSlide = list.find((x) => x.more && x.more.banner && x.more.banner.slot === 'season');
+    const seasonFill = (seasonSlide && seasonSlide.more.banner.related && seasonSlide.more.banner.related.materials) || [];
+    for (const s of list) {
+      const b = s.more && s.more.banner;
+      if (!b || !b.related) continue;
+      // 근거 칸은 모든 배너에. 배너에 근거가 없으면 다시 맞춰 둔 근거(같은 회차·같은 시각 배너만),
+      // 그것도 없으면 missing: 칸 고르는 방법과 배너가 정한 조건만
+      const fill = !(b.basis && typeof b.basis === 'object') && basisFill && agentMeta && basisFill.week === agentMeta.week
+        && (!basisFill.updatedAt || basisFill.updatedAt === agentMeta.updatedAt) ? (basisFill.banners || {})[b.slot] : null;
+      const src = b.basis && typeof b.basis === 'object' ? b.basis : fill && typeof fill === 'object' ? fill : null;
+      // ① 행사 색: 배너 조건에 색이 없으면(행사 색을 넣기 전 회차) 근거(행사표)의 행사 색으로 (2026-12-14)
+      const eventColors = b.slot === 'holiday' && !(b.related.colors || []).length && src && src.words ? src.words.colors || [] : [];
+      const rq = eventColors.length ? { ...b.related, colors: eventColors } : b.related;
+      const rel = relatedFromCatalog(rq === b.related ? b : { ...b, related: rq }, seasonFill);
+      if (!rel) continue;
+      const has = Boolean(src);
+      const basis = { ...(src || {}), missing: !has, slot: b.slot, label: b.label || '', title: b.title || '', chosen: rq, total: rel.ids.length, matched: rel.matched };
+      s.more = rel.ids.length ? { ...s.more, ids: rel.ids, reasons: rel.why, basis, catalog: true } : null;
+      s.swatches = rel.ids.slice(0, 4).map((id) => byId[id]).filter(Boolean);
+      s.swatchLabel = '이 배너와 관련된 원단';
+      changed = true;
+    }
+    return changed;
+  }
+
+  /* ── 근거 칸: 배너마다 '왜 이 원단인가' (배너 에이전트 current.json 의 basis) ─────────────────────────────── */
+  // 2026-12-14 사용자 요청 "모든 칸에 근거칸". 에이전트가 근거를 싣기 전에 만든 배너에도, 그 칸을 어떻게 고르는지와 배너가 정한 조건은 보여 준다
+  const VIA_TEXT = {
+    runway: '서울패션위크 컬렉션',
+    news: '패션 기사',
+    'news-words': '패션 기사 제목',
+    search: 'AI 웹 검색으로 찾은 기사·컬렉션 리뷰',
+    market: '최근 서문시장에 새로 들어온 원단',
+  };
+  const SLOT_HOW = {
+    holiday: '다가오는 공휴일·기념일·학교 행사를 달력에서 보고, 행사표에 적어 둔 원단으로 고르는 칸이에요.',
+    season: '계절표에 이번 계절 원단으로 정해 둔 것 중에서 고르는 칸이에요.',
+    diy: '계절 만들기 목록에서 회차마다 하나씩 돌아가며 소개하는 칸이에요.',
+    baby: '계절표에 아기 옷·소품용으로 정해 둔 부드러운 원단으로 고르는 칸이에요.',
+    trend: '패션 기사·AI 웹 검색·서울패션위크 컬렉션에서 본 트렌드로 고르는 칸이에요.',
+    search: '사이트에서 손님이 최근 가장 많이 찾은 단어로 고르는 칸이에요.',
+    new: '최근 4주 안에 가게에 새로 들어온 원단을 소개하는 칸이에요.',
+  };
+  const lastHangul = (w) => { const s = String(w); const c = s.charCodeAt(s.length - 1) - 0xac00; return c >= 0 && c < 11172 ? c : -1; };
+  const eulReul = (w) => (lastHangul(w) % 28 > 0 ? '을' : '를');
+  const ieYo = (w) => (lastHangul(w) % 28 > 0 ? '이에요' : '예요');
+  const euroRo = (w) => { const c = lastHangul(w) % 28; return c > 0 && c !== 8 ? '으로' : '로'; };
+  const eunNeun = (w) => (lastHangul(w) % 28 > 0 ? '은' : '는');
+  /** 트렌드 단어 중 계절표에서 온 것이 소재인지 색인지 무늬인지 (문장에 맞게) */
+  const seasonKind = (b) => {
+    const w = b.words || {};
+    const kinds = [['materials', '원단'], ['colors', '색'], ['patterns', '무늬']].filter(([k]) => (b.fromSeason || []).some((x) => (w[k] || []).includes(x))).map(([, n]) => n);
+    return kinds.length ? kinds.join('·') : '단어';
+  };
+  const SKIP_WHY = { recent: '지난 회차에 이미 소개해서', season: '철이 지나서', other: '이번 회차 다른 배너와 원단이 겹쳐서' };
+  const mdText = (d) => { const [m, day] = String(d).slice(-5).split('-').map(Number); return m && day ? `${m}월 ${day}일` : ''; };
+  const chipsRow = (label, arr, on = '') => (arr && arr.length ? `<div class="mb-words"><span>${label}</span>${arr.map((x) => `<em${x === on ? ' class="is-on"' : ''}>${esc(x)}</em>`).join('')}</div>` : '');
+  /** 칸마다 첫 문장(lead)·자세한 내용(body)·오른쪽 낱말(chips)·작은 알림(note) */
+  function basisParts(b) {
+    const w = b.words || {};
+    const ch = b.chosen || {};
+    if (b.missing) { // 근거 자료가 아직 안 실린 배너: 칸 고르는 방법 + 배너가 정한 조건
+      const how = b.slot === 'search' && /이맘때/.test(b.label) ? '손님 검색 자료가 없거나 오래돼서, 이맘때 많이 쓰는 계절 원단으로 고른 칸이에요.'
+        : b.slot === 'new' && /최근 들어온/.test(b.label) ? '최근 4주 안에 새로 들어온 원단이 적어서, 가장 최근에 들어온 원단으로 만든 칸이에요.'
+        : SLOT_HOW[b.slot] || '';
+      return {
+        lead: esc(how),
+        chips: chipsRow('소재', ch.materials) + chipsRow('무늬', (ch.patterns || []).filter((p) => !/무지/.test(p))) + chipsRow('용도', ch.uses),
+        note: '이번 회차 배너에는 아직 자세한 근거 자료가 실려 있지 않아요. 함께 적은 소재·무늬·용도는 배너를 만들 때 정한 원단 조건이에요.',
+      };
+    }
+    if (b.slot === 'trend' && b.backfill === 'trend') { // 다시 맞춘 트렌드 근거: 단어마다 어디서 왔는지 (그날 웹 검색 기사 주소는 저장되지 않음)
+      const rw = b.fromRunway || [];
+      const no = b.unsourced || [];
+      const noText = no.join('·');
+      return {
+        lead: rw.length
+          ? `이 배너의 트렌드 단어 중 <strong>${esc(rw.join('·'))}</strong>${eunNeun(rw[rw.length - 1])} <strong>${esc(b.runway || '서울패션위크')}</strong> 컬렉션에서 본 것과 같아요.`
+          : '이 배너의 트렌드 단어는 서울패션위크 단어표에서 찾지 못했어요.',
+        body: (b.runwaySeen ? `<blockquote class="mb-seen"><p><strong>${esc(b.runway || '서울패션위크')} 컬렉션에서 본 것</strong>${esc(b.runwaySeen)}</p>
+          <p class="mb-note">사람이 컬렉션을 직접 보고 적은 글이에요. 런웨이 사진은 서울패션위크 이용약관(이미지 복제 금지)에 따라 싣지 않고 출처 링크만 달아요.</p></blockquote>` : '')
+          + ((b.fromSeason || []).length ? `<p class="mb-summary">${esc(b.fromSeason.join('·'))}${eunNeun(b.fromSeason[b.fromSeason.length - 1])} ${esc(b.season || '')} 계절표에 정해 둔 ${seasonKind(b)}${ieYo(seasonKind(b))}.</p>` : ''),
+        chips: chipsRow('서울패션위크', rw) + chipsRow(`${b.season || ''} 계절표`, b.fromSeason) + chipsRow('출처 확인 못 함', no),
+        note: no.length ? `${noText}${eunNeun(noText)} 이번 회차 웹 검색에서 고른 단어일 수 있지만, 이 회차는 검색으로 찾은 기사 주소를 저장하지 않아서 출처를 보여 드릴 수 없어요.` : '',
+      };
+    }
+    if (b.slot === 'trend') {
+      return {
+        lead: b.via === 'season'
+          ? '이번 회차는 트렌드 검색을 못 해서 계절에 맞는 원단으로 골랐어요.'
+          : `이번 트렌드는 <strong>${esc(VIA_TEXT[b.via] || '트렌드 자료')}</strong>에서 봤어요.${b.runway && b.via !== 'runway' ? ` ${esc(b.runway)} 컬렉션도 함께 참고했어요.` : ''}`,
+        body: (b.runwaySeen ? `<blockquote class="mb-seen"><p><strong>${esc(b.runway || '서울패션위크')} 컬렉션에서 본 것</strong>${esc(b.runwaySeen)}</p>
+          <p class="mb-note">사람이 컬렉션을 직접 보고 적은 글이에요. 런웨이 사진은 서울패션위크 이용약관(이미지 복제 금지)에 따라 싣지 않고 출처 링크만 달아요.</p></blockquote>` : '')
+          + (b.summary && b.via !== 'runway' && b.via !== 'season' ? `<p class="mb-summary">${esc(b.summary)}</p>` : ''),
+        chips: chipsRow('색', w.colors) + chipsRow('소재', w.materials) + chipsRow('무늬', w.patterns),
+      };
+    }
+    if (b.slot === 'holiday') {
+      const ev = `<strong>${esc(b.event || '')}</strong>`;
+      const lead = b.date && b.early ? `${ev}(${mdText(b.date)})까지 ${b.daysLeft}일 남아서, 미리 준비하시라고 고른 배너예요.`
+        : b.date ? `다가오는 ${ev}(${mdText(b.date)}, ${b.daysLeft}일 남음)에 맞춘 배너예요.`
+        : b.period ? `${mdText(b.period.from)}부터 ${mdText(b.period.to)}까지는 ${ev} 때라서 고른 배너예요.`
+        : `${ev}에 맞춘 배너예요.`;
+      return {
+        lead,
+        body: w.materials && w.materials.length ? `<p class="mb-summary">행사표에는 행사마다 어울리는 원단${(w.colors || []).length ? '과 색' : ''}을 미리 적어 두었어요.${(w.colors || []).length ? ` 같은 원단이면 ${esc(w.colors.slice(0, 3).join('·'))} 같은 행사 색 원단을 앞에 놓았어요.` : ''}</p>` : '',
+        chips: chipsRow('행사표', w.materials) + chipsRow('행사 색', w.colors),
+        note: (b.sources || []).length ? '공휴일·기념일 날짜는 한국천문연구원 특일 정보에서 받아요.' : '',
+      };
+    }
+    if (b.slot === 'season') {
+      return {
+        lead: `이 회차는 계절표의 <strong>${esc(b.season || '')}</strong>${(b.months || []).length ? `(${b.months.join('·')}월)` : ''}이에요. 계절표에 ${esc(b.season || '')} 원단으로 정해 둔 소재·색·무늬로 골랐어요.`,
+        body: b.leadDays ? `<p class="mb-summary">계절이 바뀌기 ${b.leadDays}일 전부터 다음 계절 원단으로 바꿔요.</p>` : '',
+        chips: chipsRow('소재', w.materials) + chipsRow('색', w.colors) + chipsRow('무늬', w.patterns) + chipsRow('두께', b.thickness ? [b.thickness] : []),
+      };
+    }
+    if (b.slot === 'diy') {
+      const n = (b.choices || []).length;
+      return {
+        lead: `${esc(b.season || '')} 만들기${n ? ` ${n}가지` : ''}를 회차마다 돌아가며 소개해요. 이번 회차는 <strong>${esc(b.project || '')}</strong>${ieYo(b.project || '')}.`,
+        chips: chipsRow('목록', b.choices, b.project) + chipsRow('재료', w.materials),
+      };
+    }
+    if (b.slot === 'baby') {
+      const avoid = (ch.avoid || []).filter(Boolean);
+      return {
+        lead: `계절표에 <strong>${esc(b.season || '')}</strong> 아기 옷·소품용으로 정해 둔 부드러운 원단이에요.`,
+        body: avoid.length ? '<p class="mb-summary">아기 피부에 닿는 원단이라, 거칠거나 뻣뻣한 원단은 목록에서 뺐어요.</p>' : '',
+        chips: chipsRow('계절표', w.materials) + chipsRow('뺀 것', avoid),
+      };
+    }
+    if (b.slot === 'search') {
+      if (b.via === 'season') {
+        return { lead: `손님 검색 자료가 없거나 오래돼서, 이맘때(${esc(b.season || '')}) 많이 쓰는 원단 <strong>‘${esc(b.word || '')}’</strong>${euroRo(b.word || '')} 골랐어요.`, chips: chipsRow('소재', w.materials) };
+      }
+      const weeks = b.weeks || [];
+      const counts = b.counts || [];
+      const skipped = (b.rank || 1) > 1 ? (b.skipped || []) : [];
+      const why = [...new Set(skipped.map((x) => x.why))].map((k) => {
+        const ws = skipped.filter((x) => x.why === k).map((x) => `‘${esc(x.word)}’`).join('·');
+        return `${ws}${eunNeun(ws.replace(/[‘’]/g, ''))} ${SKIP_WHY[k] || SKIP_WHY.other} 건너뛰었어요.`;
+      }).join(' ');
+      return {
+        lead: (b.rank || 1) > 1
+          ? `최근 사이트 검색에서 <strong>${b.rank}번째</strong>로 많이 찾은 <strong>‘${esc(b.word || '')}’</strong>${euroRo(b.word || '')} 만들었어요.${why ? ` 더 많이 찾은 ${why}` : ''}`
+          : `최근 사이트 검색에서 가장 많이 찾은 단어는 <strong>‘${esc(b.word || '')}’</strong>${ieYo(b.word || '')}.`,
+        body: counts.length ? `<p class="mb-summary">‘${esc(b.word || '')}’ 주별 검색 수${weeks.length ? ` (${mdText(weeks[0])} 주 → ${mdText(weeks[weeks.length - 1])} 주)` : ''}: <strong>${counts.map((c) => won(c)).join(' → ')}회</strong></p>` : '',
+        chips: chipsRow('검색 순위', (b.top || []).map((t) => `${t.word} ${won(t.count)}회`), `${b.word} ${won(counts[counts.length - 1] || 0)}회`),
+        note: b.demo ? '지금 검색 숫자는 시연용으로 만든 숫자예요. 실제 서비스에서는 사이트 검색 기록을 주마다 세요.' : '',
+      };
+    }
+    if (b.slot === 'new') {
+      return {
+        lead: b.stale ? `최근 4주 안에 새로 들어온 원단이 적어서, 가장 최근에 들어온 원단 <strong>${won(b.count || 0)}가지</strong>로 만든 배너예요.`
+          : `최근 ${(b.days || 28) % 7 ? `${b.days}일` : `${(b.days || 28) / 7}주`} 안에 가게에 들어온 원단 <strong>${won(b.count || 0)}가지</strong>를 보고 만든 배너예요.`,
+        chips: chipsRow('입고 소재', w.materials),
+        note: b.demo ? '입고일은 배너 에이전트의 시연용 원단 자료에서 봤어요. 아래 목록은 원단 500가지에서 같은 소재를 모은 거예요.' : '',
+      };
+    }
+    return { lead: esc(SLOT_HOW[b.slot] || '') };
+  }
+  function basisHTML(b) {
+    const parts = basisParts(b);
+    const ch = b.chosen || {};
+    const picked = [...(ch.materials || []), ...(ch.patterns || []).filter((p) => !/무지/.test(p))].filter(Boolean);
+    const what = picked.length ? esc(picked.join('·')) : (ch.uses || []).length ? `${esc(ch.uses.join('·'))} 용도` : '';
+    const total = won(b.total || 0);
+    const pick = b.matched === 0 && what
+      ? `서문시장 가게 5곳의 원단 500가지에는 ${what} 원단이 없어서, 같은 철에 많이 쓰는 비슷한 원단 <strong>${total}개</strong>를 모았어요.`
+      : `이 배너는 ${what ? `${what}${eulReul(what)} 기준으로 ` : ''}서문시장 가게 5곳의 원단 500가지 중 <strong>${total}개</strong>를 모았어요.${b.matched < b.total ? ' 맞는 원단이 적어서 비슷한 원단도 함께 넣었어요.' : ''} 원단마다 ‘추천 이유’에 맞은 조건을 적어 두었어요.`;
+    const srcs = (b.sources || []).filter((x) => x && /^https?:\/\//.test(x.url || ''));
+    return `
+      <div class="mb-text">
+        <p class="mb-kicker">${esc(b.label || '이번 주 배너')} · 왜 이 원단인가요</p>
+        <h3 class="mb-title">‘${esc(b.title || '')}’ 배너는 이렇게 골랐어요</h3>
+        <p class="mb-lead">${parts.lead || ''}</p>
+        ${parts.body || ''}
+        ${parts.note ? `<p class="mb-note">${esc(parts.note)}</p>` : ''}
+        ${b.backfilled ? '<p class="mb-note">이 회차 배너는 근거를 함께 싣기 전에 만들어져서, 배너를 만들 때 쓴 규칙표·자료로 근거를 다시 맞춰 봤어요.</p>' : ''}
+      </div>
+      <div class="mb-side">
+        ${parts.chips || ''}
+        <p class="mb-pick">${pick}</p>
+        ${srcs.length ? `<details class="mb-sources"><summary>출처 ${srcs.length}개 보기</summary><ul>${srcs.map((x) => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.title || x.url)}</a></li>`).join('')}</ul></details>` : ''}
+      </div>`;
+  }
 
   /* ── 배너 에이전트 연결 ─────────────────────────────── */
   let agentVersion = ''; // 지금 보여 주는 배너가 언제 만든 것인지 (새로 올라오면 바뀐다)
@@ -646,6 +1380,8 @@
       // 그래서 표시는 늘 'AI 생성', 화면에 없는 사진의 작가 표시는 뺀다 (2026-12-11 점검: 'AI 생성 문구'로 잘못 표시됨)
       if (s.design) { s.ai = { text: 'AI 생성', title: '이 배너의 사진과 문구는 AI로 만들었어요' }; s.credits = []; }
     }
+    agentMeta = { week: agent.week || '', updatedAt: agent.updatedAt || '' };
+    useCatalogForSlides(agent.slides); // 관련 원단은 원단 실제데이터 500개에서 (2026-12-14)
     setSlides(agent.slides, 'agent');
     const keep = agent.slides.findIndex((s) => s.slot === prevSlot);
     if (keep > 0) showSlide(keep);
@@ -687,11 +1423,6 @@
       if (!vid) { vid = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join(''); localStorage.setItem('kj-vid', vid); }
       fetch('/api/hit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ vid }), keepalive: true }).catch(() => {});
     } catch { /* 저장소를 못 쓰는 브라우저면 넘어감 */ }
-  }
-  // 배너 사진이 아래 '빠른 검색' 칸 뒤까지 이어지도록: 그 칸 높이를 CSS 에 알려 준다 (2026-12-14 사용자 요청)
-  const quick = document.getElementById('quick-search');
-  if (quick && 'ResizeObserver' in window) {
-    new ResizeObserver(() => document.documentElement.style.setProperty('--qs-h', `${Math.round(quick.offsetHeight)}px`)).observe(quick);
   }
 
   let heroShown = false;
@@ -753,16 +1484,56 @@
     if (ask) {
       const f = byId[ask.dataset.ask];
       toast(`${f.shop}에 ‘${f.name}’ 가격·재고 문의는 주문카드 기능에서 만들어요.`);
+      return;
     }
+    // 원단 이름·'색 고르고 담기'·사진을 누르면 자세히 보기
+    const open = e.target.closest('[data-open]');
+    if (open) { openFabric(open.dataset.open); return; }
+    const media = e.target.closest('.product-media');
+    if (media && !e.target.closest('button')) openFabric(media.closest('.product-card').dataset.id);
   });
   cartBtn.addEventListener('click', () => {
     if (!cart.size) { toast('장바구니가 비어 있어요. 원단 사진 위의 ‘장바구니 담기’를 눌러 보세요.'); return; }
-    const lines = [...cart].map(([id, n]) => `${byId[id].name} ×${n}`);
-    const sum = [...cart].reduce((s, [id, n]) => s + byId[id].price * n, 0);
+    const line = (key, n) => {
+      const [id, ci] = key.split('#');
+      const f = byId[id];
+      return ci != null ? `${f.name} (${f.colors[ci]}) ${n}마` : `${f.name} ×${n}`;
+    };
+    const lines = [...cart].map(([key, n]) => line(key, n));
+    const sum = [...cart].reduce((s, [key, n]) => s + byId[key.split('#')[0]].price * n, 0);
     toast(`${lines.join(', ')} · 합계 ${won(sum)}원`);
   });
 
-  moreBtn.addEventListener('click', () => { state.expanded = !state.expanded; render(); });
+  moreBtn.addEventListener('click', () => {
+    state.limit = lastCount > state.limit ? state.limit + STEP : PAGE;
+    render();
+    if (state.limit === PAGE) goToFabrics();
+  });
 
   render();
+  catalogReady.then(async (data) => {
+    basisFill = await basisFillReady;
+    if (!data || !Array.isArray(data.fabrics) || !data.fabrics.length) {
+      catalogState = 'failed';
+      console.warn('[큰장이음] 원단 자료(data/catalog.json)를 읽지 못해 예전 시연 원단을 보여 줘요.');
+      render();
+      return;
+    }
+    catalog = data;
+    for (const s of data.stores) storeById[s.id] = s;
+    for (const f of data.fabrics) byId[f.id] = catalogCard(f);
+    catalogIds = data.fabrics.map((f) => f.id);
+    CATS = data.categories;
+    catalogState = 'ready';
+    renderFilterBar();
+    renderStores();
+    // 배너가 먼저 왔으면 관련 원단·견본을 원단 500개에서 다시 고르고 배너를 다시 그린다
+    if (hero.dataset.source === 'agent' && useCatalogForSlides(slides)) {
+      heroMedia.innerHTML = slides.map(picHTML).join('');
+      heroSlides.innerHTML = slides.map((s, i) => slideHTML(s, i, slides.length)).join('');
+      showSlide(current);
+    }
+    render();
+    openFromHash();
+  });
 })();

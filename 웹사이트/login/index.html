@@ -6,8 +6,10 @@
 <title>큰장이음 · 로그인</title>
 <link rel="icon" href="/images/favicon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;700;800&display=swap">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
-:root{--ink:#1d1b19;--muted:#847d74;--line:#e7e3dd;--bg:#fff;--bg-soft:#f4f3f0;--accent:#b4552c;--accent-dark:#97431f;--accent-soft:#f6e7de;--red:#b8321c;--red-bg:#fbe9e4;--ok:#2f6b47;--ok-bg:#e6f2ea;--sans:"Nanum Myeongjo","AppleMyungjo","Batang",serif}
+:root{--ink:#1d1b19;--muted:#5c554d;--line:#e7e3dd;--bg:#fff;--bg-soft:#f4f3f0;--accent:#b4552c;--accent-dark:#97431f;--accent-soft:#f6e7de;--red:#b8321c;--red-bg:#fbe9e4;--ok:#2f6b47;--ok-bg:#e6f2ea;--sans:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;--serif:"Nanum Myeongjo",AppleMyungjo,Batang,serif}
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;font-family:var(--sans);font-size:15px;line-height:1.55;color:var(--ink);background:var(--bg-soft);word-break:keep-all;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 16px}
 [hidden]{display:none !important}
@@ -17,7 +19,7 @@ button,input{font:inherit;color:inherit}
 .brand i{width:36px;height:36px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-style:normal;font-weight:800}
 .brand b{font-size:19px}
 .card{width:100%;max-width:400px;background:var(--bg);border:1px solid var(--line);border-radius:18px;padding:24px;box-shadow:0 20px 40px -32px rgba(60,30,10,.5)}
-h1{font-size:22px;margin:0 0 4px;letter-spacing:-.01em}
+h1{font-size:22px;margin:0 0 4px;letter-spacing:-.01em;font-family:var(--serif)}
 .lead{margin:0 0 18px;color:var(--muted);font-size:14px}
 .tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--bg-soft);padding:4px;border-radius:99px;margin-bottom:18px}
 .tabs button{border:0;background:transparent;border-radius:99px;min-height:40px;font-weight:700;color:var(--muted);cursor:pointer}

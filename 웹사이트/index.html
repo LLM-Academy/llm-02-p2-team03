@@ -9,6 +9,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <!-- 글씨체: 한글은 나눔명조, 손글씨 메모는 나눔손글씨 펜, 배너 큰 영어 제목·영문 장식은 Cormorant Garamond, 배너 작은 영어 줄은 Lato -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;700;800&family=Nanum+Pen+Script&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500;1,600&family=Lato:wght@400;700&display=swap">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <link rel="stylesheet" href="css/style.css">
   <link rel="icon" type="image/png" href="images/favicon.png">
   <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
@@ -40,13 +42,11 @@
       </button>
       <nav class="main-nav" id="main-nav" aria-label="주 메뉴">
         <a href="#fabrics" class="is-current" aria-current="page" data-cat="all">원단 아카이브</a>
-        <a href="#fabrics" data-cat="cotton">면·린넨</a>
-        <a href="#fabrics" data-cat="apparel">의류·다이마루</a>
-        <a href="#fabrics" data-cat="bedding">커튼·침구</a>
-        <a href="#fabrics" data-cat="notions">레이스·부자재</a>
-        <a href="#makers">작품 큐레이션</a>
-        <a href="#" data-soon>서문시장 상점</a>
-        <a href="#issue" class="is-event">오늘행사</a>
+        <a href="#fabrics" data-cat="cotton">면·데님</a>
+        <a href="#fabrics" data-cat="knit">니트·다이마루</a>
+        <a href="#fabrics" data-cat="sheer">레이스·쉬폰</a>
+        <a href="#fabrics" data-cat="synthetic">폴리·나일론</a>
+        <a href="#stores">서문시장 상점</a>
       </nav>
       <div class="nav-tools">
         <form class="search" role="search" id="search-form">
@@ -78,8 +78,8 @@
           </div>
 
           <div class="hero-actions">
-            <a class="btn btn-accent" href="#quick-search" id="hero-primary">원단 빠른 검색하기 <span aria-hidden="true">→</span></a>
-            <a class="btn btn-ghost" href="#makers" id="hero-secondary">오늘의 작품 목록</a>
+            <a class="btn btn-accent" href="#fabrics" id="hero-primary">원단 둘러보기 <span aria-hidden="true">→</span></a>
+            <a class="btn btn-ghost" href="#stores" id="hero-secondary">가게 둘러보기</a>
           </div>
         </div>
       </div>
@@ -97,58 +97,42 @@
       <p class="hero-counter"><span id="hero-index">1</span><span class="sep"> / </span><span id="hero-total">3</span></p>
     </section>
 
-    <!-- 원단 종류·용도별 빠른 검색 -->
-    <section class="quick-search band-soft" id="quick-search" aria-labelledby="quick-title">
-      <div class="container">
-        <div class="section-head">
-          <h2 class="section-title" id="quick-title">원단 종류·용도별 빠른 검색</h2>
-          <button class="text-link" type="button" id="spec-toggle" aria-expanded="false" aria-controls="spec-panel">
-            상세 스펙 필터 열기
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
-          </button>
-        </div>
-        <div class="chips" role="group" aria-label="원단 종류" id="chips"><!-- main.js가 채움 --></div>
-
-        <div class="spec-panel" id="spec-panel" hidden>
-          <fieldset>
-            <legend>두께</legend>
-            <label><input type="checkbox" name="thickness" value="얇음"> 얇음</label>
-            <label><input type="checkbox" name="thickness" value="보통"> 보통</label>
-            <label><input type="checkbox" name="thickness" value="두꺼움"> 두꺼움</label>
-          </fieldset>
-          <fieldset>
-            <legend>원단 폭</legend>
-            <label><input type="checkbox" name="width" value="narrow"> 110cm 이하</label>
-            <label><input type="checkbox" name="width" value="wide"> 140cm 이상</label>
-          </fieldset>
-          <fieldset>
-            <legend>가격 (1마)</legend>
-            <label><input type="checkbox" name="price" value="under7000"> 7,000원 이하</label>
-            <label><input type="checkbox" name="price" value="over10000"> 10,000원 이상</label>
-          </fieldset>
-          <button class="btn btn-line btn-sm" type="button" id="spec-reset">필터 초기화</button>
-        </div>
-      </div>
-    </section>
-
     <!-- 지금 가장 많이 찾는 원단 -->
     <section class="trending" id="fabrics" aria-labelledby="trending-title">
       <div class="container">
         <div class="section-head">
           <div>
-            <p class="kicker">TRENDING SWATCHES</p>
-            <h2 class="section-title" id="trending-title">지금 서문시장에서 가장 많이 찾는 원단</h2>
+            <p class="kicker">FABRIC ARCHIVE</p>
+            <h2 class="section-title" id="trending-title">서문시장 가게 5곳의 원단 500가지</h2>
           </div>
-          <label class="sort">
-            <span>정렬:</span>
-            <select id="sort">
-              <option value="popular">인기순</option>
-              <option value="new">신상순</option>
-              <option value="low">낮은 가격순</option>
-              <option value="high">높은 가격순</option>
-            </select>
-          </label>
+          <div class="list-tools">
+            <label class="sort">
+              <span>가게:</span>
+              <select id="store-select">
+                <option value="">전체 가게</option>
+              </select>
+            </label>
+            <label class="sort">
+              <span>정렬:</span>
+              <select id="sort">
+                <option value="popular">추천순</option>
+                <option value="new">신상순</option>
+                <option value="low">낮은 가격순</option>
+                <option value="high">높은 가격순</option>
+                <option value="colors">색 많은 순</option>
+                <option value="light">얇은 순</option>
+                <option value="heavy">두꺼운 순</option>
+              </select>
+            </label>
+          </div>
         </div>
+        <!-- 원단 고르기 조건: 한 줄 단추, 누르면 그 묶음만 아래에 펼친다 (2026-12-14 사용자 요청: 가안) -->
+        <div class="filter-bar" id="filter-bar">
+          <div class="fb-row" id="fb-row" role="group" aria-label="원단 고르기 조건"><!-- main.js가 채움 --></div>
+          <div class="fb-panel" id="fb-panel" role="group" hidden></div>
+        </div>
+        <!-- 트렌드 배너 '원단 더보기' 때 트렌드 근거 (main.js가 채움, 2026-12-14) -->
+        <section class="more-basis" id="more-basis" aria-label="트렌드 근거" hidden></section>
         <p class="result-note" id="result-note" hidden></p>
         <ul class="product-grid" id="product-grid"><!-- main.js가 채움 --></ul>
         <div class="grid-more">
@@ -157,38 +141,20 @@
       </div>
     </section>
 
-    <!-- 이 원단으로 만든 작품 -->
-    <section class="makers band-soft" id="makers" aria-labelledby="makers-title">
+    <!-- 서문시장 상점: 가상 가게 5곳, 가게마다 원단 100개 -->
+    <section class="stores" id="stores" aria-labelledby="stores-title">
       <div class="container">
         <div class="section-head">
           <div>
-            <p class="kicker">MAKER CURATION</p>
-            <h2 class="section-title" id="makers-title">이 원단으로 만든 트렌드 작품 큐레이션</h2>
+            <p class="kicker">SEOMUN SHOPS</p>
+            <h2 class="section-title" id="stores-title">서문시장 원단 가게 둘러보기</h2>
           </div>
-          <a class="text-link" href="#" data-soon>전체 작품 보기 <span aria-hidden="true">→</span></a>
+          <p class="section-sub">가게마다 잘하는 원단이 달라요. 가게를 고르면 그 가게 원단만 모아 보여 드려요.</p>
         </div>
-        <div class="maker-grid">
-          <article class="maker-card">
-            <img src="images/make-quilt-pouch.jpg" alt="크림색 누빔 파우치와 올리브색 지퍼 필통, 자와 재봉 도구" loading="lazy">
-            <div class="maker-body">
-              <p class="maker-tag">가방·소품 DIY</p>
-              <h3 class="maker-title">크림 누빔 파우치 &amp;<br> 올리브 지퍼 필통</h3>
-              <p class="maker-desc">서문시장 3온스 누빔 반 마와 지퍼 두 개로 주말 하루 만에 완성하는 데일리 파우치 세트예요.</p>
-              <button class="btn btn-soft" type="button" data-show-materials="f02,f09">사용된 원단·부자재 목록 보기</button>
-            </div>
-          </article>
-          <article class="maker-card">
-            <img src="images/make-navy-tote.jpg" alt="네이비 누빔 토트백 옆에 펼쳐 둔 레드 체크 원단과 그린 원단" loading="lazy">
-            <div class="maker-body">
-              <p class="maker-tag">의류·리빙</p>
-              <h3 class="maker-title">네이비 누빔 토트백 &amp;<br> 체크 포켓 머플러</h3>
-              <p class="maker-desc">체크 기모 한 마로 머플러를 만들고, 남은 자투리는 토트백 포켓으로. 겨울 외출 세트로 좋아요.</p>
-              <button class="btn btn-soft" type="button" data-show-materials="f01,f08">사용된 원단·패턴 도안 보기</button>
-            </div>
-          </article>
-        </div>
+        <ul class="store-grid" id="store-grid"><!-- main.js가 채움 --></ul>
       </div>
     </section>
+
   </main>
 
   <footer class="site-footer">
@@ -196,7 +162,7 @@
       <div>
         <p class="footer-logo"><img src="images/logo-light.png" alt="큰장이음" width="720" height="162"></p>
         <p class="footer-info">대구광역시 중구 큰장로26길 45 서문시장 · 대표번호 053-000-0000</p>
-        <p class="footer-info">시연용 사이트예요. 가게·원단·가격·숫자는 모두 가상 데이터입니다.</p>
+        <p class="footer-info">시연용 사이트예요. 원단 500개의 사양·색·가격은 SWATCHON 공개 자료(2026-12-11 수집)를 옮긴 것이고, 가게 이름·위치와 그 밖의 숫자는 가상입니다.</p>
       </div>
       <nav class="footer-links" aria-label="사이트 정보">
         <a href="#" data-soon>이용약관</a>
@@ -205,6 +171,11 @@
       </nav>
     </div>
   </footer>
+
+  <!-- 원단 자세히 보기 (원단 사진이나 이름을 누르면 열림) -->
+  <dialog class="fabric-dialog" id="fabric-dialog" aria-labelledby="fd-name">
+    <div class="fd-inner" id="fd-inner"><!-- main.js가 채움 --></div>
+  </dialog>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 

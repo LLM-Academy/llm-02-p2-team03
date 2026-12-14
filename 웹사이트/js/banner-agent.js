@@ -166,7 +166,8 @@ window.BannerAgent = (() => {
       const m = firstHit(rq.materials, f.materials);
       const u = firstHit(rq.uses, f.uses);
       const p = firstHit((rq.patterns || []).filter((x) => !['무지', '솔리드', '민무늬'].includes(norm(x))), f.patterns); // 무지는 무늬가 아님
-      const c = firstHit(rq.colors, f.colors);
+      const c0 = firstHit(rq.colors, f.colors);
+      const c = c0 && (m || p || u || rq.colorAlone !== false) ? c0 : null; // ① 행사 색은 순서만: 색만 맞는 원단은 넣지 않음 (recommend.mjs 와 같음, 2026-12-14)
       const strong = m || p;
       const fl = !strong && !u && !c ? firstHit(rq.fill, f.materials) : null;
       if (!strong && !u && !c && !fl) return false;
