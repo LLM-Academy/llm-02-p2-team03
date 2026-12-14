@@ -10,7 +10,7 @@
  * (쓰기 권한은 서버 함수만 갖고, 브라우저는 RLS 규칙 안에서 읽기만 해요.)
  */
 window.KJ_CONFIG = {
-  supabaseUrl: '',
-  supabaseKey: '',
-  tossClientKey: '',
+  supabaseUrl: 'https://thnmoblpsndkdbekniiz.supabase.co',
+  supabaseKey: 'sb_publishable_D5x50xYc-GVJaQ3omt1O_w_-C4elIDe',
+  tossClientKey: 'test_ck_c19EHA3sEeAn0UXAjmMri5Eerv4XVLbhKL',
 };
