@@ -169,6 +169,8 @@ pre{overflow-x:auto;font-size:12px;line-height:1.5;margin:10px 0 0}
 .saybox.merged{border:1.5px solid #b4552c;background:#fbf3ee;border-radius:14px;padding:14px;gap:10px}
 .saybox.merged .mg-h{margin:0;font-weight:700;font-size:16px;color:#1d1e20}.saybox.merged .mg-h span{display:block;margin-top:2px;font-size:13px;font-weight:700;color:#c62828}
 .saybox.merged textarea{background:#fff}
+.shopsay{margin:0 0 4px}.shopsay #s-fill{margin-top:2px}
+.sform .req{display:inline-block;margin-left:4px;vertical-align:1px;background:#c62828;color:#fff;font-weight:700;font-size:12px;line-height:1.4;padding:1px 8px;border-radius:999px}
 .saybox.merged .mg-sub{margin:0;font-size:12.5px;color:var(--sub)}
 .micguide{border:1.5px solid #b4552c;background:#fbf3ee;border-radius:12px;padding:12px 14px;display:grid;gap:8px}
 .micguide .mg-h{margin:0;font-weight:700;font-size:15px;color:#1d1e20}.micguide .mg-h span{color:#c62828;font-size:13px}
@@ -775,6 +777,24 @@ document.addEventListener('input',e=>{if(e.target.id==='mq'){mf.q=e.target.value
 document.addEventListener('change',e=>{if(e.target.id==='msort'){mf.sort=e.target.value;grid()}});
 
 // ---------- 가게 정보 ----------
+
+// 가게 정보: 모든 칸 필수 + 말로 입력
+let SHOPSAID='';
+function shopMiss(x){const m=[];if(!x.name)m.push('가게 이름');if(!(x.zone&&x.floor&&x.ho))m.push('위치');if(!(x.open&&x.close))m.push('영업시간');if(!(x.days.length||x.closedEtc))m.push('휴무일');if(!x.tel)m.push('연락처');if(!x.items.length)m.push('주력 품목');if(!x.ways.length)m.push('판매 방식');if(!x.intro)m.push('한 줄 소개');return m}
+function shopWarn(x){const w=$('s-warn');if(!w)return;const m=shopMiss(x);w.className='reqbox'+(m.length?'':' ok');w.innerHTML=m.length?`저장하려면 필수 칸 <b>${m.length}개</b>를 채워 주세요: ${esc(m.join(', '))}`:'필수 칸을 모두 채웠어요. 저장할 수 있어요.'}
+function shopClean(r){r=r||{};const s=v=>typeof v==='string'?v.trim():(typeof v==='number'?String(v):''),arr=(v,L)=>Array.isArray(v)?v.filter(x=>L.includes(x)):[],tm=v=>{const m=/^(\d{1,2}):(\d{2})$/.exec(s(v));return m&&+m[1]<24?m[1].padStart(2,'0')+':'+m[2]:''};
+  let zone=s(r.zone);if(zone&&!ZONES.includes(zone))zone=ZONES.find(z=>z.split(' ')[0]===zone.split(' ')[0])||'';
+  return {name:s(r.name).slice(0,30),zone,floor:s(r.floor).replace(/[^0-9A-Za-z]/g,'').slice(0,4),ho:s(r.ho).replace(/호$/,'').slice(0,8),open:tm(r.open),close:tm(r.close),days:arr(r.days,DAYS),closedEtc:s(r.closedEtc).slice(0,40),tel:s(r.tel).replace(/[^0-9-]/g,'').slice(0,20),items:arr(r.items,ITEMS),ways:arr(r.ways,WAYS),intro:s(r.intro).slice(0,60)}}
+function shopApply(r){const cur=readShop(),n=shopClean(r);let k=0;SHOP={...cur};for(const key in n){const v=n[key];if(Array.isArray(v)?v.length:v){SHOP[key]=v;k++}}
+  shop();const w=$('s-warn');if(w)w.scrollIntoView({block:'center',behavior:'smooth'});toast(k?`말한 내용으로 ${k}칸을 채웠어요. 확인하고 저장해 주세요`:'말한 내용에서 채울 칸을 찾지 못했어요. 조금 더 자세히 말해 주세요')}
+async function shopFill(){const ta=$('s-said');SHOPSAID=(ta?ta.value:'').trim();if(!SHOPSAID){toast('먼저 🎙 버튼을 누르고 가게를 설명해 주세요');ta&&ta.focus();return}
+  if(!SHOPAI()){toast(SHOPAI_OFF);return}
+  const b=$('s-fill');if(b){b.disabled=true;b.textContent='AI가 칸을 채우는 중…'}
+  try{shopApply(await SHOPASK(SHOPSAID))}catch(e){toast('칸을 채우지 못했어요: '+(e&&e.message||'다시 눌러 주세요'));const b2=$('s-fill');if(b2){b2.disabled=false;b2.textContent='말한 내용으로 칸 채우기'}}}
+const shopPrompt=said=>`서문시장 원단 가게 사장님이 가게 정보를 말로 설명했어요. 말한 내용만 근거로 아래 JSON을 채워 주세요. 말하지 않은 칸은 빈 값("" 또는 [])으로 두고, 전화번호·층·호수·시간은 절대 지어내지 마세요.
+사장님이 한 말: """${said}"""
+JSON 형식: {"name":"가게 이름","zone":"${ZONES.join(' | ')} 중 하나, 없으면 빈 값","floor":"층 (숫자만)","ho":"호수 (숫자나 영문, '호' 글자 빼고)","open":"여는 시간 HH:MM (24시간)","close":"닫는 시간 HH:MM (24시간)","days":["고정 휴무 요일: ${DAYS.join(', ')} 중"],"closedEtc":"요일 말고 그 밖의 휴무 (예: 매달 1·3째 일요일, 명절 당일, 연중무휴)","tel":"전화번호 (하이픈 포함)","items":["주력 품목: ${ITEMS.join(', ')} 중 해당하는 것"],"ways":["판매 방식: ${WAYS.join(', ')} 중 해당하는 것"],"intro":"말한 내용으로 손님에게 보일 60자 이내 한 줄 소개. 근거가 없으면 빈 값"}
+한글로 말한 숫자는 아라비아 숫자로 바꿔 주세요 (예: 이지구→2지구, 저녁 여섯 시→18:00, 공오삼→053). JSON만 답하세요.`;
 let SHOP={name:'',zone:'',floor:'',ho:'',open:'09:00',close:'18:00',days:[],closedEtc:'',tel:'',items:[],ways:[],intro:''};
 const ZONES=['1지구','2지구','4지구 (베네시움)','5지구','동산상가','아진상가','건해산물상가','기타'];
 const DAYS=['월','화','수','목','금','토','일'];
@@ -783,22 +803,23 @@ const WAYS=['1마부터 소량 판매','택배 발송','방문 실측 (커튼)',
 const locOf=x=>[x.zone&&'서문시장 '+x.zone,x.floor&&x.floor+'층',x.ho&&x.ho+'호'].filter(Boolean).join(' ');
 function shopLoc(){const l=locOf(SHOP);return (l||'서문시장')+(SHOP.name?' · '+SHOP.name:'')}
 function shopLine(){const c=[SHOP.days.length?SHOP.days.join('·')+'요일 휴무':'',SHOP.closedEtc].filter(Boolean).join(', ');return [SHOP.open&&SHOP.close?`영업 ${SHOP.open}~${SHOP.close}`:'',c||'휴무일 확인 필요'].filter(Boolean).join(' · ')}
-function shop(){const x=SHOP,ck=(arr,list,name)=>`<div class="chipset">${list.map(v=>`<label><input type="checkbox" name="${name}" value="${esc(v)}"${arr.includes(v)?' checked':''}>${esc(v)}</label>`).join('')}</div>`;
-  $('sform').innerHTML=`<div><label class="l" for="s-name"><b>가게 이름</b></label><input type="text" id="s-name" name="name" value="${esc(x.name)}" placeholder="예: 가나상회" maxlength="30"></div>
-  <div><span class="l"><b>위치</b> 시장 안에서 찾아오기 쉽게 지구·층·호수까지 적어 주세요</span><div class="row2">
+function shop(){{const ta=$('s-said');if(ta)SHOPSAID=ta.value}const x=SHOP,ck=(arr,list,name)=>`<div class="chipset">${list.map(v=>`<label><input type="checkbox" name="${name}" value="${esc(v)}"${arr.includes(v)?' checked':''}>${esc(v)}</label>`).join('')}</div>`;
+  $('sform').innerHTML=`<div class="saybox merged shopsay"><label for="s-said" class="mg-h">🎙 가게 정보 말로 입력하기 <span>말할 때 이것만은 꼭 넣어 주세요 (모두 필수)</span></label><ul class="mg-req">${['가게 이름','위치 (지구·층·호수)','영업시간','휴무일','연락처','주력 품목','판매 방식','한 줄 소개'].map(v=>`<li>${v}</li>`).join('')}</ul><div class="tawrap"><textarea id="s-said" rows="4" placeholder="예) 가나상회고요, 2지구 1층 23호예요. 아침 9시부터 저녁 6시까지 하고 일요일은 쉬어요. 번호는 053-000-0000이에요. 커튼이랑 일반원단 주로 하고, 1마부터 팔고 택배도 보내요. 3대째 하는 커튼 가게예요.">${esc(SHOPSAID)}</textarea><button type="button" class="micbtn${MICON()?'':' off'}" id="s-mic" aria-label="마이크로 말하기" title="마이크로 말하기">${MICSVG}</button></div><span class="partial" id="s-partial"></span><p class="mg-sub" id="s-recst">🎙 버튼을 누르고 말하거나 직접 적은 뒤, 아래 버튼을 누르면 칸이 채워져요. 쉬는 날이 없으면 "연중무휴"라고 말해 주세요.</p><button type="button" class="btn" id="s-fill">말한 내용으로 칸 채우기</button></div>
+  <div><label class="l" for="s-name"><b>가게 이름</b><span class="req">필수</span></label><input type="text" id="s-name" name="name" value="${esc(x.name)}" placeholder="예: 가나상회" maxlength="30"></div>
+  <div><span class="l"><b>위치</b><span class="req">필수</span> 시장 안에서 찾아오기 쉽게 지구·층·호수까지 적어 주세요</span><div class="row2">
     <select name="zone" aria-label="지구"><option value="">지구 선택</option>${ZONES.map(z=>`<option${x.zone===z?' selected':''}>${z}</option>`).join('')}</select>
     <input type="text" name="floor" value="${esc(x.floor)}" placeholder="층 (예: 1)" aria-label="층" maxlength="4"><input type="text" name="ho" value="${esc(x.ho)}" placeholder="호수 (예: 23)" aria-label="호수" maxlength="8"></div></div>
-  <div><span class="l"><b>영업시간</b></span><div class="row2"><input type="time" name="open" value="${esc(x.open)}" aria-label="여는 시간"><input type="time" name="close" value="${esc(x.close)}" aria-label="닫는 시간"></div></div>
-  <div><span class="l"><b>휴무일</b> 고정 휴무 요일을 고르고, 그 밖의 휴무는 적어 주세요</span>${ck(x.days,DAYS,'days')}<input type="text" name="closedEtc" value="${esc(x.closedEtc)}" placeholder="예: 매달 1·3째 일요일, 명절 당일" style="margin-top:8px" aria-label="그 밖의 휴무" maxlength="40"></div>
-  <div><label class="l" for="s-tel"><b>연락처</b> 손님이 문의할 번호</label><input type="tel" id="s-tel" name="tel" value="${esc(x.tel)}" placeholder="예: 053-000-0000" maxlength="20"></div>
-  <div><span class="l"><b>주력 품목</b></span>${ck(x.items,ITEMS,'items')}</div>
-  <div><span class="l"><b>판매 방식</b> 손님이 가장 많이 묻는 것들이에요</span>${ck(x.ways,WAYS,'ways')}</div>
-  <div><label class="l" for="s-intro"><b>한 줄 소개</b> 60자 이내</label><textarea id="s-intro" name="intro" rows="2" maxlength="60" placeholder="예: 3대째 이어 온 커튼·원단 가게, 실측부터 설치까지 해 드려요">${esc(x.intro)}</textarea></div>
-  <button class="btn" type="submit" id="s-save">${real()?'가게 정보 저장':'가게 정보 저장 (시연 버전, 이 화면에서만 유지)'}</button>`;
+  <div><span class="l"><b>영업시간</b><span class="req">필수</span></span><div class="row2"><input type="time" name="open" value="${esc(x.open)}" aria-label="여는 시간"><input type="time" name="close" value="${esc(x.close)}" aria-label="닫는 시간"></div></div>
+  <div><span class="l"><b>휴무일</b><span class="req">필수</span> 고정 휴무 요일을 고르고, 그 밖의 휴무는 적어 주세요</span>${ck(x.days,DAYS,'days')}<input type="text" name="closedEtc" value="${esc(x.closedEtc)}" placeholder="예: 매달 1·3째 일요일, 명절 당일" style="margin-top:8px" aria-label="그 밖의 휴무" maxlength="40"></div>
+  <div><label class="l" for="s-tel"><b>연락처</b><span class="req">필수</span> 손님이 문의할 번호</label><input type="tel" id="s-tel" name="tel" value="${esc(x.tel)}" placeholder="예: 053-000-0000" maxlength="20"></div>
+  <div><span class="l"><b>주력 품목</b><span class="req">필수</span></span>${ck(x.items,ITEMS,'items')}</div>
+  <div><span class="l"><b>판매 방식</b><span class="req">필수</span> 손님이 가장 많이 묻는 것들이에요</span>${ck(x.ways,WAYS,'ways')}</div>
+  <div><label class="l" for="s-intro"><b>한 줄 소개</b><span class="req">필수</span> 60자 이내</label><textarea id="s-intro" name="intro" rows="2" maxlength="60" placeholder="예: 3대째 이어 온 커튼·원단 가게, 실측부터 설치까지 해 드려요">${esc(x.intro)}</textarea></div>
+  <div class="reqbox" id="s-warn" aria-live="polite"></div><button class="btn" type="submit" id="s-save">${real()?'가게 정보 저장':'가게 정보 저장 (시연 버전, 이 화면에서만 유지)'}</button>`;
   spreview()}
 function readShop(){const f=$('sform'),g=n=>(f.elements[n]?.value||'').trim(),m=n=>[...f.querySelectorAll(`input[name="${n}"]:checked`)].map(i=>i.value);
   return {name:g('name'),zone:g('zone'),floor:g('floor'),ho:g('ho'),open:g('open'),close:g('close'),days:m('days'),closedEtc:g('closedEtc'),tel:g('tel'),items:m('items'),ways:m('ways'),intro:g('intro')}}
-function spreview(){const x=$('sform').elements.length?readShop():SHOP,last=MINE.find(m=>m.thumbId);const loc=locOf(x);
+function spreview(){const x=$('sform').elements.length?readShop():SHOP;shopWarn(x);const last=MINE.find(m=>m.thumbId);const loc=locOf(x);
   const c=[x.days.length?x.days.join('·')+'요일':'',x.closedEtc].filter(Boolean).join(', ');
   $('spreview').innerHTML=`<div class="scard"><div class="im">${last?`<img src="/_blob/${encodeURIComponent(last.thumbId)}" alt="">`:sw({c1:'#b5603a',c2:'#9c4d2b'},'shopsw')}</div><div class="tx">
     <span class="loc">${loc?esc(loc):'<span class="q">위치 확인 필요</span>'}</span><h3>${esc(x.name||'가게 이름')}</h3>
@@ -806,8 +827,31 @@ function spreview(){const x=$('sform').elements.length?readShop():SHOP,last=MINE
     <dl><dt>영업시간</dt><dd>${x.open&&x.close?esc(x.open+' ~ '+x.close):'<span class="q">확인 필요</span>'}</dd><dt>휴무일</dt><dd>${c?esc(c):'<span class="q">확인 필요</span>'}</dd><dt>연락처</dt><dd>${x.tel?esc(x.tel):'<span class="q">확인 필요</span>'}</dd></dl>
     <div class="tags">${[...x.items,...x.ways].map(t=>`<span>${esc(t)}</span>`).join('')}</div></div></div>
     <p class="muted" style="margin-top:12px">상품 카드와 포스터의 위치 줄에도 이 정보가 들어가요.</p>`}
+
+const MICON=()=>!!C.stt,SHOPAI=()=>!!C.ai,SHOPAI_OFF='AI 분석 서버(Gemini 키)가 꺼져 있어요. 지금은 직접 적어 주세요';
+const SHOPASK=async said=>{const r=await fetch('/api/analyze',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({mode:'shop',said})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.message||('서버 오류 '+r.status));return j.data};
+const srec={on:false,busy:false,sec:0,mr:null,chunks:[],stream:null,timer:null};
+function srecPaint(){const b=$('s-mic'),p=$('s-recst');if(b){b.classList.toggle('on',srec.on);b.classList.toggle('busy',srec.busy);b.innerHTML=srec.on?STOPSVG:MICSVG;b.title=b.ariaLabel=srec.on?'녹음 멈추기':'마이크로 말하기'}
+  if(p)p.innerHTML=srec.on?`<b class="dotred"></b>듣는 중 ${fmtT(srec.sec)} · 다 말하면 ■ 버튼을 눌러 주세요`:srec.busy?'말한 내용을 글로 바꾸는 중이에요…':'🎙 버튼을 누르고 말하거나 직접 적은 뒤, 아래 버튼을 누르면 칸이 채워져요. 쉬는 날이 없으면 "연중무휴"라고 말해 주세요.'}
+async function srecStart(){if(rec.on||rec.busy){toast('상품 등록 녹음이 끝난 뒤 눌러 주세요');return}
+  if(!navigator.mediaDevices||!window.MediaRecorder){toast('이 브라우저는 녹음을 지원하지 않아요. 직접 적어 주세요');return}
+  try{srec.stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true}})}catch(e){toast('마이크를 허용하지 않아 직접 적어 주세요');return}
+  const type=['audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus','audio/mp4'].find(t=>MediaRecorder.isTypeSupported(t))||'';
+  srec.chunks=[];srec.mr=new MediaRecorder(srec.stream,type?{mimeType:type}:{});srec.mr.ondataavailable=e=>{if(e.data&&e.data.size)srec.chunks.push(e.data)};
+  srec.mr.onstop=srecSend;srec.mr.start(250);srec.on=true;srec.sec=0;
+  srec.timer=setInterval(()=>{srec.sec++;srecPaint();if(srec.sec>=60){toast('1분이 되어 녹음을 멈췄어요');srecStop()}},1000);srecPaint()}
+function srecStop(){if(!srec.on)return;srec.on=false;clearInterval(srec.timer);try{srec.mr.stop()}catch(e){}if(srec.stream)srec.stream.getTracks().forEach(t=>t.stop());srec.busy=true;srecPaint()}
+async function srecSend(){const mime=(srec.mr&&srec.mr.mimeType)||'audio/webm';const blob=new Blob(srec.chunks,{type:mime});srec.chunks=[];
+  try{if(blob.size<1500)throw new Error('너무 짧아요. 버튼을 누르고 2초 이상 말해 주세요');const audio=await toB64(blob);
+    const r=await fetch('/api/transcribe',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({audio,mime})});const j=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(j.message||('서버 오류 '+r.status));if(!j.text)throw new Error('말소리를 알아듣지 못했어요. 조금 더 크게, 가까이서 말해 주세요');
+    const ta=$('s-said');if(ta){ta.value=((ta.value.trim()?ta.value.trim()+' ':'')+j.text);SHOPSAID=ta.value}toast('말한 내용을 적었어요. 틀린 글자는 고치고 "칸 채우기"를 눌러 주세요')}
+  catch(e){toast(e.message||'글로 바꾸지 못했어요')}srec.busy=false;srecPaint()}
+$('sform').addEventListener('click',e=>{const t=e.target;
+  if(t.closest('#s-fill')){shopFill();return}
+  if(t.closest('#s-mic')){if(!C.stt){toast('음성 인식(Deepgram) 키가 없어서 마이크가 꺼져 있어요. 직접 적어 주세요');return}if(srec.busy)return;if(srec.on)srecStop();else srecStart()}});
 $('sform').addEventListener('input',spreview);$('sform').addEventListener('change',spreview);
-$('sform').addEventListener('submit',async e=>{e.preventDefault();SHOP=readShop();
+$('sform').addEventListener('submit',async e=>{e.preventDefault();SHOP=readShop();{const m=shopMiss(SHOP);if(m.length){toast(`필수 칸 ${m.length}개가 비어 있어요: ${m.join(', ')}`);$('s-warn')?.scrollIntoView({block:'center',behavior:'smooth'});return}}
   if(!real()){toast('예시 모드라 이 화면에서만 유지돼요');return}
   const b=$('s-save');b.disabled=true;b.textContent='저장하는 중…';
   try{await C.db.doc(SHOPDOC()).set({...SHOP,updated:Date.now()});toast('가게 정보를 저장했어요')}catch(err){toast('저장하지 못했어요. 다시 눌러 주세요')}

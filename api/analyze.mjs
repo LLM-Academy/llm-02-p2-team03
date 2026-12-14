@@ -21,6 +21,18 @@ D. 대표 사진: 장면마다 사람 손(손가락·장갑 포함)이 보이는
 JSON 하나만 답해: {"notFabric":false,"materialFromSpeech":false,"hands":[],"thumbFrame":0,"thumbCrop":null,"v":{"material":null,"widthCm":null,"sellUnitMa":null,"pricePerMa":null,"blend":null,"fireproof":null,"wash":null,"yarn":null,"color":null,"pattern":null,"thickness":null,"sheer":null,"stretch":null,"touch":null,"uses":[],"name":"","intro":"","tags":[]}}`;
 }
 
+const ZONES = ['1지구', '2지구', '4지구 (베네시움)', '5지구', '동산상가', '아진상가', '건해산물상가', '기타'];
+const DAYS = ['월', '화', '수', '목', '금', '토', '일'];
+const ITEMS = ['일반원단', '커튼', '침구', '한복', '부자재'];
+const WAYS = ['1마부터 소량 판매', '택배 발송', '방문 실측 (커튼)', '재단 서비스'];
+// 가게 정보: 사장님 말 → 가게 정보 칸 (지시문은 서버에서만 만들어요)
+function buildShopPrompt(said) {
+  return `서문시장 원단 가게 사장님이 가게 정보를 말로 설명했어요. 말한 내용만 근거로 아래 JSON을 채워 주세요. 말하지 않은 칸은 빈 값("" 또는 [])으로 두고, 전화번호·층·호수·시간은 절대 지어내지 마세요.
+사장님이 한 말: """${said || '(설명 없음)'}"""
+JSON 형식: {"name":"가게 이름","zone":"${ZONES.join(' | ')} 중 하나, 없으면 빈 값","floor":"층 (숫자만)","ho":"호수 (숫자나 영문, '호' 글자 빼고)","open":"여는 시간 HH:MM (24시간)","close":"닫는 시간 HH:MM (24시간)","days":["고정 휴무 요일: ${DAYS.join(', ')} 중"],"closedEtc":"요일 말고 그 밖의 휴무 (예: 매달 1·3째 일요일, 명절 당일, 연중무휴)","tel":"전화번호 (하이픈 포함)","items":["주력 품목: ${ITEMS.join(', ')} 중 해당하는 것"],"ways":["판매 방식: ${WAYS.join(', ')} 중 해당하는 것"],"intro":"말한 내용으로 손님에게 보일 60자 이내 한 줄 소개. 근거가 없으면 빈 값"}
+한글로 말한 숫자는 아라비아 숫자로 바꿔 주세요 (예: 이지구→2지구, 저녁 여섯 시→18:00, 공오삼→053). JSON만 답하세요.`;
+}
+
 function parseJSON(text) {
   try { return JSON.parse(text); } catch { /* 앞뒤에 글이 붙은 경우 */ }
   const a = text.indexOf('{'), b = text.lastIndexOf('}');
@@ -42,7 +54,9 @@ export default async function handler(req, res) {
     res.status(400).json({ error: 'bad_image', message: '장면 사진 형식이 맞지 않아요' }); return;
   }
 
-  const parts = [{ text: buildPrompt(said, images.length) }, ...images.map(data => ({ inline_data: { mime_type: 'image/jpeg', data } }))];
+  const shopMode = body?.mode === 'shop';
+  if (shopMode && !said.trim()) { res.status(400).json({ error: 'no_said', message: '말한 내용이 없어요' }); return; }
+  const parts = shopMode ? [{ text: buildShopPrompt(said) }] : [{ text: buildPrompt(said, images.length) }, ...images.map(data => ({ inline_data: { mime_type: 'image/jpeg', data } }))];
   let last = '';
   for (const model of MODELS) {
     try {
