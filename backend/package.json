@@ -12,7 +12,6 @@
     "test:db": "node --env-file-if-exists=.env --test test/repo.db.ts"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.19.0",
     "@supabase/supabase-js": "^2.120.0",
     "zod": "^4.6.7"
   },

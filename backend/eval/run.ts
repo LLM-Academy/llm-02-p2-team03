@@ -1,4 +1,4 @@
-// 실제 LLM(Claude 또는 Gemini)을 불러 eval/cases.ts를 확인한다. 실행할 때마다 API 비용이 든다.
+// 실제 LLM(Gemini)을 불러 eval/cases.ts를 확인한다. 실행할 때마다 API 비용이 든다.
 // 사용: npm run eval            (전체)
 //       npm run eval -- 6 10    (그 줄만)
 import { loadProducts, loadRules } from '../src/data.ts';
@@ -16,7 +16,7 @@ if (cases.length === 0) {
 }
 
 const client = await createLlmClient();
-console.log(`LLM: ${client.provider} (${client.model})\n`);
+console.log(`LLM: Gemini (${client.model})\n`);
 const products = createProductStore(loadProducts());
 const rules = loadRules();
 let failures = 0;

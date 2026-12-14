@@ -15,8 +15,9 @@ export interface TurnResult { text: string; cards: Card[]; searches: SearchWord[
 
 export const FAIL_TEXT = '잠시 후 다시 시도해 주세요';
 const MAX_STEPS = 8;
-const DEFAULT_MODEL = 'claude-opus-5-5';
-const modelOf = (model?: string) => model || process.env.QUOTE_AGENT_MODEL || DEFAULT_MODEL;
+// 'auto'면 Gemini 어댑터가 설정된 모델 목록(GEMINI_MODELS)을 앞에서부터 쓴다. gemini-… 이름을 주면 그 모델만 쓴다
+const DEFAULT_MODEL = 'auto';
+const modelOf = (model?: string) => model || DEFAULT_MODEL;
 
 const baseParams = (model?: string) => ({
   model: modelOf(model),
@@ -63,7 +64,7 @@ export async function runTurn(a: {
     try {
       response = await a.client.beta.messages.create({ ...baseParams(a.model), system, tools, messages: session.messages });
     } catch (e) {
-      console.error('[runTurn] Claude 호출 실패:', e instanceof Error ? e.message : e);
+      console.error('[runTurn] LLM 호출 실패:', e instanceof Error ? e.message : e);
       return failTurn('api_error');
     }
     if (response.stop_reason === 'refusal') return failTurn('refusal');
@@ -120,7 +121,7 @@ export async function explainCounter(a: { client: LlmClient; request: QuoteReque
     if (response.stop_reason !== 'end_turn') return fallback;
     return textOf(response.content) || fallback;
   } catch (e) {
-    console.error('[explainCounter] Claude 호출 실패:', e instanceof Error ? e.message : e);
+    console.error('[explainCounter] LLM 호출 실패:', e instanceof Error ? e.message : e);
     return fallback;
   }
 }

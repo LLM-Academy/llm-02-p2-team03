@@ -1,4 +1,4 @@
-// 실제 Claude로 돌리는 확인 줄 (기획 11장 가운데 LLM이 맡는 부분). 실행하면 API 비용이 든다.
+// 실제 LLM(Gemini)으로 돌리는 확인 줄 (기획 11장 가운데 LLM이 맡는 부분). 실행하면 API 비용이 든다.
 import type { Inputs } from '../src/types.ts';
 import type { Session } from '../src/agent/session.ts';
 import type { TurnResult } from '../src/agent/run.ts';

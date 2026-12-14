@@ -1,5 +1,5 @@
 // Gemini generateContent(REST)를 LlmClient 모양으로 감싼다.
-// runTurn은 Claude 형식(메시지, tool_use, tool_result)으로 말하고, 이 파일이 Gemini 형식으로 바꿔 보낸 뒤 응답을 되돌려 바꾼다.
+// runTurn은 메시지·tool_use·tool_result 형식(Anthropic Messages 모양)으로 말하고, 이 파일이 Gemini 형식으로 바꿔 보낸 뒤 응답을 되돌려 바꾼다.
 import type { LlmClient } from './run.ts';
 
 export const DEFAULT_GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.8-flash'];
@@ -59,7 +59,7 @@ export function createGeminiClient(a: {
   let callSeq = 0;
 
   async function create(params: any): Promise<{ stop_reason: string | null; content: any[] }> {
-    // runTurn이 Claude 모델 이름을 넘기면 무시하고 목록을 쓴다. gemini 이름을 넘기면 그 모델만 쓴다
+    // gemini 이름을 넘기면 그 모델만 쓰고, 그 밖의 값('auto')이면 목록을 앞에서부터 쓴다
     const order = typeof params.model === 'string' && params.model.startsWith('gemini') ? [params.model] : models;
     const body: Record<string, unknown> = { contents: toContents(params.messages ?? []) };
     if (params.system) body.systemInstruction = { parts: [{ text: String(params.system) }] };

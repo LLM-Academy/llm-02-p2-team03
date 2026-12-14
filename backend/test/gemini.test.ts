@@ -28,7 +28,7 @@ const mk = (f: typeof fetch) => createGeminiClient({ apiKey: KEY, models: DEFAUL
 
 test('요청 모양: 주소, 키 헤더, 시스템 프롬프트, 도구', async () => {
   const f = fakeFetch([textReply('네')]);
-  const r = await mk(f).beta.messages.create({ model: 'claude-opus-5-5', max_tokens: 16000, system: '규칙', tools, messages: [{ role: 'user', content: '안녕' }] });
+  const r = await mk(f).beta.messages.create({ model: 'auto', max_tokens: 16000, system: '규칙', tools, messages: [{ role: 'user', content: '안녕' }] });
   assert.deepEqual(r, { stop_reason: 'end_turn', content: [{ type: 'text', text: '네' }] });
   const c = f.calls[0];
   assert.equal(c.url, `https://generativelanguage.googleapis.com/v1beta/models/${DEFAULT_GEMINI_MODELS[0]}:generateContent`);
@@ -141,12 +141,12 @@ test('runTurn과 함께: 원단 찾기 도구를 돌리고 글로 끝난다', as
   assert.equal(f.calls[1].body.contents[2].parts[0].functionResponse.name, 'find_fabrics');
   assert.equal(f.calls[0].body.tools[0].functionDeclarations.length, 3);
 });
-test('제공자 고르기', async () => {
-  await assert.rejects(createLlmClient({ LLM_PROVIDER: 'gemini' }), /GEMINI_API_KEY/);
-  await assert.rejects(createLlmClient({ LLM_PROVIDER: 'gpt' }), /LLM_PROVIDER/);
-  const g = await createLlmClient({ LLM_PROVIDER: 'gemini', GEMINI_API_KEY: KEY });
-  assert.equal(g.provider, 'gemini');
-  assert.equal((await createLlmClient({ ANTHROPIC_API_KEY: 'x' })).provider, 'claude');
+test('LLM은 Gemini 하나다: 열쇠가 없으면 만들지 못하고, LLM_PROVIDER 같은 옛 설정은 보지 않는다', async () => {
+  await assert.rejects(createLlmClient({}), /GEMINI_API_KEY/);
+  await assert.rejects(createLlmClient({ ANTHROPIC_API_KEY: 'x', LLM_PROVIDER: 'claude' }), /GEMINI_API_KEY/);
+  const g = await createLlmClient({ GEMINI_API_KEY: KEY, LLM_PROVIDER: 'claude', ANTHROPIC_API_KEY: 'x' });
+  assert.equal(g.model, DEFAULT_GEMINI_MODELS[0]);
+  assert.equal((await createLlmClient({ GEMINI_API_KEY: KEY, GEMINI_MODEL: 'gemini-x' })).model, 'gemini-x');
 });
 test('geminiModels 기본값은 공유 배열이 아니라 복사본이다', () => {
   const m = geminiModels({});
@@ -154,10 +154,3 @@ test('geminiModels 기본값은 공유 배열이 아니라 복사본이다', () 
   assert.notEqual(m, DEFAULT_GEMINI_MODELS);
 });
 
-test('LLM_PROVIDER가 없으면 있는 열쇠로 정한다: Gemini 열쇠만 있으면 Gemini, 그 밖에는 Claude', async () => {
-  assert.equal((await createLlmClient({ GEMINI_API_KEY: KEY })).provider, 'gemini');
-  assert.equal((await createLlmClient({ LLM_PROVIDER: ' ', GEMINI_API_KEY: KEY })).provider, 'gemini');
-  assert.equal((await createLlmClient({ GEMINI_API_KEY: KEY, ANTHROPIC_API_KEY: 'a' })).provider, 'claude');
-  assert.equal((await createLlmClient({ ANTHROPIC_API_KEY: 'a' })).provider, 'claude');
-  assert.equal((await createLlmClient({ LLM_PROVIDER: 'claude', GEMINI_API_KEY: KEY, ANTHROPIC_API_KEY: 'a' })).provider, 'claude');
-});

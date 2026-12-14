@@ -514,7 +514,7 @@ test('lazyLlm은 처음 부를 때 한 번만 만들고, 만들지 못하면 503
 });
 
 test('LLM 열쇠가 없으면 대화만 503이고, health·확인·설명 등은 옛 서버처럼 코드로 답한다', async () => {
-  const deps = realDeps({ LLM_PROVIDER: 'gemini' });
+  const deps = realDeps({});
   const { deps: mem, call: memCall } = setup();
   const app = createQuoteApp({ ...mem, llm: deps.llm });
   const c: Call = (method, path, token, body) => call(app, method, path, body, token);
@@ -536,7 +536,7 @@ test('LLM 열쇠가 없으면 대화만 503이고, health·확인·설명 등은
   assert.equal(ex.status, 200);
   assert.match(ex.json.text, /3마/);
   // 열쇠가 있으면 만들어진다 (네트워크는 쓰지 않는다)
-  await realDeps({ LLM_PROVIDER: 'gemini', GEMINI_API_KEY: 'k' }).llm.ready();
+  await realDeps({ GEMINI_API_KEY: 'k' }).llm.ready();
 });
 
 test('검색 기록 저장이 실패해도 대화는 저장되고 200이다 (로그만 남긴다)', async () => {

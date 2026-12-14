@@ -46,7 +46,7 @@ test('요청 모양', async () => {
   const c = fake([{ stop_reason: 'end_turn', content: [{ type: 'text', text: 'ok' }] }]);
   await runTurn({ client: c, session: newSession('s', 'U1', NOW), userText: 'hi', products, rules });
   const p = c.calls[0];
-  assert.equal(p.model, 'claude-opus-5-5');
+  assert.equal(p.model, 'auto');
   assert.equal(p.fallbacks, 'default');
   assert.equal(p.max_tokens, 16000);
   assert.deepEqual(p.output_config, { effort: 'medium' });
