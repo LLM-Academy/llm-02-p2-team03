@@ -587,6 +587,15 @@
   .qz img { flex: 1; min-height: 0; width: 100%; object-fit: contain; object-position: center; }
   .qz figcaption { font-size: 10pt; color: var(--sub); text-align: center; }
 
+
+  /* 마지막 장 (감사합니다) — .ty 안에서만 */
+  .ty { background: #fff; padding: 0; align-items: center; justify-content: center; text-align: center; }
+  .ty .y-c { font-size: 24pt; font-weight: 700; color: var(--ink); letter-spacing: -0.5px; margin-top: -0.6in; }
+  .ty .y-logo { height: 1.25in; margin: 0.22in 0 0.3in; }
+  .ty .y-t { font-size: 16pt; color: var(--sub); }
+  .ty::before, .ty::after { display: none; }
+  .ty .y-ch { position: absolute; left: 0.55in; bottom: -0.04in; width: 3.6in; }
+
   /* 문제정의: 수요 · 공백 · 공급 */
   .gapflow { display: grid; grid-template-columns: 1fr 1.7in 1fr; gap: 10px; margin-bottom: 0.12in; }
   .gside { border-radius: 12px; padding: 0.13in 0.2in; background: var(--section); font-size: 11pt; line-height: 1.45; }
@@ -1163,6 +1172,14 @@
     </div>
   </div>
   <div class="pg">16</div>
+</div>
+
+<!-- 끝. 감사합니다 -->
+<div class="slide ty">
+  <div class="y-c">시장 골목의 원단, 화면 너머 손님에게 닿다.</div>
+  <img class="y-logo" src="img/logo.png" alt="큰장이음">
+  <div class="y-t">감사합니다</div>
+  <img class="y-ch" src="img/디자이너권_빼꼼.png" alt="디자이너 권">
 </div>
 
 </body>
