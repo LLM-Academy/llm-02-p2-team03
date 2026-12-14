@@ -530,6 +530,56 @@
   .bz .b-rv div.d { border: 1px dashed #A9B39E; background: none; color: var(--sub); }
   .bz .b-rv em { font-style: normal; color: var(--navy); font-weight: 800; }
 
+
+  /* 아키텍처 (정리판) — .az 안에서만 */
+  .az { flex: 1; display: flex; flex-direction: column; gap: 0.14in; min-height: 0; }
+  .az .a-main { flex: 1; display: grid; grid-template-columns: 1.6in 0.45in 1fr 0.45in 1.6in; grid-template-rows: auto 1fr 1fr 1fr; column-gap: 0; row-gap: 0.1in; min-height: 0; }
+  .az .a-hd { font-size: 9pt; font-weight: 700; letter-spacing: 1.5px; color: var(--sub); text-align: center; }
+  .az .a-scr { grid-row: 2 / 5; border-radius: 14px; padding: 0.18in; display: flex; flex-direction: column; justify-content: center; gap: 10px; color: #fff; }
+  .az .a-scr.m { background: var(--navy); } .az .a-scr.c { background: var(--brown); }
+  .az .a-scr .a-tt { font-family: var(--serif); font-size: 17pt; font-weight: 700; letter-spacing: -1px; }
+  .az .a-scr small { font-size: 9.5pt; opacity: 0.8; }
+  .az .a-scr .u { background: rgba(255,255,255,0.13); border-radius: 9px; padding: 8px 10px; font-size: 10.5pt; line-height: 1.35; }
+  .az .a-scr .u b { display: block; font-size: 11pt; }
+  .az .a-lk { display: flex; align-items: center; justify-content: center; color: var(--brown-mid); font-size: 13pt; letter-spacing: -2px; }
+  .az .a-lk.off { color: transparent; }
+  .az .a-ag { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px 16px; display: grid; grid-template-columns: 2.35in 1fr; align-items: center; gap: 12px; }
+  .az .a-nm b { display: block; font-family: var(--serif); font-size: 14.5pt; white-space: nowrap; letter-spacing: -1px; color: var(--brown); }
+  .az .a-nm small { font-size: 9pt; color: var(--sub); line-height: 1.35; display: block; margin-top: 2px; }
+  .az .a-fl { display: flex; align-items: center; gap: 5px; }
+  .az .a-fl span { background: var(--bg); border-radius: 8px; padding: 7px 9px; font-size: 10.5pt; font-weight: 700; white-space: nowrap; }
+  .az .a-fl i { font-style: normal; color: #B8B0AD; font-size: 9pt; }
+  .az .a-fl span.ok { background: var(--navy-soft); color: var(--navy); border: 1.5px solid var(--navy); }
+  .az .a-bt { display: grid; grid-template-columns: 1.2fr 1.25fr 1fr; gap: 0.14in; }
+  .az .a-b { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 9px 14px; display: flex; align-items: center; gap: 12px; }
+  .az .a-b .k { font-size: 9pt; font-weight: 700; letter-spacing: 1px; color: var(--gold); white-space: nowrap; }
+  .az .a-b .v { display: flex; flex-wrap: wrap; gap: 5px; }
+  .az .a-b .v span { background: var(--bg); border-radius: 999px; padding: 3px 10px; font-size: 10pt; white-space: nowrap; }
+
+
+
+
+  /* 아키텍처 (층별판) — .lz 안에서만 */
+  .lz { flex: 1; position: relative; display: grid; grid-template-columns: 1.05in 1fr 1fr 1fr; grid-template-rows: 0.72in 0.6in 1fr 0.68in 0.6in 0.6in; gap: 0.07in 0.12in; min-height: 0; }
+  .lz .l-band { grid-column: 1 / 5; background: #fff; border: 1px solid var(--line); border-radius: 10px; }
+  .lz .l-lab { grid-column: 1; display: flex; flex-direction: column; justify-content: center; padding-left: 12px; font-size: 11.5pt; font-weight: 800; color: var(--ink); z-index: 1; }
+  .lz .l-lab small { font-size: 8pt; font-weight: 400; color: var(--sub); letter-spacing: 0.5px; }
+  .lz .l-line { position: absolute; top: 0.36in; bottom: 0.3in; width: 2px; background: var(--gray-bar); z-index: 0; }
+  .lz .l-c { z-index: 1; margin: 6px 0; border-radius: 9px; background: var(--bg); border: 1px solid #E2DCD9; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; font-size: 11pt; font-weight: 700; line-height: 1.25; padding: 0 8px; }
+  .lz .l-c small { font-size: 8.5pt; font-weight: 400; color: var(--sub); margin-top: 2px; }
+  .lz .l-c.scr { background: #fff; border-width: 1.5px; }
+  .lz .l-c.k1 { border-color: var(--navy); } .lz .l-c.k2 { border-color: var(--brown); } .lz .l-c.k3 { border-color: var(--brown-mid); }
+  .lz .l-ag { z-index: 1; margin: 6px 0; border-radius: 11px; border: 1.5px solid; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 6px 10px; }
+  .lz .l-ag .n { font-size: 8.5pt; font-weight: 800; letter-spacing: 1.5px; }
+  .lz .l-ag b { font-family: var(--serif); font-size: 15pt; letter-spacing: -1px; margin: 1px 0 4px; }
+  .lz .l-ag span { font-size: 10.5pt; line-height: 1.45; color: var(--ink); }
+  .lz .l-ag .ok { margin-top: 4px; font-size: 9pt; font-weight: 700; border-radius: 999px; padding: 2px 9px; color: #fff; }
+  .lz .l-ag.k1 { background: var(--navy-soft); border-color: var(--navy); } .lz .l-ag.k1 .n, .lz .l-ag.k1 b { color: var(--navy); } .lz .l-ag.k1 .ok { background: var(--navy); }
+  .lz .l-ag.k2 { background: var(--brown-soft); border-color: var(--brown); } .lz .l-ag.k2 .n, .lz .l-ag.k2 b { color: var(--brown); } .lz .l-ag.k2 .ok { background: var(--brown); }
+  .lz .l-ag.k3 { background: #F6EEF2; border-color: var(--brown-mid); } .lz .l-ag.k3 .n, .lz .l-ag.k3 b { color: #8A5A72; } .lz .l-ag.k3 .ok { background: var(--brown-mid); }
+  .lz .l-row { z-index: 1; margin: 6px 0; display: flex; gap: 6px; }
+  .lz .l-row .l-c { margin: 0; flex: 1; font-size: 10pt; }
+
   /* 문제정의: 수요 · 공백 · 공급 */
   .gapflow { display: grid; grid-template-columns: 1fr 1.7in 1fr; gap: 10px; margin-bottom: 0.12in; }
   .gside { border-radius: 12px; padding: 0.13in 0.2in; background: var(--section); font-size: 11pt; line-height: 1.45; }
@@ -932,34 +982,34 @@
 
 <!-- 10. 아키텍처 -->
 <div class="slide">
-  <div class="top"><div><div class="kicker">09 · 시스템 아키텍처</div><h1>상인 쪽, 손님 쪽, 그 사이의 에이전트 3개</h1></div><div class="meta">12/11 main 기준 · 견적은 구현 중</div></div>
-  <div class="ar2">
-    <div class="usr m"><b class="h">상인 화면</b><small>웹사이트 /seller/ · 설치 없음</small>
-      <div class="use"><b>① 상품 등록</b><br>영상 촬영 · 설명 · 정보 확인</div>
-      <div class="use"><b>② 견적 응답</b><br>견적 카드 → 수락 · 다시 제안 · 불가</div></div>
-    <div class="lk" style="grid-column:2;grid-row:1">▶</div>
-    <div class="agb a1" style="grid-row:1"><div class="an"><b>① 상품 등록</b><small>Vercel 서버 함수 /api/analyze</small></div>
-      <div class="fl"><span>영상 15초</span><i>▶</i><span>장면 4장 + 설명</span><i>▶</i><span>Gemini 분석</span><i>▶</i><span>상품 칸 JSON</span><i>▶</i><span class="hu">상인 확인</span></div></div>
-    <div class="side" style="grid-column:5;grid-row:1"><b>배포</b>Vercel: 웹사이트 + 서버 함수<br>Cloudflare Pages: 배너<br><small>API 키는 서버에만 · 화면에 노출 안 함</small></div>
-    <div class="lk" style="grid-column:2;grid-row:2">◀▶</div>
-    <div class="agb a2" style="grid-row:2"><div class="an"><b>② 주문과 견적 도우미</b><small>LLM + 계산 규칙(코드) · 구현 중</small></div>
-      <div class="fl"><span>"아기 원피스"</span><i>▶</i><span>원단 찾기</span><i>▶</i><span>입력 확인</span><i>▶</i><span>견적 (필요량·금액)</span><i>▶</i><span class="hu">손님 확인 → 상인</span></div></div>
-    <div class="lk" style="grid-column:4;grid-row:2">◀▶</div>
-    <div class="usr c"><b class="h">손님 화면</b><small>웹사이트 첫 화면 · 설치 없음</small>
-      <div class="use"><b>② 주문과 견적 도우미</b><br>대화 · 견적 결과 · 진행 상태</div>
-      <div class="use"><b>③ 배너</b><br>첫 화면 배너 7장 · 누르면 관련 원단</div></div>
-    <div class="side" style="grid-column:1;grid-row:3"><b>지키는 것</b>개인정보 받지 않음 (손님1, 손님2…)<br>한 페이지엔 그 상인 가격만<br>AI 결과는 사람이 확인 뒤 공개</div>
-    <div class="agb a3" style="grid-row:3"><div class="an"><b>③ 자동 배너 생성</b><small>GitHub Actions · 3일마다 새벽</small></div>
-      <div class="fl"><span>주제 7칸</span><i>▶</i><span>Gemini 문구·장면</span><i>▶</i><span>Cloudflare 그림 AI</span><i>▶</i><span>Gemini 검수</span><i>▶</i><span class="hu">사람 승인</span></div></div>
-    <div class="lk" style="grid-column:4;grid-row:3">▶</div>
+  <div class="top"><div><div class="kicker">09 · 시스템 아키텍처</div><h1>상인 쪽, 손님 쪽, 그 사이의 에이전트 3개</h1></div><div class="meta">화면 → 실행 → 에이전트 → 도구 → 데이터 → 모델</div></div>
+  <div class="lz">
+    <div class="l-band" style="grid-row:1"></div><div class="l-band" style="grid-row:2"></div><div class="l-band" style="grid-row:3"></div><div class="l-band" style="grid-row:4"></div><div class="l-band" style="grid-row:5"></div><div class="l-band" style="grid-row:6"></div>
+    <div class="l-line" style="left:calc(1.05in + 0.12in + (100% - 1.05in - 0.36in) * 0.16666666666666666 + 0.12in * 0)"></div><div class="l-line" style="left:calc(1.05in + 0.12in + (100% - 1.05in - 0.36in) * 0.5 + 0.12in * 1)"></div><div class="l-line" style="left:calc(1.05in + 0.12in + (100% - 1.05in - 0.36in) * 0.8333333333333334 + 0.12in * 2)"></div>
+    <div class="l-lab" style="grid-row:1">화면<small>설치 없는 웹</small></div>
+    <div class="l-c scr k1" style="grid-row:1;grid-column:2">상인 화면<small>상품 등록 · 견적 응답</small></div>
+    <div class="l-c scr k2" style="grid-row:1;grid-column:3">손님 화면 · 챗봇<small>대화 · 견적 · 진행 상태</small></div>
+    <div class="l-c scr k3" style="grid-row:1;grid-column:4">첫 화면 배너<small>배너 7장 · 누르면 관련 원단</small></div>
+    <div class="l-lab" style="grid-row:2">실행<small>언제 · 어디서</small></div>
+    <div class="l-c" style="grid-row:2;grid-column:2">상인이 올릴 때<small>Vercel 서버 함수</small></div>
+    <div class="l-c" style="grid-row:2;grid-column:3">손님이 물을 때<small>견적 API</small></div>
+    <div class="l-c" style="grid-row:2;grid-column:4">3일마다 새벽<small>GitHub Actions</small></div>
+    <div class="l-lab" style="grid-row:3">에이전트<small>AI Agents</small></div>
+    <div class="l-ag k1" style="grid-row:3;grid-column:2"><span class="n">AGENT 01</span><b>상품 등록</b><span>영상 장면 4장 + 설명 분석<br>색 · 무늬 · 두께 · 비침 → 상품 칸</span><span class="ok">✓ 상인 확인 뒤 등록</span></div>
+    <div class="l-ag k2" style="grid-row:3;grid-column:3"><span class="n">AGENT 02</span><b>주문과 견적 도우미</b><span>만들 것 → 원단 조건 · 추천<br>필요량 · 금액은 계산 규칙(코드)</span><span class="ok">✓ 손님 확인 뒤 상인에게</span></div>
+    <div class="l-ag k3" style="grid-row:3;grid-column:4"><span class="n">AGENT 03</span><b>자동 배너 생성</b><span>주제 7칸 → 문구 · 장면 · 그림<br>6가지 항목 AI 스스로 검수</span><span class="ok">✓ 사람 승인 뒤 교체</span></div>
+    <div class="l-lab" style="grid-row:4">도구<small>Agent Tools</small></div>
+    <div class="l-row" style="grid-row:4;grid-column:2"><div class="l-c">장면 추출</div><div class="l-c">상품 칸 채우기</div></div>
+    <div class="l-row" style="grid-row:4;grid-column:3"><div class="l-c">원단 찾기</div><div class="l-c">입력 확인</div><div class="l-c">견적 계산</div></div>
+    <div class="l-row" style="grid-row:4;grid-column:4"><div class="l-c">그림 생성<small>안 되면 사진</small></div><div class="l-c">배너 검수</div></div>
+    <div class="l-lab" style="grid-row:5">데이터<small>시연용 가상</small></div>
+    <div class="l-row" style="grid-row:5;grid-column:2/5"><div class="l-c">상품 18개<small>폭 · 판매 단위 · 1마 가격</small></div><div class="l-c">가게 5곳</div><div class="l-c">소요량 기준표</div><div class="l-c">견적 요청<small>Supabase DB</small></div><div class="l-c">배너 결과</div></div>
+    <div class="l-lab" style="grid-row:6">모델<small>Model</small></div>
+    <div class="l-c" style="grid-row:6;grid-column:2">Gemini<small>영상 분석</small></div>
+    <div class="l-c" style="grid-row:6;grid-column:3">LLM<small>대화 · 도구 선택</small></div>
+    <div class="l-c" style="grid-row:6;grid-column:4">Gemini + Cloudflare 그림 AI<small>문구 · 검수 / 그림</small></div>
   </div>
-  <div class="datar">
-    <div class="dl">데이터<small>시연용 가상</small></div>
-    <div class="bx"><b>상품 18개</b><small>폭 · 판매 단위 · 최소 단위 · 1마 가격</small></div>
-    <div class="bx"><b>가게 5곳 (가상)</b><small>상품 카드의 가게 이름</small></div>
-    <div class="bx"><b>소요량 기준표</b><small>아기 원피스 · 파우치 · 커튼</small></div>
-    <div class="bx"><b>배너 결과</b><small>문구 · 사진 · 관련 원단 조건</small></div>
-  </div>
+  <div class="src" style="margin-top:6px">API 키는 서버에만 · 손님 개인정보는 받지 않음 · 한 페이지엔 그 상인 가격만</div>
   <div class="pg">10</div>
 </div>
 
