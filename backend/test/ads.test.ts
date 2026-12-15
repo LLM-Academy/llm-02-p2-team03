@@ -347,3 +347,33 @@ test('관리자 화면: 시작하는 날을 고르면 끝나는 날이 한 달 �
   assert.match(html, /monthEnd\(addDay\(a\.endsOn, 1\)\)/);
   assert.doesNotMatch(html, /addDay\(d\.today, 29\)|addDay\(a\.endsOn, 30\)/);
 });
+
+// ── 사진 속 원단도 광고 가게 원단 (2026-12-15 사용자: "여기에 뜨는것도 광고받은 가게의 원단이면") ──
+test('배치: 배너 사진을 그린 원단이 광고 가게 것이면 그 배너가 먼저, 사진 속 원단이 광고 원단 맨 앞', () => {
+  const slots = [
+    { slot: 'holiday', ids: ['S01-a', 'S05-a'], matched: 2, photo: 'S01-a' },
+    { slot: 'season', ids: ['S05-b', 'S05-c', 'S05-d', 'S05-e'], matched: 4, photo: 'S05-e' },
+    { slot: 'diy', ids: ['S05-f'], matched: 1, photo: null },
+  ];
+  const r = KJAds.place([ad('S05', 1, 'holiday')], slots, storeOf); // 자기 칸(holiday)에도 맞는 원단이 있지만 사진은 다른 가게 원단
+  assert.deepEqual(Object.keys(r.bySlot), ['season']);
+  assert.deepEqual(r.bySlot.season.ids, ['S05-e', 'S05-b', 'S05-c']);
+  const own = KJAds.place([ad('S05', 1, 'holiday'), ad('S01', 2, 'season')], slots, storeOf); // 서로 사진 속 가게 쪽으로
+  assert.equal(own.bySlot.season.ad.storeId, 'S05');
+  assert.equal(own.bySlot.holiday.ad.storeId, 'S01');
+  assert.deepEqual(KJAds.place([ad('S05', 3, 'diy')], slots.slice(2), storeOf).bySlot.diy.ids, ['S05-f']); // 사진 원단을 모르면 예전처럼
+});
+
+test('설명 칸의 원단: AI가 상상해서 그린 사진이면 광고 가게 원단, 실제 원단을 보고 그린 사진이면 그 원단 그대로', () => {
+  const s05 = { storeId: 'S05', ids: ['S05-a', 'S05-b'] };
+  assert.deepEqual(KJAds.lead({ id: 'S03-a', kind: 'like' }, s05, storeOf), { id: 'S05-a', kind: 'ad' });
+  assert.deepEqual(KJAds.lead({ id: 'S05-z', kind: 'like' }, s05, storeOf), { id: 'S05-z', kind: 'like' }); // 비슷한 원단이 이미 그 가게 것
+  assert.deepEqual(KJAds.lead({ id: 'S03-a', kind: 'drawn' }, s05, storeOf), { id: 'S03-a', kind: 'drawn' }); // 사진을 속이지 않는다
+  assert.deepEqual(KJAds.lead(null, s05, storeOf), { id: 'S05-a', kind: 'ad' });
+  assert.deepEqual(KJAds.lead({ id: 'S03-a', kind: 'like' }, null, storeOf), { id: 'S03-a', kind: 'like' }); // 광고가 없으면 그대로
+  assert.equal(KJAds.lead(null, null, storeOf), null);
+});
+
+test('더보기 광고 묶음: 먼저 보여 준 원단이 겹쳐 적혀 있어도 한 번만', () => {
+  assert.deepEqual(KJAds.adGroup(['S05-a', 'S01-a', 'S05-b', 'S05-c'], 4, 'S05', storeOf, ['S05-b', 'S05-b', 'S01-a', null]), ['S05-b', 'S05-a', 'S05-c']);
+});
