@@ -92,13 +92,49 @@ body { background: #fbf8f4; }
 .o-foot .sub { flex: 1 1 200px; color: var(--ink-2); }
 .o-foot a { font-weight: 700; color: var(--accent-dark); text-decoration: underline; text-underline-offset: 3px; }
 
-/* 비었을 때 */
-.empty-list { margin: 0; padding: 64px 0 18px; text-align: center; font-size: 18px; font-weight: 700; color: var(--ink-2); }
-.c-go { display: none; }
-.empty-list:not([hidden]) + .c-go { display: block; width: max-content; margin: 0 auto 64px; padding: 13px 28px; border-radius: 999px; background: var(--accent); color: #fff; font-weight: 700; }
-.empty-list:not([hidden]) + .c-go:hover { background: var(--accent-dark); }
+/* 비었을 때: 바느질 땀을 두른 카드 + 원단 견본 부채 (2026-12-15 사용자 요청). 사진은 cart.js PICKS 의 첫 원단 다섯 장과 같아요 */
+.c-empty .empty-list { margin: 0; padding: 0; text-align: inherit; font-family: var(--serif); font-size: clamp(22px, 2.4vw, 28px); font-weight: 800; letter-spacing: -.03em; line-height: 1.35; color: var(--ink); }
+.c-empty { display: none; }
+.c-empty:has(.empty-list:not([hidden])) { display: grid; grid-template-columns: minmax(0, 1fr) 400px; align-items: center; min-height: 320px; padding: 0 40px 0 56px; overflow: hidden; border: 1px solid var(--line); border-radius: 18px; background: #fff; outline: 2px dashed #e6cbbb; outline-offset: -15px; }
+.c-empty-sub { margin: 12px 0 26px; font-size: 16px; line-height: 1.65; color: var(--muted); word-break: keep-all; }
+.c-go { display: inline-block; padding: 14px 30px; border-radius: 999px; background: var(--accent); color: #fff; font-weight: 700; }
+.c-go:hover { background: var(--accent-dark); }
+#panel-cart:has(#cart-empty:not([hidden])) > :is(.c-list, .c-foot) { display: none; }
 
-@media (max-width: 900px) { .c-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.c-fan { position: relative; height: 300px; filter: drop-shadow(0 10px 14px rgba(60,30,10,.2)); }
+.c-fan i { --z: 6px; position: absolute; left: calc(50% - 52px); bottom: 44px; width: 104px; height: 206px; transform: rotate(var(--r)); transform-origin: 50% calc(100% - 18px); border-radius: 0 0 12px 12px;
+  background: linear-gradient(90deg, rgba(30,15,5,.34), rgba(30,15,5,0) 12px), var(--f) 12% 0 / 300px auto;
+  -webkit-mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) 50% 0 / calc(2 * var(--z)) 100%; mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) 50% 0 / calc(2 * var(--z)) 100%;
+  animation: c-fan-open .8s cubic-bezier(.2,.8,.3,1) both; }
+.c-fan i:nth-child(1) { --r: -50deg; --f: url("/images/fabrics/QL-060880.jpg"); }
+.c-fan i:nth-child(2) { --r: -25deg; --f: url("/images/fabrics/QL-055604.jpg"); }
+.c-fan i:nth-child(3) { --r: 0deg; --f: url("/images/fabrics/QL-041868.jpg"); }
+.c-fan i:nth-child(4) { --r: 25deg; --f: url("/images/fabrics/QL-059103.jpg"); }
+.c-fan i:nth-child(5) { --r: 50deg; --f: url("/images/fabrics/QL-057642.jpg"); }
+.c-fan::after { content: ""; position: absolute; left: calc(50% - 9px); bottom: 53px; width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #f6dfae, #b98a3e 62%, #8d6527); }
+@keyframes c-fan-open { from { transform: rotate(0deg); } }
+@media (prefers-reduced-motion: reduce) { .c-fan i { animation: none; } .c-pick-pic img { transition: none; } }
+
+/* 비었을 때 아래: 가게마다 원단 하나씩 */
+.c-picks:not([hidden]) { display: block; margin-top: 18px; }
+.c-picks h2 { margin: 0 0 14px; font-size: 18px; font-weight: 800; letter-spacing: -.02em; }
+.c-picks ul { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 18px; margin: 0; padding: 0; list-style: none; }
+.c-picks a { display: flex; flex-direction: column; gap: 3px; }
+/* 사진 오른쪽의 자와 아래쪽 접힌 귀퉁이가 안 보이게 왼쪽 위를 조금 키워서 보여 줘요 */
+.c-pick-pic { display: block; margin-bottom: 11px; overflow: hidden; border-radius: 14px; background: var(--bg-soft); }
+.c-pick-pic img { display: block; width: 100%; height: auto; aspect-ratio: 1 / 1; object-fit: cover; transform: scale(1.48); transform-origin: 0 0; transition: transform .35s ease; }
+.c-picks a:hover img { transform: scale(1.56); }
+.c-picks strong { font-size: 15.5px; font-weight: 700; letter-spacing: -.02em; line-height: 1.4; word-break: keep-all; }
+.c-picks a:hover strong { color: var(--accent-dark); text-decoration: underline; text-underline-offset: 3px; }
+.c-pick-price { font-size: 14.5px; font-weight: 600; color: var(--ink-2); }
+
+@media (max-width: 900px) {
+  .c-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .c-empty:has(.empty-list:not([hidden])) { grid-template-columns: minmax(0, 1fr) 300px; min-height: 270px; padding: 0 28px 0 40px; }
+  .c-fan { height: 194px; }
+  .c-fan i { left: calc(50% - 39px); bottom: 14px; width: 78px; height: 160px; background-size: auto, 230px auto; }
+  .c-fan::after { bottom: 23px; }
+}
 @media (max-width: 760px) {
   .c-hero-in { flex-direction: column; align-items: stretch; gap: 10px; padding: 20px 16px 0; }
   .c-hero-text { padding: 0; }
@@ -106,6 +142,11 @@ body { background: #fbf8f4; }
   .c-kwon img { height: 128px; }
   .c-bubble { max-width: none; margin-bottom: 22px; padding: 11px 14px; font-size: 14px; }
   .c-main { padding: 16px 16px 48px; gap: 16px; }
+  .c-empty:has(.empty-list:not([hidden])) { grid-template-columns: minmax(0, 1fr); justify-items: center; padding: 22px 24px 38px; text-align: center; outline-offset: -11px; }
+  .c-fan { order: -1; width: 300px; height: 194px; margin-bottom: 14px; }
+  .c-empty-sub { margin: 10px 0 20px; font-size: 15px; }
+  .c-picks ul { display: flex; gap: 12px; margin: 0 -16px; padding: 0 16px 8px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-left: 16px; }
+  .c-picks li { flex: 0 0 42%; scroll-snap-align: start; }
   .c-tabs { gap: 6px; }
   .c-tabs button { flex: 1 1 auto; justify-content: center; gap: 5px; padding: 8px; font-size: 14.5px; white-space: nowrap; }
   .c-line { grid-template-columns: 88px minmax(0, 1fr); gap: 12px 14px; padding: 12px; }
@@ -121,3 +162,4 @@ body { background: #fbf8f4; }
   .o-line .c-thumb { width: 60px; height: 60px; }
   .o-state { max-width: 9em; text-align: center; border-radius: 12px; }
 }
+@media (max-width: 359px) { .c-fan { margin: -10px 0 0; transform: scale(.84); } }

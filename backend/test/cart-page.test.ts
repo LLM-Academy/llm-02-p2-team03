@@ -104,6 +104,8 @@ function boot(kj: any, search = '', hash = '', more: any = {}) {
 const act = (root: any, action: string, id?: string) => findAll(root, e => e.tagName === 'BUTTON' && e.attrs['data-action'] === action && (id === undefined || e.attrs['data-id'] === id))[0];
 const press = async (el: any) => { el.listeners.click[0]({ preventDefault() {} }); await flush(); };
 const lines = (p: any) => findAll(p.$('cart-list'), e => e.tagName === 'LI');
+// 빈 화면의 추천 원단(QL-…) 읽기는 빼고, 주소·찜·장바구니 때문에 읽은 것만
+const ownReads = (s: any) => s.reads.filter((r: any) => r.table === 'products' && !r.ids.some((id: string) => /^QL-/.test(id)));
 const puts = (calls: Call[]) => calls.filter(c => c.method === 'PUT').map(c => ({ ...c, body: plain(c.body) }));
 
 // ── 순수 함수 ───────────────────────────────────────────────
@@ -395,7 +397,7 @@ test('?add=: 올바르지 않은 번호는 무시하고 안내한다 (서버도 
   const p = boot(s.kj, '?add=..%2Fetc');
   await flush();
   assert.equal(puts(s.calls).length, 0);
-  assert.equal(s.reads.length, 0);
+  assert.equal(ownReads(s).length, 0);
   assert.equal(p.$('cart-alert').textContent, '상품 주소가 올바르지 않아요');
   assert.deepEqual(p.replaced, ['/cart/']);
 });
@@ -511,7 +513,7 @@ test('찜이 하나도 없으면 상품을 읽지 않고 안내만 보인다', a
   const s = shop();
   const p = boot(s.kj, '', '#likes');
   await flush();
-  assert.equal(s.reads.length, 0);
+  assert.equal(ownReads(s).length, 0);
   assert.equal(p.$('likes-empty').hidden, false);
 });
 
@@ -1043,4 +1045,61 @@ test('장바구니: 고른 색을 보여 주고, 주문할 때 함께 보낸다.
   tossStub(p);
   await press(p.$('cart-pay'));
   assert.deepEqual(plain(posts(s.calls)[0].body), { colors: { P001: '네이비' } });
+});
+
+// ── 빈 화면 (2026-12-15 사용자 요청: 글 한 줄뿐이라 허전함) ─────────────────
+
+const QL = (id: string, storeId: string, inStock = true) => ({ id, storeId, name: '원단 ' + id, sellUnitMa: 0.5, minMa: 1, pricePerMa: 15200, inStock, status: 'visible' });
+async function withFabrics(list: any[], run: () => Promise<void>) {
+  ALL.push(...list);
+  try { await run(); } finally { ALL.splice(ALL.length - list.length, list.length); }
+}
+
+test('pickPerStore: 가게마다 하나씩, 앞의 원단이 품절이거나 숨겨졌으면 뒤의 원단, 둘 다 없으면 그 가게는 뺀다', () => {
+  const { pickPerStore } = lib();
+  const groups = [['A1', 'A2'], ['B1', 'B2'], ['C1', 'C2']];
+  const rows = [{ id: 'A1', inStock: true }, { id: 'A2', inStock: true }, { id: 'B1', inStock: false }, { id: 'B2', inStock: true }, { id: 'C1', inStock: false }];
+  assert.deepEqual(plain(pickPerStore(groups, rows).map((r: any) => r.id)), ['A1', 'B2']);
+  assert.deepEqual(plain(pickPerStore(groups, [])), []);
+});
+
+test('빈 장바구니: 가게마다 원단 하나씩 보여 주고, 가격은 서버 값, 누르면 원단 상세로 간다. 담긴 것이 있으면 안 보인다', async () => {
+  await withFabrics([QL('QL-041868', 'S1'), QL('QL-059103', 'S2', false), QL('QL-060419', 'S2'), QL('QL-057642', 'S1')], async () => {
+    const s = shop({ likes: ['P001'] });
+    const p = boot(s.kj);
+    await flush();
+    assert.equal(p.$('picks').hidden, false);
+    const cards = findAll(p.$('picks-list'), e => e.tagName === 'LI');
+    assert.equal(cards.length, 3);
+    const t = textOf(cards[1]);
+    for (const w of ['원단 QL-060419', '다온상회', '15,200원']) assert.ok(t.includes(w), w);
+    assert.equal(findAll(cards[1], e => e.tagName === 'A')[0].attrs.href, '/#fabric-QL-060419');
+    assert.equal(findAll(cards[1], e => e.tagName === 'IMG')[0].attrs.src, '/images/fabrics/QL-060419.jpg');
+    await press(p.$('tab-likes'));
+    assert.equal(p.$('picks').hidden, true, '찜이 있는 탭에서는 안 보인다');
+    await press(p.$('tab-orders'));
+    assert.equal(p.$('picks').hidden, false, '주문이 없는 탭에서는 보인다');
+
+    const full = shop({ cart: { P001: 2 } });
+    const q = boot(full.kj);
+    await flush();
+    assert.equal(q.$('picks').hidden, true);
+    assert.equal(full.reads.filter(r => r.ids.some(id => /^QL-/.test(id))).length, 0, '안 보일 때는 읽지도 않는다');
+  });
+});
+
+test('빈 화면의 추천 원단을 못 읽거나 3개가 안 되면 조용히 감춘다 (오류를 띄우지 않는다)', async () => {
+  const s = shop();
+  const p = boot(s.kj);
+  await flush();
+  assert.equal(p.$('picks').hidden, true);
+  assert.equal(p.$('cart-alert').textContent, '');
+});
+
+test('빈 화면에 쓰는 원단 사진이 실제로 있고, 세 탭 모두 같은 빈 화면 모양을 쓴다', () => {
+  const ids = [...CART.matchAll(/'(QL-\d+)'/g)].map(m => m[1]);
+  assert.equal(ids.length, 10);
+  for (const id of [...ids, ...[...read('cart/cart.css').matchAll(/fabrics\/(QL-\d+)\.jpg/g)].map(m => m[1])]) assert.ok(readFileSync(new URL(`images/fabrics/${id}.jpg`, webDir)).length > 1000, id);
+  assert.equal(CART_HTML.split('class="c-empty"').length - 1, 3);
+  assert.equal(CART_HTML.split('class="c-fan" aria-hidden="true"').length - 1, 3);
 });
