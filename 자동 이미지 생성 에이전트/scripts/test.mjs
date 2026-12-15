@@ -2385,4 +2385,124 @@ await tt('예약 깨우기(Vercel 예약 → api/cron/wake): auto=true 로 깨�
   assert.match(yml, /cron: '17,47 /); // 매시간 두 번 (한 번 빠져도 30분 뒤)
 });
 
+// ── 배너 사진 속 실제 원단 (photo_fabric.mjs, 2026-12-15 사용자: "가상 원단 말고 실제 원단으로") ──
+const PF = await import('./photo_fabric.mjs');
+const siteFabrics = PF.loadPhotoFabrics();
+const { seasonFor } = await import('./calendar.mjs');
+const seasonOf = (week) => seasonFor(week, rules.season);
+
+t('사진 원단: 웹사이트 원단 500개 중 깨끗한 조각이 있는 원단만, 사이트에 없는 원단은 없다', () => {
+  const ids = new Set(JSON.parse(fsx.readFileSync(pathx.join('..', '웹사이트', 'data', 'catalog.json'), 'utf8')).fabrics.map((f) => f.id));
+  assert.ok(siteFabrics.length > 400, `${siteFabrics.length}`);
+  for (const f of siteFabrics) {
+    assert.ok(ids.has(f.id), f.id);
+    const ref = PF.fabricRef(f.id);
+    assert.ok(ref && ref[0] === 0xff && ref[1] === 0xd8, `${f.id} 조각은 JPEG`);
+    assert.ok(f.name && f.store && !/가상/.test(f.store), f.id);
+  }
+  assert.equal(PF.fabricRef('QL-000000'), null); // 없는 원단
+  assert.equal(PF.fabricRef('../fabrics'), null); // 이상한 번호로 다른 파일을 읽지 않는다
+  assert.deepEqual(PF.loadPhotoFabrics({ catalogFile: 'data/없음.json' }), []); // 자료가 없으면 빈 목록 (지금까지처럼 글로만 그림)
+});
+
+t('사진 원단: 사이트 원단을 배너가 쓰는 말로 바꾼다 (소재·색·무늬·두께)', () => {
+  const f = PF.toPhotoFabric({ id: 'QL-1', storeId: 'S01', name: '레드 체크 면 플란넬', nameEn: 'Plaid Cotton Flannel', kind: '직물 · 플란넬', blend: '면 100%', fibers: ['면'], thickness: '두꺼움',
+    patterns: ['타탄 체크'], uses: ['셔츠'], finishes: ['기모'], functions: [], dbColor: '레드·네이비' }, { S01: '한올상회 (가상)' });
+  for (const m of ['면', '플란넬', '기모', '체크', '체크 기모', '면 체크']) assert.ok(f.materials.includes(m), `${m}: ${f.materials}`);
+  assert.deepEqual(f.patterns, ['체크']);
+  for (const c of ['레드', '네이비']) assert.ok(f.colors.includes(c), `${f.colors}`);
+  assert.equal(f.store, '한올상회');
+  const w = PF.toPhotoFabric({ id: 'QL-2', storeId: 'S01', name: '베이지 헤링본 울 트위드', nameEn: 'Herringbone Wool-blend Tweed', kind: '직물 · 트위드', blend: '울 60% · 폴리에스터 40%', fibers: ['울·캐시미어', '폴리'],
+    thickness: '보통', patterns: ['헤링본'], uses: ['코트'], finishes: [], functions: [], dbColor: '베이지' }, {});
+  assert.ok(w.materials.includes('울 혼방') && w.materials.includes('울') && !w.materials.includes('체크'));
+  assert.equal(w.thickness, '중간');
+  assert.deepEqual(w.patterns, ['헤링본']);
+});
+
+t('사진 원단 후보: 33회차 모든 판매 칸에 후보가 있고, 칸 소재에 맞는 원단이 있으면 그 원단만', () => {
+  for (let i = 0; i < 33; i++) {
+    const week = addDays('2026-12-14', i * 11);
+    const themes = pickCalendarThemes(week, loadHolidays(week).items, rules);
+    const season = seasonOf(week);
+    for (const slot of ['holiday', 'season', 'diy', 'baby']) {
+      const th = themes[slot];
+      const c = PF.photoCandidates(siteFabrics, { slot, theme: th, season, week });
+      if (th.memorial) { assert.deepEqual(c, [], `${week} ${slot}: 기리는 날은 원단을 고르지 않는다`); continue; }
+      assert.ok(c.length >= 3 && c.length <= 12, `${week} ${slot} ${th.theme}: ${c.length}개`);
+      const wanted = th.fabrics ?? season.materials;
+      const any = siteFabrics.some((f) => f.materials.some((m) => wanted.includes(m)));
+      if (any) assert.ok(c.every((f) => f.materials.some((m) => wanted.includes(m))), `${week} ${slot} ${wanted}: ${c.map((f) => f.name)}`);
+    }
+  }
+});
+
+t('사진 원단 후보: 행사 색이 앞, 지난번에 쓴 원단은 뒤, 뺄 원단은 빠지고, 한 가게에 몰리지 않는다', () => {
+  const week = '2026-12-14';
+  const season = seasonOf(week);
+  const theme = { theme: '크리스마스', fabrics: ['체크 기모', '플란넬', '펠트', '면'], colors: ['레드', '그린', '딥그린'] };
+  const c = PF.photoCandidates(siteFabrics, { slot: 'holiday', theme, season, week });
+  assert.ok(c[0].colors.some((x) => theme.colors.includes(x)), `${c[0].name} ${c[0].colors}`);
+  const perStore = {}; for (const f of c) perStore[f.store] = (perStore[f.store] ?? 0) + 1;
+  assert.ok(Math.max(...Object.values(perStore)) <= 4, JSON.stringify(perStore));
+  const again = PF.photoCandidates(siteFabrics, { slot: 'holiday', theme, season, week, recent: [c[0].id] });
+  assert.notEqual(again[0].id, c[0].id);
+  assert.ok(!PF.photoCandidates(siteFabrics, { slot: 'holiday', theme, season, week, exclude: [c[0].id] }).some((f) => f.id === c[0].id));
+  // 아기 칸: 피부에 거친 원단은 후보에 없다
+  const baby = PF.photoCandidates(siteFabrics, { slot: 'baby', theme: { fabrics: season.babyMaterials }, season, week, avoid: ['캔버스', '데님', '울', '레더'] });
+  assert.ok(baby.every((f) => !f.materials.some((m) => ['캔버스', '데님', '울', '레더'].includes(m))));
+});
+
+t('사진 원단 주문서: 그림 AI 에게 보낼 글 앞에 원단 사진대로 만들라고 적고, 견본·자는 그리지 말라고 한다', () => {
+  const p = PF.withFabricRef('A tote bag on a chair.');
+  assert.ok(p.endsWith('A tote bag on a chair.') && /reference image/i.test(p) && /same print/i.test(p));
+  assert.ok(p.length < 420, `${p.length}`); // 주문서(1900자)를 많이 잡아먹지 않게
+});
+
+await tt('사진 원단: 고른 원단의 실제 사진을 그림 AI 에게 같이 보낸다 (큰 사진·디자인 사진), 원단이 없는 칸은 예전 그대로', async () => {
+  const { makeCloudflare, drawBanners } = await import('./image.mjs');
+  const { drawDesignPhotos, makeDesignDrawer } = await import('./design_photos.mjs');
+  const id = siteFabrics[0].id;
+  const sent = [];
+  const fetchFn = async (url, { body }) => {
+    const img = body.get('input_image_0');
+    sent.push({ prompt: body.get('prompt'), image: img ? Buffer.from(await img.arrayBuffer()) : null, type: img?.type });
+    return { ok: true, status: 200, text: async () => JSON.stringify({ result: { image: Buffer.from('jpg').toString('base64') } }) };
+  };
+  const dir = fsx.mkdtempSync(pathx.join(os.tmpdir(), 'ref-'));
+  const banners = [
+    { slot: 'diy', label: 'DIY', imagePrompt: 'a tote bag on a chair.', photoFabric: { id, name: 'x' } },
+    { slot: 'new', label: '새', imagePrompt: 'folded fabric.' },
+  ];
+  await drawBanners({ imageAi: makeCloudflare({ account: 'a', token: 't', fetchFn }), banners, dir });
+  assert.ok(sent[0].prompt.includes(PF.FABRIC_REF_LINE) && sent[0].prompt.endsWith('a tote bag on a chair.'));
+  assert.deepEqual(sent[0].image, PF.fabricRef(id)); assert.equal(sent[0].type, 'image/jpeg');
+  assert.ok(!sent[1].prompt.includes('reference image') && sent[1].image === null);
+  assert.deepEqual(banners[0].fabricShown, ['main']);
+  assert.equal(banners[1].fabricShown, undefined);
+  sent.length = 0;
+  await drawDesignPhotos({ draw: makeDesignDrawer({ account: 'a', token: 't', fetchFn }), banners, dir });
+  assert.equal(sent.length, 3); // DIY 2장 + 새 원단 1장
+  assert.ok(sent.slice(0, 2).every((x) => x.image && x.prompt.includes(PF.FABRIC_REF_LINE)) && sent[2].image === null);
+  assert.deepEqual(banners[0].fabricShown, ['main', 'photo-a', 'photo-b']);
+  // 다시 그리기: 같은 자리를 두 번 적지 않는다
+  await drawDesignPhotos({ draw: makeDesignDrawer({ account: 'a', token: 't', fetchFn }), banners, dir, force: true });
+  assert.deepEqual(banners[0].fabricShown, ['main', 'photo-a', 'photo-b']);
+  fsx.rmSync(dir, { recursive: true, force: true });
+});
+
+await tt('사진 원단: Pixabay 로 바뀌거나 조각 사진이 없으면 그 원단으로 만들었다고 적지 않는다', async () => {
+  const dir = fsx.mkdtempSync(pathx.join(os.tmpdir(), 'ref2-'));
+  fsx.mkdirSync(pathx.join(dir, 'images'));
+  const down = { name: 'cloudflare', wide: true, drawWide: async () => { throw new Error('연결 끊김'); } };
+  const cands = async () => [{ id: 7, imageURL: 'L7', credit: {} }, { id: 8, imageURL: 'L8', credit: {} }];
+  const [a] = await drawBanners({ imageAi: down, dir, candidates: cands, ai: null, fetchFn: async () => ({ ok: true, status: 200, arrayBuffer: async () => Buffer.from('p') }),
+    banners: [{ slot: 'diy', label: 'DIY', imagePrompt: 'felt.', photoFabric: { id: siteFabrics[0].id }, fabricShown: ['main'] }] });
+  assert.equal(a.imageSource, 'pixabay'); assert.deepEqual(a.fabricShown, []);
+  const got = [];
+  const ok = { name: 'cloudflare', wide: true, drawWide: async (o) => { got.push(o); return { buffer: Buffer.from('x') }; } };
+  const [b] = await drawBanners({ imageAi: ok, dir, banners: [{ slot: 'baby', label: '아기', imagePrompt: 'gauze.', photoFabric: { id: 'QL-000000' } }] });
+  assert.equal(got[0].ref, null); assert.deepEqual(b.fabricShown ?? [], []);
+  fsx.rmSync(dir, { recursive: true, force: true });
+});
+
 console.log(`\n${n}개 통과`);
