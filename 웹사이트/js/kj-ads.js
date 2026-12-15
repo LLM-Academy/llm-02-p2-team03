@@ -78,6 +78,20 @@
     return first.concat(mine.filter(function (id) { return first.indexOf(id) < 0; }));
   }
 
+  /**
+   * 배너 제목 아래에 크게 보여 줄 광고 가게 원단 하나 (2026-12-15 사용자: 광고한 가게에 더 이득이 되게)
+   * 배너 사진 속 원단이 그 가게 원단이면 그것, 다른 가게 원단이면 쓰지 않고 그 가게의 첫 원단
+   */
+  function mainFabric(ids, photoId, storeId, storeOf) {
+    return photoId && storeOf(photoId) === storeId ? photoId : (ids || [])[0] || '';
+  }
+
+  /** 이름 뒤에 을/를 (포근원단을, 한올상회를). 한글로 끝나지 않으면 '을(를)' */
+  function withObject(name) {
+    var c = String(name || '').charCodeAt(String(name || '').length - 1) - 0xac00;
+    return name + (c >= 0 && c < 11172 ? (c % 28 ? '을' : '를') : '을(를)');
+  }
+
   /** 시작한 날부터 한 달이 끝나는 날 (12월 15일 → 1월 14일). 다음 달에 그날이 없으면 그달 마지막 날 */
   function monthEnd(day) {
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day || '');
@@ -87,7 +101,7 @@
     return new Date(Date.UTC(+m[1], +m[2], end)).toISOString().slice(0, 10);
   }
 
-  var KJAds = { AD_SLOTS: AD_SLOTS, load: load, place: place, whereOf: whereOf, adGroup: adGroup, monthEnd: monthEnd };
+  var KJAds = { AD_SLOTS: AD_SLOTS, load: load, place: place, whereOf: whereOf, adGroup: adGroup, mainFabric: mainFabric, withObject: withObject, monthEnd: monthEnd };
   if (typeof module !== 'undefined' && module.exports) module.exports = KJAds;
   else root.KJAds = KJAds;
 })(this);
