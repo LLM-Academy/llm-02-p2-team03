@@ -84,11 +84,11 @@ test('견적 도우미 입구: 주 메뉴에 링크 하나, 화면 구석에 떠
   const fab = body.children.find((c: El) => c.attrs.id === 'kj-quote-fab');
   assert.ok(fab);
   assert.equal(fab.attrs.href, '/quote/');
-  // 디자이너 권 얼굴 + "권에게 물어보기" (2026-12-15 사용자가 받아들인 설계). 읽어 주는 이름에는 '견적 도우미'를 남긴다
+  // 디자이너 권 얼굴 + "권에게 견적 도와줘" (2026-12-15 사용자 요청). 읽어 주는 이름에는 '견적 도우미'를 남긴다
   assert.ok(String(fab.attrs['aria-label']).includes('견적 도우미'));
   const kids = fab.children;
   assert.ok(kids.some((c: El) => c.tagName === 'IMG' && String(c.attrs.src).includes('/images/kwon/')));
-  assert.ok(kids.some((c: El) => c.textContent === '권에게 물어보기'));
+  assert.ok(kids.some((c: El) => c.textContent === '권에게 견적 도와줘'));
 });
 
 test('첫 화면이 kj-nav.js를 main.js 뒤에 불러온다', () => {
