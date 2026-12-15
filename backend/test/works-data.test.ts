@@ -16,6 +16,13 @@ test('예시 작품: 6개, 번호가 겹치지 않음, 사진이 있음', () => 
   for (const w of works) assert.ok(fs.existsSync(path.join(SITE, w.photo)), w.photo);
 });
 
+test('위쪽 메뉴에서 손님 작품 칸으로 바로 간다 (2026-12-15 요청)', () => {
+  const html = fs.readFileSync(path.join(SITE, 'index.html'), 'utf8');
+  const nav = html.slice(html.indexOf('id="main-nav"'), html.indexOf('</nav>', html.indexOf('id="main-nav"')));
+  assert.match(nav, /<a href="#works"[^>]*>손님 작품<\/a>/);
+  assert.match(html, /<section[^>]* id="works"/);
+});
+
 test('예시 작품: 쓴 원단은 첫 화면 원단 500개 안에, 권 댓글은 쓴 원단의 가게마다 하나씩', () => {
   for (const w of works) {
     for (const id of w.fabrics) assert.ok(storeOf[id], `${w.id} ${id}`);
