@@ -100,7 +100,7 @@ export function pickSchoolTheme(week, schoolRules) {
   const md = monthDay(week);
   const make = (ev, early, daysLeft) => ({
     slot: 'school', label: '졸업·입학', theme: ev.name, eventId: ev.id,
-    scene: ev.scene, fabrics: ev.fabrics, memorial: false, showMore: true, early,
+    scene: ev.scene, fabrics: ev.fabrics, colors: ev.colors ?? [], memorial: false, showMore: true, early, // colors: 행사 색 (2026-12-15)
     ...(early ? { daysLeft } : {}), source: 'school',
   });
 

@@ -2044,6 +2044,18 @@ await tt('행사 색: 크리스마스는 행사표의 색(레드·그린…)을 
   const t = cal.pickEventTheme('2026-12-14', cal.loadHolidays('2026-12-14').items, rules);
   assert.equal(t.theme, '크리스마스·연말');
   assert.deepEqual(t.colors.slice(0, 2), ['레드', '그린']);
+  assert.deepEqual(rules.events.events.find((e) => e.id === 'halloween').colors, ['오렌지', '블랙', '퍼플']); // 할로윈 색 (2026-12-15 사용자)
+  // 다른 행사·시즌 행사·학교 행사도 ① 칸 주제에 행사 색이 실린다 (2026-12-15 사용자: "행사에 맞는 색깔도")
+  const colorsOn = (w) => cal.pickEventTheme(w, cal.loadHolidays(w).items, rules);
+  for (const [w, theme, first] of [['2027-01-25', '설날', '레드'], ['2027-02-15', '입학 준비', '네이비'], ['2027-03-20', '봄맞이 집 꾸미기', '아이보리'],
+    ['2027-06-20', '장마', '옐로'], ['2027-09-01', '추석', '와인'], ['2027-12-28', '졸업', '화이트']]) {
+    const x = colorsOn(w);
+    assert.equal(x.theme, theme, w);
+    assert.equal(x.colors[0], first, w);
+  }
+  // 행사 색은 원단 500개에 실제로 있는 색 이름만 (웹사이트는 색 이름이 같아야 맞춘다)
+  const webColors = new Set(JSON.parse(fsx.readFileSync(new URL('../../웹사이트/data/catalog.json', import.meta.url), 'utf8')).fabrics.flatMap((f) => f.colors ?? []));
+  for (const ev of [...rules.events.events, ...rules.events.seasonEvents, ...rules.school.events]) for (const col of ev.colors ?? []) assert.ok(webColors.has(col), `${ev.name} 색 '${col}'이 원단 500개에 없음`);
   const plan = fsx.readFileSync(new URL('./plan.mjs', import.meta.url), 'utf8');
   assert.match(plan, /info\.행사색 = \{ colors: t\.colors/); // AI 에게 문구·사진을 이 색 위주로
   assert.match(plan, /slot === 'holiday' \? \{ colors: slotThemes\.holiday\.colors \?\? \[\] \}/); // 색은 행사표 그대로

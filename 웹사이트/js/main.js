@@ -1216,84 +1216,129 @@
   const SKIP_WHY = { recent: '지난 회차에 이미 소개해서', season: '철이 지나서', other: '이번 회차 다른 배너와 원단이 겹쳐서' };
   const mdText = (d) => { const [m, day] = String(d).slice(-5).split('-').map(Number); return m && day ? `${m}월 ${day}일` : ''; };
   const chipsRow = (label, arr, on = '') => (arr && arr.length ? `<div class="mb-words"><span>${label}</span>${arr.map((x) => `<em${x === on ? ' class="is-on"' : ''}>${esc(x)}</em>`).join('')}</div>` : '');
-  /** 칸마다 첫 문장(lead)·자세한 내용(body)·오른쪽 낱말(chips)·작은 알림(note) */
+  /** 원단 성질: 이 원단을 왜 고르는지 사는 사람이 알 수 있게 (일반적인 원단 지식, 2026-12-15 사용자 "진짜 근거되는 문장") */
+  const MATERIAL_WHY = [
+    [/^체크기모$/, '체크무늬에 기모 가공을 더한 원단이라 따뜻하고, 체크는 연말 분위기를 내는 대표 무늬예요.'],
+    [/^기모$/, '표면을 긁어 잔털을 일으킨 원단이라 촉감이 부드럽고, 털 사이 공기층 덕분에 따뜻해요.'],
+    [/플란넬/, '살짝 기모해 부드럽고 따뜻해서 겨울 셔츠·잠옷·식탁보에 많이 써요.'],
+    [/펠트/, '실로 짜지 않고 섬유를 눌러 만든 원단이라 잘라도 올이 풀리지 않아, 장식·소품을 바느질 적게 만들 수 있어요.'],
+    [/플리스/, '가볍고 따뜻하며 빨리 말라서 넥워머·담요·겨울 소품에 좋아요.'],
+    [/극세사/, '아주 가는 실로 만들어 촉감이 매끄럽고 포근해서 담요·수면 용품에 많이 써요.'],
+    [/누빔/, '두 겹 사이에 솜을 넣고 박아 도톰하고 따뜻해서 이불·방석·조끼에 좋아요.'],
+    [/뽀글이|부클|시어링/, '양털처럼 곱슬한 털이 공기를 품어 따뜻하고, 보기만 해도 겨울 느낌이 나요.'],
+    [/^울혼방$/, '울에 다른 섬유를 섞어 울의 따뜻함은 살리고 관리는 쉬워요.'],
+    [/^울$|모직/, '양모 원단이라 보온성이 좋고 모양이 잘 잡혀 코트·재킷 같은 겨울 겉옷에 써요.'],
+    [/멜톤/, '울을 촘촘하게 다져 바람이 잘 통하지 않아 코트 원단으로 많이 써요.'],
+    [/코듀로이|골덴/, '세로 골이 도드라진 도톰한 원단이라 가을·겨울 바지·가방에 많이 써요.'],
+    [/새틴/, '광택이 있고 매끄러워 망토·드레스 같은 의상에 많이 써요.'],
+    [/방수천/, '물이 스며들지 않게 가공해 우산 커버·파우치에 써요.'],
+    [/린넨/, '바람이 잘 통하고 빨리 말라 더운 철 옷·커튼에 좋아요.'],
+    [/거즈/, '성글게 짜 가볍고 바람이 잘 통해 손수건·아기 용품에 좋아요.'],
+    [/캔버스|옥스포드/, '두껍고 튼튼해서 가방·의자 커버처럼 힘을 받는 물건에 좋아요.'],
+    [/^면/, '바느질이 쉽고 빨래가 편해 처음 만드는 소품에도 좋아요.'],
+  ];
+  const materialWhy = (m) => { const t = squash(m); const r = MATERIAL_WHY.find(([re]) => re.test(t)); return r ? r[1] : ''; };
+  /** 배너가 고른 원단마다 왜 이 원단인지 (최대 3개) */
+  const whyList = (mats) => {
+    const rows = [...new Set((mats || []).filter(Boolean))].map((m) => [m, materialWhy(m)]).filter(([, t]) => t).slice(0, 3);
+    return rows.length ? `<ul class="mb-why">${rows.map(([m, t]) => `<li><b>${esc(m)}</b>${esc(t)}</li>`).join('')}</ul>` : '';
+  };
+  const iGa = (w) => (lastHangul(w) % 28 > 0 ? '이' : '가');
+  const dotJoin = (a, n = 3) => esc((a || []).filter(Boolean).slice(0, n).join('·'));
+  const nowMonth = () => new Date().getMonth() + 1;
+  /** 칸마다 근거 문장(lead: 사실 → 그래서 이 원단)·원단 이유(body)·오른쪽 낱말(chips)·작은 알림(note) */
   function basisParts(b) {
     const w = b.words || {};
     const ch = b.chosen || {};
+    const mats = (ch.materials || []).filter(Boolean);
+    const matText = dotJoin(mats);
     if (b.missing) { // 근거 자료가 아직 안 실린 배너: 칸 고르는 방법 + 배너가 정한 조건
       const how = b.slot === 'search' && /이맘때/.test(b.label) ? '손님 검색 자료가 없거나 오래돼서, 이맘때 많이 쓰는 계절 원단으로 고른 칸이에요.'
         : b.slot === 'new' && /최근 들어온/.test(b.label) ? '최근 4주 안에 새로 들어온 원단이 적어서, 가장 최근에 들어온 원단으로 만든 칸이에요.'
         : SLOT_HOW[b.slot] || '';
       return {
         lead: esc(how),
+        body: whyList(mats),
         chips: chipsRow('소재', ch.materials) + chipsRow('무늬', (ch.patterns || []).filter((p) => !/무지/.test(p))) + chipsRow('용도', ch.uses),
         note: '이번 회차 배너에는 아직 자세한 근거 자료가 실려 있지 않아요. 함께 적은 소재·무늬·용도는 배너를 만들 때 정한 원단 조건이에요.',
       };
     }
-    if (b.slot === 'trend' && b.backfill === 'trend') { // 다시 맞춘 트렌드 근거: 단어마다 어디서 왔는지 (그날 웹 검색 기사 주소는 저장되지 않음)
+    const seen = (b.runwaySeen ? `<blockquote class="mb-seen"><p><strong>${esc(b.runway || '서울패션위크')} 컬렉션에서 본 것</strong>${esc(b.runwaySeen)}</p>
+          <p class="mb-note">사람이 컬렉션을 직접 보고 적은 글이에요. 런웨이 사진은 서울패션위크 이용약관(이미지 복제 금지)에 따라 싣지 않고 출처 링크만 달아요.</p></blockquote>` : '');
+    if (b.slot === 'trend' && b.backfill === 'trend') { // 트렌드 단어마다 어디서 왔는지 (그날 웹 검색 기사 주소는 저장되지 않음)
       const rw = b.fromRunway || [];
       const no = b.unsourced || [];
       const noText = no.join('·');
+      const look = [...(ch.materials || []), ...(ch.patterns || []).filter((x) => !/무지/.test(x))].filter((x) => rw.includes(x));
       return {
         lead: rw.length
-          ? `이 배너의 트렌드 단어 중 <strong>${esc(rw.join('·'))}</strong>${eunNeun(rw[rw.length - 1])} <strong>${esc(b.runway || '서울패션위크')}</strong> 컬렉션에서 본 것과 같아요.`
-          : '이 배너의 트렌드 단어는 서울패션위크 단어표에서 찾지 못했어요.',
-        body: (b.runwaySeen ? `<blockquote class="mb-seen"><p><strong>${esc(b.runway || '서울패션위크')} 컬렉션에서 본 것</strong>${esc(b.runwaySeen)}</p>
-          <p class="mb-note">사람이 컬렉션을 직접 보고 적은 글이에요. 런웨이 사진은 서울패션위크 이용약관(이미지 복제 금지)에 따라 싣지 않고 출처 링크만 달아요.</p></blockquote>` : '')
-          + ((b.fromSeason || []).length ? `<p class="mb-summary">${esc(b.fromSeason.join('·'))}${eunNeun(b.fromSeason[b.fromSeason.length - 1])} ${esc(b.season || '')} 계절표에 정해 둔 ${seasonKind(b)}${ieYo(seasonKind(b))}.</p>` : ''),
-        chips: chipsRow('서울패션위크', rw) + chipsRow(`${b.season || ''} 계절표`, b.fromSeason) + chipsRow('출처 확인 못 함', no),
-        note: no.length ? `${noText}${eunNeun(noText)} 이번 회차 웹 검색에서 고른 단어일 수 있지만, 이 회차는 검색으로 찾은 기사 주소를 저장하지 않아서 출처를 보여 드릴 수 없어요.` : '',
+          ? `<strong>${esc(b.runway || '서울패션위크')}</strong> 무대에 <strong>${dotJoin(rw, 4)}</strong>${rw.length > 4 ? ' 등' : iGa(rw[rw.length - 1])}${rw.length > 4 ? '이' : ''} 나왔어요. 그래서 ${look.length ? `<strong>${dotJoin(look)}</strong> 원단` : '이 배너의 원단'}을 골랐어요.`
+          : '이 배너의 트렌드 단어는 서울패션위크 컬렉션에서 찾지 못했어요.',
+        body: seen + whyList(mats)
+          + ((b.fromSeason || []).length ? `<p class="mb-summary">${esc(b.fromSeason.join('·'))}${eunNeun(b.fromSeason[b.fromSeason.length - 1])} 컬렉션이 아니라 ${esc(b.season || '')}에 많이 쓰는 ${seasonKind(b)}${euroRo(seasonKind(b))} 더했어요.</p>` : ''),
+        chips: chipsRow('서울패션위크', rw) + chipsRow(`${b.season || ''} 원단`, b.fromSeason) + chipsRow('출처 확인 못 함', no),
+        note: no.length ? `${noText}${eunNeun(noText)} 이번 회차 웹 검색에서 고른 단어일 수 있지만, 검색으로 찾은 기사 주소가 남아 있지 않아 출처를 보여 드릴 수 없어요.` : '',
       };
     }
     if (b.slot === 'trend') {
+      const from = b.via === 'runway' ? `<strong>${esc(b.runway || '서울패션위크')}</strong> 컬렉션` : `<strong>${esc(VIA_TEXT[b.via] || '트렌드 자료')}</strong>`;
+      const trendWords = [...(w.colors || []).slice(0, 2), ...(w.materials || []).slice(0, 2), ...(w.patterns || []).slice(0, 1)];
       return {
         lead: b.via === 'season'
-          ? '이번 회차는 트렌드 검색을 못 해서 계절에 맞는 원단으로 골랐어요.'
-          : `이번 트렌드는 <strong>${esc(VIA_TEXT[b.via] || '트렌드 자료')}</strong>에서 봤어요.${b.runway && b.via !== 'runway' ? ` ${esc(b.runway)} 컬렉션도 함께 참고했어요.` : ''}`,
-        body: (b.runwaySeen ? `<blockquote class="mb-seen"><p><strong>${esc(b.runway || '서울패션위크')} 컬렉션에서 본 것</strong>${esc(b.runwaySeen)}</p>
-          <p class="mb-note">사람이 컬렉션을 직접 보고 적은 글이에요. 런웨이 사진은 서울패션위크 이용약관(이미지 복제 금지)에 따라 싣지 않고 출처 링크만 달아요.</p></blockquote>` : '')
-          + (b.summary && b.via !== 'runway' && b.via !== 'season' ? `<p class="mb-summary">${esc(b.summary)}</p>` : ''),
+          ? `이번 회차는 트렌드 자료를 찾지 못해, ${esc(b.season || '이번 계절')}에 많이 쓰는 ${matText ? `<strong>${matText}</strong>` : '원단'}${euroRo(matText || '원단')} 골랐어요.`
+          : `${from}에서 ${trendWords.length ? `<strong>${dotJoin(trendWords, 5)}</strong>${eulReul(trendWords[trendWords.length - 1])}` : '이번 시즌 색·소재를'} 봤어요. 그래서 ${matText ? `<strong>${matText}</strong> 원단` : '이 배너의 원단'}을 골랐어요.${b.runway && b.via !== 'runway' ? ` ${esc(b.runway)} 컬렉션도 함께 참고했어요.` : ''}`,
+        body: seen + (b.summary && b.via !== 'runway' && b.via !== 'season' ? `<p class="mb-summary">${esc(b.summary)}</p>` : '') + whyList(mats),
         chips: chipsRow('색', w.colors) + chipsRow('소재', w.materials) + chipsRow('무늬', w.patterns),
       };
     }
     if (b.slot === 'holiday') {
       const ev = `<strong>${esc(b.event || '')}</strong>`;
-      const lead = b.date && b.early ? `${ev}(${mdText(b.date)})까지 ${b.daysLeft}일 남아서, 미리 준비하시라고 고른 배너예요.`
-        : b.date ? `다가오는 ${ev}(${mdText(b.date)}, ${b.daysLeft}일 남음)에 맞춘 배너예요.`
-        : b.period ? `${mdText(b.period.from)}부터 ${mdText(b.period.to)}까지는 ${ev} 때라서 고른 배너예요.`
-        : `${ev}에 맞춘 배너예요.`;
+      // 남은 날은 보는 날 기준 (배너를 만든 날 기준 daysLeft 는 하루하루 틀려진다)
+      const today = new Date(); today.setHours(0, 0, 0, 0);
+      const left = b.date ? Math.round((new Date(`${b.date}T00:00:00`) - today) / 86400000) : null;
+      const when = b.date && left > 0 ? `${ev}(${mdText(b.date)})까지 <strong>${left}일</strong> 남았어요.`
+        : b.date && left === 0 ? `오늘이 ${ev}(${mdText(b.date)})예요.`
+        : b.period ? `${mdText(b.period.from)}부터 ${mdText(b.period.to)}까지는 ${ev} 때예요.` : `${ev}${ieYo(b.event || '')}.`;
+      // '크리스마스 색'처럼 짧은 행사 이름은 그대로, '봄맞이 집 꾸미기'처럼 긴 이름은 '어울리는 색'
+      const short = String(b.event || '').split('·')[0];
+      const colors = (w.colors || []).length ? `${/\s/.test(short) || !short ? '어울리는' : esc(short)} 색(<strong>${dotJoin(w.colors)}</strong>)이 들어간 ` : '';
+      const lead = `${when} 그래서 ${b.early ? '미리 준비하실 수 있게 ' : ''}${colors}${matText ? `<strong>${matText}</strong>` : '어울리는 원단'}${eulReul(matText || '원단')} 골랐어요.`;
       return {
         lead,
-        body: w.materials && w.materials.length ? `<p class="mb-summary">행사표에는 행사마다 어울리는 원단${(w.colors || []).length ? '과 색' : ''}을 미리 적어 두었어요.${(w.colors || []).length ? ` 같은 원단이면 ${esc(w.colors.slice(0, 3).join('·'))} 같은 행사 색 원단을 앞에 놓았어요.` : ''}</p>` : '',
-        chips: chipsRow('행사표', w.materials) + chipsRow('행사 색', w.colors),
+        body: whyList(mats) + ((w.colors || []).length ? `<p class="mb-summary">같은 원단이면 ${dotJoin(w.colors)} 색이 들어간 원단을 앞에 놓았어요.</p>` : ''),
+        chips: chipsRow('행사 원단', w.materials) + chipsRow('행사 색', w.colors),
         note: (b.sources || []).length ? '공휴일·기념일 날짜는 한국천문연구원 특일 정보에서 받아요.' : '',
       };
     }
     if (b.slot === 'season') {
+      const thick = b.thickness === '두꺼움' ? '도톰하고 따뜻한 ' : b.thickness === '얇음' ? '얇고 시원한 ' : '';
+      const m = nowMonth();
+      const inSeason = (b.months || []).includes(m);
       return {
-        lead: `이 회차는 계절표의 <strong>${esc(b.season || '')}</strong>${(b.months || []).length ? `(${b.months.join('·')}월)` : ''}이에요. 계절표에 ${esc(b.season || '')} 원단으로 정해 둔 소재·색·무늬로 골랐어요.`,
-        body: b.leadDays ? `<p class="mb-summary">계절이 바뀌기 ${b.leadDays}일 전부터 다음 계절 원단으로 바꿔요.</p>` : '',
-        chips: chipsRow('소재', w.materials) + chipsRow('색', w.colors) + chipsRow('무늬', w.patterns) + chipsRow('두께', b.thickness ? [b.thickness] : []),
+        lead: `${inSeason ? `지금(${m}월)은` : '곧'} <strong>${esc(b.season || '')}</strong>${inSeason ? '이에요' : '이 와요'}. 그래서 ${thick}${matText ? `<strong>${matText}</strong>` : '계절 원단'}${eulReul(matText || '원단')} 골랐어요.`,
+        body: whyList(mats) + (!inSeason && b.leadDays ? `<p class="mb-summary">계절이 바뀌기 ${b.leadDays}일 전부터 다음 계절 원단을 미리 보여 드려요.</p>` : ''),
+        chips: chipsRow(`${b.season || ''} 원단`, w.materials) + chipsRow('색', (w.colors || [])) + chipsRow('무늬', (w.patterns || []).filter((x) => !/무지/.test(x))) + chipsRow('두께', b.thickness ? [b.thickness] : []),
       };
     }
     if (b.slot === 'diy') {
-      const n = (b.choices || []).length;
+      const tools = (w.materials || []).length ? w.materials : mats;
       return {
-        lead: `${esc(b.season || '')} 만들기${n ? ` ${n}가지` : ''}를 회차마다 돌아가며 소개해요. 이번 회차는 <strong>${esc(b.project || '')}</strong>${ieYo(b.project || '')}.`,
-        chips: chipsRow('목록', b.choices, b.project) + chipsRow('재료', w.materials),
+        lead: `이번 회차 만들기는 <strong>${esc(b.project || '')}</strong>${ieYo(b.project || '')}. 그래서 재료로 쓰기 좋은 ${matText ? `<strong>${matText}</strong>` : '원단'}${eulReul(matText || '원단')} 골랐어요.`,
+        body: whyList(mats.length ? mats : tools),
+        chips: chipsRow('만들기 목록', b.choices, b.project) + chipsRow('재료', tools),
       };
     }
     if (b.slot === 'baby') {
       const avoid = (ch.avoid || []).filter(Boolean);
       return {
-        lead: `계절표에 <strong>${esc(b.season || '')}</strong> 아기 옷·소품용으로 정해 둔 부드러운 원단이에요.`,
-        body: avoid.length ? '<p class="mb-summary">아기 피부에 닿는 원단이라, 거칠거나 뻣뻣한 원단은 목록에서 뺐어요.</p>' : '',
-        chips: chipsRow('계절표', w.materials) + chipsRow('뺀 것', avoid),
+        lead: `아기 피부에 바로 닿는 원단이라, 부드러운 ${matText ? `<strong>${matText}</strong>` : '원단'}${eulReul(matText || '원단')} 골랐어요.${avoid.length ? ` 피부에 거칠 수 있는 <strong>${dotJoin(avoid)}</strong> 등은 목록에서 뺐어요.` : ''}`,
+        body: whyList(mats),
+        chips: chipsRow(`${b.season || ''} 아기 원단`, w.materials) + chipsRow('뺀 것', avoid),
       };
     }
     if (b.slot === 'search') {
       if (b.via === 'season') {
-        return { lead: `손님 검색 자료가 없거나 오래돼서, 이맘때(${esc(b.season || '')}) 많이 쓰는 원단 <strong>‘${esc(b.word || '')}’</strong>${euroRo(b.word || '')} 골랐어요.`, chips: chipsRow('소재', w.materials) };
+        return { lead: `손님 검색 자료가 없거나 오래돼서, 이맘때(${esc(b.season || '')}) 많이 쓰는 <strong>‘${esc(b.word || '')}’</strong>${euroRo(b.word || '')} 골랐어요.`, body: whyList([b.word]), chips: chipsRow('소재', w.materials) };
       }
       const weeks = b.weeks || [];
       const counts = b.counts || [];
@@ -1302,20 +1347,23 @@
         const ws = skipped.filter((x) => x.why === k).map((x) => `‘${esc(x.word)}’`).join('·');
         return `${ws}${eunNeun(ws.replace(/[‘’]/g, ''))} ${SKIP_WHY[k] || SKIP_WHY.other} 건너뛰었어요.`;
       }).join(' ');
+      const first = counts[0];
+      const last = counts[counts.length - 1];
+      const trendText = counts.length > 1 ? `최근 ${counts.length}주 동안 <strong>‘${esc(b.word || '')}’</strong> 검색이 ${won(first)}회에서 <strong>${won(last)}회</strong>로 ${last > first ? '늘었어요' : last < first ? '줄었지만 여전히 많아요' : '꾸준해요'}` : `<strong>‘${esc(b.word || '')}’</strong>${eulReul(b.word || '')} 많이 찾았어요`;
       return {
-        lead: (b.rank || 1) > 1
-          ? `최근 사이트 검색에서 <strong>${b.rank}번째</strong>로 많이 찾은 <strong>‘${esc(b.word || '')}’</strong>${euroRo(b.word || '')} 만들었어요.${why ? ` 더 많이 찾은 ${why}` : ''}`
-          : `최근 사이트 검색에서 가장 많이 찾은 단어는 <strong>‘${esc(b.word || '')}’</strong>${ieYo(b.word || '')}.`,
-        body: counts.length ? `<p class="mb-summary">‘${esc(b.word || '')}’ 주별 검색 수${weeks.length ? ` (${mdText(weeks[0])} 주 → ${mdText(weeks[weeks.length - 1])} 주)` : ''}: <strong>${counts.map((c) => won(c)).join(' → ')}회</strong></p>` : '',
-        chips: chipsRow('검색 순위', (b.top || []).map((t) => `${t.word} ${won(t.count)}회`), `${b.word} ${won(counts[counts.length - 1] || 0)}회`),
+        lead: `${trendText}${(b.rank || 1) > 1 ? ` (검색 ${b.rank}위)` : ' (검색 1위)'}. 그래서 ${esc(b.word || '')} 원단을 모았어요.${why ? ` 더 많이 찾은 ${why}` : ''}`,
+        body: (weeks.length ? `<p class="mb-summary">주별 검색 수 (${mdText(weeks[0])} 주 → ${mdText(weeks[weeks.length - 1])} 주): ${counts.map((c) => won(c)).join(' → ')}회</p>` : '') + whyList([b.word]),
+        chips: chipsRow('검색 순위', (b.top || []).map((t) => `${t.word} ${won(t.count)}회`), `${b.word} ${won(last || 0)}회`),
         note: b.demo ? '지금 검색 숫자는 시연용으로 만든 숫자예요. 실제 서비스에서는 사이트 검색 기록을 주마다 세요.' : '',
       };
     }
     if (b.slot === 'new') {
+      const span = (b.days || 28) % 7 ? `${b.days}일` : `${(b.days || 28) / 7}주`;
       return {
-        lead: b.stale ? `최근 4주 안에 새로 들어온 원단이 적어서, 가장 최근에 들어온 원단 <strong>${won(b.count || 0)}가지</strong>로 만든 배너예요.`
-          : `최근 ${(b.days || 28) % 7 ? `${b.days}일` : `${(b.days || 28) / 7}주`} 안에 가게에 들어온 원단 <strong>${won(b.count || 0)}가지</strong>를 보고 만든 배너예요.`,
-        chips: chipsRow('입고 소재', w.materials),
+        lead: b.stale ? `최근 ${span} 안에 새로 들어온 원단이 적어서, 가장 최근에 들어온 원단 ${won(b.count || 0)}가지 중 ${matText ? `<strong>${matText}</strong>` : '원단'}${eulReul(matText || '원단')} 소개해요.`
+          : `최근 ${span} 안에 가게에 원단 <strong>${won(b.count || 0)}가지</strong>가 새로 들어왔어요. 그중 ${matText ? `<strong>${matText}</strong>` : '원단'}${eulReul(matText || '원단')} 소개해요.`,
+        body: whyList(mats),
+        chips: chipsRow('새로 들어온 소재', w.materials),
         note: b.demo ? '입고일은 배너 에이전트의 시연용 원단 자료에서 봤어요. 아래 목록은 원단 500가지에서 같은 소재를 모은 거예요.' : '',
       };
     }
@@ -1338,7 +1386,6 @@
         <p class="mb-lead">${parts.lead || ''}</p>
         ${parts.body || ''}
         ${parts.note ? `<p class="mb-note">${esc(parts.note)}</p>` : ''}
-        ${b.backfilled ? '<p class="mb-note">이 회차 배너는 근거를 함께 싣기 전에 만들어져서, 배너를 만들 때 쓴 규칙표·자료로 근거를 다시 맞춰 봤어요.</p>' : ''}
       </div>
       <div class="mb-side">
         ${parts.chips || ''}
