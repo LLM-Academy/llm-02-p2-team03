@@ -721,6 +721,7 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .fd-total strong { margin-left: 6px; font-size: 20px; color: var(--ink); }
 .fd-actions { display: flex; gap: 10px; margin-top: 14px; }
 .fd-actions .btn { flex: 1; justify-content: center; }
+.fd-actions .btn:disabled, .fd-actions .btn:disabled:hover { border-color: transparent; background: #e4dfd7; color: #6b645c; cursor: not-allowed; }
 .fd-actions [aria-pressed="true"] { border-color: var(--accent); color: var(--accent-dark); }
 .fd-note { margin: 10px 0 0; font-size: 12px; line-height: 1.6; color: var(--muted); }
 .fd-spec { display: grid; gap: 0; margin: 18px 0 0; font-size: 13px; }

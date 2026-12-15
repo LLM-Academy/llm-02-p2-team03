@@ -357,7 +357,7 @@ h1,.hero h1,.sec h2,.poster h3,.mhead h1{font-family:"Nanum Myeongjo","Noto Seri
     <section class="notes hero-notes" aria-label="에이전트가 하는 일">
         <p class="eyebrow">Merchant Studio · 상품 등록 에이전트</p>
         <h1>에이전트가 하는 일</h1>
-        <p class="lead">지금은 화면과 흐름을 보여 주는 시연 버전이에요.</p>
+        <p class="lead" id="demoLead">지금은 화면과 흐름을 보여 주는 시연 버전이에요.</p>
         <div id="notes"></div>
         <details>
           <summary>에이전트가 돌려주는 결과 (JSON)</summary>
@@ -413,7 +413,7 @@ h1,.hero h1,.sec h2,.poster h3,.mhead h1{font-family:"Nanum Myeongjo","Noto Seri
   </div>
  </div>
 </div>
-<footer class="foot"><div><span><img class="flogo" src="/images/logo-light.png" alt="큰장이음">대구광역시 중구 서문시장 · 원단 상인과 손님을 잇는 웹 연결 플랫폼</span><span>시연 버전 · 등록한 내용은 저장되지 않아요</span></div></footer>
+<footer class="foot"><div><span><img class="flogo" src="/images/logo-light.png" alt="큰장이음">대구광역시 중구 서문시장 · 원단 상인과 손님을 잇는 웹 연결 플랫폼</span><span id="demoFoot">시연 버전 · 등록한 내용은 저장되지 않아요</span></div></footer>
 <script>
 const MICSVG='<svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/><path d="M8 22h8"/></svg>';const STOPSVG='<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>';
 
@@ -450,7 +450,7 @@ const NOTES=[
   ['촬영','원단을 찍으면서 말로 설명해요. 15초면 돼요.','휴대폰으로 15초 안팎(32MB 이하)을 찍어 올려요. 원단은 4구간(전체, 가까이, 만지기, 빛에 비추기)을 끊지 않고 이어 찍어요. 소재·폭·가격은 🎙 버튼을 눌러 말하면(Deepgram 음성 인식) 글로 적혀요. 직접 적어도 돼요.'],
   ['분석','AI가 영상과 말에서 상품 정보를 찾아 채워요.','영상에서 구간마다 장면 한 장씩, 4장을 뽑아 서버 함수(/api/analyze)로 보내고, 서버가 Gemini에 물어봐요. API 키는 버셀 환경변수에만 있어요. 손이 보이는지도 함께 판단해요.'],
   ['확인','사장님이 보고 다른 곳만 고쳐요.','A 사장님만 아는 것(원단 종류·폭·판매 단위·가격·혼용률·방염·재고), B 영상에서 읽은 것, C AI 제안으로 나눠 보여 줘요. A의 필수 칸을 채워야 등록돼요. 원단 종류는 AI 후보를 사장님이 눌러서 확정해요.'],
-  ['등록','홍보 포스터를 만들고 내 상품에 넣어요.','확인한 정보로 포스터를 만들고 내 상품에 넣어요. 시연 버전이라 새로고침하면 사라져요. 실제 서비스에서는 영상과 정보가 저장돼요.']];
+  ['등록','홍보 포스터를 만들고 내 상품에 넣어요.','확인한 정보로 포스터를 만들고 내 상품에 넣어요. 상인 계정으로 로그인하면 영상과 정보가 저장돼요. 로그인하지 않으면 새로고침할 때 사라져요.']];
 // 실제 기능 (로그인하고 열었을 때만 켜짐)
 const C={db:null,assets:null,sample:null,dict:null,uid:null,imgOK:false,ready:false};
 const real=()=>!!(C.db&&C.uid&&C.assets&&C.sample);
@@ -512,7 +512,9 @@ async function aiHeaders(){const h={'content-type':'application/json'};try{const
 const needLogin=()=>C.role!=='live'&&(C.aiKey||C.sttKey);
 function aiSync(){C.ai=!!C.aiKey&&C.role==='live';C.stt=!!C.sttKey&&C.role==='live';C.ready=C.aiKey!==undefined&&!!C.role;if(st.step===0&&!rec.on&&!rec.busy){st.said=$('said')?.value??st.said;render()}}
 // js/kj-seller.js 가 로그인을 확인한 뒤 불러요: 'live'(상인) | 'login'(로그인 전) | 'other'(상인이 아님)
-function kjRole(role){C.role=role;aiSync()}
+window.kjRole=role=>{C.role=role;
+  if(role==='live'){$('demoLead').textContent='사장님이 찍은 영상과 말로 상품을 등록해요.';$('demoFoot').textContent='상품과 견적은 저장돼요 · 가게 정보는 아직 이 화면에서만 유지돼요'} // 로그인한 상인에게 '저장되지 않아요'라고 하지 않게
+  aiSync()};
 const micOff=()=>toast(needLogin()?'상인 계정으로 로그인하면 마이크를 쓸 수 있어요. 지금은 직접 적어 주세요':'음성 인식(Deepgram) 키가 없어서 마이크가 꺼져 있어요. 직접 적어 주세요');
 function modeNote(){if(!C.ready)return '<p class="mode">AI 분석 서버를 확인하는 중이에요…</p>';
   if(C.ai)return '<p class="mode ok2">Gemini AI 분석이 켜져 있어요. 올린 영상에서 장면 4장을 뽑아 분석하고, 등록하면 내 가게 상품으로 저장돼요.</p>';

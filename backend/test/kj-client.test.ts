@@ -185,6 +185,17 @@ test('api: 401이면 브라우저에 남은 로그인 토큰부터 지운다 (�
   assert.match(location.href, /^\/login\/\?next=/);
 });
 
+test('api: quiet이면 401이어도 로그인 화면으로 보내지 않고, 풀린 로그인만 지운다 (첫 화면)', async () => {
+  const storage = { 'sb-abc-auth-token': '{"access_token":"dead"}' };
+  const { KJ, location } = load({
+    config: FULL, supabase: fakeSupabase('dead'), storage,
+    fetch: async () => ({ ok: false, status: 401, json: async () => ({ error: '로그인이 필요해요' }) }),
+  });
+  const before = location.href;
+  await assert.rejects(() => KJ.api('/api/shop/cart', undefined, 'GET', { quiet: true }), (e: any) => e.status === 401);
+  assert.deepEqual([location.href, Object.keys(storage)], [before, []]);
+});
+
 test('api: 로그인 정보가 없으면 요청 없이 로그인으로 보낸다', async () => {
   const sb = fakeSupabase(null);
   const { KJ, location } = load({ config: FULL, supabase: sb });

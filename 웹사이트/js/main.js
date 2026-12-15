@@ -522,7 +522,7 @@
       ['혼용률', f.blend],
       ['폭', `${f.widthCm}cm (${Math.round(f.widthCm / 2.54)}인치)`],
       ['무게·두께', [f.gsm && `${f.gsm}g/㎡`, `${f.thickness}${f.thicknessMm ? ` (${f.thicknessMm}mm)` : ''}`].filter(Boolean).join(' · ')],
-      ['신축성', f.stretch ? '스판 있음' : '스판 없음'],
+      ['신축성', f.stretch == null ? '' : f.stretch ? '스판 있음' : '스판 없음'],
       ['무늬', f.patterns.join(', ')],
       f.finishes.length && ['가공', f.finishes.join(', ')],
       f.functions.length && ['기능', f.functions.join(', ')],
@@ -1656,7 +1656,7 @@
     };
     tick();
   });
-  const shopCall = async (path, body, method) => (await kjReady).api(SHOP + path, body, method);
+  const shopCall = async (path, body, method, opts) => (await kjReady).api(SHOP + path, body, method, opts);
   function applyCartView(v) {
     serverCart.clear();
     for (const it of (v && v.items) || []) serverCart.set(it.product.id, it.qtyMa);
@@ -1722,8 +1722,11 @@
     const u = await kj.user().catch(() => null);
     if (!u || u.role !== 'customer') return;
     shopUser = u;
-    try { applyCartView(await shopCall('/cart')); } catch { /* 장바구니 수는 담을 때 다시 맞춘다 */ }
-    try { applyLikes(await shopCall('/likes')); } catch { /* 찜 표시는 누를 때 다시 맞춘다 */ }
+    try { applyCartView(await shopCall('/cart', undefined, 'GET', { quiet: true })); } catch (err) {
+      // 다른 곳에서 로그아웃해 풀린 로그인: 구경하던 손님을 로그인 화면으로 보내지 않고, 로그인 전 모습으로만 바꾼다
+      if (err && err.status === 401 && !(await kj.user().catch(() => u))) { location.reload(); return; }
+    }
+    try { applyLikes(await shopCall('/likes', undefined, 'GET', { quiet: true })); } catch { /* 찜 표시는 누를 때 다시 맞춘다 */ }
   })();
 
   /* ── 찜 · 장바구니 · 문의 ─────────────────────────────── */

@@ -45,7 +45,7 @@
     var pattern = p.pattern && PATTERNS.filter(function (r) { return r[0].test(p.pattern); })[0];
     return {
       id: p.id, storeId: p.store_id, category: main[2], name: p.name, nameEn: '', kind: p.material || '', blend: p.blend || p.material || '',
-      fibers: fibers, widthCm: p.width_cm, gsm: null, thicknessMm: null, thickness: p.thickness || '', stretch: Boolean(p.stretch && p.stretch !== '없음'),
+      fibers: fibers, widthCm: p.width_cm, gsm: null, thicknessMm: null, thickness: p.thickness || '', stretch: p.stretch ? p.stretch !== '없음' : null,
       patterns: p.pattern ? [p.pattern] : [], patternGroups: p.pattern ? [pattern ? pattern[1] : '그림·기타'] : [], uses: p.uses || [], useGroups: [],
       finishes: [], functions: [], features: [], care: [], price: p.price_per_ma, swatch: false, isNew: false, origin: '', colors: colors,
       image: imageUrl || null, tone: TONE[colors[0]] || '#e9dfd0', alt: p.name + ' 원단', sourceUrl: '', dbColor: colors[0] || '',
