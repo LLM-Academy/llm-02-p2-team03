@@ -630,6 +630,54 @@
   .oz .o-s li::before { content: ""; position: absolute; left: 0; top: 0.55em; width: 5px; height: 5px; border-radius: 50%; background: var(--gray-bar); }
   .oz .o-p { margin-top: auto; font-size: 9.5pt; color: #9AA1A9; letter-spacing: 1px; }
 
+
+  /* 서비스 흐름 + 기대효과 워크플로우 — .wz 안에서만 */
+  .wz { flex: 1; display: grid; grid-template-columns: 1.55in repeat(4, 1fr); grid-template-rows: 0.45in 0.88in 0.84in 0.84in 0.2in 0.7in; gap: 0.12in 0.16in; align-content: center; min-height: 0; }
+  .wz .w-h { display: flex; align-items: flex-end; justify-content: center; font-size: 15pt; font-weight: 800; color: var(--brown); letter-spacing: -0.5px; }
+  .wz .w-h span { font-family: var(--serif); color: var(--navy); margin-right: 8px; }
+  .wz .w-l { display: flex; flex-direction: column; justify-content: center; font-size: 14pt; font-weight: 800; color: var(--ink); line-height: 1.2; }
+  .wz .w-l small { font-size: 9.5pt; font-weight: 400; color: var(--sub); margin-top: 3px; }
+  .wz .w-l.k { color: var(--brown); }
+  .wz .w-l.e { color: #A0742E; }
+  .wz .w-c { border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; font-size: 13.5pt; font-weight: 700; line-height: 1.3; padding: 0 10px; position: relative; }
+  .wz .w-c small { font-size: 9.5pt; font-weight: 400; opacity: .85; margin-top: 2px; }
+  .wz .w-c.k { background: var(--brown); color: #fff; z-index: 2; }
+  .wz .w-c.k small { color: var(--gold-lt); opacity: 1; }
+  .wz .w-c.m { background: var(--navy-soft); color: var(--navy); }
+  .wz .w-c.c { background: #fff; border: 1.5px solid #D8CFCB; color: var(--ink); font-weight: 500; }
+  .wz .w-c.e { background: #F6ECD9; color: #7A5520; border-radius: 999px; font-size: 12pt; flex-direction: row; gap: 6px; }
+  .wz .w-c.e::before { content: "✓ "; }
+  .wz .w-chw { position: relative; z-index: 1; }
+  .wz .w-ch { position: absolute; right: 0.06in; bottom: calc(100% - 0.13in); height: 0.92in; }
+  .wz .w-sep { grid-column: 1 / 6; border-top: 1px dashed var(--gray-bar); align-self: center; }
+
+
+  /* 아키텍처 (레퍼런스형: 층 + 흐름 번호) — .rz 안에서만 */
+  .rz { flex: 1; display: grid; grid-template-columns: 1.3in repeat(3, 1fr); grid-template-rows: 0.3in 0.7in 0.2in 0.62in 0.2in 0.95in 0.2in 0.56in 0.1in 0.56in 0.1in 0.56in; column-gap: 0.14in; min-height: 0; position: relative; }
+  .rz .r-ch { display: flex; align-items: center; justify-content: center; font-size: 12.5pt; font-weight: 800; }
+  .rz .r-ch.a { color: var(--navy); } .rz .r-ch.b { color: var(--brown); } .rz .r-ch.c { color: #8A5A72; }
+  .rz .r-band { grid-column: 1 / 5; background: #F1ECE4; border-radius: 10px; margin: 0 -0.08in; }
+  .rz .r-lab { grid-column: 1; display: flex; flex-direction: column; justify-content: center; padding-left: 0.1in; font-size: 12.5pt; font-weight: 800; color: var(--ink); z-index: 1; }
+  .rz .r-lab small { font-size: 8.5pt; font-weight: 400; color: var(--sub); }
+  .rz .r-b { z-index: 1; margin: 7px 0; background: #fff; border: 1px solid #DDD5D1; border-radius: 9px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 10px; position: relative; font-size: 11.5pt; font-weight: 800; line-height: 1.25; }
+  .rz .r-b small { font-size: 8.8pt; font-weight: 400; color: var(--sub); margin-top: 2px; line-height: 1.35; }
+  .rz .r-pipe { z-index: 1; margin: 7px 0; display: flex; align-items: stretch; gap: 4px; }
+  .rz .r-pipe .r-b { margin: 0; flex: 1; font-size: 10.2pt; padding: 0 5px; }
+  .rz .r-pipe i { font-style: normal; align-self: center; font-size: 8pt; color: #A99F9B; }
+  .rz .r-pipe .r-b.a { border: 1.5px solid var(--navy); background: var(--navy-soft); color: var(--navy); }
+  .rz .r-pipe .r-b.b { border: 1.5px solid var(--brown); background: var(--brown-soft); color: var(--brown); }
+  .rz .r-pipe .r-b.c { border: 1.5px solid var(--brown-mid); background: #F6EEF2; color: #7C4A63; }
+  .rz .r-pipe .r-b.hu { border: 1.5px solid #B89A6A; background: #FBF3E4; color: #7A5520; }
+  .rz .r-b.code { border: 1.5px solid var(--ink); background: #fff; color: var(--ink); }
+  .rz .r-ar { z-index: 1; display: flex; align-items: center; justify-content: center; color: #B8ADA9; font-size: 10pt; line-height: 1; }
+  .rz .r-n { position: absolute; left: -7px; top: -8px; width: 0.24in; height: 0.24in; border-radius: 50%; background: #D9622B; color: #fff; font-size: 9pt; font-weight: 800; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px #fff; z-index: 3; }
+  .rz .r-data { grid-column: 2 / 5; z-index: 1; margin: 7px 0; display: grid; grid-template-columns: 1fr auto 1.4fr auto 1fr; align-items: center; gap: 8px; }
+  .rz .r-data .r-b { margin: 0; height: 100%; }
+  .rz .r-data i { font-style: normal; font-size: 9pt; color: var(--sub); white-space: nowrap; }
+  .rz-leg { margin-top: 0.08in; font-size: 9.5pt; color: var(--ink); line-height: 1.5; }
+  .rz-leg b { display: inline-flex; width: 15px; height: 15px; border-radius: 50%; background: #D9622B; color: #fff; font-size: 8pt; align-items: center; justify-content: center; margin: 0 3px 0 8px; vertical-align: 1px; }
+  .rz-leg span.lt { font-weight: 800; color: var(--sub); }
+
   /* 문제정의: 수요 · 공백 · 공급 */
   .gapflow { display: grid; grid-template-columns: 1fr 1.7in 1fr; gap: 10px; margin-bottom: 0.12in; }
   .gside { border-radius: 12px; padding: 0.13in 0.2in; background: var(--section); font-size: 11pt; line-height: 1.45; }
@@ -762,10 +810,10 @@
   <div class="top"><div><div class="kicker">CONTENTS</div><h1>목차</h1></div></div>
   <div class="oz">
     <div class="o-it"><div class="o-n">01</div><div class="o-t">배경과 문제</div><ul class="o-s"><li>왜 시작했나</li><li>문제 정의</li><li>고객 · 상인 페인포인트</li><li>기존 서비스 비교</li></ul><div class="o-p">P. 3–7</div></div>
-    <div class="o-it b"><div class="o-n">02</div><div class="o-t">해결 방향</div><ul class="o-s"><li>에이전트 3개로</li><li>페르소나와 흐름</li><li>비즈니스 모델</li></ul><div class="o-p">P. 8–10</div></div>
+    <div class="o-it b"><div class="o-n">02</div><div class="o-t">해결 방향</div><ul class="o-s"><li>에이전트 3개로</li><li>서비스 흐름과 기대효과</li><li>비즈니스 모델</li></ul><div class="o-p">P. 8–10</div></div>
     <div class="o-it"><div class="o-n">03</div><div class="o-t">에이전트</div><ul class="o-s"><li>시스템 아키텍처</li><li>상품 등록</li><li>주문과 견적 도우미</li><li>자동 배너 생성</li></ul><div class="o-p">P. 11–14</div></div>
     <div class="o-it b"><div class="o-n">04</div><div class="o-t">시연</div><ul class="o-s"><li>상인 등록부터</li><li>견적 · 결제까지</li></ul><div class="o-p">P. 15</div></div>
-    <div class="o-it"><div class="o-n">05</div><div class="o-t" style="white-space:nowrap">기대효과와 한계</div><ul class="o-s"><li>기대효과</li><li>한계와 다음 단계</li></ul><div class="o-p">P. 16–17</div></div>
+    <div class="o-it"><div class="o-n">05</div><div class="o-t">한계와 확장</div><ul class="o-s"><li>솔직한 한계</li><li>개선안 · 확장 전략</li></ul><div class="o-p">P. 16</div></div>
   </div>
   <div class="pg">2</div>
 </div>
@@ -992,35 +1040,44 @@
   <div class="pg">8</div>
 </div>
 
-<!-- 8. 페르소나 · 여정 · 서비스 흐름 -->
+<!-- 8. 서비스 흐름과 기대효과 (워크플로우) -->
 <div class="slide">
-  <div class="top"><div><div class="kicker">07 · 페르소나와 서비스 흐름</div><h1>박 사장은 찍고 말하고, 수진은 챗봇에 만들 것을 전한다</h1></div><div class="meta">VOC·인터뷰로 만든 가상 인물</div></div>
-  <div class="ez">
-    <div class="e-lg"><span><i style="border-top:3px solid #9AA1A9"></i>지금</span><span><i style="border-top:3px dashed var(--navy)"></i>MVP 뒤 (기대)</span></div>
-    <div class="e-top">
-      <div class="e-p">
-        <div class="e-h"><div class="e-av">박</div><div class="e-nm"><b>상인 · 박 사장</b><small>60대 초반 · 서문시장 원단 가게</small></div><div class="e-q">"홍보가<br>제일 힘들어요"</div></div>
-        <div class="e-pain"><span>가장 아픈 곳 <b>② 올리기·홍보</b></span><em>−2 → +1</em></div>
-        <svg viewBox="-6 0 630 178" class="jchart"><line x1="32" x2="589" y1="18" y2="18" class="g"/><text x="24" y="22" class="ax">+2</text><line x1="32" x2="589" y1="44" y2="44" class="g"/><text x="24" y="48" class="ax">+1</text><line x1="32" x2="589" y1="70" y2="70" class="z"/><text x="24" y="74" class="ax">0</text><line x1="32" x2="589" y1="96" y2="96" class="g"/><text x="24" y="100" class="ax">-1</text><line x1="32" x2="589" y1="122" y2="122" class="g"/><text x="24" y="126" class="ax">-2</text><rect x="117.8" y="6" width="68" height="128" rx="8" class="hot"/><polyline points="46,70 152,44 258,44 363,70 469,44 575,44" class="la"/><polyline points="46,70 152,122 258,96 363,70 469,96 575,96" class="ln"/><circle cx="46" cy="70" r="4.5" class="da"/><circle cx="152" cy="44" r="4.5" class="da"/><circle cx="258" cy="44" r="4.5" class="da"/><circle cx="363" cy="70" r="4.5" class="da"/><circle cx="469" cy="44" r="4.5" class="da"/><circle cx="575" cy="44" r="4.5" class="da"/><circle cx="46" cy="70" r="5" class="dn"/><circle cx="152" cy="122" r="5" class="dn"/><circle cx="258" cy="96" r="5" class="dn"/><circle cx="363" cy="70" r="5" class="dn"/><circle cx="469" cy="96" r="5" class="dn"/><circle cx="575" cy="96" r="5" class="dn"/><text x="46" y="170" class="st">① 준비</text><text x="152" y="170" class="st w">② 올리기·홍보</text><text x="258" y="170" class="st">③ 문의 응대</text><text x="363" y="170" class="st">④ 견적·주문</text><text x="469" y="170" class="st">⑤ 준비·전달</text><text x="575" y="170" class="st">⑥ 다시 찾기</text></svg>
-      </div>
-      <div class="e-p c">
-        <div class="e-h"><div class="e-av">수</div><div class="e-nm"><b>손님 · 수진</b><small>30대 초반 · 4살 아이 부모 · 재봉틀 1년 차</small></div><div class="e-q">"1마만 달라고 해도<br>통으로만 판대요"</div></div>
-        <div class="e-pain"><span>가장 아픈 곳 <b>④ 사기</b></span><em>−2 → +1</em></div>
-        <svg viewBox="-6 0 630 178" class="jchart"><line x1="32" x2="589" y1="18" y2="18" class="g"/><text x="24" y="22" class="ax">+2</text><line x1="32" x2="589" y1="44" y2="44" class="g"/><text x="24" y="48" class="ax">+1</text><line x1="32" x2="589" y1="70" y2="70" class="z"/><text x="24" y="74" class="ax">0</text><line x1="32" x2="589" y1="96" y2="96" class="g"/><text x="24" y="100" class="ax">-1</text><line x1="32" x2="589" y1="122" y2="122" class="g"/><text x="24" y="126" class="ax">-2</text><rect x="408.75" y="6" width="68" height="128" rx="8" class="hot"/><polyline points="46,18 178,44 310,44 443,44 575,44" class="la"/><polyline points="46,18 178,96 310,96 443,122 575,70" class="ln"/><circle cx="46" cy="18" r="4.5" class="da"/><circle cx="178" cy="44" r="4.5" class="da"/><circle cx="310" cy="44" r="4.5" class="da"/><circle cx="443" cy="44" r="4.5" class="da"/><circle cx="575" cy="44" r="4.5" class="da"/><circle cx="46" cy="18" r="5" class="dn"/><circle cx="178" cy="96" r="5" class="dn"/><circle cx="310" cy="96" r="5" class="dn"/><circle cx="443" cy="122" r="5" class="dn"/><circle cx="575" cy="70" r="5" class="dn"/><text x="46" y="170" class="st">① 알게 됨</text><text x="178" y="170" class="st">② 찾기</text><text x="310" y="170" class="st">③ 고르기</text><text x="443" y="170" class="st w">④ 사기</text><text x="575" y="170" class="st">⑤ 받은 뒤</text></svg>
-      </div>
-    </div>
-    <div><div class="e-fl">SERVICE FLOW · 그래서 이렇게 이어진다</div>
-    <div class="e-flow">
-      <div class="e-s m"><span class="who">박</span><div><b>영상 + 말로 등록</b>"20수 면, 1마부터"</div></div>
-      <div class="e-ar">▶</div>
-      <div class="e-s c"><span class="who">수</span><div><b>배너 보고 들어옴</b>자동 배너 생성</div></div>
-      <div class="e-ar">▶</div>
-      <div class="e-s c"><span class="who">수</span><div><b>챗봇에 전하면 양·금액</b>"아기 원피스 90 사이즈"</div></div>
-      <div class="e-ar">▶</div>
-      <div class="e-s m"><span class="who">박</span><div><b>견적 카드 → 수락</b>또는 다시 제안</div></div>
-    </div></div>
+  <div class="top"><div><div class="kicker">07 · 서비스 흐름과 기대효과</div><h1>올리기부터 결제까지, <span style="color:var(--navy)">큰장이음에서</span></h1></div><div class="meta">페르소나: VOC·인터뷰로 만든 가상 인물</div></div>
+  <div class="wz">
+    <div></div>
+    <div class="w-h"><span>01</span>올리기</div>
+    <div class="w-h"><span>02</span>둘러보기</div>
+    <div class="w-h" style="justify-content:flex-start;padding-left:0.35in"><span>03</span>묻기</div>
+    <div class="w-h"><span>04</span>견적 · 결제</div>
+
+    <div class="w-l k">큰장이음</div>
+    <div class="w-c k">상품 등록<small>영상 + 말 → AI가 칸 채움</small></div>
+    <div class="w-c k">자동 배너 생성<small>트렌드 원단 7칸</small></div>
+    <div class="w-chw" style="grid-row:2;grid-column:4"><img class="w-ch" src="img/디자이너권_빼꼼.png" alt=""></div>
+    <div class="w-c k" style="grid-row:2;grid-column:4">주문과 견적 도우미<small>챗봇 디자이너 권</small></div>
+    <div class="w-c k">견적 요청 · 결제<small>숫자는 계산 코드</small></div>
+
+    <div class="w-l">상인 (박 사장)<small>60대 · 원단 가게</small></div>
+    <div class="w-c m">영상 찍고<br>"20수 면, 1마부터"</div>
+    <div></div>
+    <div></div>
+    <div class="w-c m">금액 확정</div>
+
+    <div class="w-l">손님 (수진)<small>30대 · 재봉 1년 차</small></div>
+    <div></div>
+    <div class="w-c c">첫 화면 배너 보고 들어옴</div>
+    <div class="w-c c">"아기 원피스<br>90 사이즈"</div>
+    <div class="w-c c">필요한 양 · 금액 보고<br>수락 → 결제</div>
+
+    <div class="w-sep"></div>
+
+    <div class="w-l e">달라지는 것</div>
+    <div class="w-c e">사진 편집 · 입력 없이 확인만</div>
+    <div class="w-c e">트렌드 원단을 한눈에</div>
+    <div class="w-c e">댓글 없이 양 · 금액 바로</div>
+    <div class="w-c e">가기 전에 소량 · 금액 확정</div>
   </div>
-  <div class="src" style="margin-top:6px">감정 점수는 VOC 강도와 인터뷰를 보고 팀이 매긴 값 · MVP 뒤 점수는 기대값 · 시연용 가상 데이터</div>
+  <div class="src">시간 측정은 12/17 검증 · 시연용 가상 데이터 · 해결: VOC 2위(헛걸음) · 3위(가격) · 4위(소량)</div>
   <div class="pg">9</div>
 </div>
 
@@ -1049,34 +1106,46 @@
 
 <!-- 10. 아키텍처 -->
 <div class="slide">
-  <div class="top"><div><div class="kicker">09 · 시스템 아키텍처</div><h1>상인 쪽, 손님 쪽, 그 사이의 에이전트 3개</h1></div><div class="meta">화면 → 실행 → 에이전트 → 도구 → 데이터 → 모델</div></div>
-  <div class="lz">
-    <div class="l-band" style="grid-row:1"></div><div class="l-band" style="grid-row:2"></div><div class="l-band" style="grid-row:3"></div><div class="l-band" style="grid-row:4"></div><div class="l-band" style="grid-row:5"></div><div class="l-band" style="grid-row:6"></div>
-    <div class="l-line" style="left:calc(1.05in + 0.12in + (100% - 1.05in - 0.36in) * 0.16666666666666666 + 0.12in * 0)"></div><div class="l-line" style="left:calc(1.05in + 0.12in + (100% - 1.05in - 0.36in) * 0.5 + 0.12in * 1)"></div><div class="l-line" style="left:calc(1.05in + 0.12in + (100% - 1.05in - 0.36in) * 0.8333333333333334 + 0.12in * 2)"></div>
-    <div class="l-lab" style="grid-row:1">화면<small>설치 없는 웹</small></div>
-    <div class="l-c scr k1" style="grid-row:1;grid-column:2">상인 화면<small>상품 등록 · 견적 응답</small></div>
-    <div class="l-c scr k2" style="grid-row:1;grid-column:3">손님 화면 · 챗봇<small>대화 · 견적 · 진행 상태</small></div>
-    <div class="l-c scr k3" style="grid-row:1;grid-column:4">첫 화면 배너<small>배너 7장 · 누르면 관련 원단</small></div>
-    <div class="l-lab" style="grid-row:2">실행<small>언제 · 어디서</small></div>
-    <div class="l-c" style="grid-row:2;grid-column:2">상인이 올릴 때<small>Vercel 서버 함수</small></div>
-    <div class="l-c" style="grid-row:2;grid-column:3">손님이 물을 때<small>견적 API</small></div>
-    <div class="l-c" style="grid-row:2;grid-column:4">매일 새벽 확인<small>예약 실행</small></div>
-    <div class="l-lab" style="grid-row:3">에이전트<small>AI Agents</small></div>
-    <div class="l-ag k1" style="grid-row:3;grid-column:2"><span class="n">AGENT 01</span><b>상품 등록</b><span>영상 + 말로 한 필수 정보<br>나머지 칸 판단 · 쓰임새 추천</span><span class="ok">✓ 상인 확인 뒤 등록</span></div>
-    <div class="l-ag k2" style="grid-row:3;grid-column:3"><span class="n">AGENT 02</span><b>주문과 견적 도우미</b><span>요청 → 원단 추천 · 선택<br>필요한 양 · 금액은 계산 코드</span><span class="ok">✓ 상인이 금액 확정 → 결제</span></div>
-    <div class="l-ag k3" style="grid-row:3;grid-column:4"><span class="n">AGENT 03</span><b>자동 배너 생성</b><span>트렌드 보고 7칸 글 · 사진<br>AI 검수 + 자동 검사</span><span class="ok">✓ 관리자 승인 뒤 교체</span></div>
-    <div class="l-lab" style="grid-row:4">도구<small>Agent Tools</small></div>
-    <div class="l-row" style="grid-row:4;grid-column:2"><div class="l-c">음성 인식</div><div class="l-c">상품 칸 채우기</div></div>
-    <div class="l-row" style="grid-row:4;grid-column:3"><div class="l-c">원단 찾기</div><div class="l-c">입력 확인</div><div class="l-c">견적 계산</div></div>
-    <div class="l-row" style="grid-row:4;grid-column:4"><div class="l-c">사진 그리기<small>안 되면 글만</small></div><div class="l-c">자동 검사</div></div>
-    <div class="l-lab" style="grid-row:5">데이터<small>시연용 가상</small></div>
-    <div class="l-row" style="grid-row:5;grid-column:2/5"><div class="l-c">상품 18개<small>폭 · 판매 단위 · 1마 가격</small></div><div class="l-c">가게 5곳</div><div class="l-c">소요량 기준표</div><div class="l-c">견적 요청<small>Supabase DB</small></div><div class="l-c">배너 결과</div></div>
-    <div class="l-lab" style="grid-row:6">모델<small>Model</small></div>
-    <div class="l-c" style="grid-row:6;grid-column:2">Gemini<small>영상 분석</small></div>
-    <div class="l-c" style="grid-row:6;grid-column:3">LLM<small>대화 · 도구 선택</small></div>
-    <div class="l-c" style="grid-row:6;grid-column:4">Gemini + Cloudflare 그림 AI<small>문구 · 검수 / 그림</small></div>
+  <div class="top"><div><div class="kicker">09 · 시스템 아키텍처</div><h1>AI는 읽고 고르기만, 숫자는 코드가, 확정은 사람이</h1></div><div class="meta">주황 숫자 = 흐름 순서</div></div>
+  <div class="rz">
+    <div class="r-band" style="grid-row:2"></div><div class="r-band" style="grid-row:4"></div><div class="r-band" style="grid-row:6"></div><div class="r-band" style="grid-row:8"></div><div class="r-band" style="grid-row:10"></div><div class="r-band" style="grid-row:12"></div>
+    <div style="grid-row:1;grid-column:1"></div>
+    <div class="r-ch a" style="grid-row:1;grid-column:2">상인 · 상품 등록</div>
+    <div class="r-ch b" style="grid-row:1;grid-column:3">손님 · 주문과 견적 도우미</div>
+    <div class="r-ch c" style="grid-row:1;grid-column:4">첫 화면 · 자동 배너</div>
+
+    <div class="r-lab" style="grid-row:2">화면<small>설치 없는 웹</small></div>
+    <div class="r-b" style="grid-row:2;grid-column:2"><span class="r-n">1</span>상인 화면 /seller/<small>영상 · 말로 등록 · 내 상품 · 가게 정보 · 금액 확정</small></div>
+    <div class="r-b" style="grid-row:2;grid-column:3"><span class="r-n">3</span>손님 챗봇 화면<small>대화 · 추천 원단 카드 · 예상 견적 · 결제</small></div>
+    <div class="r-b" style="grid-row:2;grid-column:4">첫 화면 배너 · 관리자 페이지<small>배너 7칸 · 새 배너와 지금 사이트 비교</small></div>
+    <div class="r-ar" style="grid-row:3;grid-column:2">▼</div><div class="r-ar" style="grid-row:3;grid-column:3">▼</div><div class="r-ar" style="grid-row:3;grid-column:4">▼</div>
+
+    <div class="r-lab" style="grid-row:4">서버 · 실행<small>언제 · 어디서</small></div>
+    <div class="r-b" style="grid-row:4;grid-column:2">Vercel 서버 함수<small>상인이 올릴 때 · API 키는 서버에만</small></div>
+    <div class="r-b" style="grid-row:4;grid-column:3">견적 API<small>손님이 물을 때 · 대화 · 견적 요청 저장</small></div>
+    <div class="r-b" style="grid-row:4;grid-column:4"><span class="r-n">7</span>예약 실행<small>매일 새벽 5시부터 30분마다 · 만든 회차면 쉼</small></div>
+    <div class="r-ar" style="grid-row:5;grid-column:2">▼</div><div class="r-ar" style="grid-row:5;grid-column:3">▼</div><div class="r-ar" style="grid-row:5;grid-column:4">▼</div>
+
+    <div class="r-lab" style="grid-row:6">에이전트<small>AI Agents</small></div>
+    <div class="r-pipe" style="grid-row:6;grid-column:2"><div class="r-b a">음성 인식</div><i>▶</i><div class="r-b a">영상 보고<br>칸 채움</div><i>▶</i><div class="r-b a">쓰임새<br>추천</div><i>▶</i><div class="r-b hu"><span class="r-n">2</span>상인<br>확인</div></div>
+    <div class="r-pipe" style="grid-row:6;grid-column:3"><div class="r-b b"><span class="r-n">4</span>원단<br>추천</div><i>▶</i><div class="r-b hu">손님<br>선택</div><i>▶</i><div class="r-b code"><span class="r-n">5</span>양 · 금액<br>계산 코드</div><i>▶</i><div class="r-b hu"><span class="r-n">6</span>상인 확정<br>→ 결제</div></div>
+    <div class="r-pipe" style="grid-row:6;grid-column:4"><div class="r-b c">글 쓰기</div><i>▶</i><div class="r-b c">사진 ·<br>AI 검수</div><i>▶</i><div class="r-b code">자동<br>검사</div><i>▶</i><div class="r-b hu"><span class="r-n">8</span>관리자<br>승인</div></div>
+    <div class="r-ar" style="grid-row:7;grid-column:2">▼</div><div class="r-ar" style="grid-row:7;grid-column:3">▼</div><div class="r-ar" style="grid-row:7;grid-column:4">▼</div>
+
+    <div class="r-lab" style="grid-row:8">도구<small>Agent Tools</small></div>
+    <div class="r-b" style="grid-row:8;grid-column:2">상품 칸 채우기 · 가게 정보 등록</div>
+    <div class="r-b" style="grid-row:8;grid-column:3">원단 찾기 · 입력 확인 · 견적 계산</div>
+    <div class="r-b" style="grid-row:8;grid-column:4">미리보기 주소 · 사이트 서버(Cloudflare)</div>
+
+    <div class="r-lab" style="grid-row:10">데이터<small>시연용 가상</small></div>
+    <div class="r-data" style="grid-row:10"><div class="r-b">상품 18개 · 가게 5곳</div><i>◀ 등록이 쓰고 · 견적이 찾고 ▶</i><div class="r-b">소요량 기준표 · 견적 요청<small>Supabase DB</small></div><i>◀ 배너가 관련 원단 연결</i><div class="r-b">배너 결과</div></div>
+
+    <div class="r-lab" style="grid-row:12">모델<small>Model</small></div>
+    <div class="r-b" style="grid-row:12;grid-column:2">Gemini<small>영상 · 말 이해</small></div>
+    <div class="r-b" style="grid-row:12;grid-column:3">LLM<small>대화 · 도구 고르기 (숫자는 안 만듦)</small></div>
+    <div class="r-b" style="grid-row:12;grid-column:4">Gemini + Cloudflare 그림 AI<small>배너 글 · 검수 / 사진</small></div>
   </div>
-  <div class="src" style="margin-top:6px">API 키는 서버에만 · 손님 개인정보는 받지 않음 · 한 페이지엔 그 상인 가격만</div>
+  <div class="rz-leg"><span class="lt">흐름 순서</span><b>1</b>상인이 영상 · 말로 올림<b>2</b>AI가 채운 칸을 상인이 확인<b>3</b>손님이 챗봇에 요청<b>4</b>AI가 원단 추천<b>5</b>양 · 금액은 코드가 계산<b>6</b>상인 확정 → 결제<b>7</b>매일 새벽 배너 생성<b>8</b>관리자 승인 뒤 첫 화면에</div>
   <div class="pg">11</div>
 </div>
 
@@ -1174,28 +1243,9 @@
   <div class="pg">15</div>
 </div>
 
-<!-- 15. 기대효과 -->
-<div class="slide">
-  <div class="top"><div><div class="kicker">14 · 기대효과</div><h1>몇 분 걸리던 일이 몇 초로</h1></div><div class="meta">12/17 검증에서 직접 측정</div></div>
-  <table style="font-size:12.5pt">
-    <tr><th style="width:2.2in">해야 하는 일</th><th>지금은</th><th class="c" style="width:1.5in">지금 걸린 시간</th><th>큰장이음으로</th><th class="c" style="width:1.5in">걸린 시간</th></tr>
-    <tr><td><b>상인</b> · 원단 하나 온라인에 올리기</td><td>사진 찍고 편집, 정보 입력, 홍보물 따로 제작</td><td class="c"><span class="t">측정</span></td><td>찍고 말한 뒤 확인만</td><td class="c"><span class="t">측정</span></td></tr>
-    <tr><td><b>손님</b> · 만들 제품에 맞는 원단과 가게 찾기</td><td>검색, 댓글로 "얼마예요? 어디예요?", 직접 방문</td><td class="c"><span class="t">측정</span></td><td>"아기 원피스 만들래요" 한마디</td><td class="c"><span class="t">측정</span></td></tr>
-    <tr><td><b>손님</b> · 얼마나 사야 하고 얼마인지 알기</td><td>직접 계산하거나 가게에 문의</td><td class="c"><span class="t">측정</span></td><td>크기만 알려 주면 양 · 금액</td><td class="c"><span class="t">측정</span></td></tr>
-    <tr><td><b>손님</b> · 최근 트렌드 원단 알기</td><td>SNS에서 따로 찾아봄</td><td class="c"><span class="t">측정</span></td><td>첫 화면 트렌드 배너 → 관련 원단</td><td class="c"><span class="t">측정</span></td></tr>
-  </table>
-  <div class="src">측정 방법: 같은 과제를 기존 방식과 큰장이음으로 각각 수행 · 대상 <span class="t">검증 대상 (12/16 결정)</span> · 결과는 "시연 환경 측정값"으로 표시</div>
-  <div class="eff" style="margin-top:0.18in;flex:1">
-    <div class="ef"><div class="who">손님</div><ul><li>가기 전에 원단·양·금액을 확인 (VOC 2~4위)</li><li>소량으로 살 수 있는지 미리 앎</li><li>헛걸음 없이 온라인에서 견적</li><li>첫 화면에서 계절·트렌드 원단 발견</li></ul></div>
-    <div class="ef"><div class="who">상인</div><ul><li>적은 시간으로 계속 올리는 온라인 접점</li><li>반복 문의("소량 돼요?") 감소</li></ul></div>
-    <div class="ef"><div class="who">서문시장 · 지역</div><ul><li>지원에서 빠졌던 섬유 상가의 온라인 접점</li><li>새로 생긴 20~30대 손님을 시장으로</li><li><span class="t" style="min-width:2.2in">검증 결과로 채움</span></li></ul></div>
-  </div>
-  <div class="pg">16</div>
-</div>
-
 <!-- 16. 한계와 확장 -->
 <div class="slide">
-  <div class="top"><div><div class="kicker">15 · 한계와 다음 단계</div><h1>서문시장에서 검증하고, 넓혀 간다</h1></div><div class="meta">팀 AXA</div></div>
+  <div class="top"><div><div class="kicker">14 · 한계와 다음 단계</div><h1>서문시장에서 검증하고, 넓혀 간다</h1></div><div class="meta">팀 AXA</div></div>
   <div class="cols">
     <div class="card">
       <div class="ck">LIMITS</div><h2>솔직한 한계</h2>
@@ -1221,7 +1271,7 @@
       <div class="core" style="font-size:12.5pt;margin-top:0.12in"><span class="k">ONE LINE</span>상인은 <b>찍고 말하면</b> 올라가고, 손님은 <b>만들고 싶은 것을 챗봇에 전하면</b> 필요한 양으로 견적을 받는다.</div>
     </div>
   </div>
-  <div class="pg">17</div>
+  <div class="pg">16</div>
 </div>
 
 <!-- 끝. 감사합니다 -->
