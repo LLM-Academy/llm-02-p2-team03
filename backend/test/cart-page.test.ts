@@ -88,12 +88,12 @@ function shop(o: { cart?: Record<string, number>; likes?: string[]; role?: strin
   return { kj, calls, reads, cart, likes: () => likes, orders: () => orders };
 }
 
-function boot(kj: any, search = '', hash = '') {
+function boot(kj: any, search = '', hash = '', more: any = {}) {
   const { document, els } = fakeDom();
   const replaced: string[] = [];
   const location = { pathname: '/cart/', search, hash, href: '', origin: 'https://shop.test' };
   const history = { replaceState: (_a: unknown, _b: unknown, url: string) => { replaced.push(url); } };
-  const win: any = { KJ: kj, location };
+  const win: any = { KJ: kj, location, ...more };
   const ctx = vm.createContext({ window: win, document, location, history, console, setTimeout, clearTimeout, setInterval, clearInterval });
   vm.runInContext(COMMON, ctx);
   vm.runInContext(KJPAY, ctx);
@@ -662,6 +662,31 @@ test('결제하기: 결제창을 닫거나 오류가 나면 그 문구를 보이
   assert.equal(p.$('cart-pay').disabled, false);
 });
 
+test('결제하기: 결제창을 닫으면 방금 만든 결제 대기 주문을 취소한다 (주문 내역에 "결제를 기다리고 있어요"로 남지 않게)', async () => {
+  const s = shop({ cart: { P001: 2 } });
+  const p = boot(s.kj);
+  await flush();
+  p.win.KJ_CONFIG = { tossClientKey: 'test_ck_abc' };
+  tossStub(p, { fail: Object.assign(new Error('사용자가 결제를 취소했어요'), { code: 'USER_CANCEL' }) });
+  await press(p.$('cart-pay'));
+  assert.deepEqual(posts(s.calls), [
+    { path: '/api/shop/orders', body: {} },
+    { path: '/api/shop/orders/OCART2345678/cancel', body: {} },
+  ]);
+  assert.equal(p.$('cart-alert').textContent, '사용자가 결제를 취소했어요', '취소 문구는 그대로 보인다');
+});
+
+test('결제하기: 주문 취소가 거절돼도(승인이 진행 중) 결제창 문구를 그대로 보이고 단추는 다시 켜진다', async () => {
+  const s = shop({ cart: { P001: 2 }, fail: (c: Call) => (/\/cancel$/.test(c.path) ? { status: 409, message: '결제 대기 주문이 아니에요' } : null) });
+  const p = boot(s.kj);
+  await flush();
+  p.win.KJ_CONFIG = { tossClientKey: 'test_ck_abc' };
+  tossStub(p, { fail: Object.assign(new Error('사용자가 결제를 취소했어요'), { code: 'USER_CANCEL' }) });
+  await press(p.$('cart-pay'));
+  assert.equal(p.$('cart-alert').textContent, '사용자가 결제를 취소했어요');
+  assert.equal(p.$('cart-pay').disabled, false);
+});
+
 test('결제하기: 토스 열쇠가 비었거나 시험 열쇠가 아니면 안내만 하고 주문을 만들지 않는다', async () => {
   for (const [key, msg] of [['', '결제 설정이 필요해요'], ['live_ck_abc', '시험용 결제 열쇠만 쓸 수 있어요']]) {
     const s = shop({ cart: { P001: 2 } });
@@ -813,11 +838,12 @@ const PEND_OLD = cartOrd('OPENDOLD0001', 'pending_payment', '2026-12-15T01:00:00
 const PEND_NEW = cartOrd('OPENDNEW0001', 'pending_payment', '2026-12-15T05:00:00.000Z', [item('I8', 'P002', 'pending', 3000, { productName: '새틴 아이보리' })]);
 const dateKo = (iso: string) => new Date(iso).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' });
 
-test('orderHistory: 장바구니 주문만, 결제 안 된 취소는 빼고, 결제 대기는 가장 새것 하나만, 새것이 위', () => {
+test('orderHistory: 장바구니·견적 주문 모두, 결제 안 된 취소는 빼고, 장바구니의 결제 대기는 가장 새것 하나만, 새것이 위', () => {
   const { orderHistory } = lib();
   const out = plain(orderHistory([READY, PAID, NEVER_PAID, ALL_REFUNDED, QUOTE, PEND_OLD, PEND_NEW], { P002: '새틴 아이보리' }));
-  assert.deepEqual(out.map((o: any) => o.id), ['OPENDNEW0001', 'OPAID0000001', 'OREFUND00001', 'OREADY000001']);
-  const [pend, paid, refunded, ready] = out;
+  assert.deepEqual(out.map((o: any) => o.id), ['OQUOTE000001', 'OPENDNEW0001', 'OPAID0000001', 'OREFUND00001', 'OREADY000001']);
+  const [quote, pend, paid, refunded, ready] = out;
+  assert.deepEqual([quote.quote, pend.quote], [true, false], '견적으로 결제한 주문도 보인다 (2026-12-15 점검)');
   assert.equal(pend.pending, true);
   assert.equal(pend.statusText, '결제를 기다리고 있어요');
   assert.equal(paid.pending, false);
@@ -832,6 +858,14 @@ test('orderHistory: 장바구니 주문만, 결제 안 된 취소는 빼고, 결
   assert.equal(paid.dateText, dateKo(PAID.createdAt));
   assert.deepEqual(plain(orderHistory([], {})), []);
   assert.deepEqual(plain(orderHistory(null, {})), []);
+});
+
+test('orderHistory: 결제를 기다리는 견적 주문은 모두 보이고, 어디서 결제하는지 알려 준다', () => {
+  const { orderHistory } = lib();
+  const Q1 = { ...PEND_OLD, id: 'OQPEND000001', source: 'quote' }, Q2 = { ...PEND_OLD, id: 'OQPEND000002', source: 'quote' };
+  const out = plain(orderHistory([Q1, Q2, PEND_NEW], {}));
+  assert.deepEqual(out.map((o: any) => o.id).sort(), ['OPENDNEW0001', 'OQPEND000001', 'OQPEND000002']);
+  assert.match(out.find((o: any) => o.id === 'OQPEND000001').statusText, /견적 도우미/);
 });
 
 test('orderHistory: 결제 전 줄(pending)만 있어도 환불 금액이 있는 취소 주문(늦게 승인돼 전액 취소됨)은 보인다', () => {
@@ -869,7 +903,7 @@ test('주문 내역 탭: #orders 로 열리고, 결제된 두 줄 주문은 날�
 });
 
 test('주문 내역 탭: 보일 주문이 없으면 "주문 내역이 없어요"', async () => {
-  const { p, cards } = await ordersTab({ orders: [NEVER_PAID, QUOTE] });
+  const { p, cards } = await ordersTab({ orders: [NEVER_PAID] });
   assert.equal(cards().length, 0);
   assert.equal(p.$('orders-empty').hidden, false);
   assert.equal(p.$('orders-empty').textContent, '주문 내역이 없어요');
@@ -920,4 +954,93 @@ test('주문 내역 탭: 탭을 열 때마다 다시 읽고, 장바구니 탭만
 test('cart/index.html: 주문 내역 탭과 패널이 있다', () => {
   assert.ok(CART_HTML.includes('id="tab-orders"') && CART_HTML.includes('id="panel-orders"'));
   assert.ok(CART_HTML.includes('id="orders-list"') && CART_HTML.includes('id="orders-empty"'));
+});
+
+// ── 새 디자인과 디자이너 권 (2026-12-15 사용자 요청) ─────────────────
+
+test('디자이너 권: 탭과 담은 개수에 맞는 말을 하고, 아직 못 읽었으면 개수를 말하지 않는다', () => {
+  const { kwonSay } = lib();
+  assert.match(kwonSay('cart', 0), /아직/);
+  assert.match(kwonSay('cart', 2), /2가지/);
+  assert.match(kwonSay('likes', 3), /3가지/);
+  assert.match(kwonSay('orders', 1), /1건/);
+  for (const t of ['cart', 'likes', 'orders']) assert.ok(kwonSay(t, null).length > 5 && !/null|\d/.test(kwonSay(t, null)), t);
+});
+
+test('탭을 바꾸면 큰 제목과 권의 말이 바뀌고, 탭에 개수가 나온다', async () => {
+  const s = shop({ cart: { P001: 2, P002: 3 }, likes: ['P001'], orders: [PAID] });
+  const p = boot(s.kj);
+  await flush();
+  assert.equal(p.$('page-title').textContent, '장바구니');
+  assert.equal(p.$('n-cart').textContent, '2');
+  assert.equal(p.$('n-likes').textContent, '1');
+  assert.match(p.$('kwon-say').textContent, /2가지/);
+  assert.equal(p.$('cart-count').textContent, '2가지');
+  await press(p.$('tab-likes'));
+  assert.equal(p.$('page-title').textContent, '찜한 원단');
+  await press(p.$('tab-orders'));
+  assert.equal(p.$('page-title').textContent, '주문 내역');
+  assert.equal(p.$('n-orders').textContent, '1');
+});
+
+test('상인 계정에는 권의 말을 보이지 않는다', async () => {
+  const p = boot(shop({ role: 'merchant' }).kj);
+  await flush();
+  assert.equal(p.$('kwon').hidden, true);
+});
+
+test('주문 내역: 원단 500개(QL-)의 주문 줄에는 원단 사진과 원단 화면 링크가 있고, 다른 상품에는 빈 블록', async () => {
+  const ql = cartOrd('OQL000000001', 'paid', '2026-12-14T03:00:00.000Z', [item('I1', 'QL-060549', 'ready', 20600, { productName: '화이트 면 시어서커' }), item('I2', 'P001', 'ready', 10000, { productName: '리넨' })]);
+  const { cards } = await ordersTab({ orders: [ql] });
+  const card = cards()[0];
+  assert.deepEqual(findAll(card, e => e.tagName === 'IMG').map(e => e.attrs.src), ['/images/fabrics/QL-060549.jpg']);
+  assert.deepEqual(findAll(card, e => e.tagName === 'A').map(e => e.attrs.href), ['/#fabric-QL-060549']);
+  assert.equal(findAll(card, e => /thumb-empty/.test(e.className)).length, 1);
+});
+
+// ── 고른 색 (js/kj-colors.js) ──────────────────────────────
+
+const COLORS = read('js/kj-colors.js');
+function memoryStorage() {
+  const m = new Map<string, string>();
+  return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, String(v)); }, removeItem: (k: string) => { m.delete(k); } };
+}
+function colorBook(localStorage: any = memoryStorage()) {
+  const ctx = vm.createContext({ window: {}, localStorage });
+  vm.runInContext(COLORS, ctx);
+  return (ctx as any).window.KJColors;
+}
+
+test('고른 색: 손님마다 따로 기억하고, 장바구니에 없는 원단의 색은 잊는다', () => {
+  const b = colorBook();
+  b.set('u1', 'P001', '네이비'); b.set('u1', 'P002', '레드'); b.set('u2', 'P001', '그린');
+  assert.equal(b.get('u1', 'P001'), '네이비');
+  assert.equal(b.get('u2', 'P001'), '그린');
+  b.keep('u1', ['P001']);
+  assert.deepEqual(plain(b.pick('u1', ['P001', 'P002'])), { P001: '네이비' });
+  b.set('u1', 'P001', '<b>x</b>');
+  assert.equal(b.get('u1', 'P001'), '네이비', '색 이름이 아닌 글은 받지 않는다');
+  assert.equal(b.get('', 'P001'), '');
+});
+
+test('고른 색: 저장을 막아 둔 브라우저나 깨진 저장값에서도 멈추지 않는다', () => {
+  const broken = colorBook({ getItem() { throw new Error('막힘'); }, setItem() { throw new Error('막힘'); } });
+  broken.set('u1', 'P001', '네이비');
+  assert.equal(broken.get('u1', 'P001'), '');
+  const junk = memoryStorage(); junk.setItem('kj-cart-colors:u1', '[1,');
+  assert.equal(colorBook(junk).get('u1', 'P001'), '');
+});
+
+test('장바구니: 고른 색을 보여 주고, 주문할 때 함께 보낸다. 안 고른 원단은 고르러 가는 링크', async () => {
+  const s = shop({ cart: { P001: 2, P002: 1 } });
+  const book = colorBook();
+  book.set('u1', 'P001', '네이비'); book.set('u1', 'P010', '레드');
+  const p = boot(s.kj, '', '', { KJColors: book, KJ_CONFIG: { tossClientKey: 'test_ck_abc' } });
+  await flush();
+  assert.match(textOf(lines(p)[0]), /색: 네이비/);
+  assert.doesNotMatch(textOf(lines(p)[1]), /색: /);
+  assert.equal(book.get('u1', 'P010'), '', '장바구니에서 빠진 원단의 색은 잊는다');
+  tossStub(p);
+  await press(p.$('cart-pay'));
+  assert.deepEqual(plain(posts(s.calls)[0].body), { colors: { P001: '네이비' } });
 });

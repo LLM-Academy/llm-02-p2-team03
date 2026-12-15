@@ -891,7 +891,8 @@ test('결제 실패 화면: 로그인돼 있으면 주소의 orderId를 서버 �
   };
   const p = payPageBoot('fail', '?code=PAY_PROCESS_CANCELED&message=x&orderId=OAB2C3D4E5F6', kj);
   await flush();
-  assert.deepEqual(calls, ['/api/shop/orders']);
+  // 장바구니 주문이면 결제 대기 주문을 취소한다(주문 내역에 "결제를 기다리고 있어요"로 남지 않게). 취소가 거절돼도 화면은 그대로
+  assert.deepEqual(calls, ['/api/shop/orders', '/api/shop/orders/OAB2C3D4E5F6/cancel']);
   assert.equal(p.$('backLink').attrs.href, '/cart/');
   assert.equal(p.$('backLink').textContent, '장바구니로 돌아가기');
   assert.ok(p.$('failHint').textContent.includes('장바구니'), p.$('failHint').textContent);
@@ -903,7 +904,7 @@ test('결제 실패 화면: 주문을 못 찾거나(목록에 없음·읽기 실
     ['?orderId=OAB2C3D4E5F6', { ready: true, user: async () => ({ id: 'u1' }), api: async () => { throw new Error('down'); } }],
     ['?orderId=OAB2C3D4E5F6', { ready: true, user: async () => null, api: async () => { throw new Error('부르면 안 돼요'); } }],
     ['?code=X', { ready: true, user: async () => ({ id: 'u1' }), api: async () => { throw new Error('부르면 안 돼요'); } }],
-    ['?orderId=OAB2C3D4E5F6', { ready: true, user: async () => ({ id: 'u1' }), api: async () => [{ id: 'OAB2C3D4E5F6', source: 'quote' }] }],
+    ['?orderId=OAB2C3D4E5F6', { ready: true, user: async () => ({ id: 'u1' }), api: async (path: string) => { if (path !== '/api/shop/orders') throw new Error('견적 주문은 취소하면 안 돼요'); return [{ id: 'OAB2C3D4E5F6', source: 'quote' }]; } }],
   ];
   for (const [search, kj] of cases) {
     const p = payPageBoot('fail', search, kj);
@@ -920,9 +921,9 @@ test('결제 실패 화면 HTML: 서버에 물을 수 있게 kj-client.js를 pay
   assert.ok(html.includes('id="failHint"'));
 });
 
-test('결제 실패 화면: code와 message를 textContent로 보인다 (마크업으로 풀지 않는다)', () => {
+test('결제 실패 화면: 주소의 message 는 보여 주지 않고, code 에 맞는 우리 글만 보인다 (남이 꾸민 안내를 못 띄우게)', () => {
   const p = payPageBoot('fail', '?code=PAY_PROCESS_CANCELED&message=%3Cb%3E%EC%B7%A8%EC%86%8C%3C%2Fb%3E');
-  assert.equal(p.$('alert').textContent, '<b>취소</b>');
+  assert.equal(p.$('alert').textContent, '결제를 취소했어요');
   assert.equal(p.$('failCode').textContent, '오류 코드: PAY_PROCESS_CANCELED');
   assert.equal(p.$('failCode').hidden, false);
   const none = payPageBoot('fail', '');
@@ -966,4 +967,47 @@ test('상인: 빈 목록 안내가 화면에서 빠진 뒤(id로 못 찾음)에�
   await refresh(); await flush();
   assert.equal(list.children.includes(note), true, '목록이 비면 안내가 돌아온다');
   assert.equal(note.hidden, false);
+});
+
+test('productView: 상품 한 줄을 상품 보기 창의 값으로 바꾸고 빈 칸은 뺀다', () => {
+  const { productView } = common();
+  const v = productView({
+    id: 'QL-000001', name: '하늘색 면 거즈', price_per_ma: 12000, sell_unit_ma: 1, min_ma: 3, material: '면', blend: '면 100%',
+    width_cm: 140, thickness: '얇음', color: '하늘색', pattern: '무지', uses: ['아기 옷', '옷'], wash: null, tags: [],
+    intro: '색상 3가지', thumb_path: 'S01/QL-000001.jpg', in_stock: true,
+  }, '한올상회 (가상)');
+  assert.equal(v.name, '하늘색 면 거즈');
+  assert.equal(v.priceText, '12,000원 / 1마');
+  assert.equal(v.thumbPath, 'S01/QL-000001.jpg');
+  assert.equal(v.soldOut, false);
+  assert.deepEqual(plain(v.facts), [
+    ['가게', '한올상회 (가상)'], ['소재', '면 100%'], ['폭', '140cm'], ['두께', '얇음'], ['색', '하늘색'], ['무늬', '무지'],
+    ['용도', '아기 옷, 옷'], ['최소 주문', '3마부터 (1마 단위)'],
+  ]);
+  assert.equal(productView(undefined, ''), null);
+  const bare = productView({ id: 'P1', name: 'x', in_stock: false }, undefined);
+  assert.equal(bare.priceText, '가격 문의');
+  assert.equal(bare.soldOut, true);
+  assert.deepEqual(plain(bare.facts), []);
+});
+
+test('손님: 대화를 다시 열면 서버가 준 추천 카드를 그리고, 이미 고른 원단은 표시해 둔다', async () => {
+  const card = { type: 'recommend', conditions: { use: '아기 옷' }, items: [{ productId: 'P001', name: '리넨 내추럴', matched: ['용도: 아기 옷'] }, { productId: 'P002', name: '면 아사', matched: [] }] };
+  const kj = {
+    ready: true, requireLogin: async () => ({ id: 'u1' }), onChange: () => () => {},
+    api: async (path: string) => {
+      if (path === '/api/quote/sessions') return [{ id: UUID, title: '아기 옷', updatedAt: 'x' }];
+      if (path === '/api/quote/sessions/' + UUID) return { id: UUID, title: 't', messages: [{ role: 'user', text: '아기 옷이요' }, { role: 'assistant', text: '추천해 드려요' }], cards: [card], selectedProductIds: ['P002'] };
+      throw new Error('예상 못한 호출 ' + path);
+    },
+  };
+  const p = boot('customer', kj, '?s=' + UUID);
+  await flush();
+  const log = p.$('log');
+  const texts = log.children.map(textOf);
+  assert.ok(texts.some((t: string) => t.includes('추천 원단') && t.includes('리넨 내추럴') && t.includes('면 아사')), '추천 카드가 다시 보인다');
+  const boxes = findAll(log, e => e.tagName === 'INPUT' && e.attrs && e.attrs.type === 'checkbox');
+  // 잠금(disabled)은 가짜 화면이 흉내 내지 못해서 브라우저에서 확인해요
+  assert.deepEqual(boxes.map((b: any) => [b.attrs.value, !!b.checked]), [['P001', false], ['P002', true]]);
+  assert.equal(p.$('text').disabled, false, '대화는 이어 쓸 수 있다');
 });

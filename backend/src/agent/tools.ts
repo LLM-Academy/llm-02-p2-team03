@@ -3,7 +3,7 @@ import type { Inputs, Product, Rules } from '../types.ts';
 import { calcRequirement } from '../calc/requirement.ts';
 import { calcQuote, CM_PER_MA, type Quote } from '../calc/quote.ts';
 import { buildQuoteView, type QuoteView } from '../calc/view.ts';
-import { USES, MATERIALS, MAX_RECOMMEND, type FabricConditions, type FabricMatch, type ProductStore } from '../catalog/products.ts';
+import { USES, MATERIALS, MAX_RECOMMEND, sameMaterials, type FabricConditions, type FabricMatch, type ProductStore } from '../catalog/products.ts';
 import type { Session } from './session.ts';
 
 export type Card =
@@ -12,8 +12,10 @@ export type Card =
   | { type: 'confirm'; inputs: Inputs }
   | { type: 'form'; inputs: Record<string, unknown>; missing: string[] }
   | { type: 'unsupported'; message: string; supported: string[] }
-  | { type: 'quote'; view: QuoteView; steps: Record<string, string[]>; source: string };
+  | { type: 'quote'; view: QuoteView; steps: Record<string, string[]>; source: string; skipped?: SkippedFabric[] };
 
+/** 고른 원단 가운데 계산할 수 없어서 견적에서 뺀 것. message는 이유 */
+export interface SkippedFabric { productId: string; name: string; message: string }
 export type SearchWord = { word: string; kind: 'material' | 'use' };
 export interface ToolContext { session: Session; products: ProductStore; rules: Rules; cards: Card[]; searches: SearchWord[] }
 export interface ToolResult { content: string; isError?: boolean }
@@ -116,9 +118,10 @@ const findFabrics: ToolDef = {
       ? `${NO_RULE_TEXT}. 원단을 고른 뒤 필요한 양을 마나 cm로 알려 주시면 견적을 낼 수 있어요.` : undefined;
     if (item) ctx.session.itemText = item;
     // 검색 기록은 등록된 용도·소재 단어만 남긴다(모델이 고객 문장 조각을 넣어도 기록하지 않는다). 같은 턴의 같은 단어는 한 번만
+    const known = [...MATERIALS, ...ctx.products.registeredMaterials()];
     const words: SearchWord[] = [
       ...(cond.use ? [{ word: cond.use, kind: 'use' as const }] : []),
-      ...(cond.materials ?? []).filter(m => (MATERIALS as readonly string[]).includes(m.trim())).map(word => ({ word, kind: 'material' as const })),
+      ...sameMaterials(cond.materials ?? []).filter(m => known.includes(m)).map(word => ({ word, kind: 'material' as const })),
     ];
     for (const w of words) {
       const word = w.word.trim();
@@ -225,25 +228,30 @@ const checkInputs: ToolDef = {
 // ---------- 견적 (기획 8.1~8.3, 7.5) ----------
 
 export type QuoteItems =
-  | { ok: true; items: { product: Product; quote: Quote }[]; steps: Record<string, string[]>; source: string }
+  | { ok: true; items: { product: Product; quote: Quote }[]; steps: Record<string, string[]>; source: string; skipped: SkippedFabric[] }
   | { ok: false; message: string; isError: boolean };
 
-/** 상품 조회 → 필요량 계산 → 견적 계산. 도구와 서버가 함께 쓴다. */
+/**
+ * 상품 조회 → 필요량 계산 → 견적 계산. 도구와 서버가 함께 쓴다.
+ * 여러 원단 가운데 폭이 맞지 않는 것이 있으면 그 원단만 빼고(skipped) 나머지는 보여 준다. 하나도 안 되면 ok: false.
+ */
 export function quoteItems(inputs: Inputs, productIds: string[], products: ProductStore, rules: Rules): QuoteItems {
   const items: { product: Product; quote: Quote }[] = [];
   const steps: Record<string, string[]> = {};
   const sources: string[] = [];
+  const skipped: SkippedFabric[] = [];
   for (const id of productIds) {
     const product = products.get(id);
     if (!product) return { ok: false, message: `없는 상품이에요: ${id}`, isError: true };
     const req = calcRequirement(inputs, product.widthCm, rules);
-    if (!req.ok) return { ok: false, message: req.message, isError: false };
+    if (!req.ok) { skipped.push({ productId: id, name: product.name, message: req.message }); continue; }
     const quote = calcQuote(req.needCm, product, { direct: inputs.type === 'direct' });
     items.push({ product, quote });
     steps[id] = [...req.steps, ...quote.steps];
     if (!sources.includes(req.source)) sources.push(req.source);
   }
-  return { ok: true, items, steps, source: sources.join(' / ') };
+  if (items.length === 0) return { ok: false, message: skipped[0]?.message ?? '아직 계산할 수 없어요.', isError: false };
+  return { ok: true, items, steps, source: sources.join(' / '), skipped };
 }
 
 const quoteSchema = z.object({ productIds: z.array(z.string().min(1).max(20)).min(1).max(MAX_RECOMMEND) });
@@ -253,7 +261,7 @@ const quote: ToolDef = {
   description:
     '고객이 고른 원단마다 필요한 양, 사야 하는 양, 예상 금액을 계산한다. "[고객 확인 완료]"로 시작하는 메시지를 받은 뒤에만 부른다. ' +
     '치수는 넘기지 않는다. 고객이 확인한 값이 자동으로 쓰인다. productIds에는 그 메시지에 적힌 상품 ID만 넣는다. ' +
-    '결과의 숫자만 말하고 직접 계산하지 않는다. mode가 mixed면 원단별 금액이 없으니 범위만 말한다.',
+    '결과의 숫자만 말하고 직접 계산하지 않는다. skipped가 있으면 그 원단은 계산할 수 없어서 뺐다고 알린다. mode가 mixed면 원단별 금액이 없으니 범위만 말한다.',
   input_schema: {
     type: 'object',
     properties: { productIds: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: MAX_RECOMMEND } },
@@ -272,10 +280,11 @@ const quote: ToolDef = {
       return { content: r.message };
     }
     const view = buildQuoteView(r.items);
-    ctx.cards.push({ type: 'quote', view, steps: r.steps, source: r.source });
+    const skipped = r.skipped.length ? { skipped: r.skipped } : {};
+    ctx.cards.push({ type: 'quote', view, steps: r.steps, source: r.source, ...skipped });
     // LLM이 금액을 고쳐 쓰지 않도록 화면에 쓰는 글자 그대로도 함께 준다
     return ok({
-      ...view,
+      ...view, ...skipped,
       rows: view.rows.map(row => (row.amount === undefined ? row : { ...row, amountText: won(row.amount) })),
       ...(view.amountRange ? { amountRangeText: `${won(view.amountRange.min)} ~ ${won(view.amountRange.max)}` } : {}),
     });

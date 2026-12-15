@@ -11,6 +11,7 @@
   var h = Q.h, won = Q.won, msgOf = Q.msgOf;
   var API = '/api/quote';
   var READ_ONLY = '견적을 요청한 대화는 이어 쓸 수 없어요';
+  var QUOTE_CHANGED = '그 사이 사야 하는 양이나 금액이 바뀌었어요. 새 견적을 확인해 주세요'; // 서버(routes/quote.ts)와 같은 글
   var NOT_FOUND = '대화를 찾지 못했어요';
   var CONFIRM_MARK = '[고객 확인 완료]'; // 서버가 넣는 안내 글이라 지난 글 다시 그리기에서는 감춰요
   var REFRESH_LIST = { '/chat': 1, '/confirm': 1, '/quotes': 1 };
@@ -30,6 +31,7 @@
   var locked = false;
   var selectedCount = 0;    // 화면에서 고른 원단 수
   var pendingConfirm = null;
+  var quoteCards = [];      // 지금까지 보여 준 견적 카드. 새 견적이 나오면 앞의 것은 잠가요
   var watcher = null;
   var sessionsCache = [];
   var seq = 0;
@@ -103,7 +105,8 @@
   function get(path) { return KJ.api(API + path); }
 
   // 한 번에 하나씩만 보내요. 실패하면 알림 칸에 문구를 띄우고 입력 칸을 다시 열어요.
-  async function call(path, body) {
+  // handled(오류)가 true를 돌려주면 부른 쪽이 알아서 한다는 뜻이라 알림을 띄우지 않아요.
+  async function call(path, body, handled) {
     if (busy) return null;
     var my = epoch;
     busy = true; setInputs(); showAlert('');
@@ -114,7 +117,7 @@
       if (REFRESH_LIST[path]) loadList();
       return r;
     } catch (e) {
-      if (my === epoch) onFail(e);
+      if (my === epoch && !(handled && handled(e))) onFail(e);
       return null;
     } finally {
       wait.remove();
@@ -125,14 +128,55 @@
   // ── 가게 이름 ────────────────────────────────────────────
   // 추천 카드에 어느 가게 원단인지 보여 줘요. 가게와 상품은 누구나 읽을 수 있는 표라 브라우저가 바로 읽어요.
   var storeOf = {}; // 상품 번호 → 가게 이름
+  var infoOf = {};  // 상품 번호 → 상품 한 줄 (추천 카드의 사진과 '상품 보기' 창에 써요)
+  var PRODUCT_COLS = 'id,store_id,name,width_cm,sell_unit_ma,min_ma,price_per_ma,material,thickness,color,uses,pattern,touch,sheer,stretch,blend,wash,intro,tags,in_stock,thumb_path';
   async function loadStores() {
     if (!KJ || !KJ.sb) return;
     try {
-      var got = await Promise.all([KJ.sb.from('stores').select('id,name'), KJ.sb.from('products').select('id,store_id')]);
+      var got = await Promise.all([KJ.sb.from('stores').select('id,name'), KJ.sb.from('products').select(PRODUCT_COLS)]);
       var nameOf = {};
       (got[0].data || []).forEach(function (s) { nameOf[s.id] = s.name; });
-      (got[1].data || []).forEach(function (p) { if (nameOf[p.store_id]) storeOf[p.id] = nameOf[p.store_id]; });
-    } catch (e) { /* 가게 이름 없이 보여 줘요 */ }
+      (got[1].data || []).forEach(function (p) { infoOf[p.id] = p; if (nameOf[p.store_id]) storeOf[p.id] = nameOf[p.store_id]; });
+    } catch (e) { /* 가게 이름·사진 없이 보여 줘요 */ }
+  }
+
+  // ── 상품 사진과 '상품 보기' 창 ─────────────────────────────
+  // 사진은 누구나 볼 수 있는 thumbs 저장소에 있어요. 주소를 못 만들면 null(사진 없이 보여 줘요).
+  function thumbUrl(path) {
+    try {
+      if (!path || !KJ || !KJ.sb || !KJ.sb.storage) return null;
+      var r = KJ.sb.storage.from('thumbs').getPublicUrl(path);
+      return (r && r.data && r.data.publicUrl) || null;
+    } catch (e) { return null; }
+  }
+  function photo(view, cls) {
+    var url = thumbUrl(view.thumbPath);
+    return url ? h('img', { class: cls, src: url, alt: view.name + ' 사진', loading: 'lazy' })
+      : h('span', { class: cls + ' none', 'aria-hidden': 'true' }, '사진 없음');
+  }
+  var productBox = null;
+  function openProduct(id) {
+    var view = Q.productView(infoOf[id], storeOf[id]);
+    if (!view) return;
+    if (productBox) productBox.remove();
+    var close = function () { if (productBox) { if (typeof productBox.close === 'function' && productBox.open) productBox.close(); productBox.remove(); productBox = null; } };
+    productBox = h('dialog', { class: 'p-box', 'aria-label': view.name + ' 상품 정보', onclick: function (e) { if (e.target === productBox) close(); }, onclose: function () { if (productBox) { productBox.remove(); productBox = null; } } },
+      photo(view, 'p-photo'),
+      h('div', { class: 'p-body' },
+        h('h3', null, view.name, view.soldOut && h('span', { class: 'chip note' }, '품절')),
+        h('div', { class: 'price' }, view.priceText),
+        view.intro && h('div', { class: 'sub' }, view.intro),
+        h('dl', { class: 'p-facts' }, view.facts.map(function (f) { return [h('dt', null, f[0]), h('dd', null, f[1])]; })),
+        h('div', { class: 'btns' }, h('button', { type: 'button', class: 'ghost', onclick: close }, '닫기'))));
+    document.body.append(productBox);
+    if (typeof productBox.showModal === 'function') productBox.showModal(); else productBox.setAttribute('open', '');
+  }
+  // 추천 줄 왼쪽의 사진. 누르면 상품 정보를 보여 줘요. 카드가 잠겨도(원단을 고른 뒤) 볼 수 있게 버튼이 아니라 링크로 둬요.
+  function thumbLink(id) {
+    var view = Q.productView(infoOf[id], storeOf[id]);
+    if (!view) return null;
+    return h('a', { href: '#', class: 'thumb', 'data-product': id, 'aria-label': view.name + ' 상품 정보 보기', title: '상품 정보 보기',
+      onclick: function (e) { if (e && e.preventDefault) e.preventDefault(); openProduct(id); } }, photo(view, 'thumb-img'));
   }
 
   function show(result) {
@@ -164,8 +208,9 @@
 
   // ── 카드 ──────────────────────────────────────────────────
 
-  function renderCard(card) {
-    if (card.type === 'recommend') return recommendCard(card);
+  // picked: 대화를 다시 열 때 이미 골라 둔 원단 번호(추천 카드에 표시하고 잠가요)
+  function renderCard(card, picked) {
+    if (card.type === 'recommend') return recommendCard(card, picked);
     if (card.type === 'confirm') return confirmCard(card.inputs);
     if (card.type === 'form') return formCard(card.inputs, card.missing || []);
     if (card.type === 'unsupported') {
@@ -175,7 +220,7 @@
     if (card.type === 'quote') return quoteCard(card);
   }
 
-  function recommendCard(card) {
+  function recommendCard(card, picked) {
     var c = card.conditions || {};
     var chips = [c.use && '용도: ' + c.use, c.materials && c.materials.length && '소재: ' + c.materials.join(', '),
       c.thickness && c.thickness.length && '두께: ' + c.thickness.join(', '), c.colors && c.colors.length && '색: ' + c.colors.join(', ')].filter(Boolean);
@@ -207,14 +252,19 @@
       (card.items || []).map(function (i) {
         var cb = h('input', { type: 'checkbox', value: i.productId, id: 'pick-' + (++seq), onchange: sync });
         checks.push(cb);
-        return h('div', { class: 'row' },
-          h('label', { for: cb.id }, cb, h('strong', null, i.name)),
-          h('div', { class: 'chips' }, storeOf[i.productId] && h('span', { class: 'chip store' }, '가게: ' + storeOf[i.productId]), (i.matched || []).map(function (x) { return h('span', { class: 'chip' }, x); }),
-            (i.differs || []).map(function (x) { return h('span', { class: 'chip diff' }, x); }),
-            i.note && h('span', { class: 'chip note' }, i.note)));
+        var thumb = thumbLink(i.productId);
+        return h('div', { class: thumb ? 'row pick' : 'row' }, thumb,
+          h('div', { class: 'pick-body' },
+            h('label', { for: cb.id }, cb, h('strong', null, i.name)),
+            h('div', { class: 'chips' }, storeOf[i.productId] && h('span', { class: 'chip store' }, '가게: ' + storeOf[i.productId]), (i.matched || []).map(function (x) { return h('span', { class: 'chip' }, x); }),
+              (i.differs || []).map(function (x) { return h('span', { class: 'chip diff' }, x); }),
+              i.note && h('span', { class: 'chip note' }, i.note))));
       }),
       h('div', { class: 'fine' }, '최대 3개까지 고를 수 있어요. 금액은 크기를 확인한 뒤에 보여 드려요.'),
       h('div', { class: 'btns' }, btn)));
+    // 다시 연 대화: 이미 고른 원단은 표시하고, 고른 직후처럼 카드를 잠가요(바꾸려면 말로 해요).
+    var had = checks.filter(function (x, n) { return (picked || []).indexOf(card.items[n].productId) >= 0; });
+    if (had.length) { had.forEach(function (x) { x.checked = true; }); selectedCount = had.length; lockCard(el); }
   }
 
   // 선택 요청이 실패했을 때 카드를 다시 쓸 수 있게 되돌려요.
@@ -277,12 +327,20 @@
 
   function quoteCard(card) {
     var v = card.view;
-    return push(h('div', { class: 'card' },
+    // 크기나 원단을 바꿔 새 견적이 나왔으면 앞의 견적으로는 요청하지 못하게 잠가요(숫자가 달라서 헷갈려요).
+    quoteCards.forEach(function (c) {
+      lockCard(c);
+      if (c.className.indexOf('old') < 0) { c.className += ' old'; c.append(h('div', { class: 'fine' }, '아래에 새 견적이 있어요.')); }
+    });
+    var el = push(h('div', { class: 'card' },
       h('h3', null, '예상 견적'),
       v.amountRange && h('div', { class: 'price num' }, '약 ' + won(v.amountRange.min) + ' ~ ' + won(v.amountRange.max)),
       v.amountRange && h('div', { class: 'fine' }, '가게가 다른 원단이라 금액은 범위로 보여 드려요. 원단을 누르면 그 원단의 금액이 보여요.'),
       v.rows.map(function (r) { return quoteRow(r, (card.steps || {})[r.productId] || [], card.source); }),
+      (card.skipped || []).map(function (s) { return h('div', { class: 'row' }, h('div', { class: 'top' }, h('span', null, s.name)), h('div', { class: 'warn' }, s.message)); }),
       h('div', { class: 'fine' }, '사장님 확인 전 예상 금액이에요. 1마 = 90cm 기준.')));
+    quoteCards = [el];
+    return el;
   }
 
   function quoteRow(r, steps, source) {
@@ -297,7 +355,10 @@
     }) }, '원단 추천으로 돌아가기') : null;
     function fill(row) {
       var ask = h('button', { type: 'button', onclick: act(async function () {
-        var q = await call('/quotes', { sessionId: sessionId, productId: row.productId });
+        var changed = false;
+        var q = await call('/quotes', { sessionId: sessionId, productId: row.productId, buyMa: row.buyMa, amount: row.amount },
+          function (e) { changed = !!e && e.status === 409 && e.message === QUOTE_CHANGED; return changed; });
+        if (changed) { bot(QUOTE_CHANGED); show(await call('/confirm', { sessionId: sessionId })); return; }
         if (!q) return;
         ask.disabled = true;
         user(row.name + ' ' + row.buyMa + '마로 견적을 요청할게요');
@@ -416,6 +477,12 @@
       }
       if (q.status === 'countered') {
         var text = h('div', null, explained || '내용을 확인하고 있어요…');
+        // 바뀐 숫자는 AI 글과 따로 항상 보여 줘요. 얼마인지 모르고 수락하지 않게요.
+        var ma = m.buyMa != null ? m.buyMa : q.buyMa, per = m.pricePerMa != null ? m.pricePerMa : q.pricePerMa;
+        kids.push(h('div', { class: 'grid2', 'data-role': 'counter' },
+          h('span', { class: 'sub' }, '양'), h('span', { class: 'num' }, ma === q.buyMa ? ma + '마' : q.buyMa + '마 → ' + ma + '마'),
+          h('span', { class: 'sub' }, '1마 값'), h('span', { class: 'num' }, per === q.pricePerMa ? won(per) : won(q.pricePerMa) + ' → ' + won(per)),
+          h('span', { class: 'sub' }, '금액'), h('span', { class: 'price num' }, won(q.amount) + (q.counterAmount != null ? ' → ' + won(q.counterAmount) : ''))));
         kids.push(text, h('div', { class: 'sub' }, '사유: ' + (m.reason || '') + (m.memo ? ' · ' + m.memo : '') + ' · 준비 예상: ' + (m.readyIn || '')));
         if (!explained) {
           get('/quotes/' + q.id + '/explain').then(function (x) { explained = x.text; text.textContent = x.text; })
@@ -500,7 +567,7 @@
   // ── 대화 열기 ─────────────────────────────────────────────
 
   function resetState() {
-    busy = false; selectedCount = 0; pendingConfirm = null;
+    busy = false; selectedCount = 0; pendingConfirm = null; quoteCards = [];
     stopWatch();
     unlockConversation();
     suggest([]);
@@ -541,6 +608,8 @@
         user(m.text);
       } else bot(m.text);
     });
+    // 대화 기록에는 글만 있어서, 추천·견적 카드는 서버가 지금 상태로 다시 만들어 준 것을 그려요.
+    if (!Q.isLocked(s)) (s.cards || []).forEach(function (c) { renderCard(c, s.selectedProductIds); });
     if (Q.isLocked(s)) {
       lockConversation(READ_ONLY);
       try {

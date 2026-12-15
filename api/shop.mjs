@@ -33919,7 +33919,7 @@ function orderFromCart(a) {
   const { user, lines, ids, now } = a;
   if (lines.length === 0) throw new Error("\uC7A5\uBC14\uAD6C\uB2C8\uAC00 \uBE44\uC5B4 \uC788\uC5B4\uC694");
   if (ids.items.length !== lines.length) throw new Error("\uC8FC\uBB38 \uC904 \uBC88\uD638 \uC218\uAC00 \uC904 \uC218\uC640 \uB2EC\uB77C\uC694");
-  const items = lines.map(({ product: p, qtyMa }, i) => {
+  const items = lines.map(({ product: p, qtyMa, color }, i) => {
     const amount = lineAmount(qtyMa, p.pricePerMa);
     if (!positiveInt(amount)) throw new Error(`\uC904 \uAE08\uC561\uC774 \uC591\uC758 \uC815\uC218\uAC00 \uC544\uB2C8\uC5D0\uC694: ${p.id} ${amount}`);
     return {
@@ -33927,7 +33927,7 @@ function orderFromCart(a) {
       orderId: ids.order,
       productId: p.id,
       storeId: p.storeId,
-      productName: p.name,
+      productName: color ? `${p.name} (\uC0C9: ${color})` : p.name,
       qtyMa,
       pricePerMa: p.pricePerMa,
       amount,
@@ -34061,6 +34061,8 @@ function cartRoutes(deps) {
 
 // src/routes/shop.ts
 var bodies = {
+  // 손님이 고른 색 { 상품 번호: 색 이름 }. 장바구니에 없는 번호는 무시한다
+  order: external_exports.object({ colors: external_exports.record(external_exports.string(), external_exports.string().regex(/^[가-힣A-Za-z0-9 ·/()-]{1,20}$/)).optional() }),
   confirm: external_exports.object({
     paymentKey: external_exports.string().regex(/^[A-Za-z0-9_-]{1,200}$/),
     orderId: external_exports.string().regex(/^[A-Za-z0-9_-]{6,64}$/),
@@ -34174,8 +34176,9 @@ function createShopApp(deps) {
      * 장바구니 전체로 결제 대기 주문을 만든다. 본문은 보지 않는다(금액·수량·상품은 서버의 장바구니와 상품만 쓴다).
      * 결제 줄이 없는 결제 대기 장바구니 주문이 이미 있으면(결제하기를 다시 눌렀다) 먼저 취소한다.
      */
-    "POST /orders": async ({ user }) => {
+    "POST /orders": async ({ req, user }) => {
       needCustomer(user);
+      const { colors = {} } = parse3(bodies.order, req.body ?? {});
       const lines = await cartLines(repo, user.id);
       if (lines.length === 0) throw new HttpError(400, CART_EMPTY);
       const problems = lines.filter((l) => l.problem !== null).map((l) => ({ productId: l.product.id, problem: l.problem }));
@@ -34198,7 +34201,7 @@ function createShopApp(deps) {
       }
       const order = orderFromCart({
         user,
-        lines: lines.map((l) => ({ product: l.product, qtyMa: l.qtyMa })),
+        lines: lines.map((l) => ({ product: l.product, qtyMa: l.qtyMa, color: colors[l.product.id] })),
         ids: { order: newOrderId(), items: lines.map(() => newItemId()) },
         now: deps.now()
       });
@@ -42779,7 +42782,7 @@ if (shouldShowDeprecationWarning()) console.warn("\u26A0\uFE0F  Node.js 20 and b
 var rules_default = {
   clothes: {
     "\uC544\uAE30 \uC6D0\uD53C\uC2A4": {
-      table: { "80": { "110": 100, "150": 80 }, "90": { "110": 110, "150": 90 }, "100": { "110": 140, "150": 100 } },
+      table: { "80": { "110": 100, "132": 100, "150": 80 }, "90": { "110": 110, "132": 110, "150": 90 }, "100": { "110": 140, "132": 120, "150": 100 } },
       source: "Twig + Tale Children's Fable Dress \uC6D0\uB2E8 \uD544\uC694\uB7C9 \uD45C (\uD574\uC678 \uD328\uD134 1\uC885 \uAE30\uC900)"
     }
   },
@@ -42849,6 +42852,7 @@ var COLUMNS = {
   inStock: "in_stock",
   status: "status",
   thumbPath: "thumb_path",
+  videoPath: "video_path",
   isDemo: "is_demo",
   createdAt: "created_at"
 };
@@ -43106,6 +43110,11 @@ function supabaseRepo(sb) {
     async thumbUploadUrl(path) {
       const { data, error: error62 } = await sb.storage.from("thumbs").createSignedUploadUrl(path);
       if (error62) fail("\uC378\uB124\uC77C \uC62C\uB9AC\uAE30 \uC8FC\uC18C \uB9CC\uB4E4\uAE30 \uC2E4\uD328", error62);
+      return { uploadUrl: data.signedUrl, token: data.token };
+    },
+    async videoUploadUrl(path) {
+      const { data, error: error62 } = await sb.storage.from("videos").createSignedUploadUrl(path);
+      if (error62) fail("\uC601\uC0C1 \uC62C\uB9AC\uAE30 \uC8FC\uC18C \uB9CC\uB4E4\uAE30 \uC2E4\uD328", error62);
       return { uploadUrl: data.signedUrl, token: data.token };
     },
     async insertQuote(q) {

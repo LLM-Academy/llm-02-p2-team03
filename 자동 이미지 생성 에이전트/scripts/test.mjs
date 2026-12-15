@@ -1749,6 +1749,12 @@ await tt('관리자 승인 상태: 승인 대기·2일 지남·거절·올림 �
   const late = new Date('2026-12-16T01:00:00Z');
   assert.equal(S.classify({ made, now: late })[0].state, 'expired');
   assert.equal(S.skipReason({ made, publishRuns: [], liveWeek: '2026-12-11', now: late }), null);
+  // 같은 회차에서 더 나중 배너를 승인했으면, 결정하지 않은 앞 배너는 '그래도 승인'으로 뜨지 않는다 (새 배너를 옛것이 덮는 것을 막음, 2026-12-15 점검)
+  const two = [...made, { runId: 12, number: 12, week: '2026-12-14', createdAt: '2026-12-16T00:30:00Z' }];
+  const ok12 = [pub('approve', 12, '2026-12-16T00:40:00Z')];
+  assert.deepEqual(S.classify({ made: two, publishRuns: ok12, liveWeek: '2026-12-14', now: late }).map((m) => [m.runId, m.state]), [[12, 'live'], [11, 'replaced']]);
+  assert.deepEqual(S.classify({ made: two, publishRuns: [], liveWeek: '2026-12-11', now: late }).map((m) => [m.runId, m.state]), [[12, 'waiting'], [11, 'expired']]); // 아직 아무것도 승인하지 않았으면 그대로
+  assert.deepEqual(S.classify({ made: two, publishRuns: [pub('approve', 11, '2026-12-16T00:40:00Z')], liveWeek: '2026-12-14', now: late }).map((m) => [m.runId, m.state]), [[12, 'waiting'], [11, 'live']]); // 앞 배너를 올린 뒤의 새 배너는 승인할 수 있다
   // 회차가 바뀌면 지난 회차
   assert.equal(S.classify({ made, now: new Date('2026-12-17T01:00:00Z') })[0].state, 'old');
   // gather: 성공한 실행(또는 예전 방식 승인 대기)의 올릴 묶음만, 자기 실행은 빼고
@@ -1761,15 +1767,21 @@ await tt('관리자 승인 상태: 승인 대기·2일 지남·거절·올림 �
       { id: 5, run_number: 5, status: 'completed', conclusion: 'cancelled', created_at: '2026-12-14T00:00:00Z' },
       { id: 6, run_number: 6, status: 'completed', conclusion: 'cancelled', created_at: '2026-12-14T00:00:00Z' },
       { id: 99, run_number: 9, status: 'in_progress', conclusion: null, created_at: '2026-12-14T00:00:00Z' }] },
-    '/actions/runs/1/artifacts': { artifacts: [{ name: 'banner-site-2026-12-14', expired: false }] },
-    '/actions/runs/3/artifacts': { artifacts: [{ name: 'banner-site', expired: false }] },
-    '/actions/runs/4/artifacts': { artifacts: [] },
-    '/actions/runs/5/artifacts': { artifacts: [{ name: 'banner-site', expired: false }] }, // 깃허브 승인을 없애며 취소한 것(#11): 관리자 페이지에서 승인
-    '/actions/runs/6/artifacts': { artifacts: [] },                                       // 만들다 취소: 묶음 없음
+    // 묶음 목록 한 번으로 찾는다. 4(쉬고 끝남)·6(만들다 취소)은 묶음이 없고, 5 는 깃허브 승인을 없애며 취소한 것(#11): 관리자 페이지에서 승인
+    '/actions/artifacts': { artifacts: [
+      { name: 'banner-site-2026-12-14', expired: false, created_at: '2026-12-14T00:20:00Z', workflow_run: { id: 1 } },
+      { name: 'banner-site', expired: false, created_at: '2026-12-14T00:20:00Z', workflow_run: { id: 3 } },
+      { name: 'banner-site', expired: false, created_at: '2026-12-14T00:20:00Z', workflow_run: { id: 5 } },
+      { name: 'banner-site-2026-12-11', expired: false, created_at: '2026-12-13T00:20:00Z', workflow_run: { id: 70 } }, // 최근 실행 30개 밖
+      { name: 'banner-site-2026-12-11', expired: true, created_at: '2026-12-13T00:20:00Z', workflow_run: { id: 71 } },
+      { name: 'other', expired: false, created_at: '2026-12-14T00:20:00Z', workflow_run: { id: 72 } },
+      { name: 'banner-site-2026-12-14', expired: false, created_at: '2026-12-14T00:20:00Z', workflow_run: { id: 99 } },
+      { name: 'banner-site-2026-12-05', expired: false, created_at: '2026-12-05T00:20:00Z', workflow_run: { id: 73 } }] }, // 4일보다 오래된 것
+    '/actions/runs/70': { id: 70, run_number: 70, status: 'completed', conclusion: 'success', created_at: '2026-12-13T00:00:00Z' },
   };
   const get = async (p) => { const k = Object.keys(api).find((x) => p.includes(x)); if (!k) throw new Error('404'); return api[k]; };
   const g = await S.gather(get, { repo: 'o/r', now, excludeRunId: 99 });
-  assert.deepEqual(g.made.map((m) => [m.runId, m.week]), [[1, '2026-12-14'], [3, '2026-12-14'], [5, '2026-12-14']]);
+  assert.deepEqual(g.made.map((m) => [m.runId, m.week]), [[1, '2026-12-14'], [3, '2026-12-14'], [5, '2026-12-14'], [70, '2026-12-11']]); // 70: 실행이 많아도 놓치지 않는다 (2026-12-15 점검)
   assert.deepEqual(g.publishRuns, []); // '배너 올리기' 실행이 아직 없어도 된다
 });
 
@@ -1790,7 +1802,7 @@ await tt('관리자 서버 함수: 관리자 계정 로그인 없으면 막고, 
       if (url.includes('keunjang-banner.pages.dev/current.json')) return json({ week: url.includes('preview') ? '2026-12-14' : '2026-12-11', banners: [] });
       if (init.method === 'POST') { sent.push({ url, auth: init.headers.Authorization, body: JSON.parse(init.body) }); return new Response(null, { status: 204 }); }
       if (url.includes('banner-weekly.yml/runs')) return json({ workflow_runs: [{ id: 11, run_number: 11, status: 'completed', conclusion: 'success', created_at: new Date(Date.now() - 3600_000).toISOString() }] });
-      if (url.includes('/runs/11/artifacts')) return json({ artifacts: [{ name: `banner-site-${periodStart(new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10))}`, expired: false }] });
+      if (url.includes('/actions/artifacts')) return json({ artifacts: [{ name: `banner-site-${periodStart(new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10))}`, expired: false, created_at: new Date(Date.now() - 3000_000).toISOString(), workflow_run: { id: 11 } }] });
       if (url.includes('banner-publish.yml/runs')) return json({ workflow_runs: [] });
       if (url.includes('/runs/11/jobs')) return json({ jobs: [{ steps: [{ name: '배너 만들기', status: 'completed', conclusion: 'success' }] }] });
       return json({}, 404);
@@ -2353,6 +2365,38 @@ await tt('더보기: 넓은 소재(면)가 많아도 문구에 적힌 다른 소
   assert.deepEqual([...win.BannerAgent.relatedOf({ related: q }, [...cotton, ...linen, ...ribbon], '2026-12-14').ids], R.relatedFabrics([...cotton, ...linen, ...ribbon], q, { round: 0 }).map((f) => f.id));
 });
 
+await tt('상품 분석·음성 인식: 상인으로 로그인하지 않으면 AI 를 부르지 않는다 (2026-12-15 점검)', async () => {
+  const realFetch = globalThis.fetch;
+  const env = { ...process.env };
+  const asked = [];
+  try {
+    Object.assign(process.env, { SUPABASE_URL: 'https://sb.test', SUPABASE_SECRET_KEY: 'sk', GEMINI_API_KEY: 'g', DEEPGRAM_API_KEY: 'd' });
+    let down = false;
+    globalThis.fetch = async (url, init = {}) => {
+      url = String(url);
+      const json = (o, status = 200) => new Response(JSON.stringify(o), { status });
+      if (url === 'https://sb.test/auth/v1/user') { if (down) return json({}, 500); const tk = String(init.headers.Authorization).replace('Bearer ', ''); return ['mer', 'cus', 'adm'].includes(tk) ? json({ id: tk }) : json({}, 401); }
+      if (url.startsWith('https://sb.test/rest/v1/profiles')) return json([{ role: url.includes('eq.mer') ? 'merchant' : url.includes('eq.adm') ? 'admin' : 'customer', store_id: null }]);
+      asked.push(url);
+      return url.includes('deepgram') ? json({ results: { channels: [{ alternatives: [{ transcript: '폭은 백십' }] }] } }) : json({ candidates: [{ content: { parts: [{ text: '{"v":{}}' }] } }] });
+    };
+    const call = async (name, body, token) => { const out = { status: 200 }; await (await import(`../../api/${name}.mjs`)).default({ method: 'POST', headers: token ? { authorization: `Bearer ${token}` } : {}, body }, { status(c) { out.status = c; return this; }, json(o) { out.body = o; } }); return out; };
+    for (const [name, body] of [['analyze', { said: '면 100%' }], ['transcribe', { audio: 'AAAA', mime: 'audio/webm' }]]) {
+      assert.equal((await call(name, body)).status, 401);
+      assert.equal((await call(name, body, 'dead')).status, 401);
+      assert.equal((await call(name, body, 'cus')).status, 403);
+      down = true; assert.equal((await call(name, body, 'mer')).status, 503); down = false; // 확인하지 못하면 통과시키지 않는다
+      assert.equal(asked.length, 0, name);
+      assert.equal((await call(name, body, 'mer')).status, 200);
+      assert.equal((await call(name, body, 'adm')).status, 200);
+      assert.equal(asked.length, 2); asked.length = 0;
+    }
+  } finally {
+    globalThis.fetch = realFetch;
+    for (const k of ['SUPABASE_URL', 'SUPABASE_SECRET_KEY', 'GEMINI_API_KEY', 'DEEPGRAM_API_KEY']) { if (k in env) process.env[k] = env[k]; else delete process.env[k]; }
+  }
+});
+
 await tt('예약 깨우기(Vercel 예약 → api/cron/wake): auto=true 로 깨우고, 예약이 아닌 부름은 막는다. 깃허브는 매시간 두 번 예약', async () => {
   const realFetch = globalThis.fetch;
   const env = { ...process.env };
@@ -2360,8 +2404,11 @@ await tt('예약 깨우기(Vercel 예약 → api/cron/wake): auto=true 로 깨�
   try {
     process.env.BANNER_ADMIN_TOKEN = 'tok'; delete process.env.CRON_SECRET;
     globalThis.fetch = async (url, init = {}) => { calls.push({ url: String(url), init }); return new Response(null, { status: 204 }); };
-    const call = async (headers) => { const out = { status: 200 }; await (await import('../../api/cron/wake.mjs')).default({ method: 'GET', headers }, { status(c) { out.status = c; return this; }, json(o) { out.body = o; } }); return out; };
+    const at = new Date('2026-12-15T21:50:00Z'); // 예약 시각(한국 시간 아침 6시 40분) 조금 뒤
+    const call = async (headers, now = at) => { const out = { status: 200 }; await (await import('../../api/cron/wake.mjs')).default({ method: 'GET', headers }, { status(c) { out.status = c; return this; }, json(o) { out.body = o; } }, now); return out; };
     assert.equal((await call({ 'user-agent': 'Mozilla' })).status, 401);
+    assert.equal(calls.length, 0);
+    assert.equal((await call({ 'user-agent': 'vercel-cron/1.0' }, new Date('2026-12-15T05:00:00Z'))).status, 401); // 이름표는 흉내 낼 수 있어서 예약 시각 밖에는 막는다 (2026-12-15 점검)
     assert.equal(calls.length, 0);
     assert.equal((await call({ 'user-agent': 'vercel-cron/1.0' })).status, 200);
     assert.equal(calls[0].url, 'https://api.github.com/repos/LLM-Academy/llm-02-p2-team03/actions/workflows/banner-weekly.yml/dispatches');
@@ -2965,7 +3012,7 @@ t('사이트 설명: 배너 사진은 무늬 크기도 실제와 다를 수 있�
   const main = fsx.readFileSync(pathx.join('..', '웹사이트', 'js', 'main.js'), 'utf8');
   const note = main.match(/drawn: \{ tag: '사진 속 원단', title: '([^']+)'/)[1];
   assert.match(note, /무늬 크기/); assert.match(note, /색/);
-  assert.equal(main.split(/photoKind\([^)]*\)\.title/).length - 1, 2); // 원단 카드 표시 + 근거 칸이 같은 표(PHOTO_KINDS)의 말을 쓴다
+  assert.equal(main.split(/photoKind\([^)]*\)\.title/).length - 1, 3); // 원단 카드 표시 + 근거 칸 + 광고 배너의 가게 칸이 같은 표(PHOTO_KINDS)의 말을 쓴다
   const like = main.match(/like: \{ tag: '([^']+)', title: '([^']+)'/); // 글로만 그린 예전 사진: 그 원단으로 만들었다고 하지 않는다
   assert.equal(like[1], '사진과 비슷한 원단'); assert.match(like[2], /똑같은 원단은 없어요/);
   assert.ok(!/실제 색·무늬는 조금 다를 수/.test(main));
@@ -3011,6 +3058,125 @@ await tt('작은 틀의 넓은 사진: 글 자리를 비워 둔 쪽이 아니라
   assert.deepEqual(posOf(html({ look: 'sh-poster', room: 'right', image: 'wide.jpg', photos: {} }), 'wide.jpg'), ['0% 50%', '']); // 넓은 화면 포스터는 사진 전체
   assert.deepEqual(posOf(html({ look: 'sh-window', room: 'left', image: 'wide.jpg', photos: { a: 'a.jpg' } }), 'wide.jpg'), ['100% 50%']); // 작은 동그라미
   assert.match(main, /s\.room = s\.look;/); // 모양 이름으로 바뀌기 전의 배치를 남긴다
+});
+
+// ── 광고 가게 원단으로 배너 사진 그리기 (2026-12-15 사용자: "광고받은 가게의 원단이 배너에 사용되도록") ──
+const AP = await import('./ad_photo.mjs');
+const adOf = (storeId, slot, seat = 1) => ({ id: seat, storeId, seat, slot, storeName: storeId });
+const storeIdOf = (id) => siteFabrics.find((f) => f.id === id)?.storeId;
+const firstFree = () => { const used = new Set(); return (slot, ids) => { const id = ids.find((x) => !used.has(x)) ?? ids[0]; used.add(id); return id; }; };
+
+await tt('광고 사진: 광고 칸의 사진 원단 후보는 그 가게 원단뿐이고, 배너 주제 소재에 맞는 것만. 다른 칸은 전처럼', async () => {
+  const seen = [];
+  const d = await planFabric(fabricAi(firstFree(), seen), { ads: [adOf('S05', 'season')] });
+  const lines = slotLines(seen[0].prompt);
+  const ids = lines.season.사진원단후보.map((c) => c.split(' ')[0]);
+  assert.ok(ids.length > 0 && ids.every((id) => storeIdOf(id) === 'S05'), `${ids}`);
+  const warm = seasonOf(fabricWeek).materials;
+  assert.ok(ids.every((id) => siteFabrics.find((f) => f.id === id).materials.some((m) => warm.includes(m))), `${ids}`);
+  const season = d.find((b) => b.slot === 'season');
+  assert.equal(storeIdOf(season.photoFabric.id), 'S05');
+  assert.equal(season.adStore, 'S05');
+  assert.ok(new Set(lines.trend.사진원단후보.map((c) => storeIdOf(c.split(' ')[0]))).size > 1); // 광고가 아닌 칸은 여러 가게
+  assert.ok(d.filter((b) => b.slot !== 'season').every((b) => b.adStore === undefined));
+  // 사진 원단의 소재가 '더보기' 조건에도 들어 있어, 광고 원단이 배너 조건에 맞는 원단으로 나온다
+  const f = siteFabrics.find((x) => x.id === season.photoFabric.id);
+  assert.ok(season.fabricQuery.materials.some((m) => f.materials.includes(m) || f.name.includes(m)), `${season.fabricQuery.materials} / ${f.materials}`);
+});
+
+await tt('광고 사진: 그 칸 주제에 맞는 원단이 없는 가게는 맞는 다음 칸으로 (웹사이트 kj-ads.js 와 같은 순서), 광고가 없으면 예전과 같다', async () => {
+  const quota = { name: 'x', json: async () => { throw new Error('quota'); } };
+  const only = siteFabrics.filter((f) => f.storeId !== 'S02' || f.materials.includes('울') || f.materials.includes('울 혼방')); // 울만 파는 가게: ④ 아기 칸에는 못 쓴다
+  const d = await planFabric(quota, { photoFabrics: only, ads: [adOf('S02', 'baby')] });
+  const baby = d.find((b) => b.slot === 'baby');
+  assert.equal(baby.adStore, undefined);
+  assert.ok(!d.some((b) => b.slot === 'search' && b.adStore)); // ⑥ 칸은 광고 없음
+  const at = d.filter((b) => b.adStore === 'S02');
+  assert.equal(at.length, 1);
+  assert.equal(storeIdOf(at[0].photoFabric.id), 'S02');
+  const strip = (x) => JSON.stringify(x);
+  assert.equal(strip(await planFabric(quota, { ads: [] })), strip(await planFabric(quota)));
+});
+
+await tt('광고 사진: 모든 가게·모든 광고 칸에서, AI 가 안 되는 날에도 광고 칸 사진은 그 가게 원단이고 칸끼리 원단이 겹치지 않는다', async () => {
+  const quota = { name: 'x', json: async () => { throw new Error('quota'); } };
+  for (const store of ['S01', 'S02', 'S03', 'S04', 'S05']) for (const slot of ['holiday', 'season', 'diy', 'baby', 'trend', 'new']) {
+    const d = await planFabric(quota, { ads: [adOf(store, slot)] });
+    const at = d.filter((b) => b.adStore);
+    assert.ok(at.length <= 1, `${store} ${slot}`);
+    for (const b of at) assert.equal(storeIdOf(b.photoFabric.id), store, `${store} ${slot} → ${b.slot}`);
+    assert.equal(new Set(d.map((b) => b.photoFabric.id)).size, 7, `${store} ${slot}`);
+  }
+});
+
+await tt('광고 사진: 고른 칸만 다시 만들 때도 광고 가게 원단으로. 원단을 지키는 부탁이면 지금 원단 그대로', async () => {
+  const { fabricPlan } = await import('./redo.mjs');
+  const other = siteFabrics.find((f) => f.storeId === 'S01' && f.materials.includes('누빔')) ?? siteFabrics.find((f) => f.storeId === 'S01');
+  const all = [{ slot: 'season', photoFabric: { id: other.id } }, { slot: 'diy' }];
+  const quota = { name: 'x', json: async () => { throw new Error('quota'); } };
+  const fresh = await planFabric(quota, { ads: [adOf('S05', 'season')], redoFabric: fabricPlan({ season: '' }, all) });
+  assert.equal(storeIdOf(fresh.find((b) => b.slot === 'season').photoFabric.id), 'S05');
+  const keep = await planFabric(quota, { ads: [adOf('S05', 'season')], redoFabric: fabricPlan({ season: '가방끈을 초록색으로' }, all) });
+  assert.equal(keep.find((b) => b.slot === 'season').photoFabric.id, other.id);
+});
+
+await tt('광고 사진: 사진 속 원단은 웹사이트에서도 그 배너 조건에 맞는 원단이고, 웹사이트도 그 배너에 광고를 붙인다', async () => {
+  // 웹사이트가 배너 원단을 고르는 코드(main.js)를 그대로 꺼내 쓴다
+  const main = fsx.readFileSync(pathx.join('..', '웹사이트', 'js', 'main.js'), 'utf8').replace(/\r\n/g, '\n');
+  const code = main.slice(main.indexOf('  const RELATED_MAX = '), main.indexOf('  /** 에이전트 배너의 관련 원단·견본을'));
+  const win = {};
+  (await import('node:vm')).runInNewContext(fsx.readFileSync(pathx.join('..', '웹사이트', 'js', 'banner-agent.js'), 'utf8'), { window: win, location: { href: 'http://x/' }, document: {}, console, URL, fetch: async () => ({ ok: false }) });
+  const catalog = JSON.parse(fsx.readFileSync(pathx.join('..', '웹사이트', 'data', 'catalog.json'), 'utf8'));
+  const related = new Function('catalog', 'catalogState', 'window', `${code}\nreturn relatedFromCatalog;`)(catalog, 'ready', { BannerAgent: win.BannerAgent });
+  const KJAds = createRequire(import.meta.url)(pathx.resolve('..', '웹사이트', 'js', 'kj-ads.js'));
+  const quota = { name: 'x', json: async () => { throw new Error('quota'); } };
+  const storeOf = (id) => catalog.fabrics.find((f) => f.id === id)?.storeId;
+  let seen = 0;
+  for (const week of ['2026-12-17', '2027-02-03', '2027-04-28', '2027-07-15', '2027-09-06']) {
+    const sw = { week, themes: pickCalendarThemes(week, loadHolidays(week).items, rules) };
+    for (const store of ['S01', 'S02', 'S03', 'S04', 'S05']) for (const slot of ['holiday', 'season', 'diy', 'baby', 'trend', 'new']) {
+      const ads = [adOf(store, slot)];
+      const d = await planFabric(quota, { ...sw, ads });
+      const at = d.find((b) => b.adStore);
+      if (!at) continue;
+      const where = `${week} ${store} ${slot} → ${at.slot} ${at.photoFabric.id} ${at.photoFabric.name} / ${at.fabricQuery?.materials}`;
+      const lists = d.filter((b) => b.fabricQuery && b.slot !== 'search').map((b) => ({ slot: b.slot, photo: b.photoFabric?.id, ...related({ slot: b.slot, related: relatedQuery(b) }, [], b.photoFabric) }));
+      const mine = lists.find((x) => x.slot === at.slot);
+      assert.ok(mine && mine.ids.slice(0, mine.matched).includes(at.photoFabric.id), where);
+      const placed = KJAds.place(ads, lists.map((x) => ({ ...x, photo: x.ids.slice(0, x.matched).includes(x.photo) ? x.photo : null })), storeOf);
+      assert.equal(placed.bySlot[at.slot]?.ids[0], at.photoFabric.id, where);
+      seen += 1;
+    }
+  }
+  assert.ok(seen > 120, `${seen}`);
+});
+
+await tt('광고 사진: 맞은 소재(match)가 current.json 에 실리고, 글을 그대로 두는 다시 만들기에서도 남는다', async () => {
+  const { bannerData } = await import('./site.mjs');
+  const { keptBanner, keepWordsForColor } = await import('./redo.mjs');
+  const b = { slot: 'season', label: '계절', eyebrow: 'e', title: 't', titleFont: 'sans', desc: [], pointColor: '#24324A', showMore: true, related: { materials: ['누빔'] }, image: 'hero.jpg', fabricShown: ['main'],
+    photoFabric: { id: 'QL-1', name: '누빔 원단', store: '포근원단', match: '누빔' } };
+  const out = bannerData({ banners: [b] }, '2026-12-17')[0];
+  assert.deepEqual(out.photoFabric, { id: 'QL-1', name: '누빔 원단', store: '포근원단', shown: ['main'], match: '누빔' });
+  assert.equal(bannerData({ banners: [{ ...b, photoFabric: { id: 'QL-1', name: 'n', store: 's' } }] }, '2026-12-17')[0].photoFabric.match, undefined); // 광고가 아닌 칸은 예전 모양 그대로
+  assert.equal(keptBanner(out, '2026-12-17').photoFabric.match, '누빔');
+  const again = keepWordsForColor([{ ...b, photoFabric: { id: 'QL-1', name: '누빔 원단', store: '포근원단', match: '기모' }, related: { materials: ['기모'] } }], { season: '배너 색을 파란색으로' }, [out], '2026-12-17')[0];
+  assert.deepEqual([again.related.materials, again.photoFabric.match], [['누빔'], '누빔']);
+});
+
+await tt('광고 읽기: 이번 회차 광고만 쓰고, 못 읽거나 회차가 다르면 광고 없이 계속 만든다', async () => {
+  const log = [];
+  const answer = (body, ok = true) => async () => ({ ok, status: ok ? 200 : 503, json: async () => body });
+  const ads = [adOf('S05', 'season')];
+  const run = (fetchFn, round = 1) => AP.loadAds({ round, fetchFn, log: (m) => log.push(m), wait: async () => {} });
+  assert.deepEqual(await run(answer({ today: '2026-12-17', round: 1, ads })), ads);
+  assert.deepEqual(await run(answer({ today: '2026-12-15', round: 0, ads })), []); // 다른 회차: 칸이 다르다
+  assert.deepEqual(await run(answer({ message: '없음' }, false)), []);
+  assert.deepEqual(await run(answer({ ads: '이상한 답' })), []);
+  assert.deepEqual(await run(async () => { throw new Error('network'); }), []);
+  assert.equal(log.length, 4);
+  let calls = 0;
+  assert.deepEqual(await run(async () => { calls += 1; if (calls === 1) throw new Error('잠깐 끊김'); return { ok: true, json: async () => ({ round: 1, ads }) }; }), ads); // 한 번은 다시 해 본다
 });
 
 console.log(`\n${n}개 통과`);

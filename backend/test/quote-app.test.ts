@@ -194,6 +194,27 @@ test('불가 뒤에 새 대화에서 돌아가면 불가 사유가 붙는다 (�
   assert.equal((await back({ sessionId: other }, 'c2')).status, 400);
 });
 
+test('손님이 본 양·금액과 지금 계산이 다르면 요청을 받지 않는다(예전 견적 카드)', async () => {
+  const { call, repo } = setup();
+  const sessionId = sid();
+  await call('POST', '/select', 'c1', { sessionId, productIds: ['P001'] });
+  const card = (await call('POST', '/confirm', 'c1', { sessionId, inputs: dress90 })).json.cards.find((c: any) => c.type === 'quote');
+  const { buyMa, amount } = card.view.rows[0];
+  await call('POST', '/confirm', 'c1', { sessionId, inputs: { ...dress90, count: 5 } });
+  const old = await call('POST', '/quotes', 'c1', { sessionId, productId: 'P001', buyMa, amount });
+  assert.deepEqual([old.status, old.json.error], [409, '그 사이 사야 하는 양이나 금액이 바뀌었어요. 새 견적을 확인해 주세요']);
+  assert.equal((await repo.listQuotes({ userId: 'c1' })).length, 0);
+  const now = (await call('POST', '/quote-detail', 'c1', { sessionId, productId: 'P001' })).json.view.rows[0];
+  assert.equal((await call('POST', '/quotes', 'c1', { sessionId, productId: 'P001', buyMa: now.buyMa, amount: now.amount })).status, 200);
+});
+
+test('다시 제안을 받은 손님에게 새 금액을 숫자로 준다', async () => {
+  const { call } = setup();
+  const q = await request(call);
+  await call('POST', `/quotes/${q.id}/merchant`, 'm1', { kind: 'counter', buyMa: q.buyMa + 1, reason: '더 들어요', readyIn: '오늘' });
+  assert.equal((await call('GET', `/quotes/${q.id}`, 'c1')).json.counterAmount, (q.buyMa + 1) * q.pricePerMa);
+});
+
 test('원단은 3개까지만 고를 수 있다', async () => {
   const { call } = setup();
   const sessionId = sid();
@@ -320,7 +341,7 @@ test('GET /sessions/:id의 messages에는 도구 블록이 없다', async () => 
   await call('POST', '/chat', 'c1', { sessionId, text: '아기 원피스 만들고 싶어요' });
   const r = await call('GET', '/sessions/' + sessionId, 'c1');
   assert.equal(r.status, 200);
-  assert.deepEqual(Object.keys(r.json).sort(), ['id', 'messages', 'title']);
+  assert.deepEqual(Object.keys(r.json).sort(), ['cards', 'id', 'messages', 'title']);
   assert.equal(r.json.title, '아기 원피스');
   // 도구 호출과 결과만 있던 메시지는 빠지고, 글만 남는다
   assert.deepEqual(r.json.messages, [{ role: 'user', text: '아기 원피스 만들고 싶어요' }, { role: 'assistant', text: '네' }]);
@@ -634,3 +655,27 @@ test('GET /sessions/:id는 한 메시지의 글 블록을 줄바꿈으로 잇는
   assert.deepEqual((await call('GET', '/sessions/' + id, 'c1')).json.messages, [{ role: 'assistant', text: '첫 줄\n둘째 줄' }]);
 });
 
+
+test('GET /sessions/:id는 추천 카드를 다시 만들어 주고, 고른 원단을 알려 준다 (대화를 다시 열어도 카드가 사라지지 않게)', async () => {
+  const { call } = setup();
+  const sessionId = sid();
+  const chat = await call('POST', '/chat', 'c1', { sessionId, text: '아기 원피스 만들고 싶어요' });
+  const shown = chat.json.cards.find((c: any) => c.type === 'recommend');
+  assert.ok(shown, '대화 중에 추천 카드가 나왔다');
+  let r = await call('GET', '/sessions/' + sessionId, 'c1');
+  assert.deepEqual(r.json.cards, [shown], '다시 열어도 같은 추천 카드');
+  assert.equal(r.json.selectedProductIds, undefined);
+  const id = shown.items[0].productId;
+  assert.equal((await call('POST', '/select', 'c1', { sessionId, productIds: [id] })).status, 200);
+  r = await call('GET', '/sessions/' + sessionId, 'c1');
+  assert.deepEqual(r.json.selectedProductIds, [id]);
+  assert.deepEqual(r.json.cards.map((c: any) => c.type), ['recommend']);
+});
+
+test('GET /sessions/:id: 추천을 받은 적 없는 대화와 견적을 보낸 대화에는 카드가 없다', async () => {
+  const { call } = setup();
+  const q = await request(call);
+  const done = await call('GET', '/sessions/' + q.sessionId, 'c1');
+  assert.equal(done.json.cards, undefined);
+  assert.equal(done.json.selectedProductIds, undefined);
+});

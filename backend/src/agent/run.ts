@@ -55,7 +55,9 @@ export async function runTurn(a: {
   };
 
   const ctx: ToolContext = { session, products: a.products, rules: a.rules, cards: [], searches: [] };
-  const system = buildSystemPrompt({ materials: MATERIALS, uses: USES, supportedItems: supportedItems(a.rules) });
+  // 소재 목록은 실제로 등록된 상품에서 만든다(목록에 없는 이름으로 찾으면 0개가 된다). 가죽은 소재 칸이 아니라 이름으로 찾는다
+  const registered = a.products.registeredMaterials();
+  const system = buildSystemPrompt({ materials: registered.length ? [...new Set([...registered, '가죽'])] : MATERIALS, uses: USES, supportedItems: supportedItems(a.rules) });
   const tools = TOOLS.map(t => ({ name: t.name, description: t.description, input_schema: t.input_schema }));
   session.messages.push({ role: 'user', content: a.userText });
 

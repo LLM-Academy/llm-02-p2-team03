@@ -45,6 +45,17 @@
     return { code: code.slice(0, CODE_MAX), message: message.slice(0, MESSAGE_MAX) };
   }
 
+  // 실패 주소의 글(message)은 누구나 바꿔 적을 수 있어서 화면에 그대로 보이지 않아요. 오류 코드로 우리 글을 골라요 (2026-12-15 점검).
+  var FAIL_TEXT = {
+    PAY_PROCESS_CANCELED: '결제를 취소했어요',
+    USER_CANCEL: '결제를 취소했어요',
+    PAY_PROCESS_ABORTED: '결제가 중간에 멈췄어요. 다시 시도해 주세요',
+    REJECT_CARD_COMPANY: '카드 회사가 결제를 받아 주지 않았어요. 다른 카드로 해 보거나 카드 회사에 물어보세요',
+  };
+  function failText(code) {
+    return Object.prototype.hasOwnProperty.call(FAIL_TEXT, code) ? FAIL_TEXT[code] : '결제를 마치지 못했어요';
+  }
+
   function $(id) { return document.getElementById(id); }
   function msgOf(e) { return (e && e.message) || '요청을 처리하지 못했어요'; }
   function showAlert(text) {
@@ -130,7 +141,7 @@
 
   async function runFail() {
     var f = parseFailParams(location.search);
-    showAlert(f.message || '결제를 마치지 못했어요');
+    showAlert(failText(f.code));
     var c = $('failCode');
     c.textContent = f.code ? '오류 코드: ' + f.code : '';
     c.hidden = !f.code;
@@ -139,7 +150,12 @@
     if (KJ && KJ.ready && orderId && ORDER_ID.test(orderId)) {
       try { if (await KJ.user()) source = await sourceOf(KJ, orderId); } catch (e) { source = null; }
     }
-    if (setUnpaidBack(source)) $('failHint').textContent = '돈은 빠져나가지 않았어요. 장바구니에서 다시 결제할 수 있어요.';
+    if (!setUnpaidBack(source)) return;
+    $('failHint').textContent = '돈은 빠져나가지 않았어요. 장바구니에서 다시 결제할 수 있어요.';
+    // 장바구니 주문은 결제 대기 주문을 취소해요(그대로 두면 주문 내역에 "결제를 기다리고 있어요"로 남아요).
+    // 장바구니는 그대로라 다시 결제하면 새 주문이 생겨요. 승인이 진행 중이면 서버가 거절하고(409), 그때는 그대로 둬요.
+    // 견적 주문은 취소하지 않아요: 견적 화면에서 같은 주문으로 다시 결제해요.
+    try { await KJ.api('/api/shop/orders/' + encodeURIComponent(orderId) + '/cancel', {}); } catch (e) { /* 화면은 그대로 */ }
   }
 
   window.KJPay = { parsePayParams: parsePayParams, parseFailParams: parseFailParams };

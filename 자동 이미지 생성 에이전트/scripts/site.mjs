@@ -176,9 +176,9 @@ export function slotBasis(b, plan, week, ctx = {}) {
 
 /** 사진 속 실제 원단과, 그 원단을 보고 그린 사진 자리(shown, 아직 남아 있는 것만). 웹사이트는 shown 인 사진만 보여 주고, 하나도 없으면 그 원단의 실제 사진을 보여 준다 */
 const photoFabricOf = (b) => {
-  const { id, name, store } = b.photoFabric ?? {};
+  const { id, name, store, match } = b.photoFabric ?? {}; // match: 광고 칸에서 이 원단이 맞은 배너 소재
   const shown = (b.fabricShown ?? []).filter((k) => (k === 'main' ? b.image : b.photos?.[k.slice('photo-'.length)]));
-  return id ? { id, name, store, shown } : null;
+  return id ? { id, name, store, shown, ...(match ? { match } : {}) } : null;
 };
 
 /** 배너 내용만 추린다(웹사이트가 직접 그릴 때 쓰는 자료) */

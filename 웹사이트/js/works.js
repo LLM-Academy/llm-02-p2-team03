@@ -18,9 +18,11 @@
   const inner = $('#wd-inner');
   const moreBtn = $('#works-more');
   const site = window.KJSite;
+  /** 보여 줄 작품이 없으면 칸과 위쪽 메뉴의 '손님 작품'을 함께 감춘다 (눌러도 갈 곳이 없으므로) */
+  const hideWorks = () => { $('#works').hidden = true; const nav = $('#nav-works'); if (nav) nav.hidden = true; };
   if (!grid || !dlg || !site) return;
 
-  const PAGE = 4;
+  const PAGE = window.KJMenu && window.KJMenu.now.page === 'works' ? 100 : 4; // 손님 작품 페이지에서는 모두
   const AD_TITLE = '돈을 받고 보여 드리는 가게예요. 디자이너 권은 광고 가게 원단이 들어간 작품에만 댓글을 달아요';
   const SOON = '작품 올리기·하트·댓글 남기기는 다음 단계에서 열어요. 지금 보이는 작품·하트·댓글은 예시예요.';
   let works = [];
@@ -143,9 +145,9 @@
     .then((r) => (r.ok ? r.json() : null))
     .then((d) => {
       works = (d && Array.isArray(d.works) ? d.works : []).slice().sort((a, b) => (a.date < b.date ? 1 : -1)); // 최신순
-      if (!works.length) { $('#works').hidden = true; return; }
+      if (!works.length) { hideWorks(); return; }
       render();
       fromHash();
     })
-    .catch(() => { $('#works').hidden = true; });
+    .catch(hideWorks);
 })();

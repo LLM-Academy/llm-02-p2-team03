@@ -19,7 +19,22 @@ const FAIL_TEXT: Record<FailReason, string> = {
 const fail = (reason: FailReason): Requirement =>
   ({ ok: false, reason, message: `아직 계산할 수 없어요. ${FAIL_TEXT[reason]}` });
 
-const intIn = (v: unknown, max: number): v is number =>
+/**
+ * 옷 표(원문)는 원단 폭이 110·132·150cm 세 칸뿐이다. 실제 원단은 147cm(58인치), 142cm(56인치)처럼 조금씩 다르다.
+ * 원문에는 폭이 칸 사이일 때 어느 칸을 쓰라는 말이 없다. 그래서 팀 규칙으로 정한다:
+ * - 원단보다 넓지 않은 표의 폭 가운데 가장 넓은 것을 쓴다(더 좁은 폭 기준이라 모자라지 않는다).
+ *   (원단 폭 환산표를 쓸 때 맞는 칸이 없으면 더 좁은 쪽 칸을 쓰라는 안내를 따랐다.)
+ * - 3cm까지 좁은 원단은 같은 칸으로 본다. 환산표들이 폭을 44~45인치, 58~60인치처럼 묶어 적기 때문이다:
+ *   147cm(58인치)는 150cm(59인치) 칸, 107cm(42인치)는 110cm(43인치) 칸.
+ * 표의 가장 좁은 폭보다 그 이상 좁으면 맞는 칸이 없다(undefined).
+ */
+const WIDTH_TOLERANCE_CM = 3;
+function tableWidthFor(tableWidths: number[], fabricWidthCm: number): number | undefined {
+  const fits = tableWidths.filter(w => fabricWidthCm >= w - WIDTH_TOLERANCE_CM);
+  return fits.length ? Math.max(...fits) : undefined;
+}
+
+const intIn =(v: unknown, max: number): v is number =>
   typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= max;
 
 export function calcRequirement(inputs: Inputs, fabricWidthCm: number, rules: Rules): Requirement {
@@ -33,12 +48,15 @@ export function calcRequirement(inputs: Inputs, fabricWidthCm: number, rules: Ru
     const rule = rules.clothes[inputs.item];
     if (!rule) return fail('unsupported_item');
     if (!intIn(inputs.count, MAX_COUNT) || !intIn(inputs.size, MAX_LENGTH_CM)) return fail('invalid_input');
-    const perItem = rule.table[String(inputs.size)]?.[String(fabricWidthCm)];
+    const row = rule.table[String(inputs.size)];
+    const tableWidth = row ? tableWidthFor(Object.keys(row).map(Number), fabricWidthCm) : undefined;
+    const perItem = tableWidth === undefined ? undefined : row![String(tableWidth)];
     if (perItem === undefined) return fail('unsupported_size');
     const needCm = perItem * inputs.count;
+    const widthText = tableWidth === fabricWidthCm ? `${fabricWidthCm}cm` : `${fabricWidthCm}cm(표의 ${tableWidth}cm 폭 기준)`;
     return {
       ok: true, needCm, source: rule.source,
-      steps: [`사이즈 ${inputs.size}, 원단 폭 ${fabricWidthCm}cm → 한 벌에 ${perItem}cm`, `${inputs.count}벌 → 필요한 길이 ${needCm}cm`],
+      steps: [`사이즈 ${inputs.size}, 원단 폭 ${widthText} → 한 벌에 ${perItem}cm`, `${inputs.count}벌 → 필요한 길이 ${needCm}cm`],
     };
   }
 

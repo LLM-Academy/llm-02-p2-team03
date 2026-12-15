@@ -36,6 +36,7 @@ const NOT_FORWARDED = /^\/api\/(hit|cron)(\/|$)/;
    배포된 사이트에는 아직 /api/ads 와 store_ads 표가 없어서, 미리보기에서는 이 서버가 직접 답하고 내 컴퓨터 파일에 저장한다.
    규칙은 배포와 같은 api/_ads.mjs. 관리자·상인 확인은 그 사람 로그인 토큰으로 Supabase 에서 자기 프로필(역할·가게)을 읽어서
    (공개 열쇠 + 본인 토큰: profiles 는 '자기 것 읽기'만 열려 있음).
+   가게 사진(/api/ads?view=store-photos)은 저장소가 있어야 해서 늘 배포된 사이트로 넘긴다.
    --ads=live        예전처럼 배포된 사이트로 넘김 (배포·008 적용 뒤)
    --ads-file=<파일>  저장 파일 (기본: 임시 폴더/keunjang-preview/store-ads.json)
    --test-role=admin | merchant:S05   내 컴퓨터 시험용: 로그인 없이 그 역할로 본다 (/api/admin/status 도 빈 답). 다른 사람에게 열어 두지 말 것 */
@@ -139,7 +140,7 @@ http.createServer((req, res) => {
   let urlPath;
   try { urlPath = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { urlPath = ''; }
   if (urlPath.startsWith('/api/')) {
-    if (urlPath === '/api/ads' && !ADS_LIVE) { serveAds(req, res).catch(() => { res.writeHead(503); res.end('{}'); }); return; }
+    if (urlPath === '/api/ads' && !ADS_LIVE && !/[?&]view=store-photos/.test(req.url)) { serveAds(req, res).catch(() => { res.writeHead(503); res.end('{}'); }); return; }
     if (urlPath === '/api/admin/status' && TEST_ROLE === 'admin') { // 시험 모드: 관리자 화면이 열리게만 (배너 상태는 읽지 않음)
       res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify({ canAct: false, banner: { ok: false, message: '미리보기 시험 모드라 배너 상태는 읽지 않아요' }, visits: { ok: false, message: '시험 모드' } }));

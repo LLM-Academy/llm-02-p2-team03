@@ -186,6 +186,35 @@
     return (e && e.message) || '요청을 처리하지 못했어요';
   }
 
+  // 상품 한 줄(products 표의 공개 읽기, 밑줄 이름) → 추천 카드의 '상품 보기' 창에 쓸 값.
+  // 비어 있는 칸은 빼요. 못 읽은 상품이면 null.
+  function productView(p, storeName) {
+    if (!p || typeof p !== 'object') return null;
+    var facts = [];
+    var add = function (label, v) {
+      if (Array.isArray(v)) v = v.filter(Boolean).join(', ');
+      if (v != null && v !== '' && v !== false) facts.push([label, String(v)]);
+    };
+    add('가게', storeName);
+    add('소재', p.blend || p.material);
+    add('폭', p.width_cm ? p.width_cm + 'cm' : null);
+    add('두께', p.thickness);
+    add('색', p.color);
+    add('무늬', p.pattern);
+    add('촉감', p.touch);
+    add('비침', p.sheer);
+    add('신축성', p.stretch);
+    add('용도', p.uses);
+    add('세탁', p.wash);
+    add('최소 주문', p.min_ma ? p.min_ma + '마부터 (' + (p.sell_unit_ma || 1) + '마 단위)' : null);
+    add('태그', p.tags);
+    var price = Number(p.price_per_ma);
+    return {
+      id: p.id, name: p.name || '', intro: p.intro || '', thumbPath: p.thumb_path || null, soldOut: p.in_stock === false,
+      priceText: price > 0 ? won(price) + ' / 1마' : '가격 문의', facts: facts,
+    };
+  }
+
   // 요소 만들기: 글자는 모두 텍스트 노드로 넣어요.
   function h(tag, attrs) {
     var e = document.createElement(tag);
@@ -219,6 +248,7 @@
     refundNote: refundNote,
     payPlan: payPlan,
     itemView: itemView,
+    productView: productView,
     won: won,
     msgOf: msgOf,
     h: h,

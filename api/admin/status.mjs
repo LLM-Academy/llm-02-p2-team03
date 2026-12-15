@@ -34,11 +34,17 @@ export async function visitors(days = 7, now = new Date()) {
 }
 
 export async function bannerStatus(now = new Date()) {
-  const [live, preview] = await Promise.all([readJson(`${SITE()}/current.json`).catch(() => null), readJson(`${PREVIEW()}/current.json`).catch(() => null)]);
-  const get = (p) => gh(p);
-  const { made, publishRuns } = await state.gather(get, { repo: REPO, now });
+  // 서로 기다릴 필요가 없는 것은 한꺼번에 읽는다. 하나씩 읽어서 관리자 화면이 늦게 떴다 (2026-12-15 점검)
+  const [live, preview, previous, gathered, recent] = await Promise.all([
+    readJson(`${SITE()}/current.json`).catch(() => null),
+    readJson(`${PREVIEW()}/current.json`).catch(() => null),
+    readJson(`${SITE()}/previous/current.json`).then((c) => brief(c, `${SITE()}/previous`)).catch(() => null),
+    state.gather((p) => gh(p), { repo: REPO, now }),
+    gh(`/repos/${REPO}/actions/workflows/banner-weekly.yml/runs?per_page=10`),
+  ]);
+  const { made, publishRuns } = gathered;
   const items = state.classify({ made, publishRuns, liveWeek: live?.week ?? null, now });
-  const runs = (await gh(`/repos/${REPO}/actions/workflows/banner-weekly.yml/runs?per_page=10`)).workflow_runs || [];
+  const runs = recent.workflow_runs || [];
   const today = state.kstDay(now);
   const period = state.periodStart(today);
   // 지금 만드는 중인 실행 (예전 방식으로 깃허브 승인을 기다리는 실행 waiting 은 만들기가 끝난 것이라 뺀다)
@@ -46,7 +52,10 @@ export async function bannerStatus(now = new Date()) {
   const busy = items.some((m) => m.week === period && ['waiting', 'approved'].includes(m.state));
   // 에이전트 흐름 그림용: 가장 최근 실행이 어느 단계까지 왔는지 (2026-12-14 사용자 요청: 어떻게 굴러가는지 한눈에)
   let progress = null;
-  const last = making || runs.find((r) => r.status === 'completed' && r.conclusion !== 'skipped') || runs[0];
+  // 승인을 기다리는 배너가 있으면 그 배너를 만든 실행을 보여 준다(그 뒤에 쉬고 끝난 자동 실행 말고). 검사에서 걸린 것도 그대로 보인다 (2026-12-15 점검)
+  const held = !making && items.find((m) => m.state === 'waiting');
+  const heldRun = held && (runs.find((r) => r.id === held.runId) || await gh(`/repos/${REPO}/actions/runs/${held.runId}`).catch(() => null));
+  const last = making || heldRun || runs.find((r) => r.status === 'completed' && r.conclusion !== 'skipped') || runs[0];
   if (last) {
     try {
       const jobs = (await gh(`/repos/${REPO}/actions/runs/${last.id}/jobs?per_page=5`)).jobs || [];
@@ -60,7 +69,7 @@ export async function bannerStatus(now = new Date()) {
     period,
     nextPeriod: state.nextPeriod(today),
     live: brief(live, SITE()),
-    previous: await readJson(`${SITE()}/previous/current.json`).then((c) => brief(c, `${SITE()}/previous`), () => null),
+    previous,
     preview: preview ? { ...brief(preview, PREVIEW()), url: PREVIEW(), page: preview.page ? `${PREVIEW()}/${preview.page}` : null } : null,
     siteUrl: SITE(),
     items: items.slice(0, 8),

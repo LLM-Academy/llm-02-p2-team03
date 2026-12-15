@@ -41,7 +41,7 @@ const liveDecision = (d) => d && (d.status !== 'completed' || d.conclusion === '
  * made: [{ runId, week, createdAt, url, number }]  (배너 만들기 성공 + 올릴 묶음이 남아 있는 실행)
  * publishRuns: '배너 올리기' 실행 목록 (깃허브 API 그대로)
  * liveWeek: 지금 웹에 올라가 있는 회차
- * 돌려줌: 각 made 에 state: 'live'(웹에 올라감) | 'waiting'(승인 기다림) | 'expired'(2일 지남) | 'rejected' | 'approved'(올리는 중·올림) | 'old'(지난 회차)
+ * 돌려줌 (replaced = 더 나중 배너를 이미 승인함): 각 made 에 state: 'live'(웹에 올라감) | 'waiting'(승인 기다림) | 'expired'(2일 지남) | 'rejected' | 'approved'(올리는 중·올림) | 'old'(지난 회차)
  */
 const ROLLED_BACK_MIN = 2; // 올리기 실행은 1분 안에 끝남 (12/14 #5: 36초). 끝났는데도 웹이 다른 회차면 되돌린 것
 function classify({ made = [], publishRuns = [], liveWeek = null, now = new Date() }) {
@@ -68,7 +68,10 @@ function classify({ made = [], publishRuns = [], liveWeek = null, now = new Date
       else if (now - Date.parse(m.createdAt) > WAIT_HOURS * 3600_000) state = 'expired';
       else state = 'waiting';
       return { ...m, state, decision: d || null };
-    });
+    })
+    // 같은 회차에서 더 나중에 만든 배너를 이미 승인했으면, 그 앞 배너는 끝난 것이다.
+    // 안 그러면 '2일 넘게 결정하지 않은 배너 [그래도 승인]'으로 떠서, 누르면 새 배너를 옛것이 덮는다 (2026-12-15 점검)
+    .map((m, i, all) => (['waiting', 'expired'].includes(m.state) && all.slice(0, i).some((n) => n.week === m.week && ['live', 'approved'].includes(n.state)) ? { ...m, state: 'replaced' } : m));
 }
 
 /**
@@ -96,20 +99,27 @@ function skipReason({ made, publishRuns, liveWeek, now = new Date() }) {
 async function gather(get, { repo, now = new Date(), days = 4, excludeRunId = null } = {}) {
   const since = new Date(now.getTime() - days * 86400_000).toISOString().slice(0, 10);
   const q = `per_page=30&created=${encodeURIComponent(`>=${since}`)}`;
-  const weekly = await get(`/repos/${repo}/actions/workflows/banner-weekly.yml/runs?${q}`);
+  // 세 가지 목록은 서로 상관이 없어 한꺼번에 읽는다 (관리자 화면이 늦게 뜨던 것, 2026-12-15)
+  const [weekly, artifacts, published] = await Promise.all([
+    get(`/repos/${repo}/actions/workflows/banner-weekly.yml/runs?${q}`),
+    get(`/repos/${repo}/actions/artifacts?per_page=100`),
+    Promise.resolve(get(`/repos/${repo}/actions/workflows/banner-publish.yml/runs?${q}`)).catch(() => null), // 아직 '배너 올리기' 실행이 없으면
+  ]);
+  const runs = new Map((weekly.workflow_runs || []).map((r) => [r.id, r]));
   const made = [];
   // 성공한 실행 + 예전 방식(깃허브 승인)의 실행도 올릴 묶음이 있으면 포함:
   //   승인을 기다리던 것(waiting), 깃허브 승인을 없애며 취소한 것(cancelled, 2026-12-14 #11). 만들다 취소된 것은 묶음이 없어 빠진다
-  for (const run of weekly.workflow_runs || []) {
-    if (run.id === excludeRunId || !(run.conclusion === 'success' || run.conclusion === 'cancelled' || run.status === 'waiting')) continue;
-    const arts = await get(`/repos/${repo}/actions/runs/${run.id}/artifacts`);
-    const art = (arts.artifacts || []).find((a) => !a.expired && artifactWeek(a.name, run.created_at));
-    if (art) made.push({ runId: run.id, number: run.run_number, week: artifactWeek(art.name, run.created_at), createdAt: run.created_at, url: run.html_url });
+  // 묶음 목록에서 거꾸로 실행을 찾는다: 예약이 30분마다 돌면 '최근 실행 30개'가 하루도 안 돼서 기다리는 배너를 놓쳤다 (2026-12-15 점검)
+  const arts = artifacts.artifacts || [];
+  const seen = new Set();
+  for (const art of arts) {
+    const id = art.workflow_run && art.workflow_run.id;
+    if (!id || art.expired || seen.has(id) || id === excludeRunId || !artifactWeek(art.name, art.created_at) || String(art.created_at).slice(0, 10) < since) continue;
+    seen.add(id);
+    const run = runs.get(id) || await get(`/repos/${repo}/actions/runs/${id}`);
+    if (run.conclusion === 'success' || run.conclusion === 'cancelled' || run.status === 'waiting') made.push({ runId: run.id, number: run.run_number, week: artifactWeek(art.name, run.created_at), createdAt: run.created_at, url: run.html_url });
   }
-  let publishRuns = [];
-  try {
-    publishRuns = (await get(`/repos/${repo}/actions/workflows/banner-publish.yml/runs?${q}`)).workflow_runs || [];
-  } catch { /* 아직 '배너 올리기' 실행이 없으면 */ }
+  const publishRuns = published?.workflow_runs || [];
   return { made, publishRuns };
 }
 
