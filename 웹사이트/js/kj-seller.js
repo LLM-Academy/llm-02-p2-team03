@@ -11,6 +11,7 @@
  *   7) 상인으로 로그인했으면 '내 상품' 칸에 내 가게의 DB 상품을 보여 줘요 (품절 처리·숨기기는 서버에 저장돼요).
  *   8) 상인으로 로그인했으면 '상품 등록'에서 등록한 원단을 DB에 저장해요 (대표 사진은 thumbs 저장소에 올려요).
  *   9) 영상은 브라우저에서 줄여서(앞 30초, 세로 480 이하) videos 저장소에 올려요. 줄이지 못하면 영상 없이 저장해요.
+ *      권은 화면 맨 위 띠에 한 명만 서 있고(js/kj-seller-kwon.js), 5)·6) 은 그 옆 쪽지(#kw-ad)에 나와요. 모양은 css/seller-kwon.css 의 .kb
  *  10) '가게 정보'에서 가게 사진을 바꿔요 (2026-12-15 사용자). 안 넣으면 기본 가게 그림이 보여요.
  */
 (function () {
@@ -232,11 +233,12 @@
     // 안쪽 화면 높이에 맞춰 늘려서 스크롤이 두 겹으로 생기지 않게 해요
     frame.addEventListener('load', function () {
       var fit = function () {
-        try { frame.style.height = Math.max(400, frame.contentDocument.documentElement.scrollHeight) + 'px'; } catch (e) { /* 그대로 둬요 */ }
+        try { frame.style.height = Math.max(320, frame.contentDocument.body.scrollHeight) + 'px'; frame.style.minHeight = '0'; } catch (e) { /* 그대로 둬요 */ }
       };
       fit();
       try { new ResizeObserver(fit).observe(frame.contentDocument.body); } catch (e) { setInterval(fit, 1500); }
     });
+    if (window.KJKwon) window.KJKwon.watchFrame(frame);
     view.appendChild(frame);
   }
 
@@ -294,57 +296,50 @@
   // ── 권과 말풍선 (권하기·신청하기·만료 안내·비상·고마워요가 같이 써요) ──
   var KWON = '/images/kwon/kwon.webp', KWON_ALERT = '/images/kwon/kwon-alert.webp', KWON_THANKS = '/images/kwon/kwon-thanks.webp';
   function kwonBox(host, cls, label) {
-    var box = el('section', { 'class': cls, 'aria-label': label });
-    box.style.cssText = 'display:flex;align-items:flex-end;gap:18px;margin:18px 0 0';
-    var kwon = el('img', { src: KWON, alt: '디자이너 권' });
-    kwon.style.cssText = 'flex:none;width:clamp(84px,14vw,124px);height:auto';
-    var bubble = el('div');
-    bubble.style.cssText = 'position:relative;flex:1;min-width:0;max-width:720px;margin-bottom:10px;padding:16px 18px;border-radius:16px;background:#f6e7de;color:#2b241f;word-break:keep-all';
-    var tail = el('span', { 'aria-hidden': 'true' }); // 말풍선 꼬리는 권 쪽(왼쪽)을 가리켜요
-    tail.style.cssText = 'position:absolute;left:-11px;bottom:30px;border:8px solid transparent;border-left:0;border-right:12px solid #f6e7de';
+    var box = el('section', { 'class': 'kb ' + cls, 'aria-label': label });
+    var kwon = el('img', { 'class': 'kb-fig', src: KWON, alt: '디자이너 권' });
+    var bubble = el('div', { 'class': 'kb-bubble' });
     var talk = el('div', { role: 'status' }), more = el('div');
-    bubble.append(tail, talk, more);
+    bubble.append(talk, more);
     box.append(kwon, bubble);
     host.append(box);
+    face('basic');
     return {
       box: box,
       say: function (t) {
-        talk.replaceChildren(line(t.title, 'margin:0;font-size:18px;font-weight:700;line-height:1.5'), line(t.text, 'margin:6px 0 0;font-size:15px;line-height:1.6'));
+        talk.replaceChildren(line(t.title, 'kb-t'), line(t.text, 'kb-p'));
       },
       more: function () { more.replaceChildren.apply(more, arguments); },
       thanks: function (t) {
         kwon.setAttribute('src', KWON_THANKS);
         kwon.setAttribute('alt', '두 팔을 들고 기뻐하는 디자이너 권');
-        bubble.style.boxShadow = 'none';
         this.say(t);
         more.replaceChildren();
+        face('thanks');
       },
       alert: function () {
         kwon.setAttribute('src', KWON_ALERT);
         kwon.setAttribute('alt', '깜짝 놀라 뛰어오는 디자이너 권');
-        bubble.style.boxShadow = '0 0 0 2px #d8432f';
-        var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        if (kwon.animate && !calm) kwon.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(-4deg)' }, { transform: 'rotate(4deg)' }, { transform: 'rotate(0)' }], { duration: 260, iterations: 5 }); // 처음에 잠깐만 흔들려요
+        face('alert');
       },
-      hide: function () { box.hidden = true; box.style.display = 'none'; }
+      hide: function () { box.hidden = true; box.style.display = 'none'; face(null); }
     };
   }
-  function line(text, css) { var p = el('p'); p.append(document.createTextNode(text)); p.style.cssText = css; return p; }
+  // 화면 맨 위에 서 있는 권의 표정도 같이 바꿔요: 'basic' | 'alert' | 'thanks' | null(쪽지 없음)
+  function face(kind) { if (window.KJKwon) window.KJKwon.ad(kind); }
+  function line(text, cls, css) { var p = el('p', cls ? { 'class': cls } : {}); p.append(document.createTextNode(text)); if (css) p.style.cssText = css; return p; }
   function pill(label, main, onClick) {
-    var b = el('button', { type: main === 'submit' ? 'submit' : 'button' });
+    var b = el('button', { type: main === 'submit' ? 'submit' : 'button', 'class': main ? 'kb-btn main' : 'kb-btn' });
     b.append(document.createTextNode(label));
-    b.style.cssText = 'padding:9px 16px;border-radius:999px;font-size:14px;font-weight:700;cursor:pointer;' +
-      (main ? 'border:1px solid #b4552c;background:#b4552c;color:#fff' : 'border:1px solid #d9c3b5;background:#fff;color:#2b241f');
     if (onClick) b.addEventListener('click', onClick);
     return b;
   }
   function row() {
-    var d = el('div');
-    d.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;margin-top:12px';
+    var d = el('div', { 'class': 'kb-row' });
     d.append.apply(d, arguments);
     return d;
   }
-  var warn = function (t) { return line(t, 'margin:8px 0 0;font-size:14px;font-weight:600;color:#a02a1c'); };
+  var warn = function (t) { return line(t, '', 'margin:8px 0 0;font-size:14px;font-weight:600;color:#a02a1c'); };
 
   // 끝나기 7일 안: 권이 깜짝 놀라 뛰어와서 연장할지 물어요. send(action, id) 는 서버에 'ask-extend' 나 'dismiss' 를 보내는 약속(Promise)
   KJSeller.mountAdNotice = function (host, n, send, onDismiss) {
@@ -387,6 +382,8 @@
     try { return window.localStorage.getItem(seenKey(d.storeId)) !== d.ad.approvedAt; } catch (e) { return true; }
   }
   function topHost() {
+    var side = document.getElementById('kw-ad'); // 디자이너 권 옆의 광고 쪽지
+    if (side) return side;
     var wrap = document.querySelector('.wrap');
     if (!wrap) return null;
     var host = el('div');
@@ -405,6 +402,7 @@
         if (now === shown) return;
         shown = now;
         host.replaceChildren();
+        face(null);
         showAd(kj, d, host);
       }).catch(function () {});
     }
@@ -450,9 +448,7 @@
       k.more(row(pill('바로 신청하기', true, form), pill('다음에 볼게요', false, function () { k.hide(); onLater(); })));
     }
     function field(label, attrs) {
-      var l = el('label'), i = el('input', attrs);
-      l.style.cssText = 'display:block;margin-top:10px;font-size:13px;font-weight:700';
-      i.style.cssText = 'display:block;width:100%;max-width:360px;box-sizing:border-box;margin-top:4px;padding:10px 12px;border:1px solid #d9c3b5;border-radius:10px;background:#fff;color:#2b241f;font:inherit;font-size:16px;font-weight:400';
+      var l = el('label', { 'class': 'kb-field' }), i = el('input', attrs);
       l.append(document.createTextNode(label), i);
       return { label: l, input: i };
     }
@@ -463,9 +459,9 @@
       name.input.value = bare(d.storeName);
       var msg = el('div', { role: 'alert' }), done = pill('결제하기', 'submit'), f = el('form', { novalidate: '' });
       var p = d.price, small = 'margin:4px 0 0;font-size:13px;color:#6b5a4f';
-      f.append(name.label, tel.label, line('전화번호는 광고 안내에만 쓰고 관리자만 볼 수 있어요.', small),
-        line('한 달 광고비 ' + won(p.total), 'margin:14px 0 0;font-size:17px;font-weight:700'),
-        line('광고비 ' + won(p.supply) + ' + 부가세 ' + won(p.vat) + ' · 지금은 시험 결제라 실제 돈은 빠져나가지 않아요.', small), msg, row(done, pill('취소', false, invite)));
+      f.append(name.label, tel.label, line('전화번호는 광고 안내에만 쓰고 관리자만 볼 수 있어요.', '', small),
+        line('한 달 광고비 ' + won(p.total), '', 'margin:14px 0 0;font-size:17px;font-weight:700'),
+        line('광고비 ' + won(p.supply) + ' + 부가세 ' + won(p.vat) + ' · 지금은 시험 결제라 실제 돈은 빠져나가지 않아요.', '', small), msg, row(done, pill('취소', false, invite)));
       f.addEventListener('submit', function (e) {
         e.preventDefault();
         if (done.disabled) return;

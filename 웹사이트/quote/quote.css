@@ -91,6 +91,31 @@ form#send input { flex: 1; }
 /* 상인 센터(/seller/) 안에 넣어 보여 줄 때 */
 .kj-embed body { background: transparent; min-height: 0; }
 .kj-embed .q-head { display: none; }
+/* 상인 센터 안에서는 화면 끝까지 펴서 카드를 여러 줄로 (2026-12-15 사용자: 빈칸이 많아, 한눈에 보기 쉽게) */
+.kj-embed .q-main { max-width: none; padding: 0 0 8px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
+.kj-embed .q-main > .notice { grid-column: 1 / -1; }
+.kj-embed #list, .kj-embed #orderList { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 14px; align-items: stretch; }
+.kj-embed .empty-list { grid-column: 1 / -1; }
+.kj-embed .card { container-type: inline-size; border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; gap: 10px; }
+.kj-embed .card .grid2 { grid-template-columns: 96px minmax(0, 1fr); }
+/* 요청이 한두 건이라 카드가 넓어지면 칸을 두 줄·세 줄로 나눠서 채워요 */
+@container (min-width: 620px) { .kj-embed .card .grid2 { grid-template-columns: repeat(2, 96px minmax(0, 1fr)); } }
+@container (min-width: 1000px) { .kj-embed .card .grid2 { grid-template-columns: repeat(3, 96px minmax(0, 1fr)); } }
+.kj-embed .card h2, .kj-embed .card h3 { font-size: 14px; color: #5f574f; }
+.kj-embed .card .sub { font-size: 14px; }
+.kj-embed .card .grid2 .num { font-size: 15.5px; }
+.kj-embed .card .grid2 .num:nth-child(2) { font-size: 19px; font-weight: 800; line-height: 1.3; color: #22304d; }
+.kj-embed .card .grid2 .num:nth-child(12) { font-weight: 800; color: var(--accent); }
+/* 사장님이 눌러야 하는 카드는 맨 앞에, 바탕색으로 */
+.kj-embed .card:has(.btns) { order: -1; border-color: var(--accent); background: #fbf1ea; }
+.kj-embed .card.closed { opacity: .75; }
+.kj-embed .btns button { min-height: 44px; padding-left: 18px; padding-right: 18px; font-size: 15px; font-weight: 700; }
+.kj-embed .q-section { margin: 0 0 10px; font-size: 18px; color: #22304d; }
+@media (min-width: 1200px) {
+  .kj-embed .q-main { grid-template-columns: minmax(0, 1fr) minmax(0, 400px); }
+  .kj-embed #orderList { grid-template-columns: minmax(0, 1fr); }
+  .kj-embed #ordersBox { padding: 16px; border-radius: 16px; background: #f1f3f8; }
+}
 
 /* 첫 화면과 같은 머리(로고·계정 메뉴) */
 .kj-top { align-self: stretch; width: 100%; border-bottom: 1px solid var(--line, #e7e0d5); }
