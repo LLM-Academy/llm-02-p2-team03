@@ -283,7 +283,8 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
  */
 .hero.is-designed {
   display: block; min-height: 0; aspect-ratio: auto;
-  height: clamp(480px, calc(100svh - var(--head-h, 120px)), 80vw);
+  /* 디자인 판(1920×860) 비율보다 높아지면 위아래가 비어서(2026-12-11 사용자: 빈칸이 많음), 판 비율(44.8vw)을 넘지 않게 */
+  height: clamp(420px, min(calc(100svh - var(--head-h, 120px)), 44.8vw), 80vw);
   container-type: inline-size; background: var(--d-solid, #f6efe2); color: #3a2e26;
 }
 .hero.is-designed::before { display: none; }
@@ -296,7 +297,7 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .d-layer .d-abs, .d-layer .d-ph { position: absolute; margin: 0; }
 .d-ph { overflow: hidden; background: #ddd; }
 .hero-pic .d-ph img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: none; transition: none; }
-.d-shadow { filter: drop-shadow(0 .9cqw 1.4cqw rgba(50,35,20,.28)); }
+.d-shadow { filter: drop-shadow(0 1.1cqw 1.8cqw rgba(50,35,20,.34)); }
 .d-ph.is-round { border-radius: 50%; }
 .d-ph.is-rim { border: .7cqw solid #fff; }
 .d-ph.is-boxed { border: .9cqw solid #fbf7f0; background: #fbf7f0; }
@@ -423,11 +424,11 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .hero.is-designed[data-tone="dark"] .btn-ghost { border-color: rgba(251,241,220,.5); color: #fbf1dc; }
 
 /* 칸마다 글 자리 */
-.hero.is-designed[data-layout="holiday"] .hero-copy { left: 6%; width: 34%; top: 8%; bottom: 18%; }
+.hero.is-designed[data-layout="holiday"] .hero-copy { left: 6%; width: 31%; top: 8%; bottom: 18%; }
 .hero.is-designed[data-layout="season"] .hero-copy { left: 5.4%; width: 36%; top: 16%; bottom: 12%; }
-.hero.is-designed[data-layout="diy"] .hero-copy { left: 5%; width: 38%; top: 12%; bottom: 10%; }
-.hero.is-designed[data-layout="baby"] .hero-copy { left: 6%; width: 38%; top: 8%; bottom: 18%; }
-.hero.is-designed[data-layout="trend"] .hero-copy { left: 5%; width: 36%; top: 10%; bottom: 8%; }
+.hero.is-designed[data-layout="diy"] .hero-copy { left: 5%; width: 37%; top: 12%; bottom: 10%; }
+.hero.is-designed[data-layout="baby"] .hero-copy { left: 6%; width: 35%; top: 8%; bottom: 18%; }
+.hero.is-designed[data-layout="trend"] .hero-copy { left: 5%; width: 35%; top: 10%; bottom: 8%; }
 .hero.is-designed[data-layout="search"] .hero-copy { left: 5.4%; width: 31%; top: 18%; bottom: 16%; }
 .hero.is-designed[data-layout="new"] .hero-copy { left: 5%; width: 32%; top: 8%; bottom: 8%; }
 .hero.is-designed[data-layout="trend"] .hero-title { color: #24324a; }
