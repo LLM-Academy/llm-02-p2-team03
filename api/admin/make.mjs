@@ -13,7 +13,7 @@ export default async function handler(req, res) {
   try {
     const s = await bannerStatus();
     if (s.making) { res.status(409).json({ error: 'busy', message: '이미 배너를 만드는 중이에요. 20~30분 뒤 승인 칸에 떠요' }); return; }
-    if (s.waiting) { res.status(409).json({ error: 'waiting', message: '승인을 기다리는 배너가 있어요. 먼저 승인하거나 거절해 주세요' }); return; }
+    if (s.waiting) { res.status(409).json({ error: 'waiting', message: '승인을 기다리는 배너가 있어요. 먼저 승인하거나 취소해 주세요' }); return; }
     await gh(`/repos/${REPO}/actions/workflows/banner-weekly.yml/dispatches`, {
       method: 'POST',
       body: JSON.stringify({ ref: 'main', inputs: {} }), // 손으로 돌림: 오늘 회차를 새로 만든다

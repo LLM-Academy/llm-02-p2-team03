@@ -1,4 +1,4 @@
-// 관리자 페이지의 [승인] / [거절] → 깃허브 '배너 올리기'(banner-publish.yml) 실행을 깨운다
+// 관리자 페이지의 [승인] / [취소](거절) → 깃허브 '배너 올리기'(banner-publish.yml) 실행을 깨운다
 import { requireAdmin } from '../_admin_auth.mjs';
 import { gh, REPO } from '../_github.mjs';
 import { bannerStatus } from './status.mjs';
@@ -6,7 +6,7 @@ import { bannerStatus } from './status.mjs';
 export const config = { maxDuration: 30 };
 
 /** 화면에 보여 줄 상태 이름 (영어 코드 그대로 보이지 않게) */
-const SAY = { approved: '올리는 중', live: '사이트에 올라가 있음', rejected: '거절함', old: '지난 회차', replaced: '더 새 배너를 이미 승인함' };
+const SAY = { approved: '올리는 중', live: '사이트에 올라가 있음', rejected: '취소함', old: '지난 회차', replaced: '더 새 배너를 이미 승인함' };
 
 export default async function handler(req, res) {
   const who = await requireAdmin(req, res);
@@ -33,7 +33,7 @@ export default async function handler(req, res) {
       method: 'POST',
       body: JSON.stringify({ ref: 'main', inputs: { run_id: String(runId), action, by: who.who } }),
     });
-    res.status(200).json({ ok: true, message: action === 'approve' ? '승인했어요. 1~2분 뒤 웹 배너가 바뀌어요' : '거절했어요. 웹 배너는 그대로예요' });
+    res.status(200).json({ ok: true, message: action === 'approve' ? '승인했어요. 1~2분 뒤 웹 배너가 바뀌어요' : '새 배너를 취소했어요. 사이트 배너는 그대로예요' });
   } catch (err) {
     res.status(err.status || 500).json({ error: 'github', message: err.message });
   }

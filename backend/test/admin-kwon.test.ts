@@ -129,3 +129,14 @@ test('관리자 화면: 뛰는 권은 두 칸 안에만 있고 칸 밖으로 나
   assert.match(html, /prefers-reduced-motion/);
   assert.ok(existsSync(new URL('.' + K.FACES.run.src, root)));
 });
+
+test('취소: 승인하기 싫으면 새 배너를 닫는다. 사이트는 그대로이고, 되돌릴 수 없다고 먼저 알린다 (2026-12-15 사용자)', () => {
+  const now = K.cancelText({ period: '2026-12-14', nextPeriod: '2026-12-17', live: { week: '2026-12-14' } });
+  assert.match(now, /사이트 배너는 지금 그대로/);
+  assert.match(now, /12월 17일 새벽/);
+  assert.match(now, /다시 승인할 수 없어요/);
+  assert.match(K.cancelText({ period: '2026-12-17', nextPeriod: '2026-12-20', live: { week: '2026-12-14' } }), /내일 새벽/, '사이트가 지난 회차면 내일 새벽에 새로 만든다');
+  assert.match(K.cancelText(null), /다시 승인할 수 없어요/);
+  const html = readFileSync(new URL('admin/index.html', root), 'utf8');
+  assert.match(html, /data-act="reject">취소/);
+});

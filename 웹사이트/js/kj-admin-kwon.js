@@ -93,7 +93,13 @@
     return { mood: 'alert', text: box === 'approve' ? '올리다가 멈췄어요. 사이트는 그대로예요. 잠시 뒤 다시 승인해 주세요.' : "만들다가 멈췄어요. 아래 '에이전트는 이렇게 움직여요'의 빨간 칸에 이유가 있어요.", busy: false };
   }
 
-  var KJAdminKwon = { FACES: FACES, say: say, start: start, step: step, show: show };
+  /** [취소]를 누를 때 묻는 말. 자동 실행 규칙은 api/_banner_state.cjs 의 skipReason 과 같다 */
+  function cancelText(b) {
+    var next = !b || !b.live ? '' : b.live.week === b.period ? ' 다음 새 배너는 ' + md(b.nextPeriod) + ' 새벽에 만들어요.' : ' 새 배너는 내일 새벽에 다시 만들어요.';
+    return '새 배너를 취소할까요? 사이트 배너는 지금 그대로예요.' + next + '\n취소한 배너는 다시 승인할 수 없어요.';
+  }
+
+  var KJAdminKwon = { FACES: FACES, say: say, cancelText: cancelText, start: start, step: step, show: show };
   if (typeof module !== 'undefined' && module.exports) module.exports = KJAdminKwon;
   else root.KJAdminKwon = KJAdminKwon;
 })(typeof window !== 'undefined' ? window : globalThis);

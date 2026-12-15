@@ -173,7 +173,7 @@ GitHub Actions 가 3일마다 배너를 만들고, 사람이 승인하면 Cloudf
 |---|---|
 | `index.html` | 화면 구조 (머리글, 첫 화면 배너, 원단 목록·상세 필터, 서문시장 상점, 바닥글) |
 | `css/style.css` | 색·글꼴·배치. 맨 위 `:root` 에서 색을 바꾼다 |
-| `admin/index.html` | 관리자 페이지 (배너 승인·거절, 방문자 수, 배너 만들기 기록). 서버 함수는 저장소 맨 위 `api/admin/*`, `api/hit.mjs` |
+| `admin/index.html` | 관리자 페이지 (배너 승인·취소, 방문자 수, 배너 만들기 기록). 서버 함수는 저장소 맨 위 `api/admin/*`, `api/hit.mjs` |
 | `js/config.js` | 배너 에이전트 주소 |
 | `data/catalog.json` | 데이터베이스 원단 500개 + 가게 5곳 + 종류·필터 숫자 (`tools/build-catalog.py --db` 로 만듦) |
 | `js/data.js` | 예전 시연 원단 9개(원단 500개를 못 읽은 날의 대안), 기본 슬라이드 3장. **시연용 가상 데이터** |
