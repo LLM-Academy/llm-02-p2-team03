@@ -47,6 +47,15 @@
     return typeof s === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim());
   };
 
+  // 비밀번호 바꾸기 메일의 링크로 들어왔는지 (주소의 # 뒤에 Supabase 가 붙여 줘요).
+  // 'recovery' 새 비밀번호를 정할 차례, 'expired' 링크가 오래됐거나 이미 씀, null 그냥 들어옴
+  KJ.recoveryState = function (hash) {
+    var p = new URLSearchParams(String(hash || '').replace(/^#/, ''));
+    if (p.get('type') === 'recovery' && p.get('access_token')) return 'recovery';
+    if (p.get('error') && /otp_expired|access_denied/.test((p.get('error_code') || '') + ' ' + p.get('error'))) return 'expired';
+    return null;
+  };
+
   KJ.passwordProblem = function (s) {
     if (typeof s !== 'string' || s.length < 8) return '비밀번호는 8자 이상이어야 해요';
     return null;
