@@ -529,3 +529,34 @@ test('설명 칸의 원단: AI가 상상해서 그린 사진이면 광고 가게
 test('더보기 광고 묶음: 먼저 보여 준 원단이 겹쳐 적혀 있어도 한 번만', () => {
   assert.deepEqual(KJAds.adGroup(['S05-a', 'S01-a', 'S05-b', 'S05-c'], 4, 'S05', storeOf, ['S05-b', 'S05-b', 'S01-a', null]), ['S05-b', 'S05-a', 'S05-c']);
 });
+
+// ── 미리보기 서버(웹사이트/serve.mjs)의 광고 (2026-12-15: 실제 사이트에는 광고가 있는데 미리보기에는 안 보였음) ──
+
+test('미리보기: 이 컴퓨터에 저장한 광고가 없으면 실제 사이트의 광고를 읽어 보여 주고, 관리자·상인 보기와 쓰기는 실제 사이트로 보내지 않는다', async () => {
+  const { createServer } = await import('node:http');
+  const { spawn } = await import('node:child_process');
+  const { mkdtempSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { fileURLToPath } = await import('node:url');
+  const listen = (s: any) => new Promise<number>(r => s.listen(0, '127.0.0.1', () => r(s.address().port)));
+  const asked: string[] = [];
+  const live = createServer((q, r) => { asked.push(q.method + ' ' + q.url); r.setHeader('content-type', 'application/json'); r.end(JSON.stringify({ today: '2026-12-15', round: 0, ads: [{ id: 1, storeId: 'S05' }] })); });
+  const livePort = await listen(live);
+  const spare = createServer(); const port = await listen(spare); await new Promise(r => spare.close(r));
+  const file = join(mkdtempSync(join(tmpdir(), 'kj-ads-')), 'store-ads.json');
+  const server = spawn(process.execPath, [fileURLToPath(new URL('../../웹사이트/serve.mjs', import.meta.url)), `--port=${port}`, `--api=http://127.0.0.1:${livePort}`, `--ads-file=${file}`], { stdio: ['ignore', 'pipe', 'pipe'] });
+  try {
+    await new Promise<void>((ok, no) => { server.stdout.once('data', () => ok()); server.once('exit', c => no(new Error('미리보기가 꺼짐 ' + c))); });
+    const url = `http://127.0.0.1:${port}/api/ads`;
+    const ids = async () => (await (await fetch(url)).json()).ads.map((a: any) => a.storeId);
+    assert.deepEqual(await ids(), ['S05']);
+    assert.deepEqual(asked, ['GET /api/ads']);
+    await fetch(url + '?view=admin');
+    await fetch(url, { method: 'POST', body: JSON.stringify({ action: 'add', storeId: 'S01' }) });
+    assert.deepEqual(asked, ['GET /api/ads'], '읽기 하나만 실제 사이트로 간다');
+    writeFileSync(file, JSON.stringify({ next: 2, rows: [{ id: 1, store_id: 'S02', seat: 1, starts_on: '2026-01-01', ends_on: '2026-01-31', ended_at: null }] }));
+    assert.deepEqual(await ids(), [], '이 컴퓨터에서 광고를 시험 중이면 그 목록만 (끝난 광고는 안 나온다)');
+    assert.equal(asked.length, 1);
+  } finally { server.kill(); live.close(); }
+});

@@ -160,7 +160,7 @@ GitHub Actions 가 3일마다 배너를 만들고, 사람이 승인하면 Cloudf
 - **가게 사진** (2026-12-15 사용자 요청): 가게 카드에는 사장님이 올린 사진, 없으면 기본 그림 `images/stores/<가게>.jpg`(없는 가게는 `default.jpg`). 기본 그림은 `tools/draw-store-photos.py` 가 그 가게의 실제 원단 사진을 선반에 입혀 그린다(AI 사진 아님).
   사장님은 상인 센터 '가게 정보'에서 [가게 사진 바꾸기]·[기본 그림으로 되돌리기]. 화면이 1200x750 JPG 로 줄여(촬영 위치 정보도 빠짐) Supabase 저장소 `thumbs` 통의 `stores/<가게 번호>.<올린 때>.jpg` 에 올린다. 표는 바꾸지 않는다.
   서버는 `api/ads.mjs` 의 `?view=store-photos` (규칙 `api/_store_photos.mjs`): 읽기는 누구나, 자리 받기와 지우기는 로그인한 상인의 자기 가게만.
-- **미리보기**: `serve.mjs` 가 `/api/ads` 는 넘기지 않고 내 컴퓨터 파일에 저장한다 (기본 `%TEMP%/keunjang-preview/store-ads.json`, `--ads-file=` 로 바꿈, `--ads=live` 면 실제 사이트로 넘김).
+- **미리보기**: `serve.mjs` 가 `/api/ads` 는 넘기지 않고 내 컴퓨터 파일에 저장한다 (기본 `%TEMP%/keunjang-preview/store-ads.json`, `--ads-file=` 로 바꿈, `--ads=live` 면 쓰기까지 실제 사이트로 넘김). 파일에 광고가 없으면 오늘 광고만 실제 사이트에서 읽어 와서, 미리보기도 실제와 같은 광고 가게를 보여 준다.
   관리자 화면은 실제 관리자 계정으로 로그인해서 쓴다. 로그인 없이 시험할 때만 `--test-role=admin` 또는 `--test-role=merchant:S05` (내 컴퓨터 시험용, 벌셀에는 없음).
 
 ## 파일
@@ -177,7 +177,7 @@ GitHub Actions 가 3일마다 배너를 만들고, 사람이 승인하면 Cloudf
 | `js/main.js` | 첫 화면 배너, 원단 목록(catalog.json), 종류·상세 필터, 가게, 정렬, 검색, 자세히 보기, 찜·장바구니(로그인한 손님은 서버에 저장), 배너 광고 |
 | `js/kj-ads.js` | 오늘 광고 읽기(`/api/ads`)와 어느 배너에 붙일지 (`place`) |
 | `js/kj-trends.js` | 배너 밑 '요즘 트렌드' 카드와 원단 고르는 조건 |
-| `cart/` | 장바구니·찜·주문 내역 (2026-12-15 새 디자인, 큰 제목 옆 디자이너 권의 말은 `cart.js` 의 `kwonSay`. 빈 화면의 원단 부채와 "가게마다 원단 하나씩"은 `cart.js` 의 `PICKS` 에서 고르고, 품절이거나 숨긴 원단은 다음 것으로 바뀐다) |
+| `cart/` | 장바구니·찜·주문 내역 (2026-12-15 새 디자인, 큰 제목 옆 디자이너 권의 말은 `cart.js` 의 `kwonSay`. 빈 화면 아래 원단 다섯 개는 광고 중인 가게의 원단이고(`광고` 표시), 광고가 없으면 가게마다 하나씩이다. 가게별 후보는 `cart.js` 의 `PICKS`, 품절이거나 숨긴 원단은 다음 것으로 바뀐다) |
 | `js/kj-menu.js` | 위쪽 메뉴: 펼쳐지는 종류 목록(TYPES)과 페이지 주소. `/?cat=knit&type=fleece`(종류), `/?store=S05`(가게), `/?q=린넨`(검색), `/?page=stores`, `/?page=works`. 원단이 없는 종류는 저절로 빠진다 (2026-12-15) |
 | `js/kj-colors.js` | 장바구니에 담은 원단의 고른 색 (브라우저에 손님별로 저장) |
 | `js/kj-search.js` | 검색말 바꾸기 표, 이름 맞는 원단 먼저, 가격 거르기 칸 |
