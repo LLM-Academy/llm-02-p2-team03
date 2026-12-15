@@ -64,6 +64,17 @@ const fileAds = {
     if (!r) throw new Error('없음');
     Object.assign(r, patch); this.write(d); return r;
   },
+  async requests() { return this.read().requests || []; }, // 광고 신청서
+  async insertRequest(row) {
+    const d = this.read(); d.requests ||= [];
+    const r = { id: d.requests.length + 1, done_at: null, created_at: new Date().toISOString(), ...row };
+    d.requests.push(r); this.write(d); return r;
+  },
+  async updateRequest(id, patch) {
+    const d = this.read(), r = (d.requests || []).find((x) => x.id === id);
+    if (!r) throw new Error('없음');
+    Object.assign(r, patch); this.write(d); return r;
+  },
   async stores() { // 첫 화면 원단 500개의 가게 (데이터베이스 stores 와 같은 id·이름)
     const c = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'catalog.json'), 'utf8'));
     return (c.stores || []).map((x) => ({ id: x.id, name: x.name }));
