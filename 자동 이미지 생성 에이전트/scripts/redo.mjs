@@ -41,6 +41,7 @@ export function keptBanner(d, week) {
     ...(d.image ? { image: strip(d.image) } : {}),
     ...(d.images ? { images: { left: strip(d.images.left), right: strip(d.images.right) } } : {}),
     ...(d.photos ? { photos: Object.fromEntries(Object.entries(d.photos).map(([k, v]) => [k, strip(v)])) } : {}),
+    ...(d.photoFabric ? { photoFabric: { id: d.photoFabric.id, name: d.photoFabric.name, store: d.photoFabric.store }, fabricShown: d.photoFabric.shown ?? [] } : {}), // 사진 속 실제 원단
     memorial: Boolean(d.memorial),
     imageCredits: d.credits ?? {},
     imageSource: d.aiLabel?.text === 'AI 생성' ? 'cloudflare' : 'pixabay',

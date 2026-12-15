@@ -174,6 +174,13 @@ export function slotBasis(b, plan, week, ctx = {}) {
   return null;
 }
 
+/** 사진 속 실제 원단: 그 원단으로 그린 사진이 아직 남아 있을 때만 */
+const photoFabricOf = (b) => {
+  const { id, name, store } = b.photoFabric ?? {};
+  const shown = (b.fabricShown ?? []).filter((k) => (k === 'main' ? b.image : b.photos?.[k.slice('photo-'.length)]));
+  return id && shown.length ? { id, name, store, shown } : null;
+};
+
 /** 배너 내용만 추린다(웹사이트가 직접 그릴 때 쓰는 자료) */
 export function bannerData(plan, week, ctx = {}) {
   return (plan.banners ?? []).map((b) => ({
@@ -191,6 +198,8 @@ export function bannerData(plan, week, ctx = {}) {
     images: b.images ? { left: `${week}/${b.images.left}`, right: `${week}/${b.images.right}` } : null,
     // 웹사이트 배너 디자인용 사진 세트 { a, b, c } (칸마다 장 수가 다름). 없으면 웹사이트 기본 사진
     photos: b.photos ? Object.fromEntries(Object.entries(b.photos).map(([k, v]) => [k, `${week}/${v}`])) : null,
+    // 사진 속 실제 원단 (2026-12-15): 이 원단 사진을 보고 그린 사진이 남아 있을 때만. shown = 그 사진 자리들
+    photoFabric: photoFabricOf(b),
     memorial: Boolean(b.memorial),
     credits: b.imageCredits ?? {},
     aiLabel: aiLabel(b), // 웹사이트에서도 꼭 보여 줄 'AI 생성' 표시
@@ -231,7 +240,8 @@ export function buildSite({ week, outDir = path.join(ROOT, 'out'), siteDir = pat
   const old = fs.existsSync(histFile) ? JSON.parse(fs.readFileSync(histFile, 'utf8')) : [];
   // 사진 장면(scenes)은 가장 최근 회차에만 남긴다: 다음 회차가 '저번과 다른 장면'을 고를 때 읽는다 (scenes.mjs)
   const history = [
-    { week, searchWord: plan.searchWord, scenes: scenesOf(plan.banners) },
+    // photoFabrics: 사진에 쓴 실제 원단. 다음 회차들이 다른 원단을 먼저 고르게 (photo_fabric.mjs)
+    { week, searchWord: plan.searchWord, scenes: scenesOf(plan.banners), photoFabrics: (plan.banners ?? []).map((b) => b.photoFabric?.id).filter(Boolean) },
     ...old.filter((h) => h.week !== week).map(({ scenes, ...h }) => h),
   ].slice(0, HISTORY_KEEP);
   fs.writeFileSync(path.join(siteDir, 'history.json'), `${JSON.stringify(history, null, 2)}\n`);

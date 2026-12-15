@@ -3,6 +3,7 @@
 // 사람은 나와도 된다 (2026-12-13 사용자 결정). 다만 일그러진 손·얼굴은 '이상한 모양'으로 떨어뜨린다.
 //   배너 큰 사진: 한 번 떨어지면 글씨가 끼어들 틈이 없는 원단 장면으로 다시 그려 한 번 더 본다. 두 번 떨어지면 사진 없이 글만(기본 배너).
 //   웹사이트 디자인 사진(photos): 떨어지면 그 자리를 비운다 → 웹사이트가 넣어 둔 기본 사진을 쓴다(다시 그리지 않음, 무료 양 아끼기).
+//   실제 원단 사진을 보고 그린 사진은 그 원단 견본과 같은지도 본다('원단이 다름', 2026-12-15). 다시 그려도 원단만 다르면 사진은 두고 '사진 속 원단' 표시만 뺀다.
 //   AI 를 못 부르는 날은 검수를 건너뛰고 그 사실을 기록한다(지금까지처럼 올라감). 회차는 멈추지 않는다.
 // 결과는 plan.json 의 banner.review 에 남는다(9단계 기록).
 // 실행: `npm run review -- 2026-12-21`
@@ -11,10 +12,11 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ROOT, loadEnv, periodStart, todayKst } from './lib.mjs';
 import { makeAi, askJson, explainError } from './ai.mjs';
-import { makeImageSource, explainImageError } from './image.mjs';
+import { makeImageSource, explainImageError, markFabric } from './image.mjs';
+import { fabricRef } from './photo_fabric.mjs';
 import { textRoomFor } from './text_room.mjs';
 
-export const PROBLEMS = ['글씨', '계절', '실제 가게', '주문서와 다름', '이상한 모양', '글 자리 가림', '부탁과 다름'];
+export const PROBLEMS = ['글씨', '계절', '실제 가게', '주문서와 다름', '이상한 모양', '글 자리 가림', '부탁과 다름', '원단이 다름'];
 const NOTE_MAX = 60;
 
 const REVIEW_SYSTEM = `너는 원단 쇼핑몰 배너 사진을 올리기 전에 보는 검수자다. 사진마다 아래를 본다.
@@ -26,6 +28,7 @@ const REVIEW_SYSTEM = `너는 원단 쇼핑몰 배너 사진을 올리기 전에
 - 이상한 모양: 녹아내린 물건, 손가락 같은 덩어리, 깨진 그림처럼 AI 그림 티가 크게 나면 안 된다.
 - 글 자리 가림(key 가 main 인 넓은 사진만): 사진 주문서에 'uncluttered' 로 적힌 자리(배너마다 가운데·왼쪽·오른쪽·위·아래·모서리 등)에 웹사이트 글이 올라간다. 주인공 원단·완성품이 대부분 그 자리에 있어 글에 가려지면 떨어뜨린다. 그 자리에 흐린 배경이나 작은 소품만 있으면 괜찮다.
 - 부탁과 다름(관리자 부탁이 주어진 사진만): 관리자가 다시 만들어 달라며 적은 부탁대로 되었는지 본다. 부탁에 나온 물건이 사진에 없거나(예: '가방끈을 초록색으로'인데 가방이 없고 끈만 있음) 부탁과 반대로 되었으면 떨어뜨린다.
+- 원단이 다름(원단 견본이 같이 주어진 사진만): 맨 뒤의 견본은 실제로 파는 원단을 가까이 찍은 사진이다. 손님이 보고 '이 원단으로 만든 것'이라고 믿을 만한지 본다. 주인공 물건의 원단 색 계열이나 무늬 종류가 견본과 다르면(예: 견본은 빨간 체크인데 사진은 초록 민무늬) 떨어뜨린다. 빛 때문에 조금 밝거나 어두운 것, 무늬 크기가 조금 다른 것은 통과다.
 조금 아쉬운 정도는 통과(ok: true)다. 손님이 보면 이상하다고 느낄 것만 떨어뜨린다.
 note 는 해요체 한 줄(60자 이하)로 떨어뜨린 까닭이나 통과 이유를 쓴다.`;
 
@@ -42,6 +45,10 @@ export function photosOf(b) {
 export async function reviewPhotos({ ai, banner, photos, dir, readFile = fs.readFileSync }) {
   const images = photos.map((p) => ({ mimeType: 'image/jpeg', data: readFile(path.join(dir, p.rel)).toString('base64') }));
   const keys = photos.map((p) => p.key);
+  // 실제 원단을 보고 그린 사진이 있으면 그 원단 견본을 맨 뒤에 같이 보여 준다
+  const withFabric = keys.filter((k) => banner.fabricShown?.includes(k));
+  const swatch = withFabric.length ? fabricRef(banner.photoFabric?.id) : null;
+  if (swatch) images.push({ mimeType: 'image/jpeg', data: swatch.toString('base64') });
   const schema = {
     type: 'object',
     properties: {
@@ -67,7 +74,7 @@ export async function reviewPhotos({ ai, banner, photos, dir, readFile = fs.read
     ai,
     system: REVIEW_SYSTEM,
     images,
-    prompt: `배너: [${banner.eyebrow ?? ''}] ${banner.title ?? ''} — ${(banner.desc ?? []).join(' ')}\n주제: ${banner.label ?? banner.slot} · ${banner.theme ?? ''}\n사진 주문서: ${banner.imagePrompt ?? ''}${banner.redoNote ? `\n관리자 부탁(이번에 다시 만든 이유): ${banner.redoNote}${banner.redoBefore ? `\n고치기 전 사진의 주인공: ${banner.redoBefore} — 부탁한 곳 말고는 이 주인공이 그대로 있어야 해요. 주인공이 없어지거나 다른 물건이 되면 '부탁과 다름'` : ''}` : ''}\n\n사진은 위에 순서대로 ${photos.length}장 있어요. 순서대로 key 는 ${keys.join(', ')} 예요.\n사진마다 하나씩 판정해 주세요.`,
+    prompt: `배너: [${banner.eyebrow ?? ''}] ${banner.title ?? ''} — ${(banner.desc ?? []).join(' ')}\n주제: ${banner.label ?? banner.slot} · ${banner.theme ?? ''}\n사진 주문서: ${banner.imagePrompt ?? ''}${banner.redoNote ? `\n관리자 부탁(이번에 다시 만든 이유): ${banner.redoNote}${banner.redoBefore ? `\n고치기 전 사진의 주인공: ${banner.redoBefore} — 부탁한 곳 말고는 이 주인공이 그대로 있어야 해요. 주인공이 없어지거나 다른 물건이 되면 '부탁과 다름'` : ''}` : ''}\n\n사진은 위에 순서대로 ${photos.length}장 있어요. 순서대로 key 는 ${keys.join(', ')} 예요.${swatch ? ` 그 뒤 맨 마지막 한 장은 판정할 사진이 아니라 진짜 원단 견본이에요(${banner.photoFabric.name}). ${withFabric.join(', ')} 사진이 이 원단으로 만든 것처럼 보이는지 봐 주세요.` : ''}\n사진마다 하나씩 판정해 주세요.`,
     schema,
     validate: (x) => [
       ...keys.filter((k) => !x.photos.some((p) => p.key === k)).map((k) => `${k} 판정이 빠졌어요`),
@@ -86,13 +93,25 @@ export async function reviewPhotos({ ai, banner, photos, dir, readFile = fs.read
 export const saferSubject = (subject, look) => `${String(subject ?? '').trim().replace(/\.\s*$/, '')}. Only fabrics and the handmade fabric items named above (keep them), absolutely no people, no hands, no faces, no text, no signs. ${look ? `Composition: ${textRoomFor(look)}.` : 'All main items on the left half, the right half empty and softly blurred.'}`;
 
 function dropMain(b, log) {
+  markFabric(b, 'main', false);
   delete b.image; delete b.images; b.imageCredits = {}; b.imageSource = 'none'; delete b.imageReason;
   log(`  → ${b.label ?? b.slot}: 사진이 검수를 두 번 통과하지 못해 사진 없이 글만 있는 기본 배너로 바꿔요`);
 }
 
+/** 원단만 다르다고 떨어진 판정인지 (사진 자체는 쓸 만함) */
+const onlyFabric = (v) => Boolean(v) && !v.ok && v.problems.every((p) => p === '원단이 다름');
+
+/** 사진은 그대로 쓰고 '사진 속 원단' 표시만 뺀다. 실제 원단과 다른 사진을 그 원단이라고 하지 않게 */
+function dropClaim(b, log) {
+  markFabric(b, 'main', false);
+  b.review.photos.main = { ok: true, problems: [], note: "원단이 견본과 달라 '사진 속 원단' 표시는 뺐어요" };
+  b.review.status = 'fixed';
+  log(`  → ${b.label ?? b.slot}: 사진은 괜찮지만 원단이 견본과 달라 '사진 속 원단' 표시만 빼요`);
+}
+
 /**
  * 이번 회차 배너 사진을 모두 검수한다. banner.review = { status, checkedAt, rounds, photos:{ key:{ok,problems,note} } }
- * redrawWide({ subject, textSide }) -> Buffer : 큰 사진 다시 그리기(없으면 다시 그리지 않고 바로 글만으로)
+ * redrawWide({ subject, textSide, ref }) -> Buffer : 큰 사진 다시 그리기(없으면 다시 그리지 않고 바로 글만으로)
  */
 export async function reviewBanners({ ai, banners, dir, redrawWide = null, log = () => {}, now = () => new Date(), readFile, writeFile = fs.writeFileSync }) {
   const tally = { pass: 0, fixed: 0, dropped: 0, skipped: 0 };
@@ -118,6 +137,7 @@ export async function reviewBanners({ ai, banners, dir, redrawWide = null, log =
     for (const [k, v] of Object.entries(verdict)) {
       if (!k.startsWith('photo-') || v.ok) continue;
       delete b.photos[k.slice(6)];
+      markFabric(b, k, false);
       log(`  ✗ 디자인 사진 ${k.slice(6)}: ${v.problems.join('·')} — ${v.note} → 웹사이트 기본 사진으로`);
     }
     if (b.photos && !Object.keys(b.photos).length) delete b.photos;
@@ -133,18 +153,26 @@ export async function reviewBanners({ ai, banners, dir, redrawWide = null, log =
     }
     for (const k of mainBad) log(`  ✗ ${k}: ${verdict[k].problems.join('·')} — ${verdict[k].note}`);
     const canRedraw = redrawWide && b.image && b.imageSource === 'cloudflare';
+    const soft = onlyFabric(verdict.main) && mainBad.length === 1; // 원단만 다르면 사진을 버리지 않는다
+    if (!canRedraw && soft) { dropClaim(b, log); tally.fixed++; continue; }
     if (!canRedraw) { dropMain(b, log); review.status = 'dropped'; tally.dropped++; continue; }
+    const file = path.join(dir, b.image);
+    const first = soft ? (readFile ?? fs.readFileSync)(file) : null; // 다시 그린 것이 더 나쁘면 되돌릴 처음 사진
     try {
       log('  원단만 있는 장면으로 다시 그려요...');
-      writeFile(path.join(dir, b.image), await redrawWide({ subject: saferSubject(b.imagePrompt, b.look), textSide: b.textSide ?? 'right' }));
+      const ref = fabricRef(b.photoFabric?.id); // 처음과 같은 실제 원단
+      writeFile(file, await redrawWide({ subject: saferSubject(b.imagePrompt, b.look), textSide: b.textSide ?? 'right', ref }));
+      markFabric(b, 'main', Boolean(ref));
       review.rounds = 2;
       const again = await reviewPhotos({ ai, banner: b, photos: [{ key: 'main', rel: b.image }], dir, readFile });
       review.photos.main = again.main;
       if (again.main.ok) { review.status = 'fixed'; tally.fixed++; log('  ✓ 다시 그린 사진 통과'); continue; }
       log(`  ✗ 다시 그린 사진도: ${again.main.problems.join('·')} — ${again.main.note}`);
+      if (onlyFabric(again.main)) { dropClaim(b, log); tally.fixed++; continue; }
     } catch (err) {
       log(`  ⚠ 다시 그리기·검수를 못 했어요: ${(err.provider ? explainImageError(err) : explainError(err)).split('\n')[0]}`);
     }
+    if (first) { writeFile(file, first); dropClaim(b, log); tally.fixed++; continue; }
     dropMain(b, log);
     review.status = 'dropped';
     tally.dropped++;

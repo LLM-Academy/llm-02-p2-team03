@@ -2604,4 +2604,79 @@ t('사진 원단: 지난 회차들에 쓴 원단을 history.json 에서 읽는�
   fsx.rmSync(dir, { recursive: true, force: true });
 });
 
+await tt('사진 검수: 진짜 원단 견본을 같이 보여 주고, 원단이 다르면 다시 그리고, 그래도 다르면 사진은 두되 그 원단이라고 적지 않는다', async () => {
+  const { reviewBanners, PROBLEMS } = await import('./review.mjs');
+  assert.ok(PROBLEMS.includes('원단이 다름'));
+  const id = siteFabrics[0].id;
+  const ok = (key) => ({ key, ok: true, problems: [], note: '괜찮아요' });
+  const bad = (key, ...p) => ({ key, ok: false, problems: p.length ? p : ['원단이 다름'], note: '무늬가 달라요' });
+  const asked = [];
+  const ai = (answers) => { const left = [...answers]; return { name: 'fake', async json({ images, prompt, system }) { asked.push({ images, prompt, system }); const a = left.shift(); if (a instanceof Error) throw a; return JSON.stringify({ photos: a }); } }; };
+  const mk = (extra = {}) => ({ slot: 'diy', label: 'DIY', title: '방석', imagePrompt: 'cushion.', image: 'images/diy.jpg', imageSource: 'cloudflare', photoFabric: { id, name: siteFabrics[0].name }, fabricShown: ['main', 'photo-a'], photos: { a: 'images/design/diy-a.jpg' }, ...extra });
+  const files = {};
+  const run = async (b, answers, redrawWide = async (o) => { files.ref = o.ref; return Buffer.from('new'); }) => {
+    asked.length = 0; files.main = Buffer.from('old');
+    await reviewBanners({ ai: ai(answers), banners: [b], dir: '/fake', readFile: (f) => (/diy\.jpg$/.test(f) ? files.main : Buffer.from('a')), writeFile: (f, buf) => { files.main = buf; }, redrawWide });
+    return b;
+  };
+  // 통과: 견본은 맨 뒤에 한 장 더
+  let b = await run(mk(), [[ok('main'), ok('photo-a')]]);
+  assert.equal(asked[0].images.length, 3);
+  assert.equal(asked[0].images[2].data, PF.fabricRef(id).toString('base64'));
+  assert.match(asked[0].prompt, /견본/); assert.match(asked[0].system, /원단이 다름/);
+  assert.deepEqual(b.fabricShown, ['main', 'photo-a']);
+  // 큰 사진 원단이 다름 → 같은 원단 사진을 다시 주고 그려 통과
+  b = await run(mk(), [[bad('main'), ok('photo-a')], [ok('main')]]);
+  assert.deepEqual(files.ref, PF.fabricRef(id)); assert.equal(asked[1].images.length, 2);
+  assert.equal(b.review.status, 'fixed'); assert.ok(b.fabricShown.includes('main'));
+  // 또 원단만 다름 → 사진은 두고 표시만 뺀다 (자동 검사에도 걸리지 않게 통과로 적고 까닭을 남김)
+  b = await run(mk(), [[bad('main'), ok('photo-a')], [bad('main')]]);
+  assert.equal(b.image, 'images/diy.jpg'); assert.deepEqual(b.fabricShown, ['photo-a']);
+  assert.equal(b.review.photos.main.ok, true); assert.match(b.review.photos.main.note, /표시/); assert.equal(b.review.status, 'fixed');
+  // 다시 그린 것이 더 나쁨(글씨) → 처음 사진으로 되돌리고 표시만 뺀다
+  b = await run(mk(), [[bad('main'), ok('photo-a')], [bad('main', '글씨')]]);
+  assert.equal(files.main.toString(), 'old'); assert.equal(b.image, 'images/diy.jpg'); assert.deepEqual(b.fabricShown, ['photo-a']);
+  // 다시 그리기를 못 하는 날 → 처음 사진 그대로, 표시만 뺀다
+  b = await run(mk(), [[bad('main'), ok('photo-a')]], async () => { throw new Error('끊김'); });
+  assert.equal(b.image, 'images/diy.jpg'); assert.deepEqual(b.fabricShown, ['photo-a']);
+  b = await run(mk(), [[bad('main'), ok('photo-a')]], null);
+  assert.equal(b.image, 'images/diy.jpg'); assert.deepEqual(b.fabricShown, ['photo-a']);
+  // 다른 문제가 있으면 예전처럼 글만
+  b = await run(mk(), [[bad('main', '글씨', '원단이 다름'), ok('photo-a')], [bad('main', '글씨')]]);
+  assert.equal(b.image, undefined); assert.deepEqual(b.fabricShown, ['photo-a']);
+  // 디자인 사진이 떨어지면 그 자리와 표시를 같이 뺀다
+  b = await run(mk(), [[ok('main'), bad('photo-a')]]);
+  assert.equal(b.photos, undefined); assert.deepEqual(b.fabricShown, ['main']);
+  // 원단 없이 그린 배너에는 견본을 붙이지 않는다
+  b = await run(mk({ photoFabric: undefined, fabricShown: undefined }), [[ok('main'), ok('photo-a')]]);
+  assert.equal(asked[0].images.length, 2); assert.ok(!/견본/.test(asked[0].prompt));
+});
+
+await tt('사진 원단을 웹사이트로: 그 원단으로 그린 사진이 남아 있을 때만 적고, 그대로 두는 칸은 다시 만들어도 이어지고, 쓴 원단은 history 에 남는다', async () => {
+  const { bannerData, buildSite } = await import('./site.mjs');
+  const { keptBanner } = await import('./redo.mjs');
+  const base = { slot: 'diy', label: 'DIY', title: '가방', desc: [], photoFabric: { id: 'QL-1', name: '레드 체크', store: '한올상회' } };
+  const data = (b) => bannerData({ banners: [{ ...base, ...b }] }, 'W')[0];
+  const full = data({ image: 'images/diy.jpg', photos: { a: 'images/design/diy-a.jpg' }, fabricShown: ['main', 'photo-a', 'photo-b'] });
+  assert.deepEqual(full.photoFabric, { id: 'QL-1', name: '레드 체크', store: '한올상회', shown: ['main', 'photo-a'] });
+  assert.equal(data({ fabricShown: ['main'] }).photoFabric, null); // 사진이 빠진 칸
+  assert.equal(data({ image: 'images/diy.jpg', fabricShown: [] }).photoFabric, null);
+  assert.equal(data({ image: 'images/diy.jpg', photoFabric: undefined }).photoFabric, null);
+  const kept = keptBanner(full, 'W');
+  assert.deepEqual(bannerData({ banners: [kept] }, 'W')[0].photoFabric, full.photoFabric);
+  assert.ok(!('photoFabric' in keptBanner(data({ image: 'images/diy.jpg', photoFabric: undefined }), 'W')));
+
+  const dir = fsx.mkdtempSync(pathx.join(os.tmpdir(), 'pf-'));
+  const out = pathx.join(dir, 'out'); const src = pathx.join(out, '2026-12-17');
+  fsx.mkdirSync(pathx.join(src, 'images', 'design'), { recursive: true });
+  fsx.writeFileSync(pathx.join(src, 'banners.html'), 'x');
+  fsx.writeFileSync(pathx.join(src, 'images', 'diy.jpg'), 'x');
+  fsx.writeFileSync(pathx.join(src, 'plan.json'), JSON.stringify({ searchWord: '누빔', banners: [{ ...base, image: 'images/diy.jpg', fabricShown: ['main'] }, { slot: 'new', title: 'n', desc: [] }] }));
+  fsx.writeFileSync(pathx.join(out, 'history.json'), JSON.stringify([{ week: '2026-12-14', searchWord: '기모', photoFabrics: ['QL-9'] }]));
+  buildSite({ week: '2026-12-17', outDir: out, siteDir: pathx.join(dir, 'site') });
+  const hist = JSON.parse(fsx.readFileSync(pathx.join(dir, 'site', 'history.json'), 'utf8'));
+  assert.deepEqual(hist.map((h) => h.photoFabrics), [['QL-1'], ['QL-9']]);
+  fsx.rmSync(dir, { recursive: true, force: true });
+});
+
 console.log(`\n${n}개 통과`);
