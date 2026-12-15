@@ -41,7 +41,7 @@ export function keptBanner(d, week) {
     ...(d.image ? { image: strip(d.image) } : {}),
     ...(d.images ? { images: { left: strip(d.images.left), right: strip(d.images.right) } } : {}),
     ...(d.photos ? { photos: Object.fromEntries(Object.entries(d.photos).map(([k, v]) => [k, strip(v)])) } : {}),
-    ...(d.photoFabric ? { photoFabric: { id: d.photoFabric.id, name: d.photoFabric.name, store: d.photoFabric.store }, fabricShown: d.photoFabric.shown ?? [] } : {}), // 사진 속 실제 원단
+    ...(d.photoFabric ? { photoFabric: { id: d.photoFabric.id, name: d.photoFabric.name, store: d.photoFabric.store, ...(d.photoFabric.match ? { match: d.photoFabric.match } : {}) }, fabricShown: d.photoFabric.shown ?? [] } : {}), // 사진 속 실제 원단
     memorial: Boolean(d.memorial),
     imageCredits: d.credits ?? {},
     imageSource: d.aiLabel?.text === 'AI 생성' ? 'cloudflare' : 'pixabay',
@@ -84,11 +84,11 @@ export const wantsFabric = (note) => /원단|소재|무늬|패턴|(체크|격자
 
 /**
  * 다시 만들 칸의 사진 원단: keep = 지금 원단 그대로(id, 실제 원단 전에 만든 배너면 null → 예전처럼 글로만),
- * want = 부탁에 나온 색·무늬, exclude = 쓰지 않을 원단(그대로 두는 칸의 원단, 바꿔 달라는 지금 원단)
+ * want = 부탁에 나온 색·무늬, exclude = 쓰지 않을 원단(그대로 두는 칸의 원단, 바꿔 달라는 지금 원단), now = 칸마다 지금 사진의 원단(광고 칸 정할 때)
  */
 export function fabricPlan(slots, all = []) {
   const now = Object.fromEntries(all.map((b) => [b.slot, b.photoFabric?.id ?? null]));
-  const out = { keep: {}, want: {}, exclude: Object.entries(now).filter(([s, id]) => id && !(s in slots)).map(([, id]) => id) };
+  const out = { now, keep: {}, want: {}, exclude: Object.entries(now).filter(([s, id]) => id && !(s in slots)).map(([, id]) => id) };
   const pick = (table, note) => table.filter(([re]) => re.test(note)).map(([, w]) => w);
   for (const [slot, note] of Object.entries(slots)) {
     if (noteMode(note) !== 'new' && !wantsFabric(note)) { out.keep[slot] = now[slot] ?? null; continue; }
@@ -140,6 +140,9 @@ const SPARE_COLORS = ['#5A1E2D', '#24324A', '#2F4A3A', '#6B4A33', '#4A3A5C', '#9
 const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(String(h).slice(i, i + 2), 16));
 const colorGap = (a, b) => { const x = hexRgb(a), y = hexRgb(b); return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]); };
 
+/** '더보기' 조건을 지난 배너 그대로 두면, 사진 원단이 어느 조건에 맞았는지(match)도 지난 그대로 */
+const samePhoto = (k, d) => (k.photoFabric && k.photoFabric.id === d.photoFabric?.id ? { photoFabric: k.photoFabric } : {});
+
 /**
  * 색만 바꿔 달라고 한 칸(color)·사진 일부만 고쳐 달라고 한 칸(edit, 글 이야기 없음): 새로 쓴 배너에서 색·사진 주문서만 쓰고, 원단·제목·글·'더보기'는 지난 배너 그대로 둔다.
  * 고른 칸에는 redoNote(관리자 부탁)를 남겨 사진 검수가 부탁대로 됐는지 본다.
@@ -153,13 +156,13 @@ export function keepWordsForColor(drafts, slots, all = [], week = '') {
     if (!(d.slot in (slots || {})) || !old || d.kept) return d;
     const mode = noteMode(note);
     // 사진 일부를 고치는 부탁(edit)이고 글·원단 이야기가 없으면 글은 그대로, 색은 AI 가 정한 대로 (2026-12-14)
-    if (mode === 'edit' && !wantsWords(note)) { const k = keptBanner(old, week); return { ...d, eyebrow: k.eyebrow, title: k.title, titleFont: k.titleFont, desc: k.desc, en: k.en ?? d.en, related: k.related, relatedIds: k.relatedIds, showMore: k.showMore, keptWords: true, redoNote: note }; }
+    if (mode === 'edit' && !wantsWords(note)) { const k = keptBanner(old, week); return { ...d, eyebrow: k.eyebrow, title: k.title, titleFont: k.titleFont, desc: k.desc, en: k.en ?? d.en, related: k.related, relatedIds: k.relatedIds, showMore: k.showMore, ...samePhoto(k, d), keptWords: true, redoNote: note }; }
     if (mode !== 'color') return note ? { ...d, redoNote: note } : d; // 새로 만들기·글까지 바꾸는 부탁: 새로 쓴 그대로
     const k = keptBanner(old, week);
     const oldColor = /^#[0-9A-Fa-f]{6}$/.test(old.pointColor ?? '') ? old.pointColor : null;
     let pointColor = d.pointColor;
     if (oldColor && (!/^#[0-9A-Fa-f]{6}$/.test(pointColor ?? '') || colorGap(pointColor, oldColor) < 60)) pointColor = SPARE_COLORS.find((c) => colorGap(c, oldColor) >= 60);
-    return { ...d, eyebrow: k.eyebrow, title: k.title, titleFont: k.titleFont, desc: k.desc, en: k.en ?? d.en, related: k.related, relatedIds: k.relatedIds, showMore: k.showMore, pointColor, keptWords: true, redoNote: note };
+    return { ...d, eyebrow: k.eyebrow, title: k.title, titleFont: k.titleFont, desc: k.desc, en: k.en ?? d.en, related: k.related, relatedIds: k.relatedIds, showMore: k.showMore, pointColor, ...samePhoto(k, d), keptWords: true, redoNote: note };
   });
 }
 
