@@ -5,7 +5,7 @@
  * current.json 모양 ('자동 이미지 생성 에이전트/scripts/site.mjs' 의 bannerData)
  *   { week, searchWord, page, updatedAt,
  *     banners: [{ slot, label, eyebrow, title, titleFont, en{kicker,title}, desc[], pointColor, textSide,
- *                 image | images{left,right}, photos, memorial, credits, aiLabel{text,title},
+ *                 image | images{left,right}, photos, photoFabric{id,name,store,shown[]} | null (사진 속 실제 원단), memorial, credits, aiLabel{text,title},
  *                 related{materials[], uses[], colors[], patterns[], avoid[], fill[], newOnly}, relatedIds[] }] }
  *   (예전 모양: related 대신 recommendations[], en 없음 → 그 목록과 기본 영어 제목을 쓴다)
  *
@@ -235,6 +235,41 @@ window.BannerAgent = (() => {
     return EN_TITLE[b.slot] || null;
   }
 
+  /**
+   * 사진 속 실제 원단을 더보기 맨 앞에 놓는다 (2026-12-15: 배너 사진을 사이트의 실제 원단으로 만듦).
+   * matched: 배너 조건에 맞은 원단 수(ids 앞쪽). extra: 조건에 맞아 들어온 원단이 아니라 따로 얹은 것 → 개수·광고 묶음에서는 뺀다
+   */
+  function photoFirst(ids, matched, photoId) {
+    if (!photoId) return { ids, extra: false };
+    return { ids: [photoId, ...ids.filter((id) => id !== photoId)], extra: !ids.slice(0, matched).includes(photoId) };
+  }
+
+  /**
+   * 넓은 AI 사진(16:5)을 작은 틀에 넣을 때 보여 줄 쪽 (object-position). 사진은 배치(look)마다 글 자리를 비우고 그려서,
+   * 가운데로 자르면 물건이 잘린다 → 물건을 둔 쪽으로. 배너 에이전트 scripts/text_room.mjs 의 LOOK_ROOMS 와 같은 쪽 (2026-12-15)
+   * center·centercard 는 가운데가 비어 있고 물건이 양옆에 있어서 한쪽(오른쪽)을 보여 준다
+   */
+  const WIDE_FOCUS = { right: '0% 50%', card: '0% 50%', left: '100% 50%', leftcard: '100% 50%', center: '100% 50%', centercard: '100% 50%' };
+  function wideFocus(look) { return WIDE_FOCUS[look] || '50% 50%'; }
+
+  /** 아기 배너 목록: 사진이 검정·차콜뿐인 원단은 뒤로 (2026-12-15: 아기 벨루어 배너 둘째 자리에 블랙 플리스가 나오던 것). 순서만 바꾼다 */
+  function softFirst(slot, list) {
+    if (slot !== 'baby') return list;
+    const dark = (f) => { const c = String(f.dbColor || '').split('·').filter(Boolean); return c.length > 0 && c.every((x) => x === '블랙' || x === '차콜'); };
+    return [...list.filter((f) => !dark(f)), ...list.filter(dark)];
+  }
+
+  /**
+   * '사진 속 원단'이라고 써도 되는 원단 번호. 배너에 남은 사진이 모두 그 원단을 보고 그린 것일 때만
+   * (배치마다 보이는 사진이 달라서, 하나라도 다르면 쓰지 않는다: 실제와 다른 말을 하지 않게)
+   */
+  function photoFabricId(b) {
+    const p = b && b.photoFabric;
+    if (!p || !p.id || !Array.isArray(p.shown)) return null;
+    const keys = [...(b.image ? ['main'] : []), ...Object.entries(b.photos || {}).filter(([, v]) => v).map(([k]) => `photo-${k}`)];
+    return keys.length && keys.every((k) => p.shown.includes(k)) ? p.id : null;
+  }
+
   function toSlide(b, base, cards, items, week) {
     // 새 모양(related) 이 있으면 관련 원단(잘 맞는 30개까지), 옛 모양(recommendations) 이면 그 목록
     const rel = relatedOf(b, items, week);
@@ -361,5 +396,5 @@ window.BannerAgent = (() => {
     };
   }
 
-  return { load, relatedNow, swatchBackground, relatedOf }; // relatedOf: 배너 에이전트 시험이 같은 규칙인지 비교할 때 씀
+  return { load, relatedNow, swatchBackground, relatedOf, photoFirst, photoFabricId, softFirst, wideFocus }; // relatedOf: 배너 에이전트 시험이 같은 규칙인지 비교할 때 씀
 })();

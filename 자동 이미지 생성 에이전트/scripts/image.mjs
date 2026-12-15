@@ -12,6 +12,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ROOT, loadEnv, periodStart, todayKst } from './lib.mjs';
 import { makeAi, askJson, explainError } from './ai.mjs';
+import { fabricRef, withFabricRef } from './photo_fabric.mjs';
 
 // 2026-12-11: 사용자 예시처럼 '넓은 사진 한 장 + 사진 위 글'로 바꾸며 flux-2-klein-4b 로 (넓은 크기 가능, 한 장 약 100 뉴런).
 // flux-1-schnell 은 정사각형만 그려서 왼쪽·오른쪽 두 장 방식일 때만 쓴다.
@@ -27,8 +28,25 @@ export const WIDE_SIZE = { width: 1600, height: 512 };
  */
 // 그림 AI(flux) 주문서는 2048자까지 → 넘으면 그림 대신 오류가 나서 남는 자리로 넘어간다. 1900자에서 쉼표 단위로 자른다 (2026-12-13)
 export const fitPrompt = (p, max = 1900) => { const t = String(p).trim(); if (t.length <= max) return t; const cut = t.slice(0, max); return cut.slice(0, Math.max(cut.lastIndexOf(','), max - 200)).trim() + '.'; };
-export function widePrompt(subject) {
-  return fitPrompt(`Wide photograph for a fabric shop website banner. ${String(subject).trim()}`);
+// 글 자리 문장(text_room.mjs)의 'uncluttered for text' 같은 말과 'website banner' 를 그대로 보내면 그림 AI 가 가짜 영문 글씨·흰 띠를 그린다.
+// 2026-12-15 같은 장면 4개 비교: 그대로 보내면 4장 중 2장에 글씨·1장에 띠, 이 말을 빼면 0장. 주문서(plan.json)와 검수에는 원래 문장을 남긴다
+const emptyRoom = (s) => s.replace(/\buncluttered for [^,.;]*\b(?:text|headline|title|copy|card|band)s?\b/gi, 'empty');
+export function widePrompt(subject, { ref = null } = {}) {
+  const p = `Wide photograph. ${emptyRoom(String(subject).trim())}`;
+  return fitPrompt(ref ? withFabricRef(p) : p); // 실제 원단 사진을 같이 보낼 때만 그 사진이 무엇인지 적는다
+}
+
+/**
+ * 실제 원단 사진을 그림 AI 에게 같이 보낸다 (flux-2 의 input_image_0, 2026-12-15).
+ * Cloudflare 안내: 참고 그림은 input_image_0 ~ 3, 한 변 512px 보다 작게 → data/photo-fabrics/ 조각은 256px
+ */
+export const attachFabricRef = (form, ref) => { if (ref) form.append('input_image_0', new Blob([ref], { type: 'image/jpeg' }), 'fabric.jpg'); };
+
+/** 이 자리(main, photo-a …)의 사진이 고른 실제 원단(photoFabric)으로 그려졌는지 적는다. 웹사이트는 이게 있을 때만 '사진 속 원단'이라고 쓴다 */
+export function markFabric(banner, key, drawn) {
+  if (!banner.photoFabric) return;
+  const rest = (banner.fabricShown ?? []).filter((k) => k !== key);
+  banner.fabricShown = drawn ? [...rest, key] : rest;
 }
 
 export class ImageError extends Error {
@@ -241,20 +259,21 @@ export function makeCloudflare({ account, token, model = CF_DEFAULT_MODEL, fetch
     /** 넓은 사진 한 장 (flux-2 는 multipart 로 보낸다) */
     // 하루 양이 끝나면 이 회차의 남은 칸은 Cloudflare 를 부르지 않고 바로 차선책으로 (2026-12-11 시험 실행: 칸마다 1분 반씩 버림)
     exhausted: false,
-    async drawWide({ subject }) {
+    async drawWide({ subject, ref = null }) {
       if (this.exhausted) throw new ImageError({ httpStatus: 429, message: 'Cloudflare 하루 무료 양을 다 썼어요 (daily free allocation)', provider: 'cloudflare' });
       try {
-        return await withRetry(() => this.drawWideOnce({ subject }), { log: this.retryLog, ...retry });
+        return await withRetry(() => this.drawWideOnce({ subject, ref }), { log: this.retryLog, ...retry });
       } catch (err) {
         if (isDailyLimit(err)) this.exhausted = true;
         throw err;
       }
     },
-    async drawWideOnce({ subject }) {
+    async drawWideOnce({ subject, ref = null }) {
       const form = new FormData();
-      form.append('prompt', widePrompt(subject));
+      form.append('prompt', widePrompt(subject, { ref }));
       form.append('width', String(WIDE_SIZE.width));
       form.append('height', String(WIDE_SIZE.height));
+      attachFabricRef(form, ref);
       const res = await fetchFn(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(account)}/ai/run/${model}`, {
         method: 'POST', headers: { authorization: `Bearer ${token}` }, body: form,
       });
@@ -324,8 +343,10 @@ export async function drawBanners({ imageAi, banners, dir, force = false, log = 
       if (!force && fs.existsSync(path.join(dir, wideRel))) { b.image = wideRel; delete b.images; continue; }
       try {
         log(`${b.label} 넓은 사진 그리는 중 (Cloudflare)...`);
-        const { buffer } = await imageAi.drawWide({ subject: b.imagePrompt.trim(), textSide: b.textSide ?? 'right' });
+        const ref = fabricRef(b.photoFabric?.id); // 고른 실제 원단의 사진 (없으면 글로만)
+        const { buffer } = await imageAi.drawWide({ subject: b.imagePrompt.trim(), textSide: b.textSide ?? 'right', ref });
         fs.writeFileSync(path.join(dir, wideRel), buffer);
+        markFabric(b, 'main', Boolean(ref));
         b.image = wideRel;
         b.textSide = b.textSide ?? 'right';
         delete b.images;
@@ -336,6 +357,7 @@ export async function drawBanners({ imageAi, banners, dir, force = false, log = 
       } catch (err) {
         log(`  ⚠ Cloudflare 가 끝내 안 돼서 차선책(Pixabay)으로 바꿔요: ${explainImageError(err).split('\n')[0]}`);
         fellBack = true;
+        markFabric(b, 'main', false); // 찾아온 사진은 그 원단이 아니다
         if (!candidates) { noPhoto(b, log); continue; }
       }
     }
