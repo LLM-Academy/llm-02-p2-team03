@@ -640,7 +640,7 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 
 /* ── 알림 ─────────────────────────────── */
 .toast {
-  position: fixed; left: 50%; bottom: 28px; z-index: 60;
+  position: fixed; inset: auto auto 28px 50%; z-index: 60; margin: 0; border: 0; width: max-content; max-width: calc(100vw - 32px); overflow: visible; /* popover 기본 모양(가운데·테두리)을 지움 */
   transform: translate(-50%, 16px);
   padding: 12px 18px; border-radius: 999px;
   background: var(--ink); color: #fff; font-size: 13px; font-weight: 500;
@@ -690,6 +690,7 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 }
 .fd-close svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; }
 .fd-media { position: relative; align-self: start; position: sticky; top: 0; background: var(--bg-soft); }
+.fd-media .swatch-art, .sim-card .swatch-art { display: block; width: 100%; aspect-ratio: 1 / 1; } /* 사진 없이 올린 원단 */
 .fd-media img { display: block; width: 100%; height: auto; aspect-ratio: 1 / 1; object-fit: cover; }
 .fd-body { padding: 28px 28px 24px; }
 .fd-shop { margin: 0; font-size: 12.5px; color: var(--muted); }

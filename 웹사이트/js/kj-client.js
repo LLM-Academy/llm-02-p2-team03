@@ -116,11 +116,11 @@
     keys.forEach(function (k) { try { ls.removeItem(k); } catch (e) { /* 다음 열쇠로 */ } });
   }
 
-  // 로그아웃: ① 서버에 알려 로그인 토큰을 못 쓰게 하고 ② 이 브라우저에 저장된 토큰을 지워요.
+  // 로그아웃: ① 서버에 알려 '이 브라우저의' 로그인만 못 쓰게 하고 ② 이 브라우저에 저장된 토큰을 지워요.
+  // scope 를 안 적으면 같은 계정의 모든 기기가 로그아웃돼서, 컴퓨터에서 나가면 휴대폰도 풀렸어요(2026-12-15 점검).
   // ①이 실패해도(인터넷이 끊겼을 때) ②는 꼭 해요. 그래야 다음 사람이 이 브라우저로 들어오지 못해요.
   KJ.signOut = async function () {
     if (sb) {
-      try { await sb.auth.signOut(); } catch (e) { /* 아래에서 이 브라우저 것은 지워요 */ }
       try { await sb.auth.signOut({ scope: 'local' }); } catch (e) { /* 아래에서 직접 지워요 */ }
     }
     clearStoredTokens();
@@ -184,6 +184,9 @@
     var data = null;
     try { data = await res.json(); } catch (e) { data = null; }
     if (res.status === 401) {
+      // 서버가 받지 않는 로그인이에요(다른 곳에서 풀렸거나 없어진 계정). 브라우저에 남은 것을 먼저 지워요.
+      // 안 지우면 로그인 화면이 '로그인됨'으로 보고 다시 여기로 보내서 끝없이 오가요 (관리자 화면에서 2026-12-14 실제로 일어남)
+      await KJ.signOut();
       await KJ.requireLogin(true);
       throw withStatus(new Error((data && data.error) || NEED_LOGIN), 401);
     }

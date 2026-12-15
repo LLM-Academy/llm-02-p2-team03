@@ -1,122 +1,132 @@
 /*
- * 큰장이음 첫 화면의 원단 목록을 DB(Supabase products·stores)에서 읽어요 (전역 KJFabrics)
+ * 큰장이음 첫 화면 원단에 데이터베이스의 '지금 상태'를 얹어요 (전역 KJFabrics)
  *
- * js/main.js 가 이 파일을 써요. DB를 읽지 못하면(설정 없음·연결 실패) null 을 돌려주고,
- * 첫 화면은 예전처럼 js/data.js 의 시연용 원단을 보여 줘요.
- * index.html 에서 kj-client.js 다음, main.js 앞에 불러와요.
+ * 첫 화면은 미리 만들어 둔 원단 자료(data/catalog.json)로 바로 그려요. 그래서 품절·가격·숨기기가 바뀌어도
+ * 화면에는 예전 그대로 나왔어요(2026-12-15 점검). js/main.js 가 첫 화면을 그린 다음 이 파일로 한 번 더 읽어서
+ *   1) 품절이면 품절로, 값·최소 주문이 바뀌었으면 바뀐 값으로
+ *   2) 숨긴 원단은 빼고
+ *   3) 상인이 새로 올린 원단은 더해요 (첫 화면에 있는 가게의 원단만. 새로 가입한 가게는 확인하는 절차가 생기면 넣어요)
+ * 데이터베이스를 읽지 못하면 null 을 돌려주고, 첫 화면은 원단 자료 그대로 보여 줘요.
  */
 (function () {
   'use strict';
 
-  var SHOP = '/api/shop';
-  var COLUMNS = 'id,store_id,name,width_cm,sell_unit_ma,min_ma,price_per_ma,material,thickness,color,uses,pattern,blend,tags,in_stock,thumb_path,created_at';
+  var PAGE = 1000; // Supabase 는 한 번에 1,000줄까지만 줘요
+  var NOW_COLUMNS = 'id,name,width_cm,price_per_ma,min_ma,sell_unit_ma,in_stock';
+  var NEW_COLUMNS = NOW_COLUMNS + ',store_id,material,thickness,color,uses,pattern,blend,stretch,thumb_path,created_at';
+
   // 사진이 없는 상품은 색 이름에 맞는 바탕색을 보여 줘요
-  var SWATCH = {
+  var TONE = {
     '화이트': '#f7f5f0', '아이보리': '#f2ede1', '크림': '#f3ead6', '오트밀': '#e3d9c6', '베이지': '#e6d7bf', '연핑크': '#f3d3dc',
     '연노랑': '#f6e9a9', '카키': '#8a8a5c', '민트': '#bfe3d3', '그레이': '#bfbfbf', '세이지 그린': '#a9b8a0', '차콜': '#555555',
     '하늘색': '#c5d6ee', '네이비': '#1f3358', '블랙': '#222222',
   };
-  var LINEN_LIKE = ['린넨', '라미', '레이온', '리오셀', '모달'];
+  // [상품에 적힌 소재, 첫 화면 '소재' 조건, 첫 화면 '종류']
+  var FIBERS = [
+    [/면/, '면', 'cotton'], [/린넨|리넨|라미|마혼방/, '린넨·라미', 'natural'], [/레이온|리오셀|모달|텐셀|인견/, '레이온·리오셀', 'natural'],
+    [/실크/, '실크', 'natural'], [/울|캐시미어/, '울·캐시미어', 'natural'], [/폴리(?!에틸렌|우레탄)/, '폴리', 'synthetic'], [/나일론/, '나일론', 'synthetic'],
+    [/PVC|TPU|EVA|폴리에틸렌|가죽/i, '기타', 'special'],
+  ];
+  var PATTERNS = [[/무지|솔리드/, '무지'], [/체크/, '체크'], [/스트라이프|줄무늬/, '스트라이프'], [/꽃|플라워|자연/, '꽃·자연'], [/도트|땡땡이|기하학/, '도트·기하학']];
 
   var KJFabrics = {};
 
-  // 종류 칩(js/data.js 의 CATEGORIES)에 맞춰요. 한 원단이 여러 종류에 들 수 있어요.
-  KJFabrics.categoriesOf = function (p) {
-    var uses = p.uses || [];
-    var out = [];
-    if (p.material === '면') out.push('cotton');
-    if (LINEN_LIKE.indexOf(p.material) !== -1) out.push('linen');
-    if (uses.indexOf('옷') !== -1 || uses.indexOf('아기 옷') !== -1) out.push('apparel');
-    if (uses.indexOf('커튼') !== -1 || uses.indexOf('침구') !== -1) out.push('bedding');
-    return out;
-  };
+  function fibersOf(text) {
+    var out = FIBERS.filter(function (r) { return r[0].test(text); });
+    return out.length ? out : [[null, '기타', '']];
+  }
 
-  var maText = function (n) { return String(n) + '마'; };
-
-  // DB 한 줄 → 첫 화면 카드 모양 (js/data.js 의 FABRICS 와 같은 칸)
-  KJFabrics.toCard = function (p, storeName, imageUrl) {
-    var first = String(p.color || '').split('·')[0];
+  /** 상인이 새로 올린 상품 한 줄 → 첫 화면 원단 자료(catalog.json)와 같은 칸. 모르는 값은 비워 둬요 (지어내지 않아요) */
+  KJFabrics.toFabric = function (p, imageUrl, rank) {
+    var colors = String(p.color || '').split(/[·,/]/).map(function (c) { return c.trim(); }).filter(Boolean);
+    var main = fibersOf(String(p.material || ''))[0];
+    var fibers = [];
+    fibersOf([p.material, p.blend].filter(Boolean).join(' ')).forEach(function (r) { if (fibers.indexOf(r[1]) < 0) fibers.push(r[1]); });
+    var pattern = p.pattern && PATTERNS.filter(function (r) { return r[0].test(p.pattern); })[0];
     return {
-      id: p.id, source: 'db', name: p.name, shop: storeName || '',
-      spec: ['폭 ' + p.width_cm + 'cm', p.blend || p.material, p.thickness].filter(Boolean).join(' · '),
-      price: p.price_per_ma, unit: maText(p.sell_unit_ma), orders: null, addedAt: p.created_at || '',
-      thickness: p.thickness, widthCm: p.width_cm, badge: null, event: false,
-      image: imageUrl || null, swatch: SWATCH[first] || '#e9dfd0', alt: p.name + ' 원단',
-      uses: p.uses || [], categories: KJFabrics.categoriesOf(p),
-      keywords: [p.material, p.color, p.pattern, p.blend].concat(p.tags || []).filter(Boolean).join(' '),
-      soldOut: p.in_stock === false, minMa: Number(p.min_ma), sellUnitMa: Number(p.sell_unit_ma),
+      id: p.id, storeId: p.store_id, category: main[2], name: p.name, nameEn: '', kind: p.material || '', blend: p.blend || p.material || '',
+      fibers: fibers, widthCm: p.width_cm, gsm: null, thicknessMm: null, thickness: p.thickness || '', stretch: Boolean(p.stretch && p.stretch !== '없음'),
+      patterns: p.pattern ? [p.pattern] : [], patternGroups: p.pattern ? [pattern ? pattern[1] : '그림·기타'] : [], uses: p.uses || [], useGroups: [],
+      finishes: [], functions: [], features: [], care: [], price: p.price_per_ma, swatch: false, isNew: false, origin: '', colors: colors,
+      image: imageUrl || null, tone: TONE[colors[0]] || '#e9dfd0', alt: p.name + ' 원단', sourceUrl: '', dbColor: colors[0] || '',
+      minMa: Number(p.min_ma), sellUnitMa: Number(p.sell_unit_ma), addedAt: p.created_at || '', rank: rank, soldOut: p.in_stock === false,
     };
   };
 
-  function mix(text) {
-    var h = 2166136261;
-    for (var i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
-    return h >>> 0;
+  function count(list, key, value) {
+    return list.filter(function (f) { return [].concat(f[key] || []).indexOf(value) >= 0; }).length;
   }
 
-  // 기본 순서: 사진 있는 원단 먼저, 그 안에서는 가게를 돌아가며 한 개씩 (같은 자료면 늘 같은 순서)
-  KJFabrics.order = function (cards) {
-    var lanes = {};
-    cards.slice().sort(function (x, y) { return mix(x.id) - mix(y.id) || (x.id < y.id ? -1 : 1); }).forEach(function (c) {
-      var k = (c.image ? '0' : '1') + c.shop;
-      (lanes[k] = lanes[k] || []).push(c);
+  /**
+   * 원단 자료에 지금 상태를 얹어요. 바뀐 것이 없으면 null.
+   * now: 보이는 상품 전부(NOW_COLUMNS), fresh: 상인이 새로 올린 상품(NEW_COLUMNS), imageOf(경로) → 사진 주소
+   * → { catalog, changed: [바뀐·빠진·더한 원단 번호] }
+   */
+  KJFabrics.apply = function (catalog, now, fresh, imageOf) {
+    var byId = {};
+    var changed = [];
+    now.forEach(function (p) { byId[p.id] = p; });
+    var known = {};
+    var fabrics = [];
+    catalog.fabrics.forEach(function (f) {
+      known[f.id] = true;
+      var p = byId[f.id];
+      if (!p) { changed.push(f.id); return; } // 숨긴 원단
+      var next = { name: p.name, widthCm: p.width_cm, price: p.price_per_ma, minMa: Number(p.min_ma), sellUnitMa: Number(p.sell_unit_ma), soldOut: p.in_stock === false };
+      var same = Object.keys(next).every(function (k) { return k === 'soldOut' ? Boolean(f.soldOut) === next.soldOut : f[k] === next[k]; });
+      if (same) { fabrics.push(f); return; }
+      changed.push(f.id);
+      fabrics.push(Object.assign({}, f, next));
     });
+    var stores = {};
+    catalog.stores.forEach(function (s) { stores[s.id] = true; });
+    (fresh || []).forEach(function (p, i) {
+      if (known[p.id] || !byId[p.id] || !stores[p.store_id]) return;
+      changed.push(p.id);
+      fabrics.push(KJFabrics.toFabric(p, p.thumb_path ? imageOf(p.thumb_path) : null, 100000 + i));
+    });
+    if (!changed.length) return null;
+    var facets = {};
+    Object.keys(catalog.facets).forEach(function (k) {
+      facets[k] = catalog.facets[k].map(function (o) { return Object.assign({}, o, { count: count(fabrics, k, o.value) }); });
+    });
+    return {
+      changed: changed,
+      catalog: Object.assign({}, catalog, {
+        fabrics: fabrics,
+        facets: facets,
+        categories: catalog.categories.map(function (c) { return Object.assign({}, c, { count: c.id === 'all' ? fabrics.length : count(fabrics, 'category', c.id) }); }),
+        stores: catalog.stores.map(function (s) {
+          var mine = fabrics.filter(function (f) { return f.storeId === s.id; });
+          return Object.assign({}, s, { count: mine.length, minPrice: mine.length ? Math.min.apply(null, mine.map(function (f) { return f.price; })) : s.minPrice });
+        }),
+      }),
+    };
+  };
+
+  // 끝까지 읽어요. 중간에 한 번이라도 실패하면 null (일부만 읽고 나머지를 '숨긴 원단'으로 오해하지 않게)
+  async function readAll(query) {
     var out = [];
-    ['0', '1'].forEach(function (photo) {
-      var keys = Object.keys(lanes).filter(function (k) { return k.charAt(0) === photo; }).sort();
-      for (var i = 0, more = true; more; i++) {
-        more = false;
-        keys.forEach(function (k) { if (lanes[k][i]) { out.push(lanes[k][i]); more = true; } });
-      }
-    });
-    return out;
-  };
+    for (var from = 0; ; from += PAGE) {
+      var r = await query().order('id').range(from, from + PAGE - 1);
+      if (r.error || !r.data) return null;
+      out = out.concat(r.data);
+      if (r.data.length < PAGE) return out;
+    }
+  }
 
-  // 보이는 상품 전부를 카드로. 읽지 못하면 null (첫 화면은 시연용 원단을 그대로 보여 줘요)
-  KJFabrics.load = async function (kj) {
+  /** 데이터베이스를 읽어 원단 자료에 얹어요. 못 읽었거나 바뀐 것이 없으면 null */
+  KJFabrics.refresh = async function (kj, catalog) {
     if (!kj || !kj.sb) return null;
+    var visible = function (columns) { return kj.sb.from('products').select(columns).eq('status', 'visible'); };
     var got = await Promise.all([
-      kj.sb.from('stores').select('id,name'),
-      kj.sb.from('products').select(COLUMNS).eq('status', 'visible').order('id').limit(2000),
+      readAll(function () { return visible(NOW_COLUMNS); }),
+      readAll(function () { return visible(NEW_COLUMNS).eq('is_demo', false); }),
     ]);
-    if (got[0].error || got[1].error || !got[1].data || !got[1].data.length) return null;
-    var nameOf = {};
-    (got[0].data || []).forEach(function (s) { nameOf[s.id] = s.name; });
-    var thumbs = kj.sb.storage.from('thumbs');
-    return KJFabrics.order(got[1].data.map(function (p) {
-      var url = p.thumb_path ? thumbs.getPublicUrl(p.thumb_path).data.publicUrl : null;
-      return KJFabrics.toCard(p, nameOf[p.store_id], url);
-    }));
-  };
-
-  // 장바구니 응답(GET·PUT /api/shop/cart) → { 상품 번호: 담은 마 수 }
-  KJFabrics.cartMap = function (view) {
-    var out = {};
-    ((view && view.items) || []).forEach(function (l) { if (l.product) out[l.product.id] = l.qtyMa; });
-    return out;
-  };
-
-  // 처음 담으면 최소 수량, 이미 담았으면 판매 단위만큼 더해요
-  KJFabrics.nextQty = function (card, now) {
-    return now > 0 ? now + (card.sellUnitMa || 1) : (card.minMa || card.sellUnitMa || 1);
-  };
-
-  // 로그인한 사람과 그 사람의 찜·장바구니. 로그인 전이면 null. 손님이 아니면 찜·장바구니는 비어 있어요.
-  KJFabrics.account = async function (kj) {
-    if (!kj || !kj.ready) return null;
-    var user = await kj.user();
-    if (!user) return null;
-    if (user.role !== 'customer') return { role: user.role, liked: [], cart: {} };
-    var got = await Promise.all([kj.api(SHOP + '/likes'), kj.api(SHOP + '/cart')]);
-    return { role: user.role, liked: (got[0] && got[0].productIds) || [], cart: KJFabrics.cartMap(got[1]) };
-  };
-
-  KJFabrics.setLike = function (kj, id, on) {
-    return kj.api(SHOP + '/likes/' + encodeURIComponent(id), undefined, on ? 'PUT' : 'DELETE');
-  };
-
-  KJFabrics.setCart = function (kj, id, qtyMa) {
-    return kj.api(SHOP + '/cart/' + encodeURIComponent(id), { qtyMa: qtyMa }, 'PUT');
+    if (!got[0] || !got[0].length) return null;
+    return KJFabrics.apply(catalog, got[0], got[1] || [], function (path) {
+      return kj.sb.storage.from('thumbs').getPublicUrl(path).data.publicUrl;
+    });
   };
 
   window.KJFabrics = KJFabrics;
