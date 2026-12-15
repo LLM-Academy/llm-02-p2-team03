@@ -5,6 +5,7 @@
  *   3) 위쪽 '사장님 화면' 글 옆에 가게 이름과 로그아웃을 넣어요.
  *   4) 주소가 /seller/#quote 이면 '견적·주문' 칸을 바로 열어요.
  *   5) 우리 가게 광고가 일주일 안에 끝나면 맨 위에 디자이너 권 알림을 띄워요 (2026-12-15 사용자). [연장 문의하기]는 관리자 화면에 '연장 문의'로 보여요.
+ *   6) 광고가 없는 가게에는 맨 위에서 디자이너 권이 광고를 해 보라고 권해요 (2026-12-15 사용자). [다음에 볼게요]를 누르면 7일 쉬어요.
  */
 (function () {
   'use strict';
@@ -71,7 +72,7 @@
     var name = String(n.storeName || '').replace(/\s*\(가상\)\s*$/, '');
     var p = dayParts(n.endsOn);
     var when = n.daysLeft === 0 ? '오늘(' + p.m + '월 ' + p.d + '일 ' + p.w + '요일)' : p.m + '월 ' + p.d + '일(' + p.w + ')에';
-    return '사장님, ' + name + ' 광고가 ' + when + ' 끝나요. 광고를 조금 더 이어 가시겠어요?';
+    return '사장님, ' + name + ' 광고가 ' + when + ' 끝나요. 광고를 한 달 더 연장하시겠어요?';
   };
   // host 안에 알림을 넣어요. send(action, id) 는 서버에 'ask-extend' 나 'dismiss' 를 보내는 약속(Promise)
   KJSeller.mountAdNotice = function (host, n, send) {
@@ -112,12 +113,66 @@
     host.append(box);
     return box;
   };
-  function showAdNotice(kj, n) {
+  function topHost() {
     var wrap = document.querySelector('.wrap');
-    if (!wrap) return;
+    if (!wrap) return null;
     var host = el('div');
     wrap.insertBefore(host, wrap.firstChild);
-    KJSeller.mountAdNotice(host, n, function (action, id) { return kj.api('/api/ads', { action: action, id: id }); });
+    return host;
+  }
+  function showAdNotice(kj, n) {
+    var host = topHost();
+    if (host) KJSeller.mountAdNotice(host, n, function (action, id) { return kj.api('/api/ads', { action: action, id: id }); });
+  }
+
+  // ── 광고 권하기 ─────────────────────────────────────────
+  var INVITE_REST = 7 * 86400000; // [다음에 볼게요]를 누르면 이만큼 쉬어요
+  var inviteKey = function (storeId) { return 'kj-ad-invite-' + storeId; };
+  // 광고 중이거나 시작 전인 광고가 없는 가게에만. d 는 /api/ads?view=merchant 의 답
+  KJSeller.shouldInvite = function (d, storage, now) {
+    if (!d || d.notice || d.hasAd !== false) return false;
+    try { return !(now < Number(storage.getItem(inviteKey(d.storeId)) || 0)); } catch (e) { return true; }
+  };
+  KJSeller.inviteLater = function (storeId, storage, now) {
+    try { storage.setItem(inviteKey(storeId), String(now + INVITE_REST)); } catch (e) { /* 저장을 못 하면 다음에 또 보여요 */ }
+  };
+  // host 안에 권의 말을 넣어요. 말풍선 꼬리는 권 쪽(왼쪽)을 가리켜요
+  KJSeller.mountAdInvite = function (host, onLater) {
+    var box = el('section', { 'class': 'kj-ad-invite', 'aria-label': '디자이너 권의 광고 안내' });
+    box.style.cssText = 'display:flex;align-items:flex-end;gap:18px;margin:18px 0 0';
+    var kwon = el('img', { src: '/images/kwon/kwon.webp', alt: '디자이너 권', width: '377', height: '480' });
+    kwon.style.cssText = 'flex:none;width:clamp(84px,14vw,124px);height:auto';
+    var bubble = el('div');
+    bubble.style.cssText = 'position:relative;flex:1;min-width:0;max-width:720px;margin-bottom:10px;padding:16px 18px;border-radius:16px;background:#f6e7de;color:#2b241f;word-break:keep-all';
+    var tail = el('span', { 'aria-hidden': 'true' });
+    tail.style.cssText = 'position:absolute;left:-11px;bottom:30px;border:8px solid transparent;border-left:0;border-right:12px solid #f6e7de';
+    var line = function (text, css) { var p = el('p'); p.append(document.createTextNode(text)); p.style.cssText = css; return p; };
+    var later = el('button', { type: 'button' });
+    later.append(document.createTextNode('다음에 볼게요'));
+    later.style.cssText = 'margin-top:12px;padding:8px 14px;border:1px solid #d9c3b5;border-radius:999px;background:#fff;color:#2b241f;font-size:14px;font-weight:700;cursor:pointer';
+    later.addEventListener('click', function () { box.hidden = true; box.style.display = 'none'; onLater(); });
+    var ask = line('광고 문의: 상인 고객센터 ', 'margin:8px 0 0;font-size:14px;font-weight:600;line-height:1.5;color:#8f3f1e');
+    var tel = el('span');
+    tel.append(document.createTextNode('053-000-0000'));
+    tel.style.cssText = 'white-space:nowrap'; // 좁은 화면에서 번호가 두 줄로 나뉘지 않게
+    ask.append(tel, document.createTextNode(' (시연용)'));
+    bubble.append(
+      tail,
+      line('사장님, 좋은 원단은 손님 눈에 띄어야죠. 저랑 광고 한번 해 보세요!', 'margin:0;font-size:18px;font-weight:700;line-height:1.5'),
+      line('한 달 동안 큰장이음 첫 화면에서 제가 사장님 가게를 소개해 드려요. 끝나기 1주일 전에는 연장하실지 미리 여쭤볼게요.', 'margin:6px 0 0;font-size:15px;line-height:1.6'),
+      ask,
+      later
+    );
+    box.append(kwon, bubble);
+    host.append(box);
+    return box;
+  };
+  function showAdInvite(d) {
+    var storage = null;
+    try { storage = window.localStorage; } catch (e) { /* 막혀 있으면 없이 */ }
+    if (!KJSeller.shouldInvite(d, storage, Date.now())) return;
+    var host = topHost();
+    if (host) KJSeller.mountAdInvite(host, function () { KJSeller.inviteLater(d.storeId, storage, Date.now()); });
   }
 
   function openFromHash() {
@@ -136,8 +191,8 @@
       var mode = KJSeller.modeFor(u);
       if (mode === 'live') {
         showLive(view);
-        // 광고 끝 알림: 끝나기 7일 전부터 (서버가 골라 줘요). 못 읽으면 조용히 넘어가요
-        kj.api('/api/ads?view=merchant').then(function (d) { if (d && d.notice) showAdNotice(kj, d.notice); }).catch(function () {});
+        // 광고 중이면 끝나기 7일 전부터 연장 알림(서버가 골라 줘요), 광고가 없으면 권하는 말. 못 읽으면 조용히 넘어가요
+        kj.api('/api/ads?view=merchant').then(function (d) { if (d && d.notice) showAdNotice(kj, d.notice); else showAdInvite(d); }).catch(function () {});
       } else showNote(view, mode);
       showAccount(u);
     }).catch(function () { /* 예시 그대로 */ });
