@@ -44,6 +44,7 @@ export async function supabaseWho(input, { env = process.env, fetch: fetchFn = f
   const { url, key } = settings(env);
   if (!url || !key) throw noConfig();
   const u = await fetchFn(`${url}/auth/v1/user`, { headers: { apikey: key, Authorization: `Bearer ${m[1]}` } });
+  if (u.status >= 500 || u.status === 429) throw new Error(`로그인 확인 ${u.status}`); // 잠깐 멈춤 → 503. 401 로 답하면 관리자 화면이 로그아웃한다 (_admin_auth.mjs 와 같게)
   if (!u.ok) return null;
   const user = await u.json().catch(() => null);
   if (!user || typeof user.id !== 'string' || !user.id) return null;
