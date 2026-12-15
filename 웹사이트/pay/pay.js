@@ -129,7 +129,7 @@
         setAdBack();
         await KJ.api('/api/ads', { action: 'pay-confirm', paymentKey: p.paymentKey, orderId: p.orderId, amount: p.amount });
         $('resultTitle').textContent = '고마워요, 사장님! 결제가 끝났어요';
-        $('resultText').textContent = '광고 신청이 관리자에게 접수됐어요. 확인하고 광고를 시작할게요.';
+        $('resultText').textContent = '광고 신청이 관리자에게 접수됐어요. 승인하면 상인 화면에서 알려 드릴게요.';
         return;
       }
       var r = await KJ.api('/api/shop/payments/confirm', { paymentKey: p.paymentKey, orderId: p.orderId, amount: p.amount });

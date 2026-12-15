@@ -7,6 +7,7 @@
  *   5) 우리 가게가 광고 중이면 맨 위에서 디자이너 권이 만료까지 며칠 남았는지 알려 줘요. 일주일 안에 끝나면 깜짝 놀라 뛰어와서 연장할지 물어요 (2026-12-15 사용자).
  *      [연장 신청하기]를 누르면 "고마워요"로 바뀌고 관리자 화면에 '연장 신청 있음'으로 보여요.
  *   6) 광고가 없는 가게에는 권이 광고를 권해요. [바로 신청하기]로 가게 이름·전화번호를 적고 결제하면 관리자 화면 '광고 신청서'에 접수돼요. [다음에 볼게요]를 누르면 7일 쉬어요.
+ *      관리자가 신청을 승인하면 권이 "관리자가 승인했어요"라고 알려 줘요. [확인했어요]를 누르면 남은 날 안내로 바뀌어요 (2026-12-15 사용자).
  *   7) 상인으로 로그인했으면 '내 상품' 칸에 내 가게의 DB 상품을 보여 줘요 (품절 처리·숨기기는 서버에 저장돼요).
  *   8) 상인으로 로그인했으면 '상품 등록'에서 등록한 원단을 DB에 저장해요 (대표 사진은 thumbs 저장소에 올려요).
  *   9) 영상은 브라우저에서 줄여서(앞 30초, 세로 480 이하) videos 저장소에 올려요. 줄이지 못하면 영상 없이 저장해요.
@@ -280,7 +281,14 @@
     if (!a.active) return { title: '곧 광고를 시작해요!', text: '사장님, ' + bare(storeName) + ' ' + KJSeller.adLeftText(a) };
     return { title: KJSeller.adLeftText(a), text: '사장님, ' + bare(storeName) + ' 원단은 제가 첫 화면에서 열심히 소개하고 있어요. 광고는 ' + dateText(a.endsOn) + '까지예요.' };
   };
-  var THANKS = { title: '고마워요, 사장님!', text: '결제와 광고 신청이 끝났어요. 관리자가 확인하고 광고를 시작할게요.' };
+  KJSeller.adApprovedText = function (storeName, a) {
+    return {
+      title: '사장님, 관리자가 승인했어요!',
+      text: a.active ? bare(storeName) + ' 광고가 시작됐어요. ' + dateText(a.endsOn) + '까지 제가 첫 화면에서 열심히 소개할게요.'
+        : bare(storeName) + ' ' + KJSeller.adLeftText(a) + ' 그때부터 제가 첫 화면에서 열심히 소개할게요.'
+    };
+  };
+  var THANKS = { title: '고마워요, 사장님!', text: '결제와 광고 신청이 끝났어요. 관리자가 승인하면 제가 여기서 바로 알려 드릴게요.' };
   var won = function (n) { return Number(n).toLocaleString('ko-KR') + '원'; };
 
   // ── 권과 말풍선 (권하기·신청하기·만료 안내·비상·고마워요가 같이 써요) ──
@@ -365,6 +373,19 @@
     k.say(KJSeller.adStatusText(storeName, a));
     return k.box;
   };
+  // 관리자가 신청을 승인했을 때: 기뻐하는 권이 알려 주고, [확인했어요]를 누르면 onSeen
+  KJSeller.mountAdApproved = function (host, storeName, a, onSeen) {
+    var k = kwonBox(host, 'kj-ad-approved', '광고 승인 소식');
+    k.thanks(KJSeller.adApprovedText(storeName, a));
+    k.more(row(pill('확인했어요', true, onSeen)));
+    return k.box;
+  };
+  // 어느 승인까지 봤는지는 이 브라우저에 적어 둬요 (못 적으면 다음에 또 보여요)
+  var seenKey = function (storeId) { return 'kj-ad-approved-' + storeId; };
+  function approvedNews(d) {
+    if (!d.ad || !d.ad.approvedAt) return false;
+    try { return window.localStorage.getItem(seenKey(d.storeId)) !== d.ad.approvedAt; } catch (e) { return true; }
+  }
   function topHost() {
     var wrap = document.querySelector('.wrap');
     if (!wrap) return null;
@@ -394,6 +415,11 @@
   function showAd(kj, d, host) {
     var status = function () { KJSeller.mountAdStatus(host, d.storeName, d.ad); };
     if (d.notice) KJSeller.mountAdNotice(host, d.notice, function (action, id) { return kj.api('/api/ads', { action: action, id: id }); }, d.ad ? status : null);
+    else if (approvedNews(d)) KJSeller.mountAdApproved(host, d.storeName, d.ad, function () {
+      try { window.localStorage.setItem(seenKey(d.storeId), d.ad.approvedAt); } catch (e) { /* 다음에 또 보여요 */ }
+      host.replaceChildren();
+      status();
+    });
     else if (d.ad) status();
     else showAdInvite(kj, d, host);
   }

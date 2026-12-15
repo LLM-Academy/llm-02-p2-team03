@@ -6,6 +6,7 @@
  *     배너 에이전트(scripts/ad_photo.mjs)도 이 파일의 place 로 칸을 정해서, 광고 중인 가게의 원단으로 사진을 그린다.
  *   - 배너를 만들 때 광고 가게를 정해 적어 둔 배너(made)는 적힌 대로 (2026-12-15: 3일마다 꼭 다른 배너로 가게 에이전트가 지난 회차를 보고 나눈다)
  *   - ⑥ '손님이 많이 찾는 원단'(search)에는 광고를 넣지 않는다.
+ *   - 관리자 화면 '가게 고르기'에는 광고 중이거나 곧 시작하는 가게를 빼고 보여 준다 (openStores, 2026-12-15 사용자).
  *   - 광고 기간은 한 달 (monthEnd). 관리자 화면이 끝나는 날을 채울 때 쓴다.
  * 브라우저에서는 window.KJAds, 시험(node)에서는 module.exports.
  */
@@ -14,6 +15,13 @@
 
   var AD_SLOTS = ['holiday', 'season', 'diy', 'baby', 'trend', 'new']; // api/_ads.mjs 와 같은 순서
   var PER_BANNER = 3; // 한 배너에 그 가게 원단 몇 개까지 앞에 놓나
+
+  /** 새로 광고를 넣을 수 있는 가게: 광고 중이거나 시작 전인 광고가 없는 가게만. ads 는 /api/ads?view=admin 의 목록 */
+  function openStores(stores, ads) {
+    return (stores || []).filter(function (s) {
+      return !(ads || []).some(function (a) { return a.storeId === s.id && (a.active || a.upcoming); });
+    });
+  }
 
   /** 오늘 광고 중인 가게. 서버가 없거나 실패하면 광고 없이 */
   function load(fetchFn) {
@@ -130,7 +138,7 @@
     return new Date(Date.UTC(+m[1], +m[2], end)).toISOString().slice(0, 10);
   }
 
-  var KJAds = { AD_SLOTS: AD_SLOTS, load: load, place: place, lead: lead, whereOf: whereOf, adGroup: adGroup, mainFabric: mainFabric, withObject: withObject, monthEnd: monthEnd };
+  var KJAds = { AD_SLOTS: AD_SLOTS, load: load, place: place, lead: lead, whereOf: whereOf, adGroup: adGroup, mainFabric: mainFabric, withObject: withObject, monthEnd: monthEnd, openStores: openStores };
   if (typeof module !== 'undefined' && module.exports) module.exports = KJAds;
   else root.KJAds = KJAds;
 })(this);

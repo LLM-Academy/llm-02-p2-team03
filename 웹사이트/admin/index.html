@@ -17,11 +17,31 @@ html,body{margin:0}
 body{background:var(--bg2);color:var(--ink);font:15px/1.6 "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;word-break:keep-all}
 h1,.card h2{font-family:"Nanum Myeongjo",AppleMyungjo,Batang,serif}
 a{color:var(--acc)}
-.top{background:var(--dark);color:#e9e1d6}
-.top .in{max-width:1180px;margin:0 auto;padding:14px max(16px,4vw);display:flex;align-items:center;gap:16px}
-.top b{font-size:18px;color:#fff}.top span{opacity:.75;font-size:13px}.top .sp{flex:1}
-.top button{background:none;border:1px solid #6b655e;color:#e9e1d6;border-radius:8px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}
+/* 위쪽: 사이트·상인 화면과 같은 흰 바탕 + 가운데 로고 + 메뉴 줄 (2026-12-15 사용자) */
+.shead{background:#fff}
+.tb{max-width:1320px;margin:0 auto;padding:0 max(16px,3vw);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;min-height:68px;gap:16px}
+.tnote{margin:0;font-size:12px;color:var(--sub)}.tnote strong{color:#3a3632}
+.logo{display:inline-flex}.logo img{display:block;height:34px;width:auto}
+.acct{justify-self:end;display:flex;align-items:center;gap:16px;font-size:13px}
+.acct a{color:#3a3632;text-decoration:none}.acct a:hover{color:var(--acc)}
+.acct button{background:#fff;border:1px solid var(--line);color:#3a3632;border-radius:999px;padding:6px 14px;font:inherit;cursor:pointer}.acct button:hover{border-color:var(--acc);color:var(--acc)}
+.gnb{background:rgba(255,255,255,.96);backdrop-filter:saturate(1.4) blur(8px);border-top:1px solid var(--line);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.gnb div{max-width:1320px;margin:0 auto;padding:0 max(16px,3vw);display:flex;justify-content:center;gap:clamp(18px,3vw,40px);font-size:14px;font-weight:500}
+.gnb a{flex:none;padding:15px 0;color:#3a3632;text-decoration:none}.gnb a:hover{color:var(--acc)}
+.gnb i{margin-left:5px;padding:1px 7px;border-radius:999px;background:var(--acc);color:#fff;font-size:12px;font-style:normal;font-weight:700}
+.gnb i[hidden]{display:none}
+.card{scroll-margin-top:68px}
+@media (max-width:599px){.tb{grid-template-columns:auto 1fr;min-height:56px}.tnote{display:none}.logo img{height:28px}.gnb div{justify-content:flex-start;overflow-x:auto}}
 main{max-width:1180px;margin:0 auto;padding:24px max(16px,4vw) 60px;display:grid;gap:20px}
+main[hidden]{display:none}
+/* 디자이너 권: 지금 할 일을 말해 준다 (2026-12-15 사용자, 상인 화면 말풍선과 같은 모양) */
+.kwon{display:flex;align-items:flex-end;gap:18px}
+.kwon img{flex:none;width:clamp(84px,12vw,124px);height:auto}
+.kwon .bubble{position:relative;flex:1;max-width:760px;margin-bottom:10px;padding:16px 18px;border-radius:16px;background:var(--accbg)}
+.kwon .bubble::before{content:"";position:absolute;left:-11px;bottom:30px;border:8px solid transparent;border-left:0;border-right:12px solid var(--accbg)}
+.kwon b{display:block;font-size:18px;line-height:1.5}.kwon p{margin:6px 0 0}
+.kwon .go{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.kwon .go:empty{display:none}
+.kwon .go a{padding:9px 16px;border-radius:999px;background:var(--acc);color:#fff;font-size:14px;font-weight:700;text-decoration:none}
 .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px 24px}
 .card h2{margin:0 0 4px;font-size:20px;font-weight:800}
 .card .lead{margin:0 0 16px;color:var(--sub);font-size:14px}
@@ -158,14 +178,24 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
 .adedit input{border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit;font-size:13px}
 @media (max-width:700px){.adtable thead{display:none}.adtable tr{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;padding:10px 0;border-bottom:1px solid var(--line)}.adtable td{border:0;padding:2px 0}.adtable td.seat{grid-row:span 6}.adtable .acts,.adedit{justify-content:flex-start}}
 .adreq{margin:0 0 16px;padding:14px 16px;border:1px solid #e6b9a3;border-radius:12px;background:#fdf3ee}
+.adreq.none{border-color:var(--line);background:var(--bg2)}
+.adreq input[type=date]{border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit;font-size:13px;background:#fff}
 .adreq h3{margin:0 0 6px;font-size:15px}.adreq .adtable tr:last-child td{border-bottom:0}
+@media (max-width:700px){.adreq .adtable tr{grid-template-columns:1fr}}
 .adreq a{color:inherit;font-weight:700;white-space:nowrap}
 .adhow{margin:12px 0 0;padding:12px 14px;border-radius:10px;background:var(--bg2);font-size:13px;color:var(--sub)}
 .adhow b{color:var(--ink)}
 </style>
 </head>
 <body>
-<div class="top"><div class="in"><b>큰장이음 관리자</b><span>배너 승인 · 광고 가게 · 방문자 · 배너 만들기 상태</span><div class="sp"></div><a href="/" style="color:#e9e1d6;font-size:13px">사이트 보기</a><button id="logout" hidden>나가기</button></div></div>
+<header class="shead"><div class="tb">
+  <p class="tnote">대구 서문시장 원단 상가 · <strong>관리자 화면</strong></p>
+  <a class="logo" href="/" aria-label="큰장이음 첫 화면"><img src="/images/logo.png" alt="큰장이음" width="720" height="162"></a>
+  <div class="acct"><a href="/">사이트 보기</a><button id="logout" type="button" hidden>나가기</button></div>
+</div></header>
+<nav class="gnb" id="gnb" aria-label="관리자 메뉴" hidden><div>
+  <a href="#wait-card">배너 승인</a><a href="#ads-card">광고 가게<i id="navReq" hidden></i></a><a href="#visit-card">방문자</a><a href="#runs-card">배너 만들기 기록</a>
+</div></nav>
 
 <!-- 로그인: 사이트 로그인(/login/)으로 들어온 관리자 계정만 볼 수 있어요 (api/_admin_auth.mjs 참고) -->
 <section class="card login" id="login" hidden>
@@ -176,7 +206,11 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
 </section>
 
 <main id="app" hidden>
-  <section class="card" aria-labelledby="h-wait">
+  <section class="kwon" id="kwon" aria-label="디자이너 권이 알려 주는 할 일">
+    <img src="/images/kwon/kwon.webp" alt="디자이너 권">
+    <div class="bubble"><div role="status"><b>안녕하세요, 관리자님!</b><p>할 일이 있는지 보고 올게요.</p></div><div class="go"></div></div>
+  </section>
+  <section class="card" aria-labelledby="h-wait" id="wait-card">
     <h2 id="h-wait">배너 승인·고치기</h2>
     <p class="lead">새 배너는 3일마다 자동으로 만들어 미리보기에만 올려요. 사이트 배너는 관리자가 여기서 [승인]을 눌러야만 바뀌어요. 마음에 안 드는 칸은 골라서 부탁 글을 적고 그 칸만 바로 다시 만들 수 있어요.</p>
     <div id="pending"></div>
@@ -185,7 +219,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
   <!-- 광고 가게 (2026-12-15): 넣으면 첫 화면을 새로 열 때 바로 보인다 (api/ads.mjs, 미리보기는 serve.mjs) -->
   <section class="card" aria-labelledby="h-ads" id="ads-card">
     <h2 id="h-ads">광고 가게</h2>
-    <p class="lead">광고 기간은 한 달이에요. 시작하는 날을 고르면 끝나는 날이 저절로 채워져요. 광고를 넣으면 손님이 첫 화면을 새로 열 때 바로 보여요. 끝나는 날이 지나거나 [광고 끝내기]를 누르면 배너·가게 칸·디자이너 권 댓글에서 모두 바로 빠져요.</p>
+    <p class="lead">상인이 상인 화면에서 신청하고 결제하면 아래 '들어온 광고 신청'에 나와요. [승인하기]를 누르면 광고가 들어가고, 상인 화면에서 디자이너 권이 승인 소식을 알려 드려요. 신청 없이 직접 넣을 때는 가게를 고르고 [광고 넣기]를 누르세요. 광고 기간은 한 달이에요. 시작하는 날을 고르면 끝나는 날이 저절로 채워져요. 광고를 넣으면 손님이 첫 화면을 새로 열 때 바로 보여요. 끝나는 날이 지나거나 [광고 끝내기]를 누르면 배너·가게 칸·디자이너 권 댓글에서 모두 바로 빠져요.</p>
     <div id="adRequests"></div>
     <form class="adform" id="adForm" novalidate>
       <label>가게 <select name="storeId" required><option value="">불러오는 중…</option></select></label>
@@ -205,7 +239,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
   </section>
 
   <div class="grid2">
-    <section class="card" aria-labelledby="h-visit">
+    <section class="card" aria-labelledby="h-visit" id="visit-card">
       <h2 id="h-visit">방문자</h2>
       <p class="lead">사이트 첫 화면을 연 사람 수 (한국 시간 하루 기준)</p>
       <div id="visits"></div>
@@ -217,7 +251,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
     </section>
   </div>
 
-  <section class="card" aria-labelledby="h-runs">
+  <section class="card" aria-labelledby="h-runs" id="runs-card">
     <h2 id="h-runs">배너 만들기 기록</h2>
     <p class="lead">최근 자동 실행과 승인·거절 기록</p>
     <div id="runs"></div>
@@ -234,6 +268,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
 <script src="/js/kj-config.js"></script>
 <script src="/js/kj-client.js"></script>
 <script src="/js/kj-ads.js"></script>
+<script src="/js/kj-admin-kwon.js"></script>
 <script>
 (() => {
   const $ = (s) => document.querySelector(s);
@@ -277,8 +312,8 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
     return data;
   }
 
-  function showLogin(msg) { $('#app').hidden = true; $('#logout').hidden = true; $('#login').hidden = false; $('#loginMsg').textContent = msg || ''; }
-  function showApp() { $('#login').hidden = true; $('#app').hidden = false; $('#logout').hidden = false; }
+  function showLogin(msg) { $('#app').hidden = $('#gnb').hidden = true; $('#logout').hidden = true; $('#login').hidden = false; $('#loginMsg').textContent = msg || ''; }
+  function showApp() { $('#login').hidden = true; $('#app').hidden = $('#gnb').hidden = false; $('#logout').hidden = false; }
 
   // 실제 웹사이트 화면을 칸 하나만 띄운다 (웹사이트 ?slot=, 방문자로 안 셈). 줄이는 비율은 fitFrames 가 맞춘다
   // 실제 웹사이트 화면을 칸 하나만 띄운다 (웹사이트 ?slot=, 방문자로 안 셈). mode: live(지금 사이트) · preview(승인 전 새 배너) · previous(바뀌기 전)
@@ -522,11 +557,23 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
       </div>`;
   }
 
+  // 디자이너 권이 할 일을 말해 준다 (규칙은 js/kj-admin-kwon.js). now 를 주면 그 말부터 (승인한 바로 뒤)
+  const kwonKnows = { banner: undefined, requests: undefined, extend: [] }; // undefined = 아직 읽는 중, null = 못 읽음
+  function drawKwon(now) {
+    if (!now && (kwonKnows.banner === undefined || kwonKnows.requests === undefined)) return;
+    const t = now || KJAdminKwon.say(kwonKnows), face = KJAdminKwon.FACES[t.mood], img = $('#kwon img');
+    if (img.getAttribute('src') !== face.src) { img.src = face.src; img.alt = face.alt; }
+    $('#kwon b').textContent = t.title; $('#kwon p').textContent = t.text;
+    $('#kwon .go').innerHTML = (t.links || []).map((l) => `<a href="${l.href}">${esc(l.label)}</a>`).join('');
+  }
+
   let lastKey = null;
   async function load() {
     try {
       const s = await api('/api/admin/status');
       showApp();
+      kwonKnows.banner = s.banner.ok ? s.banner.data : null;
+      drawKwon();
       bannerVersion = ((s.banner.data || s.banner.sites || {}).live || {}).updatedAt || '';
       if (!document.querySelector('[data-ad-box]:not([hidden])')) loadAds(); // 끝 날을 고르는 중이면 그대로
       if (canAct !== (s.canAct !== false)) { canAct = s.canAct !== false; lastKey = null; } // 열쇠 상태가 바뀌면 승인 칸을 다시 그림
@@ -609,6 +656,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
     try {
       const r = await api('/api/admin/decide', { method: 'POST', body: JSON.stringify({ runId: Number(b.dataset.run), action: b.dataset.act }) });
       say('good', r.message);
+      if (approve) drawKwon({ mood: 'thanks', title: '새 배너를 승인했어요!', text: '지금 사이트에 올리고 있어요. 다 올라가면 손님 화면에 새 배너가 보여요.' });
       watchSoon();
     } catch (err) { say('err', err.message); document.querySelectorAll('button[data-act]').forEach((x) => { x.disabled = false; }); }
   });
@@ -664,6 +712,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
     return '<small>어디에 나오는지 확인하는 중…</small>';
   }
   let adFormReady = false;
+  let adOptions = ''; // 지금 '가게 고르기'에 그려 둔 목록
   let adDrawn = 0; // 가장 최근에 그린 표만 위치를 채운다
   let adToday = ''; // 서버가 알려 준 오늘 (한국 시간)
   async function loadAds() {
@@ -672,13 +721,23 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
       const [d, ex] = await Promise.all([api('/api/ads?view=admin'), adExtras()]);
       adToday = d.today;
       const sel = $('#adForm select[name=storeId]');
+      // 이미 광고 중이거나 곧 시작하는 가게는 빼고 (2026-12-15 사용자). 광고가 끝나면 다시 나온다
+      const free = KJAds.openStores(d.stores, d.ads);
+      const opts = `<option value="">${free.length ? '가게를 골라 주세요' : '모든 가게가 광고 중이에요'}</option>` + free.map((x) => `<option value="${esc(x.id)}"${ex.hasCat && !ex.onSite.has(x.id) ? ' disabled' : ''}>${esc(x.name)}${ex.hasCat && !ex.onSite.has(x.id) ? ' · 첫 화면 원단 없음' : ''}</option>`).join('');
+      if (opts !== adOptions) { // 달라졌을 때만 (고르던 것과 펼쳐 둔 목록은 그대로)
+        const picked = sel.value;
+        sel.innerHTML = adOptions = opts;
+        sel.value = free.some((x) => x.id === picked) ? picked : '';
+      }
       if (!adFormReady) {
-        sel.innerHTML = '<option value="">가게를 골라 주세요</option>' + d.stores.map((x) => `<option value="${esc(x.id)}"${ex.hasCat && !ex.onSite.has(x.id) ? ' disabled' : ''}>${esc(x.name)}${ex.hasCat && !ex.onSite.has(x.id) ? ' · 첫 화면 원단 없음' : ''}</option>`).join('');
         $('#adForm [name=startsOn]').value = d.today;
         $('#adForm [name=endsOn]').value = KJAds.monthEnd(d.today);
         adFormReady = true;
       }
-      drawRequests(d.requests || [], d.requestsNote || '');
+      drawRequests(d.requests || [], d.requestsNote || '', ex);
+      kwonKnows.requests = d.requestsNote ? null : (d.requests || []).map((r) => r.typedName);
+      kwonKnows.extend = d.ads.filter((a) => a.extendAsked && (a.active || a.upcoming)).map((a) => a.storeName);
+      drawKwon();
       const now = d.ads.filter((a) => a.active || a.upcoming);
       const past = d.ads.filter((a) => !a.active && !a.upcoming);
       const row = (a) => {
@@ -708,18 +767,27 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
       });
     } catch (err) {
       box.innerHTML = `<div class="empty">${esc(err.message)}</div>`;
+      kwonKnows.requests = null;
+      drawKwon();
     }
   }
-  // 광고 신청 (2026-12-15): 상인이 가게 이름·전화번호를 적고 결제까지 마친 것만 온다
+  // 들어온 광고 신청 (2026-12-15): 상인이 가게 이름·전화번호를 적고 결제까지 마친 것만 온다. [승인하기]를 누르면 한 달 광고가 바로 들어간다
+  const reqStart = {}; // { 신청 번호: 고른 시작하는 날 } 다시 그려도 남게
   const at = (iso) => new Date(iso).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   const bare = (n) => String(n || '').replace(/\s*\(가상\)\s*$/, '');
-  function drawRequests(list, note) {
-    const box = $('#adRequests');
-    if (note) { box.innerHTML = `<div class="adreq"><h3>광고 신청</h3><span class="sub">${esc(note)}</span></div>`; return; }
-    box.innerHTML = list.length ? `<div class="adreq"><h3>결제된 광고 신청 ${list.length}건이 들어왔어요</h3><table class="adtable"><thead><tr><th>가게</th><th>전화번호</th><th>결제</th><th></th></tr></thead><tbody>${list.map((r) => `<tr>
+  function drawRequests(list, note, ex) {
+    const box = $('#adRequests'), badge = $('#navReq'); // 위쪽 메뉴 '광고 가게' 옆에 기다리는 신청 수
+    badge.textContent = list.length; badge.hidden = !list.length;
+    if (note) { box.innerHTML = `<div class="adreq"><h3>들어온 광고 신청</h3><span class="sub">${esc(note)}</span></div>`; return; }
+    box.innerHTML = list.length ? `<div class="adreq"><h3>들어온 광고 신청 <span class="tag warn">${list.length}건</span></h3><table class="adtable"><thead><tr><th>가게</th><th>전화번호</th><th>결제</th><th>광고 기간 (한 달)</th><th></th></tr></thead><tbody>${list.map((r) => {
+      const start = reqStart[r.id] >= adToday ? reqStart[r.id] : adToday, noFabric = ex.hasCat && !ex.onSite.has(r.storeId);
+      return `<tr>
       <td><b>${esc(r.typedName)}</b>${bare(r.typedName) === bare(r.storeName) ? '' : `<br><span class="sub">로그인한 가게: ${esc(r.storeName)}</span>`}</td>
       <td><a href="tel:${esc(r.phone)}">${esc(r.phone)}</a></td><td><span class="tag ok">결제 완료</span> <b>${Number(r.amount).toLocaleString('ko-KR')}원</b><br><span class="sub">${esc(at(r.paidAt))}</span></td>
-      <td><div class="acts"><button class="btn ok" type="button" data-req-fill="${esc(r.storeId)}">광고 넣기에 채우기</button><button class="btn plain" type="button" data-req-done="${r.id}" data-name="${esc(r.typedName)}">처리 완료</button></div></td></tr>`).join('')}</tbody></table></div>` : '';
+      <td><input type="date" data-req-start="${r.id}" min="${esc(adToday)}" value="${esc(start)}" aria-label="${esc(r.typedName)} 광고를 시작하는 날"><br><span class="sub" data-req-end="${r.id}">${esc(mdw(KJAds.monthEnd(start)))}까지</span></td>
+      <td><div class="acts"><button class="btn ok" type="button" data-req-ok="${r.id}" data-name="${esc(r.typedName)}"${noFabric ? ' disabled' : ''}>승인하기</button><button class="btn plain" type="button" data-req-done="${r.id}" data-name="${esc(r.typedName)}">목록에서 빼기</button></div>${noFabric ? '<span class="sub">첫 화면에 나오는 원단이 아직 없어서 승인할 수 없어요</span>' : ''}</td></tr>`;
+    }).join('')}</tbody></table></div>`
+      : '<div class="adreq none"><h3>들어온 광고 신청</h3><span class="sub">지금 기다리는 신청이 없어요. 상인이 상인 화면에서 [바로 신청하기]를 누르고 결제하면 여기에 나와요.</span></div>';
   }
   const adMsg = (text, kind) => { const m = $('#adMsg'); m.className = `msg ${kind || ''}`; m.textContent = text; };
   async function adPost(body, okText) {
@@ -743,21 +811,29 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
     if (await adPost(body, `${name} 광고를 넣었어요. ${when}`)) e.target.note.value = '';
     btn.disabled = false;
   });
+  $('#adRequests').addEventListener('change', (e) => {
+    const id = e.target.dataset.reqStart;
+    if (!id) return;
+    reqStart[id] = e.target.value;
+    document.querySelector(`[data-req-end="${id}"]`).textContent = e.target.value ? `${mdw(KJAds.monthEnd(e.target.value))}까지` : '';
+  });
   document.addEventListener('click', async (e) => {
-    const fill = e.target.closest('[data-req-fill]');
-    if (fill) {
-      const sel = $('#adForm select[name=storeId]'), o = [...sel.options].find((x) => x.value === fill.dataset.reqFill);
-      if (!o || o.disabled) { adMsg('이 가게는 첫 화면에 나오는 원단이 아직 없어서 광고를 넣을 수 없어요.', 'err'); return; }
-      sel.value = o.value;
-      adMsg(`${o.textContent} 가게를 골라 두었어요. 날짜를 확인하고 [광고 넣기]를 눌러 주세요.`);
-      $('#adForm [name=startsOn]').focus();
+    const yes = e.target.closest('[data-req-ok]');
+    if (yes) {
+      const id = yes.dataset.reqOk, startsOn = document.querySelector(`[data-req-start="${id}"]`).value;
+      if (!startsOn) { adMsg('광고를 시작하는 날을 골라 주세요', 'err'); return; }
+      const endsOn = KJAds.monthEnd(startsOn);
+      if (!confirm(`${yes.dataset.name} 광고를 승인할까요? ${mdw(startsOn)}부터 ${mdw(endsOn)}까지 첫 화면에 나오고, 상인 화면에서 디자이너 권이 승인 소식을 알려 드려요.`)) return;
+      yes.disabled = true;
+      if (await adPost({ action: 'approve', id: Number(id), startsOn, endsOn }, `${yes.dataset.name} 광고를 승인했어요. 상인 화면에서 디자이너 권이 알려 드려요.`)) drawKwon({ mood: 'thanks', title: `${yes.dataset.name} 광고를 승인했어요!`, text: '사장님이 상인 화면을 열면 제가 바로 알려 드릴게요.' });
+      else yes.disabled = false;
       return;
     }
     const rd = e.target.closest('[data-req-done]');
     if (rd) {
       if (!confirm(`${rd.dataset.name} 신청을 목록에서 뺄까요? 결제는 취소되지 않아요.`)) return;
       rd.disabled = true;
-      if (!(await adPost({ action: 'request-done', id: Number(rd.dataset.reqDone) }, `${rd.dataset.name} 신청을 처리했어요.`))) rd.disabled = false;
+      if (!(await adPost({ action: 'request-done', id: Number(rd.dataset.reqDone) }, `${rd.dataset.name} 신청을 목록에서 뺐어요.`))) rd.disabled = false;
       return;
     }
     const ed = e.target.closest('[data-ad-edit]');
