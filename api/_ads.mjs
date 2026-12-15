@@ -1,0 +1,163 @@
+// 광고 가게 규칙 (2026-12-15 사용자 결정). 배포 함수(api/ads.mjs)와 미리보기 서버(웹사이트/serve.mjs)가 함께 쓴다.
+//   - 관리자가 관리자 화면 '광고 가게' 칸에서 가게·기간을 넣는다. 동시에 6곳까지 (배너 ①②③④⑤⑦ 에 한 곳씩, ⑥ 은 광고 없음).
+//   - 자리 k 는 회차(2026-12-14 부터 3일마다)마다 다른 배너로 간다: AD_SLOTS[(k-1+회차) mod 6].
+//   - 광고 중 = 끝내기 안 함 && 시작일 ≤ 오늘 ≤ 종료일 (한국 날짜, 그날 포함). 끝나면 공개 목록에서 바로 빠진다
+//     → 첫 화면 배너·가게 칸·디자이너 권 댓글이 자동으로 사라진다.
+//   - 상인 알림: 광고 중이고 종료일까지 0~7일 남았고 '이번엔 괜찮아요'를 누르지 않았으면.
+// 저장소(deps.store)와 로그인 확인(deps.who)은 부르는 쪽이 준다: 배포는 Supabase store_ads 표, 미리보기는 내 컴퓨터 파일.
+import state from './_banner_state.cjs';
+
+export const AD_SLOTS = ['holiday', 'season', 'diy', 'baby', 'trend', 'new']; // ⑥ search 는 광고 없음
+export const SEATS = AD_SLOTS.length;
+const CYCLE_ANCHOR = '2026-12-14'; // _banner_state.cjs · 배너 에이전트와 같은 회차
+const CYCLE_DAYS = 3;
+const NOTICE_DAYS = 7;
+const NO_TABLE = '광고 저장 표(store_ads)가 아직 데이터베이스에 없어요. backend/db/008_store_ads.sql 을 먼저 적용해 주세요.';
+
+const dayNum = (d) => Math.round(Date.parse(`${d}T00:00:00Z`) / 86400_000);
+const isDay = (d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d;
+
+export const roundOf = (day) => Math.floor((dayNum(day) - dayNum(CYCLE_ANCHOR)) / CYCLE_DAYS);
+export const slotFor = (seat, round) => AD_SLOTS[(((seat - 1 + round) % SEATS) + SEATS) % SEATS];
+export const isActive = (ad, day) => !ad.ended_at && ad.starts_on <= day && day <= ad.ends_on;
+const isLive = (ad, day) => !ad.ended_at && ad.ends_on >= day; // 광고 중이거나 시작 전
+const overlaps = (ad, s, e) => !ad.ended_at && ad.starts_on <= e && s <= ad.ends_on;
+
+/** 그 기간 내내 비어 있는 가장 작은 자리 (없으면 null) */
+export function pickSeat(ads, startsOn, endsOn, exceptId = null) {
+  for (let k = 1; k <= SEATS; k++) {
+    if (!ads.some((a) => a.id !== exceptId && a.seat === k && overlaps(a, startsOn, endsOn))) return k;
+  }
+  return null;
+}
+
+const ok = (body, status = 200) => ({ status, body });
+const fail = (status, message, error = 'ads') => ({ status, body: { error, message } });
+const parseBody = (b) => {
+  if (b && typeof b === 'object') return b;
+  if (typeof b === 'string' && b.trim()) { try { return JSON.parse(b); } catch { return null; } }
+  return {};
+};
+
+function views(names, today, round) {
+  const name = (id) => names[id] || id;
+  const pub = (a) => ({ id: a.id, storeId: a.store_id, storeName: name(a.store_id), seat: a.seat, slot: slotFor(a.seat, round), startsOn: a.starts_on, endsOn: a.ends_on });
+  const admin = (a) => {
+    const active = isActive(a, today);
+    return {
+      ...pub(a), note: a.note || '', active,
+      upcoming: !a.ended_at && a.starts_on > today,
+      ended: Boolean(a.ended_at) || a.ends_on < today,
+      daysLeft: active ? dayNum(a.ends_on) - dayNum(today) : null,
+      extendAsked: Boolean(a.extend_asked_at),
+      createdAt: a.created_at || null,
+    };
+  };
+  return { name, pub, admin };
+}
+// 관리자 목록 순서: 광고 중(자리 순) → 시작 전(시작일 순) → 지난 광고(최근 끝난 것부터)
+const adminOrder = (x, y) => {
+  const g = (a) => (a.active ? 0 : a.upcoming ? 1 : 2);
+  return g(x) - g(y) || (g(x) === 0 ? x.seat - y.seat : g(x) === 1 ? (x.startsOn < y.startsOn ? -1 : 1) : (x.endsOn < y.endsOn ? 1 : -1));
+};
+
+/**
+ * /api/ads 하나로 모두: 공개 GET (오늘 광고) · ?view=admin · ?view=merchant · POST {action}
+ * input = { method, url, body, headers }, deps = { store, who, now } → { status, body }
+ */
+export async function handleAds(input, deps) {
+  const now = deps.now || new Date();
+  const today = state.kstDay(now);
+  const round = roundOf(today);
+  const method = String(input.method || 'GET').toUpperCase();
+  const view = new URL(input.url || '/', 'http://x').searchParams.get('view') || '';
+  const storeNames = async () => {
+    try { return Object.fromEntries((await deps.store.stores()).map((s) => [s.id, s.name])); } catch { return {}; }
+  };
+  try {
+    if (method === 'GET' && !view) { // 누구나: 첫 화면이 열 때마다 읽는다
+      let ads;
+      try { ads = await deps.store.list(); } catch { return ok({ today, round, ads: [] }); } // 표가 없거나 못 읽으면 광고 없이 (첫 화면은 그대로)
+      const v = views(await storeNames(), today, round);
+      return ok({ today, round, ads: ads.filter((a) => isActive(a, today)).sort((x, y) => x.seat - y.seat).map(v.pub) });
+    }
+    if (method !== 'GET' && method !== 'POST') return fail(405, '지원하지 않는 요청이에요');
+    const who = await deps.who(input);
+    if (!who) return fail(401, '로그인이 필요해요', 'auth');
+    const isAdmin = who.role === 'admin';
+    const isMerchant = who.role === 'merchant' && Boolean(who.storeId);
+
+    if (method === 'GET') {
+      if (view === 'admin') {
+        if (!isAdmin) return fail(403, '관리자 계정으로 로그인해 주세요', 'auth');
+        const [ads, stores] = [await deps.store.list(), await deps.store.stores()];
+        const v = views(Object.fromEntries(stores.map((s) => [s.id, s.name])), today, round);
+        return ok({ today, round, stores, ads: ads.map(v.admin).sort(adminOrder) });
+      }
+      if (view === 'merchant') {
+        if (!isMerchant) return fail(403, '상인 계정으로 로그인해 주세요', 'auth');
+        const ads = await deps.store.list();
+        const v = views(await storeNames(), today, round);
+        const a = ads.filter((x) => x.store_id === who.storeId && isActive(x, today) && !x.notice_dismissed_at)
+          .map((x) => ({ x, left: dayNum(x.ends_on) - dayNum(today) }))
+          .filter((y) => y.left >= 0 && y.left <= NOTICE_DAYS)
+          .sort((p, q) => p.left - q.left)[0];
+        return ok({ today, storeId: who.storeId, notice: a ? { id: a.x.id, storeName: v.name(a.x.store_id), endsOn: a.x.ends_on, daysLeft: a.left, asked: Boolean(a.x.extend_asked_at) } : null });
+      }
+      return fail(400, '모르는 보기예요');
+    }
+
+    const body = parseBody(input.body);
+    if (!body) return fail(400, '보낸 내용을 읽지 못했어요');
+    const action = String(body.action || '');
+    const ads = await deps.store.list();
+    const find = () => ads.find((a) => String(a.id) === String(body.id));
+
+    if (['add', 'end', 'extend'].includes(action)) {
+      if (!isAdmin) return fail(403, '관리자 계정으로 로그인해 주세요', 'auth');
+      const stores = await deps.store.stores();
+      const v = views(Object.fromEntries(stores.map((s) => [s.id, s.name])), today, round);
+      if (action === 'add') {
+        const { storeId, startsOn, endsOn } = body;
+        const note = String(body.note || '').trim().slice(0, 200);
+        if (!stores.some((s) => s.id === storeId)) return fail(400, '광고할 가게를 골라 주세요');
+        if (!isDay(startsOn) || !isDay(endsOn)) return fail(400, '날짜를 다시 골라 주세요 (예: 2026-12-15)');
+        if (endsOn < startsOn) return fail(400, '끝 날이 시작 날보다 빨라요');
+        if (endsOn < today) return fail(400, '이미 지난 기간이에요');
+        if (ads.some((a) => a.store_id === storeId && overlaps(a, startsOn, endsOn))) return fail(409, `${v.name(storeId)}는 그 기간에 이미 광고 중이에요`);
+        const seat = pickSeat(ads, startsOn, endsOn);
+        if (!seat) return fail(409, '그 기간에는 광고 자리 6개가 모두 찼어요. 다른 기간을 골라 주세요');
+        const row = await deps.store.insert({ store_id: storeId, seat, starts_on: startsOn, ends_on: endsOn, note });
+        return ok({ ad: v.admin(row) }, 201);
+      }
+      const ad = find();
+      if (!ad) return fail(404, '그 광고를 찾지 못했어요');
+      if (action === 'end') {
+        if (ad.ended_at) return ok({ ad: v.admin(ad) });
+        return ok({ ad: v.admin(await deps.store.update(ad.id, { ended_at: now.toISOString() })) });
+      }
+      // extend: 같은 광고의 끝 날만 늦춘다 (권의 댓글·자리가 그대로 이어지게)
+      if (!isLive(ad, today)) return fail(400, '끝난 광고는 연장할 수 없어요. 새로 넣어 주세요');
+      if (!isDay(body.endsOn)) return fail(400, '날짜를 다시 골라 주세요 (예: 2026-12-15)');
+      if (body.endsOn <= ad.ends_on) return fail(400, '지금 끝 날보다 늦은 날을 골라 주세요');
+      const from = state.addDays(ad.ends_on, 1);
+      if (ads.some((a) => a.id !== ad.id && a.store_id === ad.store_id && overlaps(a, from, body.endsOn))) return fail(409, `${v.name(ad.store_id)}는 그 기간에 이미 다른 광고가 있어요`);
+      if (ads.some((a) => a.id !== ad.id && a.seat === ad.seat && overlaps(a, from, body.endsOn))) return fail(409, `그 기간에는 자리 ${ad.seat}에 다른 광고가 있어요`);
+      return ok({ ad: v.admin(await deps.store.update(ad.id, { ends_on: body.endsOn, extend_asked_at: null, notice_dismissed_at: null })) });
+    }
+
+    if (action === 'ask-extend' || action === 'dismiss') {
+      if (!isMerchant) return fail(403, '상인 계정으로 로그인해 주세요', 'auth');
+      const ad = find();
+      if (!ad) return fail(404, '그 광고를 찾지 못했어요');
+      if (ad.store_id !== who.storeId) return fail(403, '우리 가게 광고만 고칠 수 있어요', 'auth');
+      if (!isLive(ad, today)) return fail(400, '이미 끝난 광고예요');
+      await deps.store.update(ad.id, action === 'ask-extend' ? { extend_asked_at: now.toISOString() } : { notice_dismissed_at: now.toISOString() });
+      return ok({ ok: true });
+    }
+    return fail(400, '모르는 요청이에요');
+  } catch (e) {
+    if (e && e.code === 'no-table') return fail(503, NO_TABLE, 'no-table');
+    return fail(503, (e && e.userMessage) || '잠시 후 다시 시도해 주세요');
+  }
+}

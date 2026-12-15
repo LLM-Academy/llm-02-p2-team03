@@ -65,7 +65,7 @@ function eventTheme({ ev, date, daysLeft }, extra) {
   const memorial = ev.kind === 'memorial';
   return {
     slot: 'holiday', label: LABEL.holiday, theme: ev.name, eventId: ev.id, date, daysLeft,
-    scene: ev.scene, fabrics: ev.fabrics, memorial, showMore: !memorial, early: false, ...extra,
+    scene: ev.scene, fabrics: ev.fabrics, colors: ev.colors ?? [], memorial, showMore: !memorial, early: false, ...extra, // colors: 행사 색 (2026-12-14)
   };
 }
 
@@ -87,7 +87,7 @@ export function pickHolidayTheme(week, holidays, eventRules) {
   if (seasonal) {
     return {
       slot: 'holiday', label: LABEL.holiday, theme: seasonal.name, eventId: seasonal.id,
-      scene: seasonal.scene, fabrics: seasonal.fabrics, memorial: false, showMore: true, early: false, source: 'season-event',
+      scene: seasonal.scene, fabrics: seasonal.fabrics, colors: seasonal.colors ?? [], memorial: false, showMore: true, early: false, source: 'season-event',
     };
   }
 
@@ -100,7 +100,7 @@ export function pickSchoolTheme(week, schoolRules) {
   const md = monthDay(week);
   const make = (ev, early, daysLeft) => ({
     slot: 'school', label: '졸업·입학', theme: ev.name, eventId: ev.id,
-    scene: ev.scene, fabrics: ev.fabrics, memorial: false, showMore: true, early,
+    scene: ev.scene, fabrics: ev.fabrics, colors: ev.colors ?? [], memorial: false, showMore: true, early, // colors: 행사 색 (2026-12-15)
     ...(early ? { daysLeft } : {}), source: 'school',
   });
 

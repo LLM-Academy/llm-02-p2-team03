@@ -6,12 +6,14 @@
 <title>큰장이음 · 상품 등록 (시연 버전)</title>
 <link rel="icon" href="/images/favicon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;700;800&display=swap">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
 /* 큰장이음 디자인: 크림 바탕, 짙은 적갈색 버튼, 주황 포인트, 명조 제목, 둥근 흰 카드 */
 :root{color-scheme:light;--bg:#ffffff;--bg2:#f4f3f0;--ink:#1d1b19;--sub:#847d74;--card:#fff;--line:#e7e3dd;--ind:#b4552c;--indbg:#f6e7de;--acc:#b4552c;--red:#b8321c;--redbg:#fbe9e4;--ok:#2f6b47;--dark:#1d1e20;--plum:#3e1b2c}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:15px/1.6 "Nanum Myeongjo",AppleMyungjo,Batang,serif;overflow-x:clip;word-break:keep-all}
+body{background:var(--bg);color:var(--ink);font:15px/1.6 "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;overflow-x:clip;word-break:keep-all}
 .serif,h1,.hero h1,.poster h3,.sec h2{font-family:"Nanum Myeongjo",AppleMyungjo,Batang,serif}
 .topbar{background:var(--dark);color:#e9e1d6;font-size:12px}
 .topbar div{max-width:1160px;margin:0 auto;padding:7px max(16px,4vw);display:flex;justify-content:space-between;gap:12px}
@@ -148,7 +150,7 @@ pre{overflow-x:auto;font-size:12px;line-height:1.5;margin:10px 0 0}
 .badge.nw{left:auto;right:10px;background:var(--acc)}
 .pc .tx{padding:12px 14px 14px;display:flex;flex-direction:column;gap:4px;flex:1}
 .pc .loc{font-size:12px;color:var(--sub)}
-.pc h3{font-family:"Nanum Myeongjo",AppleMyungjo,Batang,serif;font-size:16px;line-height:1.35;margin:0}
+.pc h3{font-size:16px;line-height:1.35;margin:0}
 .pc .spec{font-size:12px;color:var(--sub)}
 .pc .row{display:flex;justify-content:space-between;align-items:baseline;margin-top:6px}
 .pc .price{font-weight:800;color:var(--ind);font-size:16px}
@@ -206,7 +208,7 @@ pre{overflow-x:auto;font-size:12px;line-height:1.5;margin:10px 0 0}
 .qc .im svg{display:block;width:100%;height:100%;min-height:150px}
 .qc .bd{padding:14px 16px;display:grid;gap:6px;align-content:start}
 .qc .who2{font-size:12px;color:var(--sub)}
-.qc h3{font-family:"Nanum Myeongjo",AppleMyungjo,Batang,serif;font-size:17px;margin:0;line-height:1.35}
+.qc h3{font-size:17px;margin:0;line-height:1.35}
 .qc dl{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:3px 10px;margin:4px 0 0;font-size:13px}
 .qc dt{color:var(--sub)}.qc dd{margin:0}
 .qc .memo{font-size:13px;background:var(--bg);border-radius:8px;padding:7px 10px;color:#4a413a}
@@ -265,7 +267,7 @@ pre{overflow-x:auto;font-size:12px;line-height:1.5;margin:10px 0 0}
 .hero-notes .note-card::after{content:"+";position:absolute;right:9px;top:6px;font-size:13px;color:var(--sub)}
 .hero-notes .note-card.open::after{content:"−"}
 .hero-notes .note-card.open p{-webkit-line-clamp:unset;display:block}
-.hero-notes .note-card p{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;font-size:12.5px;font-weight:500;color:#2b2622;line-height:1.55;-webkit-font-smoothing:antialiased;letter-spacing:-.1px}
+.hero-notes .note-card p{font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;font-size:12.5px;font-weight:500;color:#2b2622;line-height:1.55;-webkit-font-smoothing:antialiased;letter-spacing:-.1px}
 .hero-notes .note-card b{font-size:13.5px}
 .hero-notes .note-card::after{font-size:16px;font-weight:700;color:var(--acc,#b4552c)}
 .hero-notes .note-card:focus-visible{outline:3px solid color-mix(in srgb,var(--acc) 45%,transparent);outline-offset:2px}
@@ -344,7 +346,7 @@ p.who{justify-self:end;margin:0;font-size:12px;color:var(--sub);background:none;
 
 /* 글씨 선명하게: 본문은 고딕, 큰 제목만 명조 */
 html{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
-body,body *{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","맑은 고딕","Noto Sans KR",sans-serif}
+body,body *{font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","맑은 고딕","Noto Sans KR",sans-serif}
 h1,.hero h1,.sec h2,.poster h3,.mhead h1{font-family:"Nanum Myeongjo","Noto Serif KR",AppleMyungjo,serif;letter-spacing:-.3px}
 </style>
 </head>

@@ -1,0 +1,75 @@
+/* 큰장이음 — 광고 가게를 첫 화면 어디에 보여 줄지 (2026-12-15 사용자 결정)
+ *   - 오늘 광고 중인 가게는 서버 /api/ads 가 알려 준다 (관리자 화면에서 넣으면 바로).
+ *   - 가게마다 이번 회차 배너(ad.slot, 3일마다 다른 배너)가 정해져 있다. 그 배너 목록에 그 가게 원단이 있으면 그 배너에,
+ *     없으면 다음 배너들 중 비어 있고 그 가게 원단이 맞는 배너에, 어디에도 없으면 '가게 둘러보기' 맨 앞(front)에.
+ *   - ⑥ '손님이 많이 찾는 원단'(search)에는 광고를 넣지 않는다.
+ * 브라우저에서는 window.KJAds, 시험(node)에서는 module.exports.
+ */
+(function (root) {
+  'use strict';
+
+  var AD_SLOTS = ['holiday', 'season', 'diy', 'baby', 'trend', 'new']; // api/_ads.mjs 와 같은 순서
+  var PER_BANNER = 3; // 한 배너에 그 가게 원단 몇 개까지 앞에 놓나
+
+  /** 오늘 광고 중인 가게. 서버가 없거나 실패하면 광고 없이 */
+  function load(fetchFn) {
+    var f = fetchFn || (typeof fetch === 'function' ? fetch : null);
+    if (!f) return Promise.resolve({ today: null, round: 0, ads: [] });
+    return f('/api/ads', { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { return d && Array.isArray(d.ads) ? d : { today: null, round: 0, ads: [] }; })
+      .catch(function () { return { today: null, round: 0, ads: [] }; });
+  }
+
+  /**
+   * ads: [{ storeId, seat, slot, ... }], slots: [{ slot, ids, matched }] (지금 첫 화면 배너와 그 목록), storeOf(id) → 가게 id
+   *   matched: 목록 앞에서 몇 개가 배너 조건에 맞는 원단인지 (뒤는 '비슷한 원단'으로 채운 것 → 광고 원단으로 쓰지 않음, 리뷰 2026-12-15)
+   * → { bySlot: { [slot]: { ad, ids } }, front: [ad] }
+   */
+  function place(ads, slots, storeOf) {
+    var lists = {};
+    (slots || []).forEach(function (s) { if (AD_SLOTS.indexOf(s.slot) >= 0) lists[s.slot] = conditionIds(s.ids, s.matched); });
+    var mine = function (slot, storeId) {
+      return (lists[slot] || []).filter(function (id) { return storeOf(id) === storeId; }).slice(0, PER_BANNER);
+    };
+    var bySlot = {};
+    var left = [];
+    var sorted = (ads || []).slice().sort(function (a, b) { return a.seat - b.seat; });
+    // 1차: 이번 회차 자기 배너에 맞는 원단이 있으면 거기
+    sorted.forEach(function (ad) {
+      var ids = mine(ad.slot, ad.storeId);
+      if (ids.length && !bySlot[ad.slot]) bySlot[ad.slot] = { ad: ad, ids: ids };
+      else left.push(ad);
+    });
+    // 2차: 자기 배너 다음 배너부터 차례로, 비어 있고 맞는 원단이 있는 배너
+    var front = [];
+    left.forEach(function (ad) {
+      var start = Math.max(0, AD_SLOTS.indexOf(ad.slot));
+      for (var k = 1; k <= AD_SLOTS.length; k++) {
+        var slot = AD_SLOTS[(start + k) % AD_SLOTS.length];
+        if (bySlot[slot]) continue;
+        var ids = mine(slot, ad.storeId);
+        if (ids.length) { bySlot[slot] = { ad: ad, ids: ids }; return; }
+      }
+      front.push(ad);
+    });
+    return { bySlot: bySlot, front: front };
+  }
+
+  /** 목록에서 배너 조건에 맞는 원단만 (matched 를 모르면 모두) */
+  function conditionIds(ids, matched) {
+    var list = ids || [];
+    return typeof matched === 'number' ? list.slice(0, Math.max(0, matched)) : list.slice();
+  }
+
+  /** '원단 더보기' 맨 앞 광고 묶음: 배너 카드에 보인 원단(shown)부터, 그 가게의 조건에 맞는 원단만 */
+  function adGroup(ids, matched, storeId, storeOf, shown) {
+    var mine = conditionIds(ids, matched).filter(function (id) { return storeOf(id) === storeId; });
+    var first = (shown || []).filter(function (id) { return mine.indexOf(id) >= 0; });
+    return first.concat(mine.filter(function (id) { return first.indexOf(id) < 0; }));
+  }
+
+  var KJAds = { AD_SLOTS: AD_SLOTS, load: load, place: place, adGroup: adGroup };
+  if (typeof module !== 'undefined' && module.exports) module.exports = KJAds;
+  else root.KJAds = KJAds;
+})(this);

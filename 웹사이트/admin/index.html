@@ -7,12 +7,15 @@
 <title>큰장이음 · 관리자</title>
 <link rel="icon" href="/images/favicon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;700;800&display=swap">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
 /* 큰장이음 관리자 (2026-12-14): 배너 승인·거절, 방문자 수, 배너 만들기 상태. 디자인은 상인 화면과 같은 크림·적갈색 */
 :root{--bg:#fff;--bg2:#f4f3f0;--ink:#1d1b19;--sub:#6f685f;--line:#e7e3dd;--acc:#b4552c;--accbg:#f6e7de;--ok:#2f6b47;--okbg:#e6f1ea;--bad:#b8321c;--badbg:#fbe9e4;--warn:#8a5a00;--warnbg:#fbf0d9;--dark:#1d1e20}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
-body{background:var(--bg2);color:var(--ink);font:15px/1.6 "Nanum Myeongjo",AppleMyungjo,Batang,serif;word-break:keep-all}
+body{background:var(--bg2);color:var(--ink);font:15px/1.6 "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;word-break:keep-all}
+h1,.card h2{font-family:"Nanum Myeongjo",AppleMyungjo,Batang,serif}
 a{color:var(--acc)}
 .top{background:var(--dark);color:#e9e1d6}
 .top .in{max-width:1180px;margin:0 auto;padding:14px max(16px,4vw);display:flex;align-items:center;gap:16px}
@@ -135,10 +138,26 @@ th{color:var(--sub);font-weight:700;font-size:12px}
 td.num{text-align:right;font-variant-numeric:tabular-nums}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:14px;margin:0}
 .kv dt{color:var(--sub)}.kv dd{margin:0}
+/* 광고 가게 (2026-12-15) */
+.adform{display:grid;grid-template-columns:minmax(0,1.3fr) repeat(2,minmax(0,1fr)) minmax(0,1.6fr) auto;gap:10px;align-items:end;margin:0 0 6px}
+.adform label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:var(--sub)}
+.adform select,.adform input{border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;font-size:14px;color:var(--ink);background:#fff}
+@media (max-width:900px){.adform{grid-template-columns:1fr 1fr}.adform .wide,.adform button{grid-column:1/-1}}
+.adtable td{vertical-align:top}
+.adtable .seat{font-weight:800;font-variant-numeric:tabular-nums}
+.adtable .slotnow b{display:block}.adtable .slotnow small,.adtable .sub{font-size:12px;color:var(--sub)}
+.adtable .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.adtable .acts .btn{padding:7px 12px;font-size:13px}
+.adedit{display:flex;gap:6px;align-items:center;margin-top:6px;justify-content:flex-end}
+.adedit[hidden]{display:none}
+.adedit input{border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit;font-size:13px}
+@media (max-width:700px){.adtable thead{display:none}.adtable tr{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;padding:10px 0;border-bottom:1px solid var(--line)}.adtable td{border:0;padding:2px 0}.adtable td.seat{grid-row:span 6}.adtable .acts,.adedit{justify-content:flex-start}}
+.adhow{margin:12px 0 0;padding:12px 14px;border-radius:10px;background:var(--bg2);font-size:13px;color:var(--sub)}
+.adhow b{color:var(--ink)}
 </style>
 </head>
 <body>
-<div class="top"><div class="in"><b>큰장이음 관리자</b><span>배너 승인 · 방문자 · 배너 만들기 상태</span><div class="sp"></div><a href="/" style="color:#e9e1d6;font-size:13px">사이트 보기</a><button id="logout" hidden>나가기</button></div></div>
+<div class="top"><div class="in"><b>큰장이음 관리자</b><span>배너 승인 · 광고 가게 · 방문자 · 배너 만들기 상태</span><div class="sp"></div><a href="/" style="color:#e9e1d6;font-size:13px">사이트 보기</a><button id="logout" hidden>나가기</button></div></div>
 
 <!-- 로그인: 사이트 로그인(/login/)으로 들어온 관리자 계정만 볼 수 있어요 (api/_admin_auth.mjs 참고) -->
 <section class="card login" id="login" hidden>
@@ -154,6 +173,26 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
     <p class="lead">새 배너는 3일마다 자동으로 만들어 미리보기에만 올려요. 사이트 배너는 관리자가 여기서 [승인]을 눌러야만 바뀌어요. 마음에 안 드는 칸은 골라서 부탁 글을 적고 그 칸만 바로 다시 만들 수 있어요.</p>
     <div id="pending"></div>
     <p class="msg" id="decideMsg" role="status"></p>
+  </section>
+
+  <!-- 광고 가게 (2026-12-15): 넣으면 첫 화면을 새로 열 때 바로 보인다 (api/ads.mjs, 미리보기는 serve.mjs) -->
+  <section class="card" aria-labelledby="h-ads" id="ads-card">
+    <h2 id="h-ads">광고 가게</h2>
+    <p class="lead">광고를 넣으면 손님이 첫 화면을 새로 열 때 바로 보여요. 끝나는 날이 지나거나 [광고 끝내기]를 누르면 배너·가게 칸·디자이너 권 댓글에서 모두 바로 빠져요.</p>
+    <form class="adform" id="adForm" novalidate>
+      <label>가게 <select name="storeId" required><option value="">불러오는 중…</option></select></label>
+      <label>시작하는 날 <input type="date" name="startsOn" required></label>
+      <label>끝나는 날 (그날까지) <input type="date" name="endsOn" required></label>
+      <label class="wide">메모 (관리자만 봐요) <input name="note" maxlength="200" placeholder="예: 12월 광고비 받음"></label>
+      <button class="btn ok" type="submit">광고 넣기</button>
+    </form>
+    <p class="msg" id="adMsg" role="status"></p>
+    <div id="adList"></div>
+    <div class="adhow">
+      <b>어디에 보이나요?</b> 광고 자리는 6개예요. 가게마다 배너 ①②③④⑤⑦ 가운데 한 칸에 실제 원단과 디자이너 권 말풍선으로 나오고, 3일마다 다른 칸으로 옮겨 가요.
+      그 칸 주제에 맞는 원단이 없으면 맞는 다른 칸으로, 어디에도 없으면 '가게 둘러보기' 맨 앞에 나와요. ⑥ 많이 찾는 원단 칸에는 광고를 넣지 않아요.
+      손님 작품에 그 가게 원단이 쓰였으면 디자이너 권이 댓글을 달아요. 끝나기 7일 전에는 상인 화면에 연장 안내가 떠요.
+    </div>
   </section>
 
   <div class="grid2">
@@ -458,6 +497,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
     try {
       const s = await api('/api/admin/status');
       showApp();
+      if (!document.querySelector('[data-ad-box]:not([hidden])')) loadAds(); // 끝 날을 고르는 중이면 그대로
       if (canAct !== (s.canAct !== false)) { canAct = s.canAct !== false; lastKey = null; } // 열쇠 상태가 바뀌면 승인 칸을 다시 그림
       if (s.banner.ok) {
         // 칸을 고르거나 글을 적는 중이면, 또는 상태가 그대로면 비교 화면을 다시 그리지 않는다 (적은 글이 지워지지 않게, 화면을 다시 읽지 않게)
@@ -540,6 +580,93 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
       m.className = 'msg good'; m.textContent = r.message;
       watchSoon();
     } catch (err) { m.className = 'msg err'; m.textContent = err.message; document.querySelectorAll('button[data-act]').forEach((x) => { x.disabled = false; }); }
+  });
+
+  /* ── 광고 가게 (2026-12-15) ── */
+  const AD_SLOT = { holiday: '① 행사·기념일', season: '② 계절 원단', diy: '③ DIY 추천', baby: '④ 아기 엄마', trend: '⑤ 패션 트렌드', new: '⑦ 새로 들어온 원단' };
+  const addDay = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+  const wd = (d) => '일월화수목금토'[new Date(d + 'T00:00:00Z').getUTCDay()];
+  const mdw = (d) => `${md(d)}(${wd(d)})`;
+  let adExtra = null; // 첫 화면 원단이 있는 가게, 가게별 디자이너 권 댓글이 있는 예시 작품 수
+  async function adExtras() {
+    if (adExtra) return adExtra;
+    const get = (u) => fetch(u, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    const [cat, works] = await Promise.all([get('/data/catalog.json'), get('/data/works.json')]);
+    const onSite = new Set(((cat && cat.stores) || []).map((x) => x.id));
+    const kwon = {};
+    for (const w of (works && works.works) || []) for (const id of Object.keys(w.kwon || {})) kwon[id] = (kwon[id] || 0) + 1;
+    adExtra = { onSite, kwon, hasCat: Boolean(cat) };
+    return adExtra;
+  }
+  let adFormReady = false;
+  async function loadAds() {
+    const box = $('#adList');
+    try {
+      const [d, ex] = await Promise.all([api('/api/ads?view=admin'), adExtras()]);
+      const sel = $('#adForm select[name=storeId]');
+      if (!adFormReady) {
+        sel.innerHTML = '<option value="">가게를 골라 주세요</option>' + d.stores.map((x) => `<option value="${esc(x.id)}"${ex.hasCat && !ex.onSite.has(x.id) ? ' disabled' : ''}>${esc(x.name)}${ex.hasCat && !ex.onSite.has(x.id) ? ' · 첫 화면 원단 없음' : ''}</option>`).join('');
+        $('#adForm [name=startsOn]').value = d.today;
+        $('#adForm [name=endsOn]').value = addDay(d.today, 29);
+        adFormReady = true;
+      }
+      const now = d.ads.filter((a) => a.active || a.upcoming);
+      const past = d.ads.filter((a) => !a.active && !a.upcoming);
+      const row = (a) => {
+        const state = a.active ? `<span class="tag ok">광고 중</span> <span class="sub">${a.daysLeft === 0 ? '오늘 끝나요' : `${a.daysLeft}일 남음`}</span>`
+          : a.upcoming ? `<span class="tag gray">시작 전</span>` : `<span class="tag gray">${a.ended && a.endsOn >= d.today ? '끝냄' : '끝남'}</span>`;
+        const asked = a.extendAsked && (a.active || a.upcoming) ? ' <span class="tag warn">연장 문의 있음</span>' : '';
+        const where = a.active ? `<b>${esc(AD_SLOT[a.slot] || a.slot)}</b><small>이번 회차 (3일마다 바뀜)</small>` : a.upcoming ? `<small>${mdw(a.startsOn)}부터</small>` : '';
+        const n = ex.kwon[a.storeId] || 0;
+        const acts = a.active || a.upcoming ? `<div class="acts"><button class="btn plain" type="button" data-ad-edit="${a.id}">끝 날 바꾸기</button><button class="btn no" type="button" data-ad-end="${a.id}" data-name="${esc(a.storeName)}">광고 끝내기</button></div>
+          <div class="adedit" data-ad-box="${a.id}" hidden><input type="date" min="${esc(addDay(a.endsOn, 1))}" value="${esc(addDay(a.endsOn, 30))}" aria-label="새 끝나는 날"><button class="btn ok" type="button" data-ad-extend="${a.id}">바꾸기</button></div>` : '';
+        return `<tr><td class="seat">${a.seat}</td><td><b>${esc(a.storeName)}</b>${a.note ? `<br><span class="sub">${esc(a.note)}</span>` : ''}</td>
+          <td>${mdw(a.startsOn)} ~ ${mdw(a.endsOn)}</td><td class="slotnow">${where}</td><td>${state}${asked}</td>
+          <td class="sub">${a.active ? (n ? `예시 작품 ${n}개에 권 댓글` : '권 댓글 달 작품 없음') : ''}</td><td>${acts}</td></tr>`;
+      };
+      const head = '<thead><tr><th>자리</th><th>가게</th><th>기간</th><th>배너</th><th>상태</th><th>작품 게시판</th><th></th></tr></thead>';
+      box.innerHTML = (now.length ? `<table class="adtable">${head}<tbody>${now.map(row).join('')}</tbody></table>` : '<div class="empty">지금 광고 중이거나 시작할 광고가 없어요. 위에서 넣어 주세요.</div>')
+        + (past.length ? `<details><summary>지난 광고 ${past.length}개</summary><table class="adtable">${head}<tbody>${past.map(row).join('')}</tbody></table></details>` : '');
+    } catch (err) {
+      box.innerHTML = `<div class="empty">${esc(err.message)}</div>`;
+    }
+  }
+  const adMsg = (text, kind) => { const m = $('#adMsg'); m.className = `msg ${kind || ''}`; m.textContent = text; };
+  async function adPost(body, okText) {
+    try {
+      await api('/api/ads', { method: 'POST', body: JSON.stringify(body) });
+      adMsg(okText, 'good');
+      await loadAds();
+      return true;
+    } catch (err) { adMsg(err.message, 'err'); return false; }
+  }
+  $('#adForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const body = { action: 'add', storeId: f.get('storeId'), startsOn: f.get('startsOn'), endsOn: f.get('endsOn'), note: f.get('note') };
+    if (!body.storeId) { adMsg('광고할 가게를 골라 주세요', 'err'); return; }
+    const btn = e.target.querySelector('button'); btn.disabled = true; adMsg('넣는 중…');
+    const name = e.target.storeId.selectedOptions[0].textContent;
+    if (await adPost(body, `${name} 광고를 넣었어요. 첫 화면을 새로 열면 바로 보여요.`)) e.target.note.value = '';
+    btn.disabled = false;
+  });
+  document.addEventListener('click', async (e) => {
+    const ed = e.target.closest('[data-ad-edit]');
+    if (ed) { const box = document.querySelector(`[data-ad-box="${ed.dataset.adEdit}"]`); box.hidden = !box.hidden; if (!box.hidden) box.querySelector('input').focus(); return; }
+    const ex = e.target.closest('[data-ad-extend]');
+    if (ex) {
+      const v = document.querySelector(`[data-ad-box="${ex.dataset.adExtend}"] input`).value;
+      ex.disabled = true;
+      await adPost({ action: 'extend', id: Number(ex.dataset.adExtend), endsOn: v }, `끝나는 날을 ${mdw(v)}로 바꿨어요.`);
+      ex.disabled = false;
+      return;
+    }
+    const end = e.target.closest('[data-ad-end]');
+    if (end) {
+      if (!confirm(`${end.dataset.name} 광고를 지금 끝낼까요? 첫 화면 배너·가게 칸·디자이너 권 댓글에서 바로 빠져요.`)) return;
+      end.disabled = true;
+      await adPost({ action: 'end', id: Number(end.dataset.adEnd) }, `${end.dataset.name} 광고를 끝냈어요.`);
+    }
   });
 
   const signOutAndGo = async (e) => { if (e) e.preventDefault(); try { if (KJ) await KJ.signOut(); } catch { /* 그래도 로그인 화면으로 */ } location.replace(LOGIN_URL); };

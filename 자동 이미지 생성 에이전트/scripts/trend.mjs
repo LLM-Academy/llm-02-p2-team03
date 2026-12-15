@@ -139,6 +139,7 @@ export function runwayFor(week, runway = readRunway()) {
     patterns: [...(s?.patterns ?? [])],
     name: [s?.name, ...coy.map((c) => `올해의 컬러 ${c.name}`)].filter(Boolean).join(' · '),
     sources: [...(s ? [s.source] : []), ...coy.map((c) => c.source)],
+    seen: String(s?.seen ?? ''), // 사람이 컬렉션을 보고 적은 글 (웹사이트 트렌드 근거 칸에 보여 줌, 2026-12-14)
   };
 }
 function readRunway() {
@@ -149,10 +150,10 @@ export function withRunway(trends, rw) {
   if (!rw) return trends;
   const join = (a, b) => [...new Set([...(a ?? []), ...(b ?? [])])];
   if (trends.fallback) {
-    return { colors: rw.colors, materials: rw.materials, patterns: rw.patterns, summary: `${rw.name} 컬렉션에서 본 색·소재·무늬예요.`, sources: rw.sources, fallback: false, via: 'runway', searchError: trends.searchError };
+    return { colors: rw.colors, materials: rw.materials, patterns: rw.patterns, summary: `${rw.name} 컬렉션에서 본 색·소재·무늬예요.`, sources: rw.sources, fallback: false, via: 'runway', runway: rw.name, runwaySeen: rw.seen ?? '', searchError: trends.searchError };
   }
   return { ...trends, colors: join(trends.colors, rw.colors), materials: join(trends.materials, rw.materials), patterns: join(trends.patterns, rw.patterns),
-    summary: `${trends.summary} (${rw.name} 참고)`, sources: [...(trends.sources ?? []), ...rw.sources], runway: rw.name };
+    summary: `${trends.summary} (${rw.name} 참고)`, sources: [...(trends.sources ?? []), ...rw.sources], runway: rw.name, runwaySeen: rw.seen ?? '' };
 }
 
 /**

@@ -1,0 +1,288 @@
+// 광고 가게 (api/_ads.mjs): 관리자가 넣은 광고 → 첫 화면 배너 자리·상인 알림. 2026-12-15 사용자 결정
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+// @ts-expect-error 타입 선언이 없는 .mjs
+import { handleAds, roundOf, slotFor, AD_SLOTS } from '../../api/_ads.mjs';
+
+const STORES = ['S01', 'S02', 'S03', 'S04', 'S05', 'S06', 'S07'].map((id) => ({ id, name: `가게${id}` }));
+/** 메모리 저장소 (실제는 Supabase store_ads 표) */
+function memStore() {
+  const rows: any[] = [];
+  let next = 1;
+  return {
+    rows,
+    list: async () => rows.map((r) => ({ ...r })),
+    insert: async (row: any) => {
+      const r = { id: next++, ended_at: null, extend_asked_at: null, notice_dismissed_at: null, created_at: '2026-12-15T00:00:00Z', ...row };
+      rows.push(r);
+      return { ...r };
+    },
+    update: async (id: number, patch: any) => {
+      const r = rows.find((x) => x.id === id);
+      Object.assign(r, patch);
+      return { ...r };
+    },
+    stores: async () => STORES,
+  };
+}
+const WHO: Record<string, any> = { admin: { role: 'admin' }, cust: { role: 'customer' }, m05: { role: 'merchant', storeId: 'S05' }, m01: { role: 'merchant', storeId: 'S01' } };
+const NOW = new Date('2026-12-15T03:00:00Z'); // 한국 2026-12-15 낮 12시
+function setup(now = NOW) {
+  const store = memStore();
+  const deps = { store, now, who: async (input: any) => WHO[String(input.headers.authorization || '').replace('Bearer ', '')] || null };
+  const call = (method: string, url: string, body?: any, token?: string) =>
+    handleAds({ method, url, body: body === undefined ? undefined : JSON.stringify(body), headers: token ? { authorization: `Bearer ${token}` } : {} }, deps);
+  const add = (storeId: string, startsOn: string, endsOn: string) => call('POST', '/api/ads', { action: 'add', storeId, startsOn, endsOn }, 'admin');
+  return { store, call, add };
+}
+
+test('회차와 자리: 2026-12-14 부터 3일마다, 자리 k 는 (k-1+회차) 번째 배너', () => {
+  assert.equal(roundOf('2026-12-14'), 0);
+  assert.equal(roundOf('2026-12-16'), 0);
+  assert.equal(roundOf('2026-12-17'), 1);
+  assert.equal(roundOf('2026-12-13'), -1);
+  assert.deepEqual(AD_SLOTS, ['holiday', 'season', 'diy', 'baby', 'trend', 'new']);
+  assert.equal(slotFor(1, 0), 'holiday');
+  assert.equal(slotFor(1, 1), 'season');
+  assert.equal(slotFor(6, 1), 'holiday');
+  assert.equal(slotFor(1, -1), 'new');
+});
+
+test('관리자가 광고를 넣으면 자리 1을 받고 공개 목록에 바로 나온다', async () => {
+  const { call, add } = setup();
+  const r = await add('S05', '2026-12-15', '2027-01-13');
+  assert.equal(r.status, 201);
+  assert.equal(r.body.ad.seat, 1);
+  const pub = await call('GET', '/api/ads');
+  assert.equal(pub.status, 200);
+  assert.equal(pub.body.today, '2026-12-15');
+  assert.equal(pub.body.round, 0);
+  assert.deepEqual(pub.body.ads.map((a: any) => [a.storeId, a.storeName, a.seat, a.slot]), [['S05', '가게S05', 1, 'holiday']]);
+});
+
+test('시작 전 광고는 공개 목록에 없다', async () => {
+  const { call, add } = setup();
+  await add('S05', '2026-12-20', '2026-12-30');
+  assert.deepEqual((await call('GET', '/api/ads')).body.ads, []);
+});
+
+test('같은 가게 기간이 겹치면 막는다', async () => {
+  const { store, add } = setup();
+  await add('S05', '2026-12-15', '2026-12-31');
+  const r = await add('S05', '2026-12-30', '2027-01-10');
+  assert.equal(r.status, 409);
+  assert.match(r.body.message, /이미 광고/);
+  assert.equal(store.rows.length, 1);
+});
+
+test('자리 6개가 그 기간에 모두 차면 막는다', async () => {
+  const { store, add } = setup();
+  for (const id of ['S01', 'S02', 'S03', 'S04', 'S05', 'S06']) assert.equal((await add(id, '2026-12-15', '2026-12-31')).status, 201);
+  assert.deepEqual(store.rows.map((r) => r.seat), [1, 2, 3, 4, 5, 6]);
+  const r = await add('S07', '2026-12-20', '2026-12-25');
+  assert.equal(r.status, 409);
+  assert.match(r.body.message, /자리 6개가 모두/);
+  assert.equal((await add('S07', '2027-01-01', '2027-01-10')).status, 201); // 다 끝난 뒤는 된다
+});
+
+test('날짜·가게가 이상하면 400, 아무것도 저장 안 함', async () => {
+  const { store, add } = setup();
+  assert.equal((await add('S05', '2026-12-20', '2026-12-19')).status, 400);
+  assert.equal((await add('S05', '2026-1-5', '2026-12-19')).status, 400);
+  assert.equal((await add('S05', '2026-12-01', '2026-12-14')).status, 400); // 이미 지난 기간
+  assert.equal((await add('S99', '2026-12-15', '2026-12-20')).status, 400);
+  assert.equal(store.rows.length, 0);
+});
+
+test('로그인 안 했거나 손님이면 관리자 동작을 못 한다', async () => {
+  const { store, call } = setup();
+  const body = { action: 'add', storeId: 'S05', startsOn: '2026-12-15', endsOn: '2026-12-20' };
+  assert.equal((await call('POST', '/api/ads', body)).status, 401);
+  assert.equal((await call('POST', '/api/ads', body, 'cust')).status, 403);
+  assert.equal((await call('POST', '/api/ads', body, 'm05')).status, 403);
+  assert.equal((await call('GET', '/api/ads?view=admin', undefined, 'cust')).status, 403);
+  assert.equal(store.rows.length, 0);
+});
+
+test('광고 끝내기: 공개 목록에서 바로 빠지고 관리자 목록에는 남는다', async () => {
+  const { call, add } = setup();
+  const id = (await add('S05', '2026-12-15', '2027-01-13')).body.ad.id;
+  const r = await call('POST', '/api/ads', { action: 'end', id }, 'admin');
+  assert.equal(r.status, 200);
+  assert.deepEqual((await call('GET', '/api/ads')).body.ads, []);
+  const adm = await call('GET', '/api/ads?view=admin', undefined, 'admin');
+  assert.equal(adm.body.ads.length, 1);
+  assert.equal(adm.body.ads[0].active, false);
+  assert.equal(adm.body.ads[0].ended, true);
+});
+
+test('종료일이 지난 광고는 공개 목록에 없다 (그날까지는 있다)', async () => {
+  const { call, add } = setup();
+  await add('S05', '2026-12-15', '2026-12-15');
+  assert.equal((await call('GET', '/api/ads')).body.ads.length, 1);
+  const { call: callNext } = setup(new Date('2026-12-15T15:30:00Z')); // 한국 12-16 00:30
+  assert.equal((await callNext('GET', '/api/ads')).body.ads.length, 0);
+});
+
+test('끝 날 바꾸기: 더 늦게만, 그 기간에 자리가 비어 있어야', async () => {
+  const { store, call, add } = setup();
+  const id = (await add('S05', '2026-12-15', '2026-12-20')).body.ad.id;
+  assert.equal((await call('POST', '/api/ads', { action: 'extend', id, endsOn: '2026-12-31' }, 'admin')).status, 200);
+  assert.equal(store.rows[0].ends_on, '2026-12-31');
+  assert.equal((await call('POST', '/api/ads', { action: 'extend', id, endsOn: '2026-12-25' }, 'admin')).status, 400);
+});
+
+test('관리자 목록: 가게 이름, 이번 회차 배너, 남은 날, 가게 목록', async () => {
+  const { call, add } = setup();
+  await add('S05', '2026-12-15', '2026-12-22');
+  const r = await call('GET', '/api/ads?view=admin', undefined, 'admin');
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body.stores, STORES);
+  const a = r.body.ads[0];
+  assert.deepEqual([a.storeName, a.seat, a.slot, a.active, a.upcoming, a.daysLeft, a.extendAsked], ['가게S05', 1, 'holiday', true, false, 7, false]);
+});
+
+test('상인 알림: 끝나기 7일 안이면 알림, 8일 남으면 없음', async () => {
+  const a = setup();
+  await a.add('S05', '2026-12-01', '2026-12-22');
+  const r = await a.call('GET', '/api/ads?view=merchant', undefined, 'm05');
+  assert.equal(r.status, 200);
+  assert.deepEqual([r.body.notice.storeName, r.body.notice.endsOn, r.body.notice.daysLeft, r.body.notice.asked], ['가게S05', '2026-12-22', 7, false]);
+  const b = setup();
+  await b.add('S05', '2026-12-01', '2026-12-23');
+  assert.equal((await b.call('GET', '/api/ads?view=merchant', undefined, 'm05')).body.notice, null);
+  assert.equal((await b.call('GET', '/api/ads?view=merchant', undefined, 'cust')).status, 403);
+});
+
+test('상인 연장 문의 → 관리자 목록에 표시, 이번엔 괜찮아요 → 알림 없음, 다른 가게는 못 함', async () => {
+  const { call, add } = setup();
+  const id = (await add('S05', '2026-12-01', '2026-12-20')).body.ad.id;
+  assert.equal((await call('POST', '/api/ads', { action: 'dismiss', id }, 'm01')).status, 403);
+  assert.equal((await call('POST', '/api/ads', { action: 'ask-extend', id }, 'm05')).status, 200);
+  assert.equal((await call('GET', '/api/ads?view=merchant', undefined, 'm05')).body.notice.asked, true);
+  assert.equal((await call('GET', '/api/ads?view=admin', undefined, 'admin')).body.ads[0].extendAsked, true);
+  assert.equal((await call('POST', '/api/ads', { action: 'dismiss', id }, 'm05')).status, 200);
+  assert.equal((await call('GET', '/api/ads?view=merchant', undefined, 'm05')).body.notice, null);
+});
+
+test('광고 표가 아직 없으면 첫 화면은 광고 없이, 관리자에게는 안내', async () => {
+  const { store, call } = setup();
+  store.list = async () => { throw Object.assign(new Error('없음'), { code: 'no-table' }); };
+  const pub = await call('GET', '/api/ads');
+  assert.equal(pub.status, 200);
+  assert.deepEqual(pub.body.ads, []);
+  const adm = await call('GET', '/api/ads?view=admin', undefined, 'admin');
+  assert.equal(adm.status, 503);
+  assert.match(adm.body.message, /008_store_ads\.sql/);
+});
+
+// ── 배포 함수 (api/ads.mjs): Supabase store_ads 표 · 로그인 확인 ──
+// @ts-expect-error 타입 선언이 없는 .mjs
+import { supabaseStore, supabaseWho } from '../../api/ads.mjs';
+
+const ENV = { SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SECRET_KEY: 'sb_secret_test' };
+const res = (status: number, data: any) => ({ ok: status < 400, status, json: async () => data, text: async () => JSON.stringify(data) });
+
+test('표가 없으면(PGRST205) code no-table 오류', async () => {
+  const s = supabaseStore({ env: ENV, fetch: async () => res(404, { code: 'PGRST205', message: "Could not find the table 'public.store_ads'" }) });
+  await assert.rejects(s.list(), (e: any) => e.code === 'no-table');
+});
+
+test('저장소는 비밀 열쇠로 store_ads 를 읽고 쓴다', async () => {
+  const calls: any[] = [];
+  const s = supabaseStore({ env: ENV, fetch: async (url: string, init: any) => { calls.push({ url, init }); return res(init?.method === 'POST' ? 201 : 200, [{ id: 1, store_id: 'S05' }]); } });
+  assert.deepEqual(await s.list(), [{ id: 1, store_id: 'S05' }]);
+  assert.deepEqual(await s.insert({ store_id: 'S05', seat: 1 }), { id: 1, store_id: 'S05' });
+  await s.update(1, { ended_at: 'x' });
+  assert.match(calls[0].url, /^https:\/\/x\.supabase\.co\/rest\/v1\/store_ads\?select=\*/);
+  assert.equal(calls[0].init.headers.apikey, 'sb_secret_test');
+  assert.equal(calls[1].init.method, 'POST');
+  assert.equal(calls[2].init.method, 'PATCH');
+  assert.match(calls[2].url, /store_ads\?id=eq\.1$/);
+});
+
+test('로그인 확인: 토큰 → 회원 → profiles 의 역할과 가게', async () => {
+  const fetchFn = async (url: string, init: any) => {
+    if (url.endsWith('/auth/v1/user')) return init.headers.Authorization === 'Bearer good' ? res(200, { id: 'u1' }) : res(401, {});
+    if (/profiles\?id=eq\.u1&select=role,store_id$/.test(url)) return res(200, [{ role: 'merchant', store_id: 'S05' }]);
+    throw new Error('모르는 주소 ' + url);
+  };
+  assert.deepEqual(await supabaseWho({ headers: { authorization: 'Bearer good' } }, { env: ENV, fetch: fetchFn }), { role: 'merchant', storeId: 'S05' });
+  assert.equal(await supabaseWho({ headers: { authorization: 'Bearer bad' } }, { env: ENV, fetch: fetchFn }), null);
+  assert.equal(await supabaseWho({ headers: {} }, { env: ENV, fetch: fetchFn }), null);
+});
+
+// ── 첫 화면 배치 (웹사이트/js/kj-ads.js): 광고 가게 → 그 회차 배너 (맞는 원단이 없으면 다른 배너, 그래도 없으면 가게 칸 맨 앞) ──
+import { createRequire } from 'node:module';
+const KJAds = createRequire(import.meta.url)('../../웹사이트/js/kj-ads.js');
+const storeOf = (id: string) => id.split('-')[0];
+const SLOTS = [
+  { slot: 'holiday', ids: ['S01-a', 'S05-a', 'S05-b', 'S05-c', 'S05-d'] },
+  { slot: 'season', ids: ['S02-a'] },
+  { slot: 'diy', ids: ['S04-a'] },
+  { slot: 'baby', ids: ['S04-b', 'S01-b'] },
+  { slot: 'trend', ids: ['S04-c'] },
+  { slot: 'search', ids: ['S03-a'] },
+  { slot: 'new', ids: ['S03-b'] },
+];
+const ad = (storeId: string, seat: number, slot: string) => ({ id: seat, storeId, storeName: storeId, seat, slot });
+
+test('배치: 그 회차 배너에 그 가게 원단이 있으면 그 배너, 원단은 목록 순서대로 3개까지', () => {
+  const r = KJAds.place([ad('S05', 1, 'holiday')], SLOTS, storeOf);
+  assert.deepEqual(r.bySlot.holiday.ids, ['S05-a', 'S05-b', 'S05-c']);
+  assert.equal(r.bySlot.holiday.ad.storeId, 'S05');
+  assert.deepEqual(r.front, []);
+});
+
+test('배치: 그 배너에 맞는 원단이 없으면 다음 배너 중 맞는 빈 배너 (⑥ 은 건너뜀)', () => {
+  const r = KJAds.place([ad('S03', 1, 'holiday')], SLOTS, storeOf);
+  assert.deepEqual(Object.keys(r.bySlot), ['new']);
+  assert.deepEqual(r.bySlot.new.ids, ['S03-b']);
+});
+
+test('배치: 어느 배너에도 맞는 원단이 없으면 가게 칸 맨 앞', () => {
+  const r = KJAds.place([ad('S07', 1, 'holiday')], SLOTS, storeOf);
+  assert.deepEqual(r.bySlot, {});
+  assert.deepEqual(r.front.map((a: any) => a.storeId), ['S07']);
+});
+
+test('배치: 자기 배너에 맞는 광고가 먼저, 밀려난 광고는 빈 배너로', () => {
+  // S04 는 기본 diy(맞음), S01 은 기본 holiday 인데 S01 이 baby 에도 있음 → S01 이 holiday 에 맞으니 holiday
+  // S04 두 번째 광고가 아니라, 기본 칸에 맞는 원단이 없는 S02(기본 baby) 는 season 으로
+  const r = KJAds.place([ad('S04', 3, 'diy'), ad('S02', 4, 'baby'), ad('S01', 1, 'holiday')], SLOTS, storeOf);
+  assert.deepEqual(r.bySlot.diy.ids, ['S04-a']);
+  assert.deepEqual(r.bySlot.holiday.ids, ['S01-a']);
+  assert.deepEqual(r.bySlot.season.ids, ['S02-a']);
+  assert.equal(r.bySlot.season.ad.storeId, 'S02');
+});
+
+test('배치: 다른 광고가 이미 차지한 배너로는 밀려 가지 않는다', () => {
+  // S01 은 기본 trend(없음) → 다음 new(없음) → holiday(있지만 S05 가 차지) → season·diy(없음) → baby(있음)
+  const r = KJAds.place([ad('S05', 1, 'holiday'), ad('S01', 5, 'trend')], SLOTS, storeOf);
+  assert.equal(r.bySlot.holiday.ad.storeId, 'S05');
+  assert.deepEqual(r.bySlot.baby.ids, ['S01-b']);
+});
+
+// 리뷰(2026-12-15): '비슷한 원단'으로 채운 칸은 배너 조건에 맞는 원단이 아니다 → 광고 원단으로 쓰지 않는다 (문구 "이 배너 조건에 맞는 원단" 실증)
+test('배치: 목록 앞 matched 개(조건에 맞는 원단)만 광고 원단으로, 뒤의 비슷한 원단은 쓰지 않는다', () => {
+  const slots = [
+    { slot: 'holiday', ids: ['S01-a', 'S05-a', 'S05-b'], matched: 1 }, // S05 원단은 둘 다 '비슷한 원단'
+    { slot: 'season', ids: ['S05-c', 'S02-a', 'S05-d'], matched: 2 }, // S05-c 만 조건에 맞음
+  ];
+  const r = KJAds.place([ad('S05', 1, 'holiday')], slots, storeOf);
+  assert.equal(r.bySlot.holiday, undefined);
+  assert.deepEqual(r.bySlot.season.ids, ['S05-c']);
+  const none = KJAds.place([ad('S05', 1, 'holiday')], [{ slot: 'holiday', ids: ['S05-a'], matched: 0 }], storeOf);
+  assert.deepEqual(none.front.map((a: any) => a.storeId), ['S05']);
+});
+
+test('더보기 광고 묶음: 배너에 보인 원단부터, 그 가게의 조건에 맞는 원단만 (비슷한 원단 빼고)', () => {
+  const ids = ['S05-a', 'S01-a', 'S05-b', 'S05-c', 'S05-d'];
+  assert.deepEqual(KJAds.adGroup(ids, 4, 'S05', storeOf, ['S05-b']), ['S05-b', 'S05-a', 'S05-c']);
+  assert.deepEqual(KJAds.adGroup(ids, undefined, 'S05', storeOf, []), ['S05-a', 'S05-b', 'S05-c', 'S05-d']);
+});
+
+test('배치: 배너가 하나도 없으면(배너 에이전트를 못 읽은 날) 광고 가게는 모두 가게 칸 맨 앞', () => {
+  const r = KJAds.place([ad('S05', 1, 'holiday'), ad('S01', 2, 'season')], [], storeOf);
+  assert.deepEqual(r.front.map((a: any) => a.storeId), ['S05', 'S01']);
+});

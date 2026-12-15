@@ -225,6 +225,8 @@ function describeSlots(slotThemes, season, trends, looks = {}) {
       웹사이트사진자리: (PHOTO_SETS[slot] ?? []).map(shapeOf),
       사진글자리: textRoomFor(looks[slot], { memorial: !!t.memorial }), // 회차마다 칸의 배치가 바뀌고 글 자리도 다름 (text_room.mjs)
     };
+    // ① 행사 색: 문구·사진을 이 색 위주로 (2026-12-14 사용자: "크리스마스에 색깔도 참고")
+    if (slot === 'holiday' && !t.memorial && t.colors?.length) info.행사색 = { colors: t.colors, note: '이 행사에 어울리는 원단 색이다. 사진의 원단·소품과 문구를 이 색 위주로 하고, 다른 색을 주인공으로 쓰지 않는다' };
     if (slot === 'trend') {
       info.트렌드 = { colors: trends.colors, materials: trends.materials, patterns: trends.patterns, note: '트렌드 소재나 이번 계절 소재 중 어울리는 조합 하나를 골라 theme 에 적는다' };
       if (trends.via === 'market') info.트렌드.note = '이번 주는 최근 서문시장에 새로 들어온 원단에서 많이 보인 색·소재·무늬다. "요즘 시장에 많이 들어온" 느낌으로 쓰고 "유행·인기"는 과장하지 않는다';
@@ -467,7 +469,8 @@ export async function planBanners({ ai, week, themes, trends, searchWord, search
     // ④ 아기 칸: 아기 피부에 닿기 거친 원단은 '더보기'에서 뺀다 (2026-12-13)
     // ①③④ 칸도 맞는 원단이 4개보다 적으면 이번 계절 소재로 채운다 (트렌드 칸은 채우지 않음)
     ...(['holiday', 'diy', 'baby'].includes(slot) && chosen[slot].fabricQuery && !slotThemes[slot].memorial ? { fabricQuery: { ...chosen[slot].fabricQuery, fill: slot === 'baby' ? [...new Set([...(season.babyMaterials ?? []), ...season.materials])].filter((m) => !BABY_AVOID.some((a) => same(a, m))) : season.materials, // 아기 칸은 거친 원단을 채우기에서도 뺀다
-      ...(slot === 'baby' ? { avoid: [...new Set([...(chosen[slot].fabricQuery.avoid ?? []), ...BABY_AVOID])] } : {}) } } : {}),
+      ...(slot === 'baby' ? { avoid: [...new Set([...(chosen[slot].fabricQuery.avoid ?? []), ...BABY_AVOID])] } : {}),
+      ...(slot === 'holiday' ? { colors: slotThemes.holiday.colors ?? [] } : {}) } } : {}), // ① 행사 색은 행사표 그대로 (AI 가 정하지 않음, 없으면 색 조건 없음)
     // ⑥ 많이 찾는 원단: 그 단어 원단이 4개보다 적으면 이번 계절 소재로 채운다 (2026-12-13: 2개뿐이던 문제)
     ...(slot === 'search' && chosen[slot].fabricQuery ? { fabricQuery: { ...chosen[slot].fabricQuery, fill: season.materials.filter((m) => !clashes(m, [searchWord])) } } : {}),
     // ⑤ 트렌드: AI 가 고른 색·무늬에 뉴스에서 찾은 색·무늬를 꼭 더한다 ('더보기'가 색·무늬로도 찾게)

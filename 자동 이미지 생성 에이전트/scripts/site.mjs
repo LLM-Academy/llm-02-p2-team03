@@ -5,8 +5,10 @@
 //   - buildSite: 이번 주 배너 페이지·사진·배너 내용(JSON)을 site/ 에 모은다. compare.html(참고 배너)은 올리지 않는다.
 import fs from 'node:fs';
 import path from 'node:path';
-import { ROOT } from './lib.mjs';
+import { ROOT, readJson, monthDay, inMonthDayRange } from './lib.mjs';
+import { loadRules, loadHolidays, seasonFor, pickEventTheme, pickDiyTheme, NEW_DAYS } from './calendar.mjs';
 import { aiLabel } from './render.mjs';
+import { recentSearchWords, clashes, outOfSeason } from './search_rank.mjs';
 import { scenesOf } from './scenes.mjs';
 
 export const HISTORY_KEEP = 12;
@@ -67,8 +69,113 @@ export async function pullPrevious({ base, data, outDir, fetchFn = fetch, log = 
   }
 }
 
+/**
+ * 트렌드 칸의 근거: 이번 회차 트렌드를 어디서 봤는지(서울패션위크·기사·AI 검색·시장 입고), 본 내용, 출처 링크 (2026-12-14)
+ * 웹사이트가 트렌드 배너 '원단 더보기' 맨 위에 보여 준다. 사진은 싣지 않는다(서울패션위크 이용약관: 이미지 복제 금지).
+ */
+export function trendBasis(trends) {
+  if (!trends) return null;
+  const ok = (w) => typeof w === 'string' && w.trim();
+  const words = (k) => [...new Set((trends.found?.[k] ?? trends[k] ?? []).filter(ok))].slice(0, 6);
+  return {
+    via: trends.fallback ? 'season' : (trends.via ?? 'search'), // season: 검색을 못 해 계절 기본값을 쓴 주
+    summary: String(trends.summary ?? ''),
+    runway: trends.runway ? String(trends.runway) : null,
+    runwaySeen: String(trends.runwaySeen ?? ''),
+    market: Boolean(trends.market),
+    words: { colors: words('colors'), materials: words('materials'), patterns: words('patterns') },
+    sources: (trends.sources ?? []).filter((s) => s && /^https?:\/\//.test(String(s.url ?? ''))).slice(0, 8)
+      .map((s) => ({ title: String(s.title ?? '').slice(0, 160), url: String(s.url) })),
+  };
+}
+
+const KASI_SOURCE = { title: '한국천문연구원 특일 정보 (공공데이터포털)', url: 'https://www.data.go.kr/data/15012690/openapi.do' };
+const wordList = (a, n = 8) => [...new Set((a ?? []).filter((w) => typeof w === 'string' && w.trim()))].slice(0, n);
+
+/**
+ * 칸마다 '왜 이 원단인가' 근거 (웹사이트 '원단 더보기' 맨 위 근거 칸, 2026-12-14 사용자 요청 "모든 칸에 근거칸").
+ * 규칙표(rules/)·자료(data/)·plan.json 에 있는 사실만 싣는다. 배너를 만든 때와 규칙이 달라 맞춰 볼 수 없으면 그 부분은 비운다.
+ * ctx: 한 번 읽은 규칙·자료를 칸끼리 같이 쓴다 (시험에서는 직접 넣는다). 못 구하면 null
+ */
+export function slotBasis(b, plan, week, ctx = {}) {
+  if (!b || b.memorial) return null;
+  if (b.slot === 'trend') return trendBasis(plan.trends);
+  try {
+    ctx.rules ??= loadRules();
+    const { rules } = ctx;
+    const season = seasonFor(week, rules.season);
+    const holidayTheme = () => { ctx.holidays ??= loadHolidays(week).items; ctx.holiday ??= pickEventTheme(week, ctx.holidays, rules); return ctx.holiday; };
+    if (b.slot === 'holiday') {
+      const t = holidayTheme();
+      if (t.theme !== b.theme) return { via: 'calendar', event: String(b.theme ?? ''), kind: null, date: null, daysLeft: null, early: false, period: null, words: { materials: [] }, sources: [] };
+      const ev = [...(rules.events.seasonEvents ?? []), ...(rules.school.events ?? [])].find((e) => e.id === t.eventId);
+      return {
+        via: 'calendar', event: t.theme, kind: t.source ?? null, date: t.date ?? null, daysLeft: t.daysLeft ?? null, early: Boolean(t.early),
+        period: !t.date && ev?.from ? { from: ev.from, to: ev.to } : null, // 시즌 행사·학교 행사는 기간으로
+        words: { materials: wordList(t.fabrics), colors: wordList(t.colors) }, // colors: 행사표의 행사 색 (2026-12-14)
+        sources: t.date && ctx.holidays.some((h) => h.date === t.date) ? [KASI_SOURCE] : [],
+      };
+    }
+    if (b.slot === 'season') {
+      return { via: 'season-table', season: season.name, months: season.months ?? [], leadDays: rules.season.leadDays ?? null, thickness: season.thickness ?? null,
+        words: { materials: wordList(season.materials), colors: wordList(season.colors), patterns: wordList(season.patterns) }, sources: [] };
+    }
+    if (b.slot === 'baby') {
+      return { via: 'season-table', season: season.name, words: { materials: wordList(season.babyMaterials) }, sources: [] };
+    }
+    if (b.slot === 'diy') {
+      const t = holidayTheme();
+      const p = pickDiyTheme(week, season, rules.diy, t && !t.memorial ? t.fabrics ?? [] : []);
+      const choices = (rules.diy.projects?.[season.name] ?? []).filter((x) => !x.from || inMonthDayRange(monthDay(week), x.from, x.to)).map((x) => x.name);
+      if (p.theme !== b.theme) return { via: 'diy-table', project: String(b.theme ?? ''), season: season.name, choices, words: { materials: [] }, sources: [] };
+      return { via: 'diy-table', project: p.theme, season: season.name, choices, words: { materials: wordList(p.fabrics) }, sources: [] };
+    }
+    if (b.slot === 'search') {
+      const word = String(plan.searchWord ?? b.theme ?? '');
+      if (plan.searchFrom === 'season') return { via: 'season', word, season: season.name, words: { materials: wordList([word]) }, sources: [] };
+      ctx.search ??= fs.existsSync(path.join(ROOT, 'data', 'search_counts.json')) ? readJson('data/search_counts.json') : { rows: [] };
+      const data = ctx.search;
+      const allWeeks = data.weeks ?? [];
+      const upto = allWeeks.length ? allWeeks.filter((w) => w <= week).length : Math.max(0, ...(data.rows ?? []).map((r) => r.counts.length));
+      const row = (data.rows ?? []).find((r) => r.word === word);
+      const ranked = (data.rows ?? []).map((r) => ({ word: r.word, count: r.counts[upto - 1] ?? 0 })).sort((x, y) => y.count - x.count);
+      const rank = ranked.findIndex((r) => r.word === word) + 1;
+      // 1위가 아니면 위 단어를 왜 건너뛰었는지 (search_rank.mjs 와 같은 규칙: 지난 회차에 쓴 단어·철 지난 단어·다른 칸과 겹친 단어)
+      // 2026-12-14: 웹사이트가 2위 '기모'를 "가장 많이 찾은 단어"라고 잘못 말하던 것을 고침
+      const recent = ctx.recent ?? recentSearchWords(week);
+      const skipped = rank > 1 ? ranked.slice(0, rank - 1).map((r) => ({
+        word: r.word,
+        why: clashes(r.word, recent) ? 'recent' : outOfSeason(r.word, season, rules.season.seasons ?? []) ? 'season' : 'other',
+      })) : [];
+      return {
+        via: 'search', word, rank: rank || null, skipped,
+        weeks: allWeeks.slice(0, upto).slice(-5),
+        counts: row ? row.counts.slice(0, upto).slice(-5) : [],
+        top: ranked.slice(0, 5),
+        demo: /시연|가상/.test(String(data.note ?? '')), // 시연용 숫자면 웹사이트가 그렇다고 밝힌다
+        words: { materials: wordList([word]) }, sources: [],
+      };
+    }
+    if (b.slot === 'new') {
+      ctx.fabrics ??= readJson('data/fabrics.json');
+      const ids = b.newIds ?? [];
+      const items = (ctx.fabrics.items ?? []).filter((f) => ids.includes(f.id));
+      return {
+        via: 'new-arrivals', days: NEW_DAYS, count: items.length,
+        stale: /최근 들어온/.test(String(b.label ?? '')), // 4주 안 새 원단이 적어 가장 최근 원단으로 채운 회차 (calendar.mjs pickNewTheme)
+        latest: items.map((f) => f.addedAt).filter(Boolean).sort().at(-1) ?? null,
+        demo: items.some((f) => f.demo) || /시연/.test(String(ctx.fabrics.note ?? '')),
+        words: { materials: wordList(items.flatMap((f) => f.materials ?? [])) }, sources: [],
+      };
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 /** 배너 내용만 추린다(웹사이트가 직접 그릴 때 쓰는 자료) */
-export function bannerData(plan, week) {
+export function bannerData(plan, week, ctx = {}) {
   return (plan.banners ?? []).map((b) => ({
     slot: b.slot,
     label: b.label,
@@ -91,6 +198,8 @@ export function bannerData(plan, week) {
     // relatedIds 는 배너를 만든 순간의 목록(시연용 미리보기 참고용).
     related: b.showMore && b.related ? { materials: b.related.materials, uses: b.related.uses, colors: b.related.colors ?? [], patterns: b.related.patterns ?? [], avoid: b.related.avoid ?? [], fill: b.related.fill ?? [], newOnly: Boolean(b.related.newOnly) } : null,
     relatedIds: b.showMore ? (b.relatedIds ?? []) : [],
+    // 칸마다 '왜 이 원단인가' 근거 (웹사이트 '원단 더보기' 맨 위 근거 칸). ⑤ 트렌드는 어디서 본 트렌드인지
+    basis: slotBasis(b, plan, week, ctx),
   }));
 }
 

@@ -81,14 +81,24 @@
       'padding:14px 20px;border-radius:999px;background:#b5532a;color:#fff;font-weight:700;font-size:15px;' +
       'text-decoration:none;box-shadow:0 6px 18px rgba(60,30,10,.28)}' +
       '#kj-quote-fab:hover{background:#97431f}' +
+      '#kj-quote-fab img{width:34px;height:34px;margin:-8px 0 -8px -10px;border-radius:50%;background:#f6e7de}' +
       '#kj-quote-fab:focus-visible{outline:3px solid #1f1a17;outline-offset:3px}' +
-      '@media (max-width:520px){#kj-quote-fab{right:12px;bottom:12px;padding:12px 16px;font-size:14px}}';
+      '@media (max-width:520px){#kj-quote-fab{right:12px;bottom:12px;padding:12px 16px;font-size:14px}#kj-quote-fab img{width:30px;height:30px}}';
     document.head.appendChild(style);
     var fab = document.createElement('a');
     fab.setAttribute('id', 'kj-quote-fab');
     fab.setAttribute('href', QUOTE);
-    fab.setAttribute('aria-label', '원단 견적 도우미 열기');
-    fab.textContent = '💬 견적 도우미';
+    fab.setAttribute('aria-label', '디자이너 권에게 물어보기 (원단 견적 도우미 열기)');
+    // 디자이너 권(큰장이음 캐릭터) 얼굴 + "권에게 물어보기" (2026-12-15 사용자가 받아들인 설계)
+    var face = document.createElement('img');
+    face.setAttribute('src', '/images/kwon/kwon-face.webp');
+    face.setAttribute('alt', '');
+    face.setAttribute('width', '34');
+    face.setAttribute('height', '34');
+    fab.appendChild(face);
+    var label = document.createElement('span');
+    label.textContent = '권에게 물어보기';
+    fab.appendChild(label);
     document.body.appendChild(fab);
   }
 
