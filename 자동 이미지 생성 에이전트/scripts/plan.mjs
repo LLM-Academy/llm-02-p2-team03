@@ -2,8 +2,9 @@
 // 실행: '자동 이미지 생성 에이전트' 폴더에서 `npm run plan -- 2026-12-21` (트렌드 → 배너 7장 → '더보기' 원단까지 한 번에)
 import fs from 'node:fs';
 import { loadRedo, describeNotes, mergeKept, keepWordsForColor, noteMode, lookOldPhotos, fabricPlan } from './redo.mjs';
-import { loadPhotoFabrics, photoCandidates, recentPhotoFabrics, describeFabric, fabricEn, matchOf, themeMatches, themeWords } from './photo_fabric.mjs';
+import { loadPhotoFabrics, photoCandidates, recentPhotoFabrics, describeFabric, fabricEn, matchOf, themeMatches, themeWords, looseMatches, previousAdSlots, copyMismatch } from './photo_fabric.mjs';
 import { loadAds, adStores } from './ad_photo.mjs';
+import { siteFabrics } from './site_fabrics.mjs';
 import { LIMITS, BANNED, ENGLISH_BANNED, bannedWords, fixTypos } from './text_rules.mjs';
 export { LIMITS, ENGLISH_BANNED, bannedWords };
 import path from 'node:path';
@@ -69,6 +70,7 @@ export function pickTextColor(boxColor) {
 
 /** 이 칸에서 쓸 수 있는 소재 */
 export function allowedMaterials(theme, season) {
+  if (theme.only) return [...new Set(theme.fabrics)]; // 광고 가게 원단에 맞춘 칸: 다른 소재를 말하지 않는다
   return [...new Set([...season.materials, ...season.babyMaterials, ...(theme.fabrics ?? [])])];
 }
 
@@ -155,6 +157,18 @@ export function checkDraft(draft, { theme, season }) {
   const rank = text.match(theme.slot === 'search' ? RANK_SEARCH : RANK)?.[0];
   if (rank) errors.push(`${label}: '${rank}'처럼 순위를 말하는 말은 쓸 수 없어요${theme.slot === 'search' ? " ('자주 찾는'처럼 써 주세요)" : ''}`);
 
+  // 광고 가게 원단에 맞춘 칸에 그 가게에 없는 계절 소재를 쓰면 사진·글·원단이 어긋난다 (2026-12-15)
+  if (theme.only) {
+    const w = [...season.materials, ...season.babyMaterials].find((m) => [...m].length > 1 && text.includes(m) && !theme.fabrics.some((x) => x.includes(m) || m.includes(x)));
+    if (w) errors.push(`${label}: 이 칸의 사진 원단은 ${theme.fabrics.join('·')}이라 '${w}'라고 쓸 수 없어요`);
+  }
+
+  // 입고 날짜를 모르는 실제 원단을 '새로·최근에 들어온'이라고 쓰면 거짓말 (2026-12-15)
+  if (theme.intro) {
+    const w = text.match(/새로|방금|신상|입고|새 원단|들어온|들어왔|최근/)?.[0];
+    if (w) errors.push(`${label}: 언제 들어온 원단인지 자료가 없어서 '${w}'라고 쓸 수 없어요 (소개하는 원단이에요)`);
+  }
+
   // 새 원단이 없는 주에 '새로·방금·신상·입고' 라고 쓰면 거짓말
   if (theme.stale) {
     const w = text.match(/새로|방금|신상|입고|새 원단/)?.[0];
@@ -236,6 +250,7 @@ const PLAN_SYSTEM = `너는 대구 서문시장 원단 가게들을 잇는 온�
 - '지난 회차 사진'이 주어지면, imagePrompt 와 designPrompts 의 장소·빛·구도·소품 배치를 같은 칸의 지난 사진과 겹치지 않게 새로 정한다. 그 안에서 그 칸 주제에 가장 잘 어울리는 장면을 고른다.
 - 사진 속 원단은 실제로 파는 원단이다(2026-12-15부터). 칸에 '사진원단후보'가 있으면 그중 이 배너의 주제·분위기에 가장 잘 어울리는 하나를 골라 photoFabric 에 그 id(QL-숫자)를 적는다. 칸끼리 서로 다른 원단으로. 비슷하게 어울리는 원단이 여럿이면 일곱 칸에 여러 가게의 원단이 고루 나오게 고른다.
   imagePrompt 와 designPrompts 의 주인공 물건은 모두 이 원단으로 만든 완성품(가방·옷·쿠션·소품 등, 그 원단의 두께·쓰임으로 실제 만들 만한 것)으로 쓰고, 맨 앞에 이 원단의 색·무늬·소재를 후보에 적힌 그대로 영어로 적는다. 다른 무늬나 색의 원단을 주인공으로 쓰지 않는다. 코드가 그림 AI 에게 이 원단의 실제 사진을 같이 보여 준다. pointColor 도 이 원단 색과 어울리게.
+  글(eyebrow·title·desc)에 쓰는 소재·색·무늬는 고른 원단과 같아야 한다. 혼방 원단을 '순면·100%'라고 쓰지 않고, 누빔이 아닌 원단을 '누빔'이라고 쓰지 않는다.
   '사진원단후보'가 없는 칸은 photoFabric 을 빈 글자로 둔다.
 - 말투는 친근한 해요체.`;
 
@@ -254,8 +269,9 @@ function describeSlots(slotThemes, season, trends, looks = {}, candidates = {}) 
   // 새 원단이 없어 예전 원단으로 채운 주: '새로·방금·신상' 이라고 쓰면 거짓말
   if (slotThemes.search?.fromSeason) ROLE.search = '이맘때 많이 쓰는 원단(theme) 소개. 손님 검색 자료가 아니라 계절로 고른 것이니 "검색·자주 찾는·많이 찾는·인기" 같은 말은 쓰지 않는다';
   if (slotThemes.new?.stale) ROLE.new = '최근에 가게에 들어온 원단 소개. 이번 달 새 원단은 없으니 "새로·방금·신상·입고" 같은 말은 쓰지 않는다. 원단 이름 목록(scene)을 참고';
+  if (slotThemes.new?.intro) ROLE.new = '이번 회차에 소개하는 실제 원단. 사진원단후보에서 고른 그 원단의 소재·색·무늬를 있는 그대로 소개한다. 언제 들어온 원단인지 모르니 "새로·방금·신상·입고·최근·들어온" 같은 말은 쓰지 않는다';
   // 사진 원단은 웹사이트 원단에서 소재만 맞춰 고른 것이라 '새로 들어온 원단'이 아니다 (2026-12-15: 와인 체크 옥스포드를 신상이라고 쓰던 것)
-  if (candidates.new?.length) ROLE.new += `. 사진원단후보는 사진 속 물건을 만들 원단일 뿐 ${slotThemes.new?.stale ? '최근에' : '새로'} 들어온 원단이 아니다. eyebrow·title·desc 에는 그 원단의 이름·색·무늬를 쓰지 않고 scene 의 원단으로만 쓴다`;
+  else if (candidates.new?.length) ROLE.new += `. 사진원단후보는 사진 속 물건을 만들 원단일 뿐 ${slotThemes.new?.stale ? '최근에' : '새로'} 들어온 원단이 아니다. eyebrow·title·desc 에는 그 원단의 이름·색·무늬를 쓰지 않고 scene 의 원단으로만 쓴다`;
   return SLOTS.map(({ slot, label }) => {
     const t = slotThemes[slot];
     const info = {
@@ -269,6 +285,7 @@ function describeSlots(slotThemes, season, trends, looks = {}, candidates = {}) 
     // ① 행사 색: 문구·사진을 이 색 위주로 (2026-12-14 사용자: "크리스마스에 색깔도 참고")
     if (slot === 'holiday' && !t.memorial && t.colors?.length) info.행사색 = { colors: t.colors, note: '이 행사에 어울리는 원단 색이다. 사진의 원단·소품과 문구를 이 색 위주로 하고, 다른 색을 주인공으로 쓰지 않는다' };
     if (candidates[slot]?.length) info.사진원단후보 = candidates[slot].map(describeFabric); // 실제로 파는 원단 (photo_fabric.mjs)
+    if (t.only) info.글소재 = `이 칸의 사진 원단은 ${t.fabrics.join('·')} 소재다. 작은 문구·제목·설명·fabricQuery 의 소재는 이것만 쓴다`;
     if (slot === 'trend') {
       info.트렌드 = { colors: trends.colors, materials: trends.materials, patterns: trends.patterns, note: '트렌드 소재나 이번 계절 소재 중 어울리는 조합 하나를 골라 theme 에 적는다' };
       if (trends.via === 'market') info.트렌드.note = '이번 주는 최근 서문시장에 새로 들어온 원단에서 많이 보인 색·소재·무늬다. "요즘 시장에 많이 들어온" 느낌으로 쓰고 "유행·인기"는 과장하지 않는다';
@@ -338,6 +355,7 @@ export function trendPhotoFabrics(f = [], season = {}, query = {}) {
 const fitJoin = (list, n) => list.map((x) => String(x).trim()).filter(Boolean).reduce((acc, x) => { const next = acc ? `${acc}, ${x}` : x; return [...next].length <= n ? next : acc; }, '');
 const cut = (str, n) => { const a = [...String(str)]; return a.length > n ? a.slice(0, n).join('') : String(str); };
 
+const short0 = (f, season) => f[0] ?? season.materials[0];
 /** AI 없이 규칙표만으로 배너 한 장 (검사를 통과하도록 짧게) */
 export function ruleBanner(slot, theme, season, { searchWord, look, photoFabric = null } = {}) {
   const f = (theme.fabrics ?? []).filter(Boolean);
@@ -377,7 +395,8 @@ export function ruleBanner(slot, theme, season, { searchWord, look, photoFabric 
     search: { eyebrow: theme.fromSeason ? '이맘때 많이 쓰는' : '손님들이 자주 찾는', title: cut(`${searchWord ?? short} 원단`, 12),
       desc: [cut(`${searchWord ?? short} 원단을`, 20), '여러 가게에서 한눈에'], pointColor: '#7A3E2E',
       imagePrompt: `${photoEn([searchWord])}, a handmade fabric cushion, a folded fabric stack on a sunny wooden table, a fabric swatch book.` },
-    new: { eyebrow: theme.stale ? '최근에 들어왔어요' : '새로 들어왔어요', title: theme.stale ? '요즘 들인 원단' : '이번에 온 원단', desc: [fitJoin([...new Set((Array.isArray(theme.scene) ? theme.scene : String(theme.scene ?? '').split(',')).map(plainName))], 20) || cut(two, 20), theme.stale ? '가게에서 직접 만나요' : '새 원단을 먼저 만나요'], pointColor: '#5A3D6B',
+    new: theme.intro ? { eyebrow: '이번에 소개해요', title: cut(`${short0(f, season)} 원단 소개`, 12), desc: [cut(`${two} 원단을`, 20), '가까이에서 살펴보세요'], pointColor: '#5A3D6B',
+      imagePrompt: `${photoEn(f)} draped as a table runner, a handmade cushion of the same fabric, a fabric roll beside.` } : { eyebrow: theme.stale ? '최근에 들어왔어요' : '새로 들어왔어요', title: theme.stale ? '요즘 들인 원단' : '이번에 온 원단', desc: [fitJoin([...new Set((Array.isArray(theme.scene) ? theme.scene : String(theme.scene ?? '').split(',')).map(plainName))], 20) || cut(two, 20), theme.stale ? '가게에서 직접 만나요' : '새 원단을 먼저 만나요'], pointColor: '#5A3D6B',
       imagePrompt: `${photoFabric ? '' : 'brand new '}${photoEn(f)} laid out as fabric swatches and a draped table runner, fabric rolls with paper tags without text.` },
   }[slot];
   return { ...base, ...T, ...(photoFabric ? { photoFabric: photoFabric.id } : {}), imagePrompt: `${T.imagePrompt.replace(/\.\s*$/, '')}, ${CATALOG_LOOK}, ${textRoomFor(look)}.` };
@@ -437,7 +456,7 @@ export function trendLine(colors = [], patterns = [], max = 20) {
 /** 몇 번째 회차인지 (2026-12-14 = 0) */
 const roundOf = (w) => Math.floor(daysBetween(CYCLE_ANCHOR, w) / CYCLE_DAYS);
 
-export async function planBanners({ ai, week, themes, trends, searchWord, searchFrom = 'search', rules, fabrics = [], previous = null, notes = '', keepScene = [], photoFabrics = [], recentFabrics = [], redoFabric = null, ads = [] }) {
+export async function planBanners({ ai, week, themes, trends, searchWord, searchFrom = 'search', rules, fabrics = [], previous = null, notes = '', keepScene = [], photoFabrics = [], recentFabrics = [], redoFabric = null, ads = [], previousAds = {} }) {
   const season = seasonFor(week, rules.season);
   trends = trendsInStock(trends, fabrics, week); // 시장에 있는 트렌드만
   const label = Object.fromEntries(SLOTS.map((s) => [s.slot, s.label]));
@@ -459,9 +478,27 @@ export async function planBanners({ ai, week, themes, trends, searchWord, search
   const photoById = new Map(photoFabrics.map((f) => [f.id, f]));
   const photoRule = (slot) => ({ theme: slotThemes[slot], season, week, recent: recentFabrics, slot, exclude: redoFabric?.exclude ?? [], want: redoFabric?.want?.[slot] ?? null, avoid: slot === 'baby' ? BABY_AVOID : [] });
   // 광고 칸은 광고 가게의 원단으로 그린다 (2026-12-15 사용자). 칸은 웹사이트와 같은 규칙으로 정한다 (ad_photo.mjs)
-  const adStore = adStores(ads, SLOTS.map(({ slot }) => ({ slot, fabrics: themeMatches(photoFabrics, photoRule(slot)), photo: photoById.get(redoFabric?.now?.[slot]) ?? null })));
-  const keeps = (slot) => Boolean(redoFabric && slot in redoFabric.keep);
-  const adCandidates = Object.fromEntries(Object.entries(adStore).filter(([slot]) => !keeps(slot)).map(([slot, storeId]) => [slot, photoCandidates(photoFabrics, { ...photoRule(slot), storeId })]));
+  const fits = {}; // '칸 가게' → { level, only }: 그 가게 원단이 이 배너 조건에 어떻게 맞는지
+  const fitOf = (slot, storeId) => (fits[`${slot} ${storeId}`] ??= (() => {
+    const direct = themeMatches(photoFabrics, { ...photoRule(slot), storeId });
+    if (direct.some((f) => !recentFabrics.includes(f.id))) return { level: 2 };
+    const only = looseMatches(photoFabrics, { ...photoRule(slot), storeId });
+    if (direct.length && !only?.fabrics.some((f) => !recentFabrics.includes(f.id))) return { level: 2 }; // 칸 소재 원단이 하나뿐이라 늘 같은 원단만 나오면 계절·색이 맞는 다른 원단으로
+    return only ? { level: 1, only } : { level: 0 };
+  })());
+  const adStore = adStores(ads, { fit: (slot, storeId) => fitOf(slot, storeId).level, previous: previousAds,
+    now: Object.fromEntries(Object.entries(redoFabric?.now ?? {}).map(([slot, id]) => [slot, photoById.get(id)?.storeId])) });
+  const keeps = (slot) => Boolean(redoFabric?.keep[slot]);
+  const adPool = {};
+  for (const [slot, storeId] of Object.entries(adStore)) { // 칸 소재가 없는 가게: 그 가게의 맞는 원단 소재로 글·'더보기'·사진을 모두 맞춘다
+    const { only } = fitOf(slot, storeId);
+    if (!only || keeps(slot)) continue;
+    adPool[slot] = only.fabrics;
+    // 주제 이름에 든 다른 소재는 뺀다: '누빔 방석·쿠션 커버'인데 그 가게 원단이 면이면 '방석·쿠션 커버'
+    const theme = String(slotThemes[slot].theme ?? '').split(/\s+/).filter((w) => !(slotThemes[slot].fabrics ?? []).some((m) => [...m].length > 1 && w === m && !only.words.includes(m))).join(' ');
+    slotThemes[slot] = { ...slotThemes[slot], theme, fabrics: only.words, only: true };
+  }
+  const adCandidates = Object.fromEntries(Object.entries(adStore).filter(([slot]) => !keeps(slot)).map(([slot, storeId]) => [slot, photoCandidates(adPool[slot] ?? photoFabrics, { ...photoRule(slot), storeId })]));
   const reserved = Object.values(adCandidates).filter((c) => c.length === 1).map((c) => c[0].id); // 광고 가게에 맞는 원단이 하나뿐이면 다른 칸이 먼저 쓰지 않게
   const candidates = Object.fromEntries(SLOTS.map(({ slot }) => {
     if (keeps(slot)) return [slot, [photoById.get(redoFabric.keep[slot])].filter(Boolean)];
@@ -470,6 +507,14 @@ export async function planBanners({ ai, week, themes, trends, searchWord, search
     return [slot, photoCandidates(photoFabrics, { ...rule, exclude: [...rule.exclude, ...reserved] })];
   }));
   /** 코드가 고를 때: 칸마다 후보 맨 앞부터, 다른 칸이 안 쓴 원단 */
+  // DIY 이름에 든 소재(누빔 방석)는 사진 원단도 그 소재로. 그런 원단이 없으면 이름에서 그 말을 뺀다 (2026-12-15: 울 트윌 쿠션을 '누빔 쿠션'이라고 했다)
+  const named = (slotThemes.diy.fabrics ?? []).filter((m) => ` ${slotThemes.diy.theme} `.includes(` ${m} `)).sort((a, b) => b.length - a.length)[0];
+  if (named && !keeps('diy') && candidates.diy.length) {
+    const same = candidates.diy.filter((f) => matchOf(f, [named]));
+    if (same.length) candidates.diy = same;
+    else slotThemes.diy = { ...slotThemes.diy, theme: ` ${slotThemes.diy.theme} `.replace(` ${named} `, ' ').trim(), fabrics: slotThemes.diy.fabrics.filter((m) => m !== named) };
+  }
+  const materialWords = [...new Set(photoFabrics.flatMap((f) => f.materials))];
   const pickFree = (slot, used) => candidates[slot].find((f) => !used.has(f.id)) ?? candidates[slot][0] ?? null;
   const photoPicks = {};
   for (const { slot } of SLOTS) photoPicks[slot] = pickFree(slot, new Set(Object.values(photoPicks).filter(Boolean).map((f) => f.id)));
@@ -484,7 +529,7 @@ export async function planBanners({ ai, week, themes, trends, searchWord, search
     // 규칙표 문구는 장면이 정해져 있어 바꿀 수 없음. 관리자가 장면을 지키며 고쳐 달라고 한 칸도 빼기 (redo.mjs noteMode)
     if (!b.ruleCopy && !keepScene.includes(b.slot)) errors.push(...previousSceneErrors(b, previous));
     if (!mentionsTextRoom(b.imagePrompt)) errors.push(`${b.slot}: imagePrompt 구도에 그 칸의 '사진글자리' 영어 문장을 그대로 적어 주세요`);
-    if (b.slot === 'new' && !b.ruleCopy) { // 사진 원단을 새로 들어온 원단처럼 소개하지 않게
+    if (b.slot === 'new' && !b.ruleCopy && !slotThemes.new.intro) { // 사진 원단을 새로 들어온 원단처럼 소개하지 않게
       const w = notArrived([b.eyebrow, b.title, ...(b.desc ?? [])].join(' '), candidates.new.find((f) => f.id === b.photoFabric), slotThemes.new);
       if (w.length) errors.push(`${slotThemes.new.label}: '${w.join('·')}'는 사진에 쓰는 원단의 이름이고 새로 들어온 원단이 아니에요. 작은 문구·제목·설명은 새로 들어온 원단(${slotThemes.new.scene})으로 써 주세요`);
     }
@@ -492,6 +537,9 @@ export async function planBanners({ ai, week, themes, trends, searchWord, search
       const w = [b.eyebrow, b.title, ...(b.desc ?? [])].join(' ').match(NO_EVIDENCE)?.[0];
       if (w) errors.push(`${label.trend}: 이번 주는 트렌드 검색을 못 해서 '${w}' 같은 말을 쓸 수 없어요`);
     }
+    const picked = candidates[b.slot].find((f) => f.id === b.photoFabric);
+    if (picked && !b.ruleCopy && !slotThemes[b.slot].memorial && !(b.slot === 'new' && !slotThemes.new.intro)) // 글과 사진 속 실제 원단이 어긋나지 않게
+      errors.push(...copyMismatch([b.eyebrow, b.title, ...(b.desc ?? [])].join(' '), picked, materialWords, b.slot === 'search' ? [searchWord] : []).map((e) => `${b.slot}: ${e}. 고른 원단의 소재·색·무늬대로 써 주세요`));
     // 사진 원단은 따로 센다: 잘못 골라도 문구까지 규칙표로 바꾸지 않게
     const ids = candidates[b.slot].map((f) => f.id);
     const fabricErrors = b.ruleCopy || !ids.length ? [] : !ids.includes(b.photoFabric) ? [`${b.slot}: photoFabric '${b.photoFabric ?? ''}'는 그 칸의 사진원단후보에 없어요. 후보 중 하나를 고르고 사진 주문서도 그 원단으로 써 주세요`]
@@ -536,11 +584,19 @@ export async function planBanners({ ai, week, themes, trends, searchWord, search
   for (const { slot } of SLOTS) {
     if (chosen[slot]?.errors?.length) chosen[slot] = check([{ ...ruleBanner(slot, slotThemes[slot], season, { searchWord, look: looks[slot], photoFabric: pickFree(slot, new Set(SLOTS.filter((s) => s.slot !== slot).map((s) => chosen[s.slot]?.photoFabric).filter((x) => typeof x === 'string'))) }), ruleCopy: true }])[slot];
   }
-  // 사진 속 원단: 후보에 있는 것만. 원단을 지키는 칸은 그 원단. 끝내 없는 원단을 고른 칸은 예전처럼 글로만 그린다 (주문서와 다른 원단 사진을 붙이지 않게)
+  // 사진 속 원단: 후보에 있는 것만. 원단을 지키는 칸은 그 원단.
+  // AI 가 끝내 없는 원단을 고른 칸은 코드가 후보에서 고르고 사진 주문서도 그 원단으로 바꾼다 (2026-12-15 사용자 "무조건 실제 데이터": 글로만 그린 가상 원단을 쓰지 않는다)
   for (const { slot } of SLOTS) {
     const { photoFabric: want, fabricErrors, ...b } = chosen[slot];
-    const keep = redoFabric && slot in redoFabric.keep;
-    const f = keep ? candidates[slot][0] : candidates[slot].find((x) => x.id === want);
+    let f = keeps(slot) ? candidates[slot][0] : candidates[slot].find((x) => x.id === want);
+    if (!f && candidates[slot].length) {
+      f = pickFree(slot, new Set(SLOTS.filter((s) => s.slot !== slot).map((s) => chosen[s.slot]?.photoFabric?.id ?? chosen[s.slot]?.photoFabric)));
+      b.imagePrompt = ruleBanner(slot, slotThemes[slot], season, { searchWord, look: looks[slot], photoFabric: f }).imagePrompt;
+      delete b.designPrompts;
+    }
+    // AI 검수가 글에서 문제를 찾으면 바꿔 쓸 규칙표 문구 (review.mjs)
+    const safe = ruleBanner(slot, slotThemes[slot], season, { searchWord, look: looks[slot], photoFabric: f });
+    if (!slotThemes[slot].memorial && !b.ruleCopy) b.safeCopy = { eyebrow: safe.eyebrow, title: safe.title, desc: safe.desc };
     chosen[slot] = { ...b, ...(f ? { photoFabric: { id: f.id, name: f.name, store: f.store } } : {}) };
   }
   const finished = SLOTS.map(({ slot }) => ({
@@ -614,11 +670,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     }
     if (searchFrom === 'season') console.log(`⑥칸: 손님 검색 자료가 없거나 오래돼서 계절 소재 '${searchWord}'로 정해요 (칸 이름: 이맘때 많이 쓰는 원단)`);
     console.log(`${week} 주 · ${ai.name} ${ai.model}\n1/3 트렌드 찾는 중...`);
-    const trends = await summarizeTrends({ ai, week, season, fabrics: readJson('data/fabrics.json').items ?? [], log: (m) => console.log(`   ⚠ ${m}`) });
+    const trends = await summarizeTrends({ ai, week, season, fabrics: siteFabrics().items, log: (m) => console.log(`   ⚠ ${m}`) });
     if (trends.fallback) console.log(`   ⚠ 검색 못 함 → 계절 기본값 사용 (${trends.searchError})`);
     else console.log(`   ${{ news: '뉴스 기사 제목(AI)', 'news-words': '뉴스 기사 제목(단어표)', runway: '서울패션위크 컬렉션(data/runway.json)', market: '서문시장 입고 원단' }[trends.via] ?? 'AI 웹 검색'}으로 찾음 · 색 ${trends.colors.join('·')} / 소재 ${trends.materials.join('·')} / 무늬 ${trends.patterns.join('·')} (배너에는 이 중 시장에 원단이 있는 단어만 씀)`);
     console.log(`2/3 배너 ${SLOTS.length}장 쓰는 중...`);
-    const { items: fabrics } = readJson('data/fabrics.json');
+    const { items: fabrics } = siteFabrics(); // 웹사이트의 실제 원단만
     const previous = previousScenes(week); // 저번 회차 사진과 다른 장면을 고르게 (2026-12-11 사용자 요청)
     if (previous) console.log(`   지난 회차(${previous.week}) 사진과 다른 장면으로 써요${previous.legacy ? ' (지난 회차는 고정 장면)' : ''}`);
     // 관리자가 고른 칸만 다시 만들기 (redo.mjs, 2026-12-14): 고른 칸은 부탁 글을 주고 새로, 나머지는 원래 배너 그대로
@@ -633,11 +689,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     }
     // 사진 속 실제 원단 (웹사이트 원단 500개 중 깨끗한 사진 조각이 있는 것)
     const photoFabrics = loadPhotoFabrics();
-    console.log(photoFabrics.length ? `   배너 사진은 사이트의 실제 원단 ${photoFabrics.length}개 중에서 골라 만들어요` : '   ⚠ 실제 원단 자료(웹사이트/data/catalog.json, data/photo-fabrics/)가 없어 사진은 글로만 그려요');
+    if (!photoFabrics.length) throw new Error('실제 원단 사진 조각(data/photo-fabrics/)을 못 읽어서 멈춰요. 가상 원단으로는 만들지 않아요.');
+    console.log(`   배너 사진은 사이트의 실제 원단 ${photoFabrics.length}개 중에서 골라 만들어요`);
     const redoFabric = source ? fabricPlan(redo.slots, source.all) : null;
     // 오늘 광고 중인 가게 (관리자 화면에서 넣은 것): 그 칸 사진은 그 가게 원단으로
     const ads = await loadAds({ round: roundOf(week), log: (m) => console.log(`   ⚠ ${m}`) });
-    let drafts = await planBanners({ ai, week, themes, trends, searchWord, searchFrom, rules, fabrics, photoFabrics, recentFabrics: recentPhotoFabrics(week), redoFabric, ads, previous, notes: redo ? describeNotes(redo.slots, source?.all ?? [], source?.scenes ?? {}) : '', keepScene: redo ? Object.keys(redo.slots).filter((s) => noteMode(redo.slots[s]) !== 'new') : [] });
+    let drafts = await planBanners({ ai, week, themes, trends, searchWord, searchFrom, rules, fabrics, photoFabrics, recentFabrics: recentPhotoFabrics(week), redoFabric, ads, previousAds: previousAdSlots(week), previous, notes: redo ? describeNotes(redo.slots, source?.all ?? [], source?.scenes ?? {}) : '', keepScene: redo ? Object.keys(redo.slots).filter((s) => noteMode(redo.slots[s]) !== 'new') : [] });
     if (source) drafts = keepWordsForColor(mergeKept(drafts, source.kept), redo.slots, source.all, week); // 색만 바꿔 달라는 칸은 원단·제목 그대로
     // 사진 검수가 '고치기 전 사진과 비교해 부탁한 곳만 바뀌었는지' 보게
     if (source) for (const d of drafts) if (source.scenes?.[d.slot]?.hero && d.redoNote) d.redoBefore = source.scenes[d.slot].hero;

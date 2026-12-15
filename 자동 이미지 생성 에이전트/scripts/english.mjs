@@ -57,6 +57,7 @@ export function englishTitle(slot, theme = {}, season = {}, round = 0) {
   if (slot === 'holiday') return EN_EVENT[theme.eventId] ?? EN_EVENT[theme.id] ?? EN_SLOT.holiday; // 행사 이름은 돌리지 않음
   if (slot === 'season') return turn(EN_VARIANTS[season.name] ?? [EN_SEASON.겨울], round);
   // 한글 문구와 같은 뜻으로: 4주 안 새 원단이 없어 예전 것을 보여 주는 회차, 검색 자료 없이 계절로 고른 ⑥칸 (2026-12-13)
+  if (slot === 'new' && theme.intro) return { kicker: 'From Our Shops', title: 'Fabric Picks' };
   if (slot === 'new' && theme.stale) return { kicker: 'Recently in Store', title: 'Recent Arrivals' };
   if (slot === 'search' && theme.fromSeason) return { kicker: 'Seasonal Staples', title: 'Made for the Season' };
   return EN_VARIANTS[slot] ? turn(EN_VARIANTS[slot], round) : (EN_SLOT[slot] ?? null);

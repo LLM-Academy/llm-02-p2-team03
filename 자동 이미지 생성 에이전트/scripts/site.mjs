@@ -6,10 +6,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, readJson, monthDay, inMonthDayRange } from './lib.mjs';
-import { loadRules, loadHolidays, seasonFor, pickEventTheme, pickDiyTheme, NEW_DAYS } from './calendar.mjs';
+import { loadRules, loadHolidays, seasonFor, pickEventTheme, pickDiyTheme, NEW_DAYS, INTRO_LABEL } from './calendar.mjs';
 import { aiLabel } from './render.mjs';
 import { recentSearchWords, clashes, outOfSeason } from './search_rank.mjs';
 import { scenesOf } from './scenes.mjs';
+import { siteFabrics } from './site_fabrics.mjs';
+import { checkSite } from './auto_check.mjs';
 
 export const HISTORY_KEEP = 12;
 
@@ -157,11 +159,11 @@ export function slotBasis(b, plan, week, ctx = {}) {
       };
     }
     if (b.slot === 'new') {
-      ctx.fabrics ??= readJson('data/fabrics.json');
+      ctx.fabrics ??= siteFabrics();
       const ids = b.newIds ?? [];
       const items = (ctx.fabrics.items ?? []).filter((f) => ids.includes(f.id));
       return {
-        via: 'new-arrivals', days: NEW_DAYS, count: items.length,
+        via: b.label === INTRO_LABEL ? 'intro' : 'new-arrivals', days: NEW_DAYS, count: items.length,
         stale: /최근 들어온/.test(String(b.label ?? '')), // 4주 안 새 원단이 적어 가장 최근 원단으로 채운 회차 (calendar.mjs pickNewTheme)
         latest: items.map((f) => f.addedAt).filter(Boolean).sort().at(-1) ?? null,
         demo: items.some((f) => f.demo) || /시연/.test(String(ctx.fabrics.note ?? '')),
@@ -178,7 +180,7 @@ export function slotBasis(b, plan, week, ctx = {}) {
 const photoFabricOf = (b) => {
   const { id, name, store, match } = b.photoFabric ?? {}; // match: 광고 칸에서 이 원단이 맞은 배너 소재
   const shown = (b.fabricShown ?? []).filter((k) => (k === 'main' ? b.image : b.photos?.[k.slice('photo-'.length)]));
-  return id ? { id, name, store, shown, ...(match ? { match } : {}) } : null;
+  return id ? { id, name, store, shown, ...(match ? { match } : {}), ...(b.adStore ? { ad: b.adStore } : {}) } : null; // ad: 이 원단의 광고 가게 (웹사이트가 그 배너에 광고를 붙인다)
 };
 
 /** 배너 내용만 추린다(웹사이트가 직접 그릴 때 쓰는 자료) */
@@ -234,20 +236,21 @@ export function buildSite({ week, outDir = path.join(ROOT, 'out'), siteDir = pat
   const current = { week, searchWord: plan.searchWord, page: `${week}/banners.html`, updatedAt: now().toISOString(), banners: bannerData(plan, week) };
   fs.writeFileSync(path.join(siteDir, 'current.json'), `${JSON.stringify(current, null, 2)}\n`);
   // 자동 검사(auto_check.mjs)가 읽는 검수 기록: 칸마다 AI 사진 검수 결과와 남은 규칙 검사 문제 (2026-12-14 자동 올리기)
-  const check = { week, banners: (plan.banners ?? []).map((b) => ({ slot: b.slot, review: b.review?.status ?? null, photos: Object.fromEntries(Object.entries(b.review?.photos ?? {}).map(([k, v]) => [k, Boolean(v?.ok)])), errors: Array.isArray(b.errors) ? b.errors : [] })) };
+  const check = { week, banners: (plan.banners ?? []).map((b) => ({ slot: b.slot, review: b.review?.status ?? null, photos: Object.fromEntries(Object.entries(b.review?.photos ?? {}).map(([k, v]) => [k, Boolean(v?.ok)])), errors: Array.isArray(b.errors) ? b.errors : [], look: b.review?.look ?? [] })) };
   fs.writeFileSync(path.join(siteDir, 'check.json'), `${JSON.stringify(check, null, 2)}\n`);
   const histFile = path.join(outDir, 'history.json');
   const old = fs.existsSync(histFile) ? JSON.parse(fs.readFileSync(histFile, 'utf8')) : [];
   // 사진 장면(scenes)은 가장 최근 회차에만 남긴다: 다음 회차가 '저번과 다른 장면'을 고를 때 읽는다 (scenes.mjs)
   const history = [
     // photoFabrics: 사진에 쓴 실제 원단. 다음 회차들이 다른 원단을 먼저 고르게 (photo_fabric.mjs)
-    { week, searchWord: plan.searchWord, scenes: scenesOf(plan.banners), photoFabrics: (plan.banners ?? []).map((b) => b.photoFabric?.id).filter(Boolean) },
+    { week, searchWord: plan.searchWord, scenes: scenesOf(plan.banners), photoFabrics: (plan.banners ?? []).map((b) => b.photoFabric?.id).filter(Boolean),
+      ads: Object.fromEntries((plan.banners ?? []).filter((b) => b.adStore).map((b) => [b.adStore, b.slot])) }, // 다음 회차에 광고 가게를 다른 배너로 옮기려고
     ...old.filter((h) => h.week !== week).map(({ scenes, ...h }) => h),
   ].slice(0, HISTORY_KEEP);
   fs.writeFileSync(path.join(siteDir, 'history.json'), `${JSON.stringify(history, null, 2)}\n`);
   fs.writeFileSync(path.join(siteDir, 'index.html'), `<!doctype html><meta charset="utf-8"><title>큰장이음 이번 주 배너</title><meta http-equiv="refresh" content="0; url=${week}/banners.html"><a href="${week}/banners.html">이번 주 배너 보기</a>\n`);
   // 원단 자료도 같이 올린다: 웹사이트가 승인된 묶음의 원단만 읽게 (2026-12-12: 없어서 GitHub 원본을 바로 읽어 승인을 건너뛰던 것을 고침)
-  fs.copyFileSync(path.join(ROOT, 'data', 'fabrics.json'), path.join(siteDir, 'fabrics.json'));
+  fs.writeFileSync(path.join(siteDir, 'fabrics.json'), JSON.stringify(siteFabrics()));
   // 실제 원단 사진(줄인 것)도 같이: fabrics.json 의 photo 가 'fabric-photos/<원단코드>.jpg' 를 가리킨다 (2026-12-12)
   const photos = path.join(ROOT, 'data', 'fabric-photos');
   if (fs.existsSync(photos)) fs.cpSync(photos, path.join(siteDir, 'fabric-photos'), { recursive: true });
@@ -265,9 +268,12 @@ export function buildSite({ week, outDir = path.join(ROOT, 'out'), siteDir = pat
   const prev = path.join(outDir, 'previous');
   if (fs.existsSync(path.join(prev, 'current.json'))) {
     fs.cpSync(prev, path.join(siteDir, 'previous'), { recursive: true });
-    fs.copyFileSync(path.join(ROOT, 'data', 'fabrics.json'), path.join(siteDir, 'previous', 'fabrics.json'));
+    fs.writeFileSync(path.join(siteDir, 'previous', 'fabrics.json'), JSON.stringify(siteFabrics()));
   }
   // 웹사이트가 다른 주소에서 current.json 을 가져갈 수 있게
   fs.writeFileSync(path.join(siteDir, '_headers'), '/current.json\n  Access-Control-Allow-Origin: *\n  Cache-Control: no-cache\n/previous/*\n  Access-Control-Allow-Origin: *\n  Cache-Control: no-cache\n/embed.js\n  Cache-Control: max-age=300\n/history.json\n  Access-Control-Allow-Origin: *\n  Cache-Control: no-cache\n/fabrics.json\n  Access-Control-Allow-Origin: *\n  Cache-Control: no-cache\n');
-  return { siteDir, files: used.size + 6 };
+  // 자동 검사 결과를 같이 올린다: 관리자 화면이 '꼭 볼 것'만 짧게 보여 준다 (2026-12-15 사용자: 사람이 검수하는 건 최소로)
+  const auto = checkSite(siteDir);
+  fs.writeFileSync(path.join(siteDir, 'auto.json'), `${JSON.stringify({ week, ...auto }, null, 2)}\n`);
+  return { siteDir, files: used.size + 7 };
 }

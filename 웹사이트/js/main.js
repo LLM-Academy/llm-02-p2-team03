@@ -1452,7 +1452,7 @@
     const pool = list.filter((s) => s.more && s.more.catalog && s.more.basis && !s.memorial);
     // photo: 실제 원단을 보고 그린 사진의 원단 → 그 원단의 가게 광고는 그 배너로
     const drawn = (s) => (s.photo && s.photo.kind !== 'like' && s.rel.ids.slice(0, s.rel.matched).includes(s.photo.id) ? s.photo.id : null);
-    const placed = window.KJAds.place(ads, pool.map((s) => ({ slot: s.more.basis.slot, ids: s.rel.ids, matched: s.rel.matched, photo: drawn(s) })), storeIdOf);
+    const placed = window.KJAds.place(ads, pool.map((s) => ({ slot: s.more.basis.slot, ids: s.rel.ids, matched: s.rel.matched, photo: drawn(s), made: (s.more.banner.photoFabric || {}).ad || null })), storeIdOf);
     return { pool, placed };
   }
 
@@ -1550,6 +1550,7 @@
     if (b.missing) { // 근거 자료가 아직 안 실린 배너: 칸 고르는 방법 + 배너가 정한 조건
       const how = b.slot === 'search' && /이맘때/.test(b.label) ? '손님 검색 자료가 없거나 오래돼서, 이맘때 많이 쓰는 계절 원단으로 고른 칸이에요.'
         : b.slot === 'new' && /최근 들어온/.test(b.label) ? '최근 4주 안에 새로 들어온 원단이 적어서, 가장 최근에 들어온 원단으로 만든 칸이에요.'
+        : b.slot === 'new' && /이번에 소개하는/.test(b.label) ? '철에 맞는 원단을 3일마다 바꿔 가며 소개하는 칸이에요.'
         : SLOT_HOW[b.slot] || '';
       return {
         lead: esc(how),
@@ -1559,7 +1560,7 @@
       };
     }
     const seen = (b.runwaySeen ? `<blockquote class="mb-seen"><p><strong>${esc(b.runway || '서울패션위크')} 컬렉션에서 본 것</strong>${esc(b.runwaySeen)}</p>
-          <p class="mb-note">사람이 컬렉션을 직접 보고 적은 글이에요. 런웨이 사진은 서울패션위크 이용약관(이미지 복제 금지)에 따라 싣지 않고 출처 링크만 달아요.</p></blockquote>` : '');
+          <p class="mb-note">컬렉션 일부를 보고 정리한 글이에요. 런웨이 사진은 서울패션위크 이용약관(이미지 복제 금지)에 따라 싣지 않고 출처 링크만 달아요.</p></blockquote>` : '');
     if (b.slot === 'trend' && b.backfill === 'trend') { // 트렌드 단어마다 어디서 왔는지 (그날 웹 검색 기사 주소는 저장되지 않음)
       const rw = b.fromRunway || [];
       const no = b.unsourced || [];
@@ -1652,6 +1653,9 @@
         note: b.demo ? '지금 검색 숫자는 시연용으로 만든 숫자예요. 실제 서비스에서는 사이트 검색 기록을 주마다 세요.' : '',
       };
     }
+    if (b.slot === 'new' && (b.via === 'intro' || /이번에 소개하는/.test(b.label))) { // 입고 날짜 자료가 없어 '새로 들어온'이라고 하지 않는 회차 (2026-12-15)
+      return { lead: `서문시장 가게의 원단 500가지 중에서 이번에는 ${matText ? `<strong>${matText}</strong>` : '원단'}${eulReul(matText || '원단')} 골라 소개해요. 3일마다 다른 원단을 소개해요.`, body: whyList(mats), chips: chipsRow('소개하는 소재', mats) };
+    }
     if (b.slot === 'new') {
       const span = (b.days || 28) % 7 ? `${b.days}일` : `${(b.days || 28) / 7}주`;
       return {
@@ -1665,12 +1669,12 @@
     return { lead: esc(SLOT_HOW[b.slot] || '') };
   }
   /** 근거 칸 안 '사진 속 원단' 한 줄: 배너 사진을 만든 실제 원단과 누르면 그 원단 */
-  function basisPhotoHTML(f, slot, kind) {
+  function basisPhotoHTML(f, slot, kind, intro = false) {
     if (!f) return '';
     return `
         <div class="mb-photo">
           ${f.image ? `<img src="${esc(f.image)}" alt="" width="72" height="72">` : ''}
-          <p><span class="photo-tag">${photoKind(kind).tag}</span> <b>${esc(f.name)}</b> · ${esc(f.shop)}<small>${photoKind(kind).title}.${slot === 'new' && !f.isNew ? ' 소재에 맞춰 고른 원단이고, 이번에 새로 들어온 원단은 아니에요.' : ''}</small></p>
+          <p><span class="photo-tag">${photoKind(kind).tag}</span> <b>${esc(f.name)}</b> · ${esc(f.shop)}<small>${photoKind(kind).title}.${slot === 'new' && !f.isNew && !intro ? ' 소재에 맞춰 고른 원단이고, 이번에 새로 들어온 원단은 아니에요.' : ''}</small></p>
           <button class="btn btn-line btn-sm" type="button" data-open="${esc(f.id)}">이 원단 보기</button>
         </div>`;
   }
@@ -1690,7 +1694,7 @@
       <div class="mb-text">
         <p class="mb-kicker"><img class="mb-kwon" src="images/kwon/kwon-face.webp" alt="" width="36" height="36"><span>디자이너 권이 알려 드려요 · ${esc(b.label || '이번 주 배너')} · 왜 이 원단인가요</span></p>
         <h3 class="mb-title">‘${esc(b.title || '')}’ 배너는 이렇게 골랐어요</h3>
-        <p class="mb-lead">${parts.lead || ''}</p>${basisPhotoHTML(b.photo ? byId[b.photo] : null, b.slot, b.photoKind)}
+        <p class="mb-lead">${parts.lead || ''}</p>${basisPhotoHTML(b.photo ? byId[b.photo] : null, b.slot, b.photoKind, /이번에 소개하는/.test(b.label || ''))}
         ${parts.body || ''}
         ${parts.note ? `<p class="mb-note">${esc(parts.note)}</p>` : ''}
         ${b.ad ? `<p class="mb-ad"><span class="ad-tag" title="${AD_TITLE}">광고</span> ${esc(b.ad.store)} 원단 ${b.ad.count}개를 맨 앞에 놓았어요. 광고 원단도 이 배너 조건에 맞는 원단이에요.</p>` : ''}

@@ -3,6 +3,7 @@
 // 사람은 나와도 된다 (2026-12-13 사용자 결정). 다만 일그러진 손·얼굴은 '이상한 모양'으로 떨어뜨린다.
 //   배너 큰 사진: 한 번 떨어지면 글씨가 끼어들 틈이 없는 원단 장면으로 다시 그려 한 번 더 본다. 두 번 떨어지면 사진 없이 글만(기본 배너).
 //   웹사이트 디자인 사진(photos): 떨어지면 그 자리를 비운다(무료 양을 아끼려고 다시 그리지 않음). '원단이 다름'일 때만 같은 원단으로 한 번 다시 그려 본다.
+//   AI 가 본 색·무늬를 적게 하고, 실제 원단 자료와 맞는지는 코드가 다시 본다(photo_fabric.mjs seenMismatch). 글도 같이 읽어 이상하면 규칙표 문구로 바꾼다 (2026-12-15)
 //   실제 원단 사진을 보고 그린 사진은 그 원단 견본과 같은지도 본다('원단이 다름', 2026-12-15). 다시 그려도 다르면 그 사진을 뺀다
 //   (배너 사진과 원단 동그라미가 어긋나지 않게, 2026-12-15 사용자). 남은 사진이 없으면 웹사이트가 그 원단의 실제 사진을 보여 준다.
 //   AI 를 못 부르는 날은 검수를 건너뛰고 그 사실을 기록한다(지금까지처럼 올라감). 회차는 멈추지 않는다.
@@ -14,7 +15,7 @@ import { pathToFileURL } from 'node:url';
 import { ROOT, loadEnv, periodStart, todayKst } from './lib.mjs';
 import { makeAi, askJson, explainError } from './ai.mjs';
 import { makeImageSource, explainImageError, markFabric } from './image.mjs';
-import { fabricRef } from './photo_fabric.mjs';
+import { fabricRef, loadPhotoFabrics, seenMismatch, SEEN_COLORS, SEEN_PATTERNS } from './photo_fabric.mjs';
 import { designPrompts, makeDesignDrawer } from './design_photos.mjs';
 import { textRoomFor } from './text_room.mjs';
 
@@ -31,6 +32,8 @@ const REVIEW_SYSTEM = `너는 원단 쇼핑몰 배너 사진을 올리기 전에
 - 글 자리 가림(key 가 main 인 넓은 사진만): 사진 주문서에 'uncluttered' 로 적힌 자리(배너마다 가운데·왼쪽·오른쪽·위·아래·모서리 등)에 웹사이트 글이 올라간다. 주인공 원단·완성품이 대부분 그 자리에 있어 글에 가려지면 떨어뜨린다. 그 자리에 흐린 배경이나 작은 소품만 있으면 괜찮다.
 - 부탁과 다름(관리자 부탁이 주어진 사진만): 관리자가 다시 만들어 달라며 적은 부탁대로 되었는지 본다. 부탁에 나온 물건이 사진에 없거나(예: '가방끈을 초록색으로'인데 가방이 없고 끈만 있음) 부탁과 반대로 되었으면 떨어뜨린다.
 - 원단이 다름(원단 견본이 같이 주어진 사진만): 맨 뒤의 견본은 실제로 파는 원단을 가까이 찍은 사진이다. 손님이 보고 '이 원단으로 만든 것'이라고 믿을 만한지 본다. 주인공 물건의 원단 색 계열이나 무늬 종류가 견본과 다르면(예: 견본은 빨간 체크인데 사진은 초록 민무늬) 떨어뜨린다. 빛 때문에 조금 밝거나 어두운 것, 무늬 크기가 조금 다른 것은 통과다.
+- seen(원단 견본이 같이 주어졌을 때): 판정과 따로, 주인공 물건의 원단에서 실제로 보이는 색을 많이 보이는 순으로 1~2개(colors), 무늬를 하나(pattern) 적는다. 견본이 아니라 그 사진에서 보이는 대로 적는다. 배경·소품 색은 적지 않는다.
+- copy(배너 글): 작은 문구·제목·설명에 맞춤법 오류, 뜻이 통하지 않거나 사전에 없는 말, 어색해서 손님이 이상하게 느낄 말, 근거 없는 과장이 있으면 ok: false. 사진 속 원단(견본 이름)과 반대되는 색·무늬를 사진 속 물건처럼 말해도 ok: false. 취향 차이는 통과다.
 조금 아쉬운 정도는 통과(ok: true)다. 손님이 보면 이상하다고 느낄 것만 떨어뜨린다.
 note 는 해요체 한 줄(60자 이하)로 떨어뜨린 까닭이나 통과 이유를 쓴다.`;
 
@@ -63,13 +66,15 @@ export async function reviewPhotos({ ai, banner, photos, dir, readFile = fs.read
             ok: { type: 'boolean' },
             problems: { type: 'array', items: { type: 'string', enum: PROBLEMS } },
             note: { type: 'string' },
+            ...(swatch ? { seen: { type: 'object', properties: { colors: { type: 'array', items: { type: 'string', enum: SEEN_COLORS } }, pattern: { type: 'string', enum: SEEN_PATTERNS } }, required: ['colors', 'pattern'], additionalProperties: false } } : {}),
           },
-          required: ['key', 'ok', 'problems', 'note'],
+          required: ['key', 'ok', 'problems', 'note', ...(swatch ? ['seen'] : [])],
           additionalProperties: false,
         },
       },
+    copy: { type: 'object', properties: { ok: { type: 'boolean' }, note: { type: 'string' } }, required: ['ok', 'note'], additionalProperties: false },
     },
-    required: ['photos'],
+    required: ['photos', 'copy'],
     additionalProperties: false,
   };
   const d = await askJson({
@@ -84,10 +89,30 @@ export async function reviewPhotos({ ai, banner, photos, dir, readFile = fs.read
       ...x.photos.filter((p) => !p.ok && !p.problems.length).map((p) => `${p.key} 를 떨어뜨렸으면 problems 를 하나 이상 골라 주세요`),
     ],
   });
-  return Object.fromEntries(keys.map((k) => {
+  const real = swatch ? fabricOf(banner.photoFabric.id) : null;
+  const out = Object.fromEntries(keys.map((k) => {
     const p = d.photos.find((x) => x.key === k);
+    // AI 가 통과시켜도, 적은 색·무늬가 실제 원단과 다르면 코드가 떨어뜨린다
+    const wrong = real && withFabric.includes(k) ? seenMismatch(real, p.seen) : '';
+    if (wrong) return [k, { ok: false, problems: [...new Set([...(p.ok ? [] : p.problems), '원단이 다름'])], note: wrong }];
     return [k, { ok: Boolean(p.ok), problems: p.ok ? [] : p.problems, note: p.note.trim() }];
   }));
+  if (d.copy && d.copy.ok === false) Object.defineProperty(out, 'copy', { value: String(d.copy.note ?? '').trim() || '글이 어색해요', enumerable: false }); // 사진 판정 목록에는 섞지 않는다
+  return out;
+}
+let known = null;
+const fabricOf = (id) => (known ??= new Map(loadPhotoFabrics().map((f) => [f.id, f]))).get(id) ?? null;
+
+/** 글에 문제가 있으면 규칙표 문구로 바꾼다. 관리자가 부탁해서 쓴 글이거나 바꿀 문구가 없으면 그대로 두고 사람에게 알린다 */
+function fixCopy(b, note, log) {
+  const before = `[${b.eyebrow}] ${b.title} — ${(b.desc ?? []).join(' ')}`;
+  if (b.safeCopy && !b.redoNote && !b.keptWords) {
+    Object.assign(b, b.safeCopy);
+    log(`  ✎ 글을 바꿨어요 (${note}): ${before} → ${b.title}`);
+    return { fixed: true, note, before };
+  }
+  log(`  ⚠ 글을 사람이 봐 주세요: ${note}`);
+  return { fixed: false, note, before };
 }
 
 // 다시 그릴 때: 글씨가 끼어들 틈이 없고 일그러질 손·얼굴이 없는 원단 장면으로 (안전하게 다시 그리는 것이라 사람은 빼고 그림)
@@ -144,6 +169,7 @@ export async function reviewBanners({ ai, banners, dir, redrawWide = null, redra
       continue;
     }
     review.photos = verdict;
+    if (verdict.copy) { review.copy = fixCopy(b, verdict.copy, log); if (!review.copy.fixed) review.look = [`글: ${verdict.copy}`]; }
     // 디자인 사진: 떨어진 자리는 비운다(웹사이트 기본 사진)
     for (const [k, v] of Object.entries(verdict)) {
       if (!k.startsWith('photo-') || v.ok) continue;
