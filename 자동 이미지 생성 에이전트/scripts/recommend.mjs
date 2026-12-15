@@ -1,8 +1,9 @@
 // 3단계: '더보기' 추천. 배너의 원단 조건과 등록 원단을 비교해 점수를 매기고 후보를 추린다. AI 없음.
 // 실행: '자동 이미지 생성 에이전트' 폴더에서 `npm run recommend -- 2026-12-21 baby`
 import { pathToFileURL } from 'node:url';
-import { readJson, todayKst } from './lib.mjs';
+import { todayKst } from './lib.mjs';
 import { pickCalendarThemes, loadRules, loadHolidays } from './calendar.mjs';
+import { siteFabrics } from './site_fabrics.mjs';
 
 /** 칸별 점수 (작성자 판단: 기획서 '더보기' 절) */
 export const WEIGHTS = { materials: 3, uses: 2, colors: 2, thickness: 1, patterns: 1 };
@@ -118,7 +119,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   } else if (!theme.showMore) {
     console.log(`${themes.week} 주 ${theme.label}: ${theme.theme} → 기념 배너라 '더보기'가 없어요.`);
   } else {
-    const { items: fabrics } = readJson('data/fabrics.json');
+    const { items: fabrics } = siteFabrics();
     const candidates = shortlist(fabrics, queryFromTheme(theme));
     const { items, needsHelper } = finalizeRecommendations([], candidates);
     const byId = new Map(fabrics.map((f) => [f.id, f]));

@@ -45,74 +45,146 @@ function loadWithDom() {
 }
 const NOTICE = { id: 7, storeName: '포근원단 (가상)', endsOn: '2026-12-22', daysLeft: 7, asked: false };
 
-test('adNoticeText: 가게 이름(가상 뗌)·끝나는 날·요일, 오늘 끝나는 날, 문의한 뒤 문구', () => {
+test('adNoticeText: 비상 안내에 가게 이름(가상 뗌)·남은 날·끝나는 날, 오늘 끝나는 날, 신청한 뒤에는 고마워요', () => {
   const { S } = loadWithDom();
-  assert.equal(S.adNoticeText(NOTICE), '사장님, 포근원단 광고가 12월 22일(화)에 끝나요. 광고를 한 달 더 연장하시겠어요?');
-  assert.equal(S.adNoticeText({ ...NOTICE, endsOn: '2026-12-15', daysLeft: 0 }), '사장님, 포근원단 광고가 오늘(12월 15일 화요일) 끝나요. 광고를 한 달 더 연장하시겠어요?');
-  assert.equal(S.adNoticeText({ ...NOTICE, asked: true }), '연장 문의를 보냈어요. 관리자가 곧 연락드릴게요.');
+  assert.deepEqual({ ...S.adNoticeText(NOTICE) }, { title: '비상, 비상! 광고 연장하시겠어요?', text: '사장님, 포근원단 광고 만료까지 7일 남았어요. 12월 22일(화)까지 첫 화면에 나와요. 연장하시면 한 달 더 소개해 드릴게요.' });
+  assert.match(S.adNoticeText({ ...NOTICE, endsOn: '2026-12-15', daysLeft: 0 }).text, /^사장님, 포근원단 광고가 오늘\(12월 15일\(화\)\) 끝나요\./);
+  const t = S.adNoticeText({ ...NOTICE, asked: true });
+  assert.match(t.title, /고마워요/);
+  assert.match(t.text, /광고 만료까지 7일 남았어요/);
 });
 
-test('mountAdNotice: 권 얼굴과 두 버튼, [연장 문의하기]는 ask-extend 를 보내고 문구가 바뀐다', async () => {
+const img = (box: any) => findAll(box, (e) => e.tagName === 'IMG')[0].attrs.src;
+const alt = (box: any) => findAll(box, (e) => e.tagName === 'IMG')[0].attrs.alt;
+
+test('mountAdNotice: 비상 그림으로 연장할지 묻고, [연장 신청하기]는 ask-extend 를 보내고 고마워요로 바뀐다', async () => {
   const { S, document } = loadWithDom();
   const host = document.createElement('div');
   const sent: any[] = [];
   const box = S.mountAdNotice(host, NOTICE, (action: string, id: number) => { sent.push([action, id]); return Promise.resolve({ ok: true }); });
   assert.equal(host.children[0], box);
-  assert.ok(findAll(box, (e) => e.tagName === 'IMG' && String(e.attrs.src).includes('/images/kwon/')).length === 1);
+  assert.equal(img(box), '/images/kwon/kwon-alert.webp');
+  assert.equal(alt(box), '깜짝 놀라 뛰어오는 디자이너 권'); // 2026-12-15 사용자가 준 그림
+  assert.ok(textOf(box).includes('광고 연장하시겠어요?'));
   assert.ok(button(box, '이번엔 괜찮아요'));
-  click(button(box, '연장 문의하기'));
+  click(button(box, '연장 신청하기'));
   await flush();
   assert.deepEqual(sent, [['ask-extend', 7]]);
-  assert.ok(textOf(box).includes('연장 문의를 보냈어요'));
-  assert.equal(button(box, '연장 문의하기'), undefined);
+  assert.ok(textOf(box).includes('고마워요'));
+  assert.equal(img(box), '/images/kwon/kwon-thanks.webp');
+  assert.equal(alt(box), '두 팔을 들고 기뻐하는 디자이너 권');
+  assert.equal(button(box, '연장 신청하기'), undefined);
 });
 
-test('mountAdNotice: [이번엔 괜찮아요]는 dismiss 를 보내고 알림을 감춘다, 이미 문의했으면 버튼 없이 안내만', async () => {
+test('mountAdNotice: [이번엔 괜찮아요]는 dismiss 를 보내고 감춘 뒤 알려 준다(남은 날 안내로), 이미 신청했으면 버튼 없이 고마워요', async () => {
   const { S, document } = loadWithDom();
-  const host = document.createElement('div');
   const sent: any[] = [];
-  const box = S.mountAdNotice(host, NOTICE, (action: string, id: number) => { sent.push([action, id]); return Promise.resolve({ ok: true }); });
+  let after = 0;
+  const box = S.mountAdNotice(document.createElement('div'), NOTICE, (action: string, id: number) => { sent.push([action, id]); return Promise.resolve({ ok: true }); }, () => { after++; });
   click(button(box, '이번엔 괜찮아요'));
   await flush();
   assert.deepEqual(sent, [['dismiss', 7]]);
   assert.equal(box.hidden, true);
+  assert.equal(after, 1);
   const asked = S.mountAdNotice(document.createElement('div'), { ...NOTICE, asked: true }, () => Promise.resolve());
   assert.equal(findAll(asked, (e) => e.tagName === 'BUTTON').length, 0);
+  assert.equal(img(asked), '/images/kwon/kwon-thanks.webp');
 });
 
 test('mountAdNotice: 보내지 못하면 알림은 남기고 다시 누르라고 알려 준다', async () => {
   const { S, document } = loadWithDom();
   const box = S.mountAdNotice(document.createElement('div'), NOTICE, () => Promise.reject(new Error('x')));
-  click(button(box, '연장 문의하기'));
+  click(button(box, '연장 신청하기'));
   await flush();
   assert.ok(textOf(box).includes('보내지 못했어요'));
-  assert.ok(button(box, '연장 문의하기'));
+  assert.ok(button(box, '연장 신청하기'));
 });
 
-test('start: 가게가 있는 상인이면 /api/ads?view=merchant 를 읽어 알림을 띄운다', () => {
-  assert.match(read('js/kj-seller.js'), /mode === 'live'[\s\S]{0,200}\/api\/ads\?view=merchant/);
+test('mountAdStatus: 광고 중이면 만료까지 며칠 남았는지, 시작 전이면 언제부터인지 말해 준다', () => {
+  const { S, document } = loadWithDom();
+  const on = S.mountAdStatus(document.createElement('div'), '포근원단 (가상)', { active: true, daysLeft: 21, startsOn: '2026-12-05', endsOn: '2027-01-05', asked: false });
+  assert.ok(textOf(on).includes('광고 만료까지 21일 남았어요'), textOf(on));
+  assert.ok(textOf(on).includes('1월 5일(화)까지'));
+  const soon = S.mountAdStatus(document.createElement('div'), '포근원단', { active: false, daysLeft: 40, startsOn: '2026-12-20', endsOn: '2027-01-19', asked: false });
+  assert.ok(textOf(soon).includes('12월 20일(일)에 시작'), textOf(soon));
+  assert.doesNotMatch(textOf(soon), /남았어요/);
+});
+
+test('start: 가게가 있는 상인이면 광고 상태를 지켜보며 알림을 띄운다', () => {
+  assert.match(read('js/kj-seller.js'), /mode === 'live'[\s\S]{0,400}KJSeller\.watchAd\(kj, /);
+});
+
+test('권의 세 그림은 크기가 같다 (2026-12-15 사용자: 캐릭터 크기 통일)', () => {
+  const size = (n: string) => { const b = readFileSync(new URL('images/kwon/' + n, root)); assert.equal(b.toString('latin1', 12, 16), 'VP8X', n); return [b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1]; };
+  assert.deepEqual(size('kwon-alert.webp'), size('kwon.webp'));
+  assert.deepEqual(size('kwon-thanks.webp'), size('kwon.webp'));
 });
 
 // ── 광고 권하기 (2026-12-15 사용자: 상인이 로그인하면 디자이너 권이 광고를 해 보라고 권하는 문구) ──
-test('mountAdInvite: 권 전신 그림이 말풍선으로 광고를 권하고, 한 달·1주일 전 연장 안내·문의처를 알려 준다', () => {
+const PRICE = { supply: 30000, vat: 3000, total: 33000 };
+const submit = (box: any) => findAll(box, (e) => e.tagName === 'FORM')[0].listeners.submit[0]({ preventDefault() {} });
+const inputs = (box: any) => findAll(box, (e) => e.tagName === 'INPUT');
+
+test('mountAdInvite: 권이 말풍선으로 광고를 권하고 [바로 신청하기]를 보여 준다', () => {
   const { S, document } = loadWithDom();
   const host = document.createElement('div');
-  const box = S.mountAdInvite(host, () => {});
+  const box = S.mountAdInvite(host, { storeName: '포근원단', request: null, price: PRICE }, () => Promise.resolve(), () => {});
   assert.equal(host.children[0], box);
-  assert.equal(findAll(box, (e) => e.tagName === 'IMG' && e.attrs.src === '/images/kwon/kwon.webp' && e.attrs.alt === '디자이너 권').length, 1);
+  assert.equal(img(box), '/images/kwon/kwon.webp');
   const t = textOf(box);
   assert.ok(t.includes('광고 한번 해 보세요'), t);
   assert.ok(t.includes('한 달 동안'), t);
   assert.doesNotMatch(t, /배너/, '맞는 배너가 없는 가게는 가게 둘러보기 맨 앞에 나와서, 배너라고 약속하지 않아요');
   assert.ok(t.includes('1주일 전'), t);
-  assert.ok(t.includes('상인 고객센터'), t);
+  assert.ok(button(box, '바로 신청하기'));
   assert.doesNotMatch(t, /매출|보장|무료|[0-9,]+ ?원(?!단)/, '효과·가격을 지어내지 않아요');
+});
+
+test('광고 신청: 가게 이름·전화번호를 확인하고 결제창을 연다, 두 번 눌러도 한 번만', async () => {
+  const { S, document } = loadWithDom();
+  const sent: any[] = [];
+  const box = S.mountAdInvite(document.createElement('div'), { storeName: '포근원단 (가상)', request: null, price: PRICE }, (v: any) => { sent.push({ ...v }); return Promise.resolve({ ok: true }); }, () => {});
+  click(button(box, '바로 신청하기'));
+  const [name, tel] = inputs(box);
+  assert.equal(name.value, '포근원단', '로그인한 가게 이름을 미리 적어 둬요');
+  assert.ok(button(box, '결제하기'));
+  tel.value = '010-12';
+  submit(box);
+  await flush();
+  assert.equal(sent.length, 0);
+  assert.ok(textOf(box).includes('전화번호를 다시 확인'));
+  tel.value = ' 010-1234-5678 ';
+  name.value = ' ';
+  submit(box);
+  assert.ok(textOf(box).includes('가게 이름을 적어 주세요'));
+  name.value = '포근원단 2호점';
+  submit(box);
+  submit(box);
+  await flush();
+  assert.deepEqual(sent, [{ storeName: '포근원단 2호점', phone: '010-1234-5678' }]);
+  assert.ok(textOf(box).includes('33,000원'));
+  assert.ok(!textOf(box).includes('고마워요'), '고마워요는 결제를 마치고 돌아온 뒤에');
+});
+
+test('광고 신청: 결제하지 못하면 적은 것은 남기고 까닭을 알려 준다, 이미 결제한 가게는 고마워요만', async () => {
+  const { S, document } = loadWithDom();
+  const box = S.mountAdInvite(document.createElement('div'), { storeName: '포근원단', request: null, price: PRICE }, () => Promise.reject(new Error('결제를 취소했어요')), () => {});
+  click(button(box, '바로 신청하기'));
+  inputs(box)[1].value = '0531234567';
+  submit(box);
+  await flush();
+  assert.ok(textOf(box).includes('결제를 취소했어요'));
+  assert.equal(inputs(box)[1].value, '0531234567');
+  assert.equal(button(box, '결제하기').disabled, false);
+  const done = S.mountAdInvite(document.createElement('div'), { storeName: '포근원단', request: { paidAt: 'x' } }, () => Promise.resolve(), () => {});
+  assert.ok(textOf(done).includes('고마워요'));
+  assert.equal(findAll(done, (e) => e.tagName === 'BUTTON').length, 0);
 });
 
 test('mountAdInvite: [다음에 볼게요]를 누르면 감추고 알려 준다', () => {
   const { S, document } = loadWithDom();
   let later = 0;
-  const box = S.mountAdInvite(document.createElement('div'), () => { later++; });
+  const box = S.mountAdInvite(document.createElement('div'), { storeName: '', request: null, price: PRICE }, () => Promise.resolve(), () => { later++; });
   click(button(box, '다음에 볼게요'));
   assert.equal(box.hidden, true);
   assert.equal(box.style.display, 'none');

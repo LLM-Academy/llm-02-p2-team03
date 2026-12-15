@@ -112,7 +112,7 @@ export function searchWordInfo(week, { data, seasons, avoid = [] } = {}) {
   const used = [...recentSearchWords(week), ...avoid]; // avoid: 이번 회차 다른 칸의 주인공 원단 (plan.mjs busyWords)
   const file = path.join(ROOT, 'data', 'search_counts.json');
   data ??= fs.existsSync(file) ? readJson('data/search_counts.json') : null;
-  if (!data?.rows?.length) return fromSeason(season, used);
+  if (!data?.rows?.length || /시연|가상/.test(String(data.note ?? ''))) return fromSeason(season, used); // 지어낸 검색 수로 '많이 찾는 원단'을 정하지 않는다 (2026-12-15 사용자: 무조건 실제 데이터)
   const weeks = data.weeks ?? [];
   if (weeks.length) {
     const upto = weeks.filter((w) => w <= week).length; // 이번 회차까지의 주만

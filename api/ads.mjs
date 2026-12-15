@@ -2,11 +2,14 @@
 //   GET /api/ads                누구나: 오늘 광고 중인 가게 (첫 화면이 열 때마다 읽음 → 관리자가 넣으면 바로 보임)
 //   GET /api/ads?view=admin     관리자: 모든 광고 + 가게 목록
 //   GET /api/ads?view=merchant  상인: 끝나기 7일 안 알림
-//   POST /api/ads {action}      관리자 add·end·extend / 상인 ask-extend·dismiss
+//   /api/ads?view=store-photos  가게 사진 (규칙은 _store_photos.mjs): GET 누구나 / POST {action: slot·reset} 상인
+//   POST /api/ads {action}      관리자 add·end·extend·request-done / 상인 apply(광고 신청)·pay-confirm(광고비 결제 확인)·ask-extend·dismiss
 // 표는 backend/db/008_store_ads.sql (팀원이 SQL Editor 에서 적용). 적용 전에는 첫 화면은 광고 없이, 관리자 화면은 안내.
-// 필요한 환경 변수(Vercel): SUPABASE_URL, SUPABASE_SECRET_KEY (관리자 확인 _admin_auth.mjs 와 같음).
+// 필요한 환경 변수(Vercel): SUPABASE_URL, SUPABASE_SECRET_KEY (관리자 확인 _admin_auth.mjs 와 같음), TOSS_SECRET_KEY (광고비 결제, 시험 열쇠만).
 // 무료 요금제 함수 수(12개) 때문에 광고는 이 함수 하나로 모두 처리한다.
 import { handleAds } from './_ads.mjs';
+import { tossPay } from './_ads_pay.mjs';
+import { handleStorePhotos } from './_store_photos.mjs';
 
 export const config = { maxDuration: 15 };
 
@@ -24,7 +27,7 @@ export function supabaseStore({ env = process.env, fetch: fetchFn = fetch } = {}
     });
     const data = await r.json().catch(() => null);
     if (!r.ok) {
-      if (r.status === 404 || (data && (data.code === 'PGRST205' || data.code === '42P01'))) throw Object.assign(new Error('store_ads 표 없음'), { code: 'no-table' });
+      if (r.status === 404 || (data && (data.code === 'PGRST205' || data.code === '42P01' || data.code === '42703' || data.code === 'PGRST204'))) throw Object.assign(new Error('store_ads 표 없음'), { code: 'no-table' });
       throw new Error(`데이터베이스 ${r.status}`);
     }
     return data;
@@ -33,7 +36,32 @@ export function supabaseStore({ env = process.env, fetch: fetchFn = fetch } = {}
     list: () => call('store_ads?select=*&order=id.asc&limit=1000'),
     insert: async (row) => (await call('store_ads', { method: 'POST', body: JSON.stringify(row) }))[0],
     update: async (id, patch) => (await call(`store_ads?id=eq.${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(patch) }))[0],
+    // 광고 신청: backend/db/010_ad_requests.sql
+    requests: () => call('store_ad_requests?select=id,store_id,store_name,phone,created_at,done_at,order_id,amount,paid_at&done_at=is.null&order=id.asc&limit=1000'),
+    insertRequest: async (row) => (await call('store_ad_requests', { method: 'POST', body: JSON.stringify(row) }))[0],
+    updateRequest: async (id, patch) => (await call(`store_ad_requests?id=eq.${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(patch) }))[0],
     stores: () => call('stores?select=id,name&order=id.asc'),
+  };
+}
+
+/** 가게 사진: 저장소 thumbs 통의 stores/ 폴더 (비밀 열쇠로만 자리를 내주고 지운다) */
+export function supabasePhotos({ env = process.env, fetch: fetchFn = fetch } = {}) {
+  const { url, key } = settings(env);
+  const call = async (method, path, body) => {
+    if (!url || !key) throw noConfig();
+    const r = await fetchFn(`${url}/storage/v1/object/${path}`, { method, headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (!r.ok) throw new Error(`저장소 ${r.status}`);
+    return r.json();
+  };
+  return {
+    list: async () => (await call('POST', 'list/thumbs', { prefix: 'stores', limit: 1000, sortBy: { column: 'created_at', order: 'desc' } }))
+      .map((f) => ({ name: f.name, type: f.metadata && f.metadata.mimetype, size: f.metadata && f.metadata.size })),
+    sign: async (name) => {
+      const d = await call('POST', `upload/sign/thumbs/stores/${name}`, {});
+      return { path: `stores/${name}`, token: new URL(d.url, 'http://x').searchParams.get('token') };
+    },
+    remove: (names) => call('DELETE', 'thumbs', { prefixes: names.map((n) => `stores/${n}`) }),
+    url: (name) => `${url}/storage/v1/object/public/thumbs/stores/${name}`,
   };
 }
 
@@ -56,10 +84,10 @@ export async function supabaseWho(input, { env = process.env, fetch: fetchFn = f
 }
 
 export default async function handler(req, res) {
-  const out = await handleAds(
-    { method: req.method, url: req.url, body: req.body, headers: req.headers },
-    { store: supabaseStore(), who: (input) => supabaseWho(input) },
-  );
+  const input = { method: req.method, url: req.url, body: req.body, headers: req.headers };
+  const who = (i) => supabaseWho(i);
+  const photos = new URL(req.url || '/', 'http://x').searchParams.get('view') === 'store-photos';
+  const out = photos ? await handleStorePhotos(input, { photos: supabasePhotos(), who }) : await handleAds(input, { store: supabaseStore(), who, toss: tossPay() });
   res.setHeader('Cache-Control', 'no-store'); // 넣고 끝낸 것이 바로 보이게
   res.status(out.status).json(out.body);
 }

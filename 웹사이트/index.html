@@ -12,6 +12,7 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <link rel="stylesheet" href="css/style.css">
+  <script src="js/kj-trends.js"></script>
   <script src="js/kj-menu.js"></script>
   <link rel="icon" type="image/png" href="images/favicon.png">
   <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
@@ -74,6 +75,9 @@
         <div class="hero-copy">
           <div class="hero-slides" id="hero-slides" aria-live="polite"></div>
 
+          <!-- 광고 가게 칸: 가게 이름을 크게 + 그 가게 원단 하나와 가격 (2026-12-15) -->
+          <div class="hero-shop" id="hero-shop" hidden></div>
+
           <div class="hero-swatches">
             <p class="hero-swatches-label" id="hero-swatches-label">이번 주 서문시장 추천 원단 스와치</p>
             <ul class="swatch-list" id="hero-swatches"></ul>
@@ -109,8 +113,13 @@
       <p class="hero-counter"><span id="hero-index">1</span><span class="sep"> / </span><span id="hero-total">3</span><button class="hero-pause" type="button" id="hero-pause" aria-label="배너 자동 넘김 멈춤"><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg></button></p>
     </section>
 
-    <!-- 지금 가장 많이 찾는 원단 -->
-    <section class="trending" id="fabrics" aria-labelledby="trending-title">
+    <!-- 배너를 이렇게 고른 이유 (2026-12-15 사용자 요청): 지금 보이는 배너의 근거. main.js syncWhy 가 채운다 -->
+    <section class="banner-why" id="banner-why" aria-label="이 배너를 추천한 이유" hidden>
+      <div class="container"><div class="more-basis" id="banner-why-box"></div></div>
+    </section>
+
+    <!-- 원단 목록: 첫 화면에서는 감춰 두고(2026-12-15 사용자 요청), 배너 '원단 더보기'·검색을 눌렀을 때와 종류 페이지에서만 보인다 -->
+    <section class="trending" id="fabrics" aria-labelledby="trending-title" hidden>
       <div class="container">
         <div class="section-head">
           <div>
@@ -151,6 +160,15 @@
         <div class="grid-more">
           <button class="btn btn-line" type="button" id="more-btn" hidden>원단 더 보기</button>
         </div>
+      </div>
+    </section>
+
+    <!-- 요즘 트렌드 (2026-12-15 사용자 요청, js/kj-trends.js): 누르면 그 조건의 원단 페이지 -->
+    <section class="trend-pick" id="trend-pick" aria-labelledby="trend-title">
+      <div class="container">
+        <h2 class="trend-title" id="trend-title"><span lang="en">Trend Pick</span>요즘 트렌드</h2>
+        <ul class="trend-grid" id="trend-grid"></ul>
+        <p class="trend-source" id="trend-source"></p>
       </div>
     </section>
 
@@ -229,6 +247,7 @@
   <script src="js/kj-ads.js"></script>
   <script src="js/kj-search.js"></script>
   <script src="js/kj-fabrics.js"></script>
+  <script src="js/kj-colors.js"></script>
   <script src="js/main.js"></script>
   <script src="js/works.js"></script>
   <script src="js/kj-nav.js"></script>

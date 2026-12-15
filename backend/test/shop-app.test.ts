@@ -1241,3 +1241,13 @@ test('승인 때 다시 보기는 상품 목록을 한 번만 읽는다 (줄마�
   assert.equal((await w.shop('POST', '/payments/confirm', 'c1', confirmBody(o))).status, 200);
   assert.deepEqual([lists, gets], [1, 0]);
 });
+
+test('장바구니 주문: 고른 색을 보내면 주문 줄 이름에 붙고, 이상한 색은 받지 않는다', async () => {
+  const w = setup();
+  await fillCart(w, [['P001', 2], ['P003', 3]]);
+  const bad = await w.shop('POST', '/orders', 'c1', { colors: { P001: '<b>네이비</b>' } });
+  assert.equal(bad.status, 400);
+  const r = await w.shop('POST', '/orders', 'c1', { colors: { P001: '네이비', P999: '레드' } });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.deepEqual(r.json.items.map((i: any) => i.productName), ['P001 (색: 네이비)', 'P003']);
+});

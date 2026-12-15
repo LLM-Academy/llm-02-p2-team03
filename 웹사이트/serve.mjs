@@ -14,6 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { handleAds } from '../api/_ads.mjs';
+import { tossPay } from '../api/_ads_pay.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 // 에이전트 폴더: 지금 이름 '자동 이미지 생성 에이전트' (예전 이름 '배너에이전트'도 남아 있으면 그쪽, 2026-12-13 고침: 예전 이름만 찾아서 배너를 못 읽던 것)
@@ -33,10 +34,12 @@ const API_ORIGIN = API_ARG === 'off' ? null : API_ARG.replace(/\/+$/, '');
 const NOT_FORWARDED = /^\/api\/(hit|cron)(\/|$)/;
 
 /* ── 광고 가게 /api/ads (2026-12-15) ──────────────────────────────
-   배포된 사이트에는 아직 /api/ads 와 store_ads 표가 없어서, 미리보기에서는 이 서버가 직접 답하고 내 컴퓨터 파일에 저장한다.
+   미리보기에서 넣고 고치는 광고는 실제 사이트를 건드리지 않게 이 서버가 직접 답하고 내 컴퓨터 파일에 저장한다.
+   파일에 광고가 하나도 없으면, 손님이 보는 '오늘 광고'(GET /api/ads)만 실제 사이트에서 읽어 온다 (그래야 미리보기가 실제와 같게 보인다).
    규칙은 배포와 같은 api/_ads.mjs. 관리자·상인 확인은 그 사람 로그인 토큰으로 Supabase 에서 자기 프로필(역할·가게)을 읽어서
    (공개 열쇠 + 본인 토큰: profiles 는 '자기 것 읽기'만 열려 있음).
-   --ads=live        예전처럼 배포된 사이트로 넘김 (배포·008 적용 뒤)
+   가게 사진(/api/ads?view=store-photos)은 저장소가 있어야 해서 늘 배포된 사이트로 넘긴다.
+   --ads=live        관리자·상인 보기와 쓰기까지 모두 실제 사이트로 넘김 (실제 광고가 바뀌니 조심)
    --ads-file=<파일>  저장 파일 (기본: 임시 폴더/keunjang-preview/store-ads.json)
    --test-role=admin | merchant:S05   내 컴퓨터 시험용: 로그인 없이 그 역할로 본다 (/api/admin/status 도 빈 답). 다른 사람에게 열어 두지 말 것 */
 const ADS_LIVE = arg('ads') === 'live';
@@ -63,6 +66,17 @@ const fileAds = {
     if (!r) throw new Error('없음');
     Object.assign(r, patch); this.write(d); return r;
   },
+  async requests() { return this.read().requests || []; }, // 광고 신청
+  async insertRequest(row) {
+    const d = this.read(); d.requests ||= [];
+    const r = { id: d.requests.length + 1, done_at: null, created_at: new Date().toISOString(), ...row };
+    d.requests.push(r); this.write(d); return r;
+  },
+  async updateRequest(id, patch) {
+    const d = this.read(), r = (d.requests || []).find((x) => x.id === id);
+    if (!r) throw new Error('없음');
+    Object.assign(r, patch); this.write(d); return r;
+  },
   async stores() { // 첫 화면 원단 500개의 가게 (데이터베이스 stores 와 같은 id·이름)
     const c = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'catalog.json'), 'utf8'));
     return (c.stores || []).map((x) => ({ id: x.id, name: x.name }));
@@ -81,9 +95,11 @@ async function previewWho(input) {
   return row ? { role: row.role, storeId: row.store_id || null } : { role: 'customer', storeId: null };
 }
 async function serveAds(req, res) {
+  const today = req.method === 'GET' && !new URL(req.url, 'http://x').searchParams.get('view');
+  if (today && API_ORIGIN && !fileAds.read().rows.length) return forwardApi(req, res);
   const chunks = [];
   for await (const c of req) chunks.push(c);
-  const out = await handleAds({ method: req.method, url: req.url, body: Buffer.concat(chunks).toString('utf8'), headers: req.headers }, { store: fileAds, who: previewWho });
+  const out = await handleAds({ method: req.method, url: req.url, body: Buffer.concat(chunks).toString('utf8'), headers: req.headers }, { store: fileAds, who: previewWho, toss: tossPay() });
   res.writeHead(out.status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
   res.end(JSON.stringify(out.body));
 }
@@ -139,7 +155,7 @@ http.createServer((req, res) => {
   let urlPath;
   try { urlPath = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { urlPath = ''; }
   if (urlPath.startsWith('/api/')) {
-    if (urlPath === '/api/ads' && !ADS_LIVE) { serveAds(req, res).catch(() => { res.writeHead(503); res.end('{}'); }); return; }
+    if (urlPath === '/api/ads' && !ADS_LIVE && !/[?&]view=store-photos/.test(req.url)) { serveAds(req, res).catch(() => { res.writeHead(503); res.end('{}'); }); return; }
     if (urlPath === '/api/admin/status' && TEST_ROLE === 'admin') { // 시험 모드: 관리자 화면이 열리게만 (배너 상태는 읽지 않음)
       res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify({ canAct: false, banner: { ok: false, message: '미리보기 시험 모드라 배너 상태는 읽지 않아요' }, visits: { ok: false, message: '시험 모드' } }));

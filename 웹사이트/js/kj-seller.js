@@ -4,11 +4,13 @@
  *   2) 로그인 전이면 예시는 그대로 두고 로그인 안내를 보여 줘요.
  *   3) 위쪽 '사장님 화면' 글 옆에 가게 이름과 로그아웃을 넣어요.
  *   4) 주소가 /seller/#quote 이면 '견적·주문' 칸을 바로 열어요.
- *   5) 우리 가게 광고가 일주일 안에 끝나면 맨 위에 디자이너 권 알림을 띄워요 (2026-12-15 사용자). [연장 문의하기]는 관리자 화면에 '연장 문의'로 보여요.
- *   6) 광고가 없는 가게에는 맨 위에서 디자이너 권이 광고를 해 보라고 권해요 (2026-12-15 사용자). [다음에 볼게요]를 누르면 7일 쉬어요.
+ *   5) 우리 가게가 광고 중이면 맨 위에서 디자이너 권이 만료까지 며칠 남았는지 알려 줘요. 일주일 안에 끝나면 깜짝 놀라 뛰어와서 연장할지 물어요 (2026-12-15 사용자).
+ *      [연장 신청하기]를 누르면 "고마워요"로 바뀌고 관리자 화면에 '연장 신청 있음'으로 보여요.
+ *   6) 광고가 없는 가게에는 권이 광고를 권해요. [바로 신청하기]로 가게 이름·전화번호를 적고 결제하면 관리자 화면 '광고 신청서'에 접수돼요. [다음에 볼게요]를 누르면 7일 쉬어요.
  *   7) 상인으로 로그인했으면 '내 상품' 칸에 내 가게의 DB 상품을 보여 줘요 (품절 처리·숨기기는 서버에 저장돼요).
  *   8) 상인으로 로그인했으면 '상품 등록'에서 등록한 원단을 DB에 저장해요 (대표 사진은 thumbs 저장소에 올려요).
  *   9) 영상은 브라우저에서 줄여서(앞 30초, 세로 480 이하) videos 저장소에 올려요. 줄이지 못하면 영상 없이 저장해요.
+ *  10) '가게 정보'에서 가게 사진을 바꿔요 (2026-12-15 사용자). 안 넣으면 기본 가게 그림이 보여요.
  */
 (function () {
   'use strict';
@@ -259,51 +261,109 @@
     var y = +String(iso).slice(0, 4), m = +String(iso).slice(5, 7), d = +String(iso).slice(8, 10);
     return { m: m, d: d, w: WEEK[new Date(Date.UTC(y, m - 1, d)).getUTCDay()] };
   }
-  KJSeller.adNoticeText = function (n) {
-    if (n.asked) return '연장 문의를 보냈어요. 관리자가 곧 연락드릴게요.';
-    var name = String(n.storeName || '').replace(/\s*\(가상\)\s*$/, '');
-    var p = dayParts(n.endsOn);
-    var when = n.daysLeft === 0 ? '오늘(' + p.m + '월 ' + p.d + '일 ' + p.w + '요일)' : p.m + '월 ' + p.d + '일(' + p.w + ')에';
-    return '사장님, ' + name + ' 광고가 ' + when + ' 끝나요. 광고를 한 달 더 연장하시겠어요?';
+  var bare = function (name) { return String(name || '').replace(/\s*\(가상\)\s*$/, ''); };
+  var dateText = function (iso) { var p = dayParts(iso); return p.m + '월 ' + p.d + '일(' + p.w + ')'; };
+  // 권이 하는 말 { title, text }. 광고 중이면 만료까지 며칠 남았는지 늘 알려 줘요
+  KJSeller.adLeftText = function (a) {
+    if (!a.active) return '광고는 ' + dateText(a.startsOn) + '에 시작해서 ' + dateText(a.endsOn) + '까지예요.';
+    return a.daysLeft === 0 ? '광고가 오늘(' + dateText(a.endsOn) + ') 끝나요.' : '광고 만료까지 ' + a.daysLeft + '일 남았어요.';
   };
-  // host 안에 알림을 넣어요. send(action, id) 는 서버에 'ask-extend' 나 'dismiss' 를 보내는 약속(Promise)
-  KJSeller.mountAdNotice = function (host, n, send) {
-    var box = el('section', { 'class': 'kj-ad-notice', 'aria-label': '광고 끝 알림' });
-    box.style.cssText = 'display:flex;align-items:flex-start;gap:12px;margin:18px 0 0;padding:14px 16px;border:1px solid #e9cdbd;border-radius:14px;background:#f6e7de;color:#2b241f';
-    var face = el('img', { src: '/images/kwon/kwon-face.webp', alt: '디자이너 권', width: '48', height: '48' });
-    face.style.cssText = 'flex:none;width:48px;height:48px;border-radius:50%;background:#fff';
-    var text = el('p');
-    text.style.cssText = 'margin:2px 0 0;font-size:15px;font-weight:600;line-height:1.55;word-break:keep-all';
-    var say = function (t) { text.replaceChildren(document.createTextNode(t)); };
-    say(KJSeller.adNoticeText(n));
-    var acts = el('div');
-    acts.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;margin-top:10px';
+  KJSeller.adNoticeText = function (n) {
+    var left = KJSeller.adLeftText({ active: true, daysLeft: n.daysLeft, endsOn: n.endsOn });
+    if (n.asked) return { title: '고마워요, 사장님!', text: '연장 신청을 잘 받았어요. 관리자가 확인하고 연락드릴게요. ' + left };
+    return {
+      title: '비상, 비상! 광고 연장하시겠어요?',
+      text: '사장님, ' + bare(n.storeName) + ' ' + left + (n.daysLeft === 0 ? '' : ' ' + dateText(n.endsOn) + '까지 첫 화면에 나와요.') + ' 연장하시면 한 달 더 소개해 드릴게요.'
+    };
+  };
+  KJSeller.adStatusText = function (storeName, a) {
+    if (!a.active) return { title: '곧 광고를 시작해요!', text: '사장님, ' + bare(storeName) + ' ' + KJSeller.adLeftText(a) };
+    return { title: KJSeller.adLeftText(a), text: '사장님, ' + bare(storeName) + ' 원단은 제가 첫 화면에서 열심히 소개하고 있어요. 광고는 ' + dateText(a.endsOn) + '까지예요.' };
+  };
+  var THANKS = { title: '고마워요, 사장님!', text: '결제와 광고 신청이 끝났어요. 관리자가 확인하고 광고를 시작할게요.' };
+  var won = function (n) { return Number(n).toLocaleString('ko-KR') + '원'; };
+
+  // ── 권과 말풍선 (권하기·신청하기·만료 안내·비상·고마워요가 같이 써요) ──
+  var KWON = '/images/kwon/kwon.webp', KWON_ALERT = '/images/kwon/kwon-alert.webp', KWON_THANKS = '/images/kwon/kwon-thanks.webp';
+  function kwonBox(host, cls, label) {
+    var box = el('section', { 'class': cls, 'aria-label': label });
+    box.style.cssText = 'display:flex;align-items:flex-end;gap:18px;margin:18px 0 0';
+    var kwon = el('img', { src: KWON, alt: '디자이너 권' });
+    kwon.style.cssText = 'flex:none;width:clamp(84px,14vw,124px);height:auto';
+    var bubble = el('div');
+    bubble.style.cssText = 'position:relative;flex:1;min-width:0;max-width:720px;margin-bottom:10px;padding:16px 18px;border-radius:16px;background:#f6e7de;color:#2b241f;word-break:keep-all';
+    var tail = el('span', { 'aria-hidden': 'true' }); // 말풍선 꼬리는 권 쪽(왼쪽)을 가리켜요
+    tail.style.cssText = 'position:absolute;left:-11px;bottom:30px;border:8px solid transparent;border-left:0;border-right:12px solid #f6e7de';
+    var talk = el('div', { role: 'status' }), more = el('div');
+    bubble.append(tail, talk, more);
+    box.append(kwon, bubble);
+    host.append(box);
+    return {
+      box: box,
+      say: function (t) {
+        talk.replaceChildren(line(t.title, 'margin:0;font-size:18px;font-weight:700;line-height:1.5'), line(t.text, 'margin:6px 0 0;font-size:15px;line-height:1.6'));
+      },
+      more: function () { more.replaceChildren.apply(more, arguments); },
+      thanks: function (t) {
+        kwon.setAttribute('src', KWON_THANKS);
+        kwon.setAttribute('alt', '두 팔을 들고 기뻐하는 디자이너 권');
+        bubble.style.boxShadow = 'none';
+        this.say(t);
+        more.replaceChildren();
+      },
+      alert: function () {
+        kwon.setAttribute('src', KWON_ALERT);
+        kwon.setAttribute('alt', '깜짝 놀라 뛰어오는 디자이너 권');
+        bubble.style.boxShadow = '0 0 0 2px #d8432f';
+        var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (kwon.animate && !calm) kwon.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(-4deg)' }, { transform: 'rotate(4deg)' }, { transform: 'rotate(0)' }], { duration: 260, iterations: 5 }); // 처음에 잠깐만 흔들려요
+      },
+      hide: function () { box.hidden = true; box.style.display = 'none'; }
+    };
+  }
+  function line(text, css) { var p = el('p'); p.append(document.createTextNode(text)); p.style.cssText = css; return p; }
+  function pill(label, main, onClick) {
+    var b = el('button', { type: main === 'submit' ? 'submit' : 'button' });
+    b.append(document.createTextNode(label));
+    b.style.cssText = 'padding:9px 16px;border-radius:999px;font-size:14px;font-weight:700;cursor:pointer;' +
+      (main ? 'border:1px solid #b4552c;background:#b4552c;color:#fff' : 'border:1px solid #d9c3b5;background:#fff;color:#2b241f');
+    if (onClick) b.addEventListener('click', onClick);
+    return b;
+  }
+  function row() {
+    var d = el('div');
+    d.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;margin-top:12px';
+    d.append.apply(d, arguments);
+    return d;
+  }
+  var warn = function (t) { return line(t, 'margin:8px 0 0;font-size:14px;font-weight:600;color:#a02a1c'); };
+
+  // 끝나기 7일 안: 권이 깜짝 놀라 뛰어와서 연장할지 물어요. send(action, id) 는 서버에 'ask-extend' 나 'dismiss' 를 보내는 약속(Promise)
+  KJSeller.mountAdNotice = function (host, n, send, onDismiss) {
+    var k = kwonBox(host, 'kj-ad-notice', '광고 끝 알림');
+    if (n.asked) { k.thanks(KJSeller.adNoticeText(n)); return k.box; }
+    k.say(KJSeller.adNoticeText(n));
+    k.alert();
     var busy = false;
     function act(action) {
       if (busy) return;
       busy = true;
       Promise.resolve().then(function () { return send(action, n.id); }).then(function () {
-        if (action === 'dismiss') { box.hidden = true; box.style.display = 'none'; return; }
-        say(KJSeller.adNoticeText({ asked: true }));
-        acts.replaceChildren();
+        if (action === 'dismiss') { k.hide(); if (onDismiss) onDismiss(); return; }
+        k.thanks(KJSeller.adNoticeText({ asked: true, daysLeft: n.daysLeft, endsOn: n.endsOn }));
       }, function () {
-        say('보내지 못했어요. 잠시 뒤 다시 눌러 주세요.');
+        k.more(warn('보내지 못했어요. 잠시 뒤 다시 눌러 주세요.'), acts);
       }).then(function () { busy = false; });
     }
-    function btn(label, main, action) {
-      var b = el('button', { type: 'button' });
-      b.append(document.createTextNode(label));
-      b.style.cssText = 'padding:8px 14px;border-radius:999px;font-size:14px;font-weight:700;cursor:pointer;' +
-        (main ? 'border:0;background:#b4552c;color:#fff' : 'border:1px solid #d9c3b5;background:#fff;color:#2b241f');
-      b.addEventListener('click', function () { act(action); });
-      return b;
-    }
-    if (!n.asked) acts.append(btn('연장 문의하기', true, 'ask-extend'), btn('이번엔 괜찮아요', false, 'dismiss'));
-    var body = el('div');
-    body.append(text, acts);
-    box.append(face, body);
-    host.append(box);
-    return box;
+    var acts = row(pill('연장 신청하기', true, function () { act('ask-extend'); }), pill('이번엔 괜찮아요', false, function () { act('dismiss'); }));
+    k.more(acts);
+    return k.box;
+  };
+  // 광고 중(또는 시작 전): 만료까지 며칠 남았는지
+  KJSeller.mountAdStatus = function (host, storeName, a) {
+    var k = kwonBox(host, 'kj-ad-status', '우리 가게 광고 안내');
+    k.say(KJSeller.adStatusText(storeName, a));
+    return k.box;
   };
   function topHost() {
     var wrap = document.querySelector('.wrap');
@@ -312,9 +372,30 @@
     wrap.insertBefore(host, wrap.firstChild);
     return host;
   }
-  function showAdNotice(kj, n) {
-    var host = topHost();
-    if (host) KJSeller.mountAdNotice(host, n, function (action, id) { return kj.api('/api/ads', { action: action, id: id }); });
+  // 조건이 바뀔 때마다 권이 바뀌게 (2026-12-15 사용자): 처음 열 때, 이 화면으로 돌아올 때, 열어 둔 동안 5분마다 서버에 물어봐요.
+  // 달라진 것이 없으면 그대로 둬요 (적던 신청서나 감춘 안내를 건드리지 않게). 못 읽으면 보이던 것을 그대로 둬요
+  var AD_CHECK = 5 * 60000;
+  KJSeller.watchAd = function (kj, host) {
+    var shown = '';
+    function check() {
+      if (document.hidden) return Promise.resolve();
+      return kj.api('/api/ads?view=merchant').then(function (d) {
+        var now = d ? JSON.stringify([d.hasAd, d.ad, d.request, d.notice]) : shown;
+        if (now === shown) return;
+        shown = now;
+        host.replaceChildren();
+        showAd(kj, d, host);
+      }).catch(function () {});
+    }
+    document.addEventListener('visibilitychange', check);
+    window.setInterval(check, AD_CHECK);
+    return check();
+  };
+  function showAd(kj, d, host) {
+    var status = function () { KJSeller.mountAdStatus(host, d.storeName, d.ad); };
+    if (d.notice) KJSeller.mountAdNotice(host, d.notice, function (action, id) { return kj.api('/api/ads', { action: action, id: id }); }, d.ad ? status : null);
+    else if (d.ad) status();
+    else showAdInvite(kj, d, host);
   }
 
   // ── 광고 권하기 ─────────────────────────────────────────
@@ -328,43 +409,159 @@
   KJSeller.inviteLater = function (storeId, storage, now) {
     try { storage.setItem(inviteKey(storeId), String(now + INVITE_REST)); } catch (e) { /* 저장을 못 하면 다음에 또 보여요 */ }
   };
-  // host 안에 권의 말을 넣어요. 말풍선 꼬리는 권 쪽(왼쪽)을 가리켜요
-  KJSeller.mountAdInvite = function (host, onLater) {
-    var box = el('section', { 'class': 'kj-ad-invite', 'aria-label': '디자이너 권의 광고 안내' });
-    box.style.cssText = 'display:flex;align-items:flex-end;gap:18px;margin:18px 0 0';
-    var kwon = el('img', { src: '/images/kwon/kwon.webp', alt: '디자이너 권', width: '377', height: '480' });
-    kwon.style.cssText = 'flex:none;width:clamp(84px,14vw,124px);height:auto';
-    var bubble = el('div');
-    bubble.style.cssText = 'position:relative;flex:1;min-width:0;max-width:720px;margin-bottom:10px;padding:16px 18px;border-radius:16px;background:#f6e7de;color:#2b241f;word-break:keep-all';
-    var tail = el('span', { 'aria-hidden': 'true' });
-    tail.style.cssText = 'position:absolute;left:-11px;bottom:30px;border:8px solid transparent;border-left:0;border-right:12px solid #f6e7de';
-    var line = function (text, css) { var p = el('p'); p.append(document.createTextNode(text)); p.style.cssText = css; return p; };
-    var later = el('button', { type: 'button' });
-    later.append(document.createTextNode('다음에 볼게요'));
-    later.style.cssText = 'margin-top:12px;padding:8px 14px;border:1px solid #d9c3b5;border-radius:999px;background:#fff;color:#2b241f;font-size:14px;font-weight:700;cursor:pointer';
-    later.addEventListener('click', function () { box.hidden = true; box.style.display = 'none'; onLater(); });
-    var ask = line('광고 문의: 상인 고객센터 ', 'margin:8px 0 0;font-size:14px;font-weight:600;line-height:1.5;color:#8f3f1e');
-    var tel = el('span');
-    tel.append(document.createTextNode('053-000-0000'));
-    tel.style.cssText = 'white-space:nowrap'; // 좁은 화면에서 번호가 두 줄로 나뉘지 않게
-    ask.append(tel, document.createTextNode(' (시연용)'));
-    bubble.append(
-      tail,
-      line('사장님, 좋은 원단은 손님 눈에 띄어야죠. 저랑 광고 한번 해 보세요!', 'margin:0;font-size:18px;font-weight:700;line-height:1.5'),
-      line('한 달 동안 큰장이음 첫 화면에서 제가 사장님 가게를 소개해 드려요. 끝나기 1주일 전에는 연장하실지 미리 여쭤볼게요.', 'margin:6px 0 0;font-size:15px;line-height:1.6'),
-      ask,
-      later
-    );
-    box.append(kwon, bubble);
-    host.append(box);
-    return box;
+  // 권이 광고를 권하고 [바로 신청하기] → 가게 이름·전화번호 → [결제하기] → 토스 결제창 → /pay/success.html.
+  // 결제를 마치고 돌아오면 d.request 가 있어서 "고마워요". d = { storeName, request, price },
+  // send({ storeName, phone }) 는 신청을 적고 결제창을 여는 약속(Promise). 결제창을 닫으면 실패로 끝나요
+  KJSeller.mountAdInvite = function (host, d, send, onLater) {
+    var k = kwonBox(host, 'kj-ad-invite', '디자이너 권의 광고 안내');
+    function thanks() { k.thanks(THANKS); }
+    if (d.request) { thanks(); return k.box; } // 결제까지 마친 신청을 관리자가 보고 있어요
+    function invite() {
+      k.say({
+        title: '사장님, 좋은 원단은 손님 눈에 띄어야죠. 저랑 광고 한번 해 보세요!',
+        text: '한 달 동안 큰장이음 첫 화면에서 제가 사장님 가게를 소개해 드려요. 끝나기 1주일 전에는 연장하실지 미리 여쭤볼게요.'
+      });
+      k.more(row(pill('바로 신청하기', true, form), pill('다음에 볼게요', false, function () { k.hide(); onLater(); })));
+    }
+    function field(label, attrs) {
+      var l = el('label'), i = el('input', attrs);
+      l.style.cssText = 'display:block;margin-top:10px;font-size:13px;font-weight:700';
+      i.style.cssText = 'display:block;width:100%;max-width:360px;box-sizing:border-box;margin-top:4px;padding:10px 12px;border:1px solid #d9c3b5;border-radius:10px;background:#fff;color:#2b241f;font:inherit;font-size:16px;font-weight:400';
+      l.append(document.createTextNode(label), i);
+      return { label: l, input: i };
+    }
+    function form() {
+      k.say({ title: '광고 신청하기', text: '두 칸을 적고 결제하시면 바로 접수돼요.' });
+      var name = field('가게 이름', { type: 'text', name: 'storeName', maxlength: '60', autocomplete: 'organization', required: '' });
+      var tel = field('사장님 전화번호', { type: 'tel', name: 'phone', maxlength: '20', autocomplete: 'tel', inputmode: 'tel', placeholder: '예: 010-1234-5678', required: '' });
+      name.input.value = bare(d.storeName);
+      var msg = el('div', { role: 'alert' }), done = pill('결제하기', 'submit'), f = el('form', { novalidate: '' });
+      var p = d.price, small = 'margin:4px 0 0;font-size:13px;color:#6b5a4f';
+      f.append(name.label, tel.label, line('전화번호는 광고 안내에만 쓰고 관리자만 볼 수 있어요.', small),
+        line('한 달 광고비 ' + won(p.total), 'margin:14px 0 0;font-size:17px;font-weight:700'),
+        line('광고비 ' + won(p.supply) + ' + 부가세 ' + won(p.vat) + ' · 지금은 시험 결제라 실제 돈은 빠져나가지 않아요.', small), msg, row(done, pill('취소', false, invite)));
+      f.addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (done.disabled) return;
+        var v = { storeName: String(name.input.value).trim(), phone: String(tel.input.value).trim() };
+        var bad = !v.storeName ? [name, '가게 이름을 적어 주세요.'] : !KJSeller.phoneOk(v.phone) ? [tel, '전화번호를 다시 확인해 주세요. (예: 010-1234-5678)'] : null;
+        if (bad) { msg.replaceChildren(warn(bad[1])); bad[0].input.focus(); return; }
+        done.disabled = true;
+        msg.replaceChildren();
+        Promise.resolve().then(function () { return send(v); }).then(null, function (err) { // 되면 결제 확인 화면으로 넘어가요
+          done.disabled = false;
+          msg.replaceChildren(warn((err && err.message) || '결제창을 열지 못했어요. 잠시 뒤 다시 눌러 주세요.'));
+        });
+      });
+      k.more(f);
+      (name.input.value ? tel : name).input.focus();
+    }
+    invite();
+    return k.box;
   };
-  function showAdInvite(d) {
+  // 서버(api/_ads.mjs cleanPhone)가 다시 확인해요. 여기서는 숫자 9~11자리인지만
+  KJSeller.phoneOk = function (v) { return /^[\d\s().-]+$/.test(v) && /^0\d{8,10}$/.test(String(v).replace(/\D/g, '')); };
+  // 신청을 서버에 적고(아직 관리자에게 안 보여요) 토스 결제창을 열어요. 금액·주문 번호는 서버가 준 값만 써요
+  async function payAd(kj, v) {
+    var key = String((window.KJ_CONFIG || {}).tossClientKey || '');
+    if (!window.KJToss || key.indexOf('test_') !== 0) throw new Error('결제 설정이 아직 없어요');
+    var u = await kj.user();
+    var o = await kj.api('/api/ads', { action: 'apply', storeName: v.storeName, phone: v.phone });
+    try {
+      return await window.KJToss.open({ key: key, customerKey: u.id, amount: o.amount, orderId: o.orderId, orderName: o.orderName });
+    } catch (e) {
+      if (e && (e.code === 'USER_CANCEL' || e.code === 'PAY_PROCESS_CANCELED')) throw new Error('결제를 취소했어요. 다시 하시려면 [결제하기]를 눌러 주세요.');
+      throw e;
+    }
+  }
+  function showAdInvite(kj, d, host) {
     var storage = null;
     try { storage = window.localStorage; } catch (e) { /* 막혀 있으면 없이 */ }
-    if (!KJSeller.shouldInvite(d, storage, Date.now())) return;
-    var host = topHost();
-    if (host) KJSeller.mountAdInvite(host, function () { KJSeller.inviteLater(d.storeId, storage, Date.now()); });
+    if (!d.request && !KJSeller.shouldInvite(d, storage, Date.now())) return;
+    KJSeller.mountAdInvite(host, d, function (v) { return payAd(kj, v); },
+      function () { KJSeller.inviteLater(d.storeId, storage, Date.now()); });
+  }
+
+  // ── 가게 사진 ────────────────────────────────────────────
+  var PHOTO_API = '/api/ads?view=store-photos';
+  // 가운데를 가로 8 : 세로 5 로 자르고 1200x750 까지 줄여요 (첫 화면 가게 카드 모양)
+  KJSeller.photoCrop = function (w, h) {
+    var cw = Math.min(w, Math.round(h * 8 / 5)), ch = Math.min(h, Math.round(w * 5 / 8));
+    var outW = Math.min(1200, cw);
+    return { x: Math.round((w - cw) / 2), y: Math.round((h - ch) / 2), w: cw, h: ch, outW: outW, outH: Math.round(outW * 5 / 8) };
+  };
+  // 사진 파일 → 줄인 JPEG. 다시 그리므로 사진에 들어 있던 촬영 위치 같은 정보는 빠져요
+  async function shrinkPhoto(file) {
+    var bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    var c = KJSeller.photoCrop(bmp.width, bmp.height);
+    var canvas = document.createElement('canvas');
+    canvas.width = c.outW; canvas.height = c.outH;
+    var g = canvas.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.outW, c.outH);
+    g.drawImage(bmp, c.x, c.y, c.w, c.h, 0, 0, c.outW, c.outH);
+    return new Promise(function (ok, no) { canvas.toBlob(function (b) { if (b) ok(b); else no(new Error('사진을 줄이지 못했어요')); }, 'image/jpeg', 0.86); });
+  }
+  KJSeller.saveStorePhoto = async function (kj, blob) {
+    var slot = await kj.api(PHOTO_API, { action: 'slot' });
+    var r = await kj.sb.storage.from('thumbs').uploadToSignedUrl(slot.path, slot.token, blob, { contentType: 'image/jpeg' });
+    if (r && r.error) throw new Error('사진을 올리지 못했어요');
+    return slot.url;
+  };
+  function showStoreImage(url) {
+    KJSeller.storeImage = url; // seller/index.html 의 가게 카드가 다시 그릴 때도 이 사진을 써요
+    var img = document.getElementById('shop-img');
+    if (img) img.src = url;
+  }
+  // 사진이 없을 때: 첫 화면과 같은 우리 가게 기본 그림, 그것도 없으면(새 가게) 공통 그림
+  function showBasicImage(storeId) {
+    var url = '/images/stores/' + encodeURIComponent(storeId) + '.jpg', t = new Image();
+    t.onload = function () { showStoreImage(url); };
+    t.onerror = function () { showStoreImage('/images/stores/default.jpg'); };
+    t.src = url;
+  }
+  function mountStorePhoto(kj, user) {
+    var host = document.getElementById('sphoto');
+    if (!host) return;
+    var note = el('p', { role: 'status' });
+    var say = function (t) { note.textContent = t; };
+    var file = el('input', { type: 'file', accept: 'image/*', hidden: '' });
+    var pick = el('button', { type: 'button', 'class': 'main' }), reset = el('button', { type: 'button' });
+    pick.textContent = '가게 사진 바꾸기'; reset.textContent = '기본 그림으로 되돌리기';
+    var row = el('div', { 'class': 'row' });
+    row.append(pick, reset);
+    host.replaceChildren(note, row, file);
+    var setHas = function (has) { reset.hidden = !has; say(has ? '손님에게 보이는 우리 가게 사진이에요.' : '아직 올린 사진이 없어서 기본 그림이 보여요.'); };
+    var lock = function (on) { pick.disabled = reset.disabled = on; };
+    setHas(false);
+    showBasicImage(user.storeId);
+    lock(true);
+    fetch(PHOTO_API, { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+      var url = d && d.photos && d.photos[user.storeId];
+      if (url) { showStoreImage(url); setHas(true); }
+    }).catch(function () {}).then(function () { lock(false); });
+    pick.addEventListener('click', function () { file.click(); });
+    file.addEventListener('change', async function () {
+      var f = file.files && file.files[0];
+      file.value = '';
+      if (!f) return;
+      lock(true);
+      say('사진을 올리는 중이에요…');
+      try {
+        var blob;
+        try { blob = await shrinkPhoto(f); } catch (e) { say('이 사진은 열 수 없어요. JPG나 PNG 사진을 골라 주세요.'); return; }
+        showStoreImage(await KJSeller.saveStorePhoto(kj, blob));
+        setHas(true);
+        say('가게 사진을 바꿨어요. 손님 화면에도 바로 보여요.');
+      } catch (e) { say('사진을 바꾸지 못했어요. 잠시 뒤 다시 눌러 주세요.'); } finally { lock(false); }
+    });
+    reset.addEventListener('click', async function () {
+      lock(true);
+      try {
+        await kj.api(PHOTO_API, { action: 'reset' });
+        showBasicImage(user.storeId);
+        setHas(false);
+      } catch (e) { say('되돌리지 못했어요. 잠시 뒤 다시 눌러 주세요.'); } finally { lock(false); }
+    });
   }
 
   function openFromHash() {
@@ -386,8 +583,10 @@
       if (mode === 'live') {
         showLive(view);
         showMine(kj);
-        // 광고 중이면 끝나기 7일 전부터 연장 알림(서버가 골라 줘요), 광고가 없으면 권하는 말. 못 읽으면 조용히 넘어가요
-        kj.api('/api/ads?view=merchant').then(function (d) { if (d && d.notice) showAdNotice(kj, d.notice); else showAdInvite(d); }).catch(function () {});
+        mountStorePhoto(kj, u);
+        // 광고 중이면 만료까지 남은 날, 끝나기 7일 전부터 비상 알림(서버가 골라 줘요), 광고가 없으면 권하는 말. 못 읽으면 조용히 넘어가요
+        var adHost = topHost();
+        if (adHost) KJSeller.watchAd(kj, adHost);
       } else showNote(view, mode);
       showAccount(u);
     }).catch(function () { tell('login'); /* 예시 그대로 */ });

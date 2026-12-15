@@ -11,6 +11,7 @@
   var BAD = '결제 정보가 올바르지 않아요';
   var ORDER_ID = /^[A-Za-z0-9_-]{6,64}$/;
   var QUOTE_ID = /^[A-Za-z0-9_-]+$/;
+  var AD_ORDER = /^ad-/; // 상인의 광고비 결제 (api/_ads.mjs 가 만든 주문 번호). 확인은 서버가 하고, 돌아갈 곳은 늘 상인 화면이에요
   var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   var CODE_MAX = 100, MESSAGE_MAX = 300;
 
@@ -86,6 +87,11 @@
     return false;
   }
 
+  function setAdBack() {
+    $('backLink').setAttribute('href', '/seller/');
+    $('backLink').textContent = '상인 화면으로 돌아가기';
+  }
+
   // 한 화면을 여는 동안 승인 요청은 한 번만 보내요 (이중 전송 막기).
   var sent = false;
 
@@ -117,7 +123,15 @@
     }
     if (sent) return;
     sent = true;
+    var isAd = AD_ORDER.test(p.orderId);
     try {
+      if (isAd) {
+        setAdBack();
+        await KJ.api('/api/ads', { action: 'pay-confirm', paymentKey: p.paymentKey, orderId: p.orderId, amount: p.amount });
+        $('resultTitle').textContent = '고마워요, 사장님! 결제가 끝났어요';
+        $('resultText').textContent = '광고 신청이 관리자에게 접수됐어요. 확인하고 광고를 시작할게요.';
+        return;
+      }
       var r = await KJ.api('/api/shop/payments/confirm', { paymentKey: p.paymentKey, orderId: p.orderId, amount: p.amount });
       $('resultTitle').textContent = '결제가 끝났어요';
       // 어디로 돌아갈지는 주소가 아니라 서버가 돌려준 주문(source)으로 정해요.
@@ -135,7 +149,7 @@
       if (e && (e.status === 402 || e.status === 500 || e.status === 502 || e.status === 503)) {
         $('resultText').textContent = '잠시 뒤에 이 화면을 새로고침하면 다시 확인해요. 같은 결제가 두 번 되지는 않아요.';
       }
-      setUnpaidBack(await sourceOf(KJ, p.orderId));
+      if (!isAd) setUnpaidBack(await sourceOf(KJ, p.orderId));
     }
   }
 
@@ -145,6 +159,11 @@
     var c = $('failCode');
     c.textContent = f.code ? '오류 코드: ' + f.code : '';
     c.hidden = !f.code;
+    if (AD_ORDER.test(param(location.search, 'orderId') || '')) {
+      setAdBack();
+      $('failHint').textContent = '돈은 빠져나가지 않았어요. 상인 화면에서 다시 신청할 수 있어요.';
+      return;
+    }
     // 로그인돼 있을 때만 서버에 물어요 (실패 화면에서 로그인 화면으로 보내지 않아요)
     var KJ = window.KJ, orderId = param(location.search, 'orderId'), source = null;
     if (KJ && KJ.ready && orderId && ORDER_ID.test(orderId)) {

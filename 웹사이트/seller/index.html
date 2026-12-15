@@ -231,6 +231,13 @@ pre{overflow-x:auto;font-size:12px;line-height:1.5;margin:10px 0 0}
 .chipset label:has(input:checked){border-color:var(--ind);background:var(--indbg);color:var(--ind);font-weight:700}
 .scard{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 18px 36px -28px rgba(60,30,10,.6)}
 .scard .im svg,.scard .im img{display:block;width:100%;height:150px;object-fit:cover}
+.scard .shopim img{height:auto;aspect-ratio:8/5}
+.sphoto{display:grid;gap:8px;margin:0 0 14px}
+.sphoto p{margin:0;font-size:14px;color:var(--sub);word-break:keep-all}
+.sphoto .row{display:flex;flex-wrap:wrap;gap:8px}
+.sphoto button{flex:1 1 auto;min-height:46px;padding:8px 16px;border-radius:12px;font:inherit;font-size:15px;font-weight:700;cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--ink)}
+.sphoto button.main{border-color:#b4552c;background:#b4552c;color:#fff}
+.sphoto button:disabled{opacity:.6;cursor:default}
 .scard .tx{padding:16px 18px 18px;display:grid;gap:6px}
 .scard h3{font-family:"Nanum Myeongjo",AppleMyungjo,Batang,serif;font-size:21px;margin:0}
 .scard .loc{font-size:12px;color:var(--sub)}
@@ -336,6 +343,47 @@ p.who{justify-self:end;margin:0;font-size:12px;color:var(--sub);background:none;
 @media(max-width:599px){.grid{grid-template-columns:minmax(0,1fr)}.phone{max-width:460px;width:100%;margin:0 auto}.menu{gap:14px;overflow-x:auto;font-size:13px}.menu a{flex:none}.logo small{display:none}.gnb div.in{gap:14px}}
 @media(prefers-reduced-motion:reduce){.run .dot{animation:none}}
 
+/* 새 원단 등록하기를 한 화면에 (2026-12-15 사용자: 너무 길다 → 한눈에) */
+#v-reg .grid{grid-template-columns:minmax(0,1fr)}
+#v-reg .phone{max-width:none;margin:0;overflow:clip} /* hidden 이면 아래 '등록하기' 줄이 화면에 붙지 않는다 */
+#v-reg .body{min-height:0;padding:16px 22px 20px}
+ol.steps{list-style:none;margin:0;padding:14px 22px 0;display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+ol.steps li{display:flex;align-items:center;gap:8px;padding-bottom:10px;border-bottom:3px solid var(--line);font-size:14px;color:var(--sub);white-space:nowrap}
+ol.steps li i{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--line);color:var(--sub);font-style:normal;font-size:12px;font-weight:800}
+ol.steps li.on{color:var(--ink);font-weight:700;border-color:var(--acc)}ol.steps li.done{border-color:var(--acc)}
+ol.steps li.on i,ol.steps li.done i{background:var(--acc);color:#fff}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start;margin-top:14px}
+.pane h2{display:flex;align-items:center;gap:8px}.pane h2 i{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--ink);color:#fff;font:800 14px/1 Pretendard,sans-serif}
+.pane .muted{margin:0 0 12px}.pane .saybox{margin:0 0 12px}
+.cutline{list-style:none;counter-reset:n;margin:0 0 12px;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.cutline li{counter-increment:n;padding:10px;border-radius:12px;background:var(--bg2);font-size:12.5px;line-height:1.4;color:var(--sub);word-break:keep-all}
+.cutline b{display:block;font-size:14px;color:var(--ink)}.cutline b::before{content:counter(n) ". ";color:var(--acc)}
+.pane .drop{margin:0 0 10px}.pane .media video{max-height:230px;object-fit:contain;background:#222}
+details.gv summary,details.ex summary{cursor:pointer;padding:8px 0;font-size:14px;font-weight:700;color:var(--acc)}
+details.gv video{display:block;width:100%;max-height:260px;border-radius:12px;background:#222}
+details.ex{margin-top:12px;border-top:1px solid var(--line);padding-top:6px}details.ex .chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.phone[data-step="1"] .body,.phone[data-step="3"] .body{max-width:520px;margin:0 auto}
+.chk{display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr);gap:26px;align-items:start}
+.chk-side{display:grid;gap:12px;position:sticky;top:70px}.chk-side .media,.chk-side .said{margin:0}.chk-side .media video{max-height:240px}.chk-side .trow{padding:0;border:0}
+.chk-main h2{margin-bottom:10px}
+.fgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.fgrid .field2{align-content:start;margin:0;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.fgrid .field2.need{margin:0;padding:11px 12px;border-color:var(--red);background:var(--redbg)}
+.fgrid .opt{min-height:32px;padding:4px 10px}.fgrid .mini{min-height:34px;font-size:15px}.fgrid .mini.num{width:118px}
+.more2{margin-top:10px;border:1px solid var(--line);border-radius:12px;background:var(--bg2)}
+.more2 summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;padding:12px 64px 12px 14px;font-size:13px;color:var(--sub);position:relative;list-style:none}
+.more2 summary::-webkit-details-marker{display:none}
+.more2 summary::after{content:"고치기";position:absolute;right:14px;top:12px;font-weight:700;color:var(--acc)}.more2[open] summary::after{content:"접기"}
+.more2 summary b{flex:1 0 100%;font-size:14.5px;color:var(--ink)}.more2 .vals{display:contents}.more2 em{font-style:normal;font-weight:700;color:var(--ink)}
+.more2 .fgrid{padding:0 12px 12px}
+.dock{position:sticky;bottom:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,260px);gap:12px;align-items:center;margin-top:12px;padding:10px 0;background:var(--card);z-index:2}
+.dock .reqbox{margin:0;font-size:13.5px}.dock .btn{margin:0}
+@media(max-width:1079px){.fgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:859px){.two{gap:20px}.cutline{grid-template-columns:repeat(2,minmax(0,1fr))}.chk{grid-template-columns:minmax(0,1fr);gap:18px}.chk-side{position:static}.chk-side .said{display:none}}
+@media(max-width:679px){.two{grid-template-columns:minmax(0,1fr);gap:18px}} /* 휴대폰만 위아래로 */
+@media(max-width:599px){#v-reg .body{padding:14px 14px 16px}ol.steps{padding:12px 14px 0;gap:4px}ol.steps li{flex-direction:column;gap:3px;font-size:12px;padding-bottom:7px}.cutline{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .fgrid{gap:8px}.fgrid .field2,.fgrid .field2.need{padding:9px 10px}.fgrid .mini.num{width:100%}.dock{grid-template-columns:minmax(0,1fr);gap:8px}.dock .reqbox{padding:8px 10px 8px 34px;font-size:12.5px}.dock .reqbox::before{left:8px;top:8px}details.ex .chips{grid-template-columns:minmax(0,1fr)}}
+
 /* 글씨 선명하게: 본문은 고딕, 큰 제목만 명조 */
 html{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
 body,body *{font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","맑은 고딕","Noto Sans KR",sans-serif}
@@ -372,16 +420,9 @@ h1,.hero h1,.sec h2,.poster h3,.mhead h1{font-family:"Nanum Myeongjo","Noto Seri
     <div class="grid">
       <section class="phone" aria-label="상인 앱 화면">
         <div class="bar"><button class="back" id="back" hidden aria-label="영상 고르는 화면으로 돌아가기">← 이전으로</button><b id="ttl">새 원단 등록</b></div>
-        <div class="steps" id="steps"></div>
+        <ol class="steps" id="steps" aria-label="등록 단계"></ol>
         <div class="body" id="app"></div>
       </section>
-      <aside class="guidebox">
-        <p class="eyebrow">Guide Video</p>
-        <h2>이렇게 찍어 주세요</h2>
-        <video class="hv" src="guide-video.mp4" controls muted playsinline preload="metadata" aria-label="원단 촬영 방법 가이드 영상 (우리 팀 촬영)"><source src="guide-video.mp4" type="video/mp4">이 브라우저에서는 영상을 재생할 수 없어요.</video>
-        <p><b>전체 · 가까이 · 만지기 · 빛에 비추기</b><br>이 4구간을 한 영상에 이어 찍으면 손님이 화면으로도 두께와 비침을 볼 수 있어요.</p>
-        <p class="src">우리 팀이 직접 찍은 촬영 예시예요 · 약 25초</p>
-      </aside>
     </div>
   </section>
  </div>
@@ -409,7 +450,7 @@ h1,.hero h1,.sec h2,.poster h3,.mhead h1{font-family:"Nanum Myeongjo","Noto Seri
   </header>
   <div class="shopgrid">
     <form class="sform" id="sform"></form>
-    <aside><p class="eyebrow">Preview</p><h2 class="serif">손님에게 보이는 가게 카드</h2><div id="spreview"></div></aside>
+    <aside><p class="eyebrow">Preview</p><h2 class="serif">손님에게 보이는 가게 카드</h2><div id="sphoto" class="sphoto"></div><div id="spreview"></div></aside>
   </div>
  </div>
 </div>
@@ -513,7 +554,7 @@ const needLogin=()=>C.role!=='live'&&(C.aiKey||C.sttKey);
 function aiSync(){C.ai=!!C.aiKey&&C.role==='live';C.stt=!!C.sttKey&&C.role==='live';C.ready=C.aiKey!==undefined&&!!C.role;if(st.step===0&&!rec.on&&!rec.busy){st.said=$('said')?.value??st.said;render()}}
 // js/kj-seller.js 가 로그인을 확인한 뒤 불러요: 'live'(상인) | 'login'(로그인 전) | 'other'(상인이 아님)
 window.kjRole=role=>{C.role=role;
-  if(role==='live'){$('demoLead').textContent='사장님이 찍은 영상과 말로 상품을 등록해요.';$('demoFoot').textContent='상품과 견적은 저장돼요 · 가게 정보는 아직 이 화면에서만 유지돼요'} // 로그인한 상인에게 '저장되지 않아요'라고 하지 않게
+  if(role==='live'){$('demoLead').textContent='사장님이 찍은 영상과 말로 상품을 등록해요.';$('demoFoot').textContent='상품과 견적, 가게 사진은 저장돼요 · 가게 정보 글은 아직 이 화면에서만 유지돼요'} // 로그인한 상인에게 '저장되지 않아요'라고 하지 않게
   aiSync()};
 const micOff=()=>toast(needLogin()?'상인 계정으로 로그인하면 마이크를 쓸 수 있어요. 지금은 직접 적어 주세요':'음성 인식(Deepgram) 키가 없어서 마이크가 꺼져 있어요. 직접 적어 주세요');
 function modeNote(){if(!C.ready)return '<p class="mode">AI 분석 서버를 확인하는 중이에요…</p>';
@@ -522,30 +563,29 @@ function modeNote(){if(!C.ready)return '<p class="mode">AI 분석 서버를 확�
   return '<p class="mode">AI 분석 서버에 Gemini 키가 없어서 예시 결과로 보여 줘요. 새로고침하면 등록한 내용이 사라져요.</p>'}
 function view(){
   if(st.step===0){const big=st.file&&st.file.size>32*1024*1024;
-    return `${modeNote()}<h2>원단을 영상으로 찍어 주세요</h2><p class="muted">15초 안팎, 아래 4구간을 끊지 말고 이어서 찍어 주세요.</p>
-    <div class="cuts">${[['전체','펼쳐서 위에서, 색과 무늬'],['가까이','짜임과 표면 결'],['만지기','구기고 당기고 늘어뜨리기'],['빛에 비추기','창문 앞에서 비침 정도']].map((c,i)=>`<div class="cut">${sw({c1:'#ece3d1',c2:'#dacdb3',zoom:i===1,back:i===3},'c'+i)}<b>${i+1}. ${c[0]}</b><span>${c[1]}</span></div>`).join('')}</div>
+    return `${modeNote()}<div class="two"><section class="pane"><h2><i>1</i>영상 올리기</h2><p class="muted">15초 안팎으로, 이 순서대로 끊지 말고 찍어 주세요.</p>
+    <ol class="cutline">${[['전체','펼쳐서 위에서'],['가까이','짜임과 결'],['만지기','구기고 당기기'],['빛 비추기','비침 정도']].map(c=>`<li><b>${c[0]}</b><span>${c[1]}</span></li>`).join('')}</ol>
     ${st.file?`<div class="media vwrap"><video src="${st.vurl}" controls playsinline muted></video><button type="button" class="xbtn" id="unfile" data-unfile="1" aria-label="올린 영상 취소" title="영상 취소">✕</button></div><button type="button" class="unfile2" data-unfile="1">✕ 영상 취소</button><p class="muted">${esc(st.file.name)} · ${(st.file.size/1048576).toFixed(1)}MB${big?' · <b class="bad">32MB를 넘어요. 15초 안팎으로 다시 찍거나 화질을 낮춰 주세요.</b>':''}</p>`:''}
     <div class="drop" id="drop"><label class="btn${st.file?' ghost':''}" for="file">${st.file?'다른 영상 고르기':'영상 올리기'}</label><input type="file" id="file" accept="video/*"><p class="drophint">또는 영상 파일을 여기로 끌어다 놓으세요</p></div>
-    <div class="saybox merged"><label for="said" class="mg-h">🎙 원단 설명 <span>말할 때 이것만은 꼭 넣어 주세요 (필수)</span></label><ul class="mg-req"><li>원단 종류</li><li>폭</li><li>판매 단위</li><li>가격</li><li>혼용률</li><li class="opt">커튼이면 방염</li></ul>
+    <details class="gv" data-keep="guide"${kept.guide?' open':''}><summary>촬영 예시 영상 보기 (25초)</summary><video class="hv" src="guide-video.mp4" controls muted playsinline preload="none" aria-label="원단 촬영 방법 가이드 영상 (우리 팀 촬영)"></video></details></section>
+    <section class="pane"><h2><i>2</i>원단 설명하기</h2><p class="muted">🎙 버튼을 누르고 말하거나 직접 적어 주세요.</p><div class="saybox merged"><label for="said" class="mg-h"><span>이것만은 꼭 넣어 주세요 (필수)</span></label><ul class="mg-req"><li>원단 종류</li><li>폭</li><li>판매 단위</li><li>가격</li><li>혼용률</li><li class="opt">커튼이면 방염</li></ul>
       <div class="tawrap"><textarea id="said" rows="3" placeholder="예) 면 100% 광목이고요, 폭은 110이에요. 한 마에 오천 원이고 한 마부터 팔아요.">${esc(st.said)}</textarea>${true?`<button type="button" class="micbtn${C.stt?'':' off'}${rec.on?' on':''}${rec.busy?' busy':''}" id="mic" aria-pressed="${rec.on}" aria-label="${rec.on?'녹음 멈추기':'말로 설명하기'}" title="${rec.on?'녹음 멈추기':'말로 설명하기'}"${rec.busy?' disabled':''}>${rec.on?STOPSVG:MICSVG}</button>`:''}</div>
-      <p class="mg-sub">🎙 버튼을 누르고 말하거나 직접 적어 주세요. 세탁 방법, 번수도 알면 같이 말해 주세요.</p><p class="recst" id="recst" aria-live="polite">${rec.on?`<b class="dotred"></b>듣는 중 <span id="rect">${fmtT(rec.sec)}</span> · 다 말하면 ■ 버튼을 눌러 주세요`:rec.busy?'말한 내용을 글로 바꾸는 중이에요…':''}</p></div>
+      <p class="mg-sub">세탁 방법, 번수도 알면 같이 말해 주세요.</p><p class="recst" id="recst" aria-live="polite">${rec.on?`<b class="dotred"></b>듣는 중 <span id="rect">${fmtT(rec.sec)}</span> · 다 말하면 ■ 버튼을 눌러 주세요`:rec.busy?'말한 내용을 글로 바꾸는 중이에요…':''}</p></div>
       ${st.err?`<p class="warn">${esc(st.err)}</p>`:''}
-      ${st.file?`<button class="btn" id="go"${big||rec.on||rec.busy?' disabled':''}>${C.ai?'AI 분석 시작 (Gemini)':'예시 결과로 분석해 보기'}</button>`:`<button class="btn" id="go" disabled>${C.ai?'AI 분석 시작 (Gemini)':'예시 결과로 분석해 보기'}</button><p class="recst">영상을 올리면 누를 수 있어요.</p>`}
-    <p class="or">또는 예시 원단으로 해 보기</p><div class="chips">${Object.entries(S).map(([k,v])=>`<button class="chip" data-k="${k}">${sw(v,'ch'+k)}<span><b>${esc(v.label)}</b><small>“${esc(v.said.slice(0,22))}…”</small></span></button>`).join('')}</div>`}
+      ${st.file?`<button class="btn" id="go"${big||rec.on||rec.busy?' disabled':''}>${C.ai?'AI 분석 시작 (Gemini)':'예시 결과로 분석해 보기'}</button>`:`<button class="btn" id="go" disabled>${C.ai?'AI 분석 시작 (Gemini)':'예시 결과로 분석해 보기'}</button><p class="recst">영상을 올리면 누를 수 있어요.</p>`}</section></div>
+    <details class="ex" data-keep="ex"${kept.ex?' open':''}><summary>영상이 없으면 예시 원단으로 해 보기</summary><div class="chips">${Object.entries(S).map(([k,v])=>`<button class="chip" data-k="${k}">${sw(v,'ch'+k)}<span><b>${esc(v.label)}</b><small>“${esc(v.said.slice(0,22))}…”</small></span></button>`).join('')}</div></details>`}
   if(st.step===1)return `<h2>${st.voiceOnly?'AI가 말한 내용을 정리하고 있어요':'AI가 영상을 보고 있어요'}</h2><p class="muted">${st.voiceOnly?'보통 5~15초 걸려요.':'보통 20~40초 걸려요.'}</p><ul class="prog" id="prog">${(st.ex?['예시 불러오기','상품 정보 칸 채우기']:st.voiceOnly?['사장님 말 정리하기','Gemini가 상품 정보 칸 채우기']:['영상에서 장면 4장 뽑기','Gemini가 색·무늬·두께 읽기','손 없는 대표 사진 고르기','상품 정보 칸 채우기']).map(t=>`<li><span class="dot"></span>${t}</li>`).join('')}</ul>${st.err?`<p class="warn">${esc(st.err)}</p><button class="btn ghost" id="restart">처음으로</button>`:`<button class="btn ghost" id="cancel">분석 취소</button>`}`;
   if(st.step===2){const miss=missing();
-    return `<div class="media">${st.vurl?`<video src="${st.vurl}" controls playsinline muted></video>`:pic('m')}</div>
-    <div class="said"><b>사장님 설명</b>${st.said?`“${esc(st.said)}”`:'설명이 없어요. 사장님만 아는 칸은 직접 채워 주세요.'}</div>
-    ${st.p.warn?`<p class="warn">${esc(st.p.warn)}</p>`:''}
-    <h2>내용이 맞는지 확인해 주세요</h2><p class="muted guide1">${GUIDE}</p>${miss.length?`<p class="reqtop">필수 칸 <b>${miss.length}개</b>가 비어 있어요: ${esc(miss.join(", "))}</p>`:""}
-    <form id="form">
+    return `<form id="form" class="chk"><aside class="chk-side"><div class="media">${st.vurl?`<video src="${st.vurl}" controls playsinline muted></video>`:pic('m')}</div>
     ${thumbRow()}
-    <h3 class="grp">A. 사장님만 아는 것 <small>필수 칸이 비면 등록할 수 없어요</small></h3>${GA.map(row).join('')}
-    <h3 class="grp">B. AI가 영상에서 읽은 것 <small>다르면 눌러서 고쳐 주세요</small></h3>${GB.map(row).join('')}
-    <h3 class="grp">C. AI 제안 <small>한 번 보고 확인해 주세요</small></h3>${GC.map(row).join('')}
-    <p class="reqbox${miss.length?'':' ok'}" id="warn" role="status" aria-live="polite">${missTxt(miss)}</p>
+    <div class="said"><b>사장님 설명</b>${st.said?`“${esc(st.said)}”`:'설명이 없어요. 사장님만 아는 칸은 직접 채워 주세요.'}</div></aside>
+    <div class="chk-main"><h2>내용이 맞는지 확인해 주세요</h2>
+    ${st.p.warn?`<p class="warn">${esc(st.p.warn)}</p>`:''}
+    <div class="fgrid">${GA.map(row).join('')}</div>
+    ${more('see','AI가 영상에서 읽은 것',GB)}${more('sug','AI가 제안한 것',GC)}
     ${st.err?`<p class="warn">${esc(st.err)}</p>`:''}
-    <button class="btn" type="submit" id="submitBtn"${st.saving||miss.length?' disabled':''}>${st.saving?(dbMode()?'저장하는 중… (영상을 줄여서 올려요)':'저장하는 중…'):(real()||dbMode())&&!st.ex?'이대로 등록하기':'이대로 등록하기 (시연, 저장 안 됨)'}</button></form>`}
+    <div class="dock"><p class="reqbox${miss.length?'':' ok'}" id="warn" role="status" aria-live="polite">${missTxt(miss)}</p>
+    <button class="btn" type="submit" id="submitBtn"${st.saving||miss.length?' disabled':''}>${st.saving?(dbMode()?'저장하는 중… (영상을 줄여서 올려요)':'저장하는 중…'):(real()||dbMode())&&!st.ex?'이대로 등록하기':'이대로 등록하기 (시연, 저장 안 됨)'}</button></div></div></form>`}
   const pr=product();
   return `<p class="ok">등록됐어요</p><h2>홍보 포스터도 만들었어요</h2><p class="muted">${(real()||st.savedDb)&&!st.ex?'내 상품 목록에 저장됐어요.':'시연 버전이라 새로고침하면 사라져요.'}</p>
     <div class="poster"><div class="sw">${pic('p')}</div><div class="tx"><p class="loc">${esc(shopLoc())}</p><h3>${esc(pr.name)}</h3>${pr.intro?`<p class="pintro">${esc(pr.intro)}</p>`:''}
@@ -555,6 +595,13 @@ function view(){
     <div class="shop">${esc(shopLine())}</div></div></div>
     <button class="btn" data-go="mine" style="margin-bottom:8px">내 상품에서 보기</button><button class="btn ghost" id="again">다른 원단 등록하기</button>`;
 }
+// 접어 둔 칸을 펼쳤는지 (화면을 다시 그려도 그대로)
+const kept={};
+document.addEventListener('toggle',e=>{const k=e.target.dataset&&e.target.dataset.keep;if(k)kept[k]=e.target.open},true);
+const short=k=>{const v=val(k);return v==null||v===''||(Array.isArray(v)&&!v.length)?'':Array.isArray(v)?v.join(', '):String(v)};
+// AI가 채운 칸 묶음: 한 줄로 보여 주고 누르면 펼쳐서 고쳐요. 꼭 채워야 할 빈칸이 있으면 펼쳐 둬요
+function more(id,title,list){const miss=missing(),need=list.some(([k,l])=>miss.includes(l));if(need)kept[id]=true;
+  return `<details class="more2" data-keep="${id}"${kept[id]?' open':''}><summary><b>${title}</b><span class="vals">${list.map(([k,l])=>`<span>${esc(l)} <em>${esc(short(k)||'비어 있음')}</em></span>`).join('')}</span></summary><div class="fgrid">${list.map(row).join('')}</div></details>`}
 const missTxt=m=>m.length?`등록하려면 필수 칸 ${m.length}개를 채워 주세요: ${m.join(', ')}`:'필수 칸을 모두 채웠어요. 선택 칸은 비워도 등록돼요.';
 const reqOf=k=>['material','widthCm','sellUnitMa','pricePerMa','blend','inStock'].includes(k)||(dbMode()&&['color','thickness','uses'].includes(k))?'필수':k==='fireproof'?'커튼이면 필수':GA.some(f=>f[0]===k)?'선택':'';
 function row([k,l,type,opt]){const v=val(k),s=srcOf(k),req=reqOf(k),need=missing().includes(l)||(k==='pricePerMa'&&missing().includes('가격'))||(k==='material'&&missing().includes('원단 종류'));
@@ -570,7 +617,8 @@ function row([k,l,type,opt]){const v=val(k),s=srcOf(k),req=reqOf(k),need=missing
   return `<div class="field2${need?' need':''}" data-row="${k}"><div class="fl"><b>${l}</b>${req?`<em class="${req==='필수'?'req':req==='커튼이면 필수'?'req2':''}">${req}</em>`:''}${tag}</div>${ctl}</div>`}
 const openNotes=new Set();
 function render(){
-  $('steps').innerHTML=[0,1,2,3].map(i=>`<i class="${i<=st.step?'on':''}"></i>`).join('');
+  $('steps').innerHTML=['영상·설명','AI 분석','확인','등록 완료'].map((t,i)=>`<li class="${i<st.step?'done':i===st.step?'on':''}"${i===st.step?' aria-current="step"':''}><i>${i<st.step?'✓':i+1}</i>${t}</li>`).join('');
+  document.querySelector('.phone').dataset.step=st.step;
   $('ttl').textContent=['새 원단 등록','분석 중','정보 확인','등록 완료'][st.step];
   $('back').hidden=st.step!==2;
   $('app').innerHTML=view();
@@ -737,7 +785,7 @@ app.addEventListener('input',e=>{const t=e.target;if(t.id==='said'){st.said=t.va
   if(t.dataset.ask){st.vals.priceAsk=t.checked;const y=scrollY;render();scrollTo(0,y);return}
   const k=t.dataset.k;if(!k)return;let v=t.value;
   if(t.dataset.num){v=v.replace(/[^\d]/g,'');st.vals[k]=v?Number(v):null}else if(k==='tags'){st.vals.tags=v.split(',').map(x=>x.trim()).filter(Boolean)}else st.vals[k]=v;
-  const m=missing();$('warn').textContent=missTxt(m);$('warn').classList.toggle('ok',!m.length);const rt=document.querySelector('.reqtop');if(rt){rt.hidden=!m.length;rt.innerHTML=`필수 칸 <b>${m.length}개</b>가 비어 있어요: ${esc(m.join(', '))}`}const b=$('submitBtn');if(b)b.disabled=!!m.length||st.saving;
+  const m=missing();$('warn').textContent=missTxt(m);$('warn').classList.toggle('ok',!m.length);const b=$('submitBtn');if(b)b.disabled=!!m.length||st.saving;
   document.querySelectorAll('.field2').forEach(r=>{const l=LBL[r.dataset.row];r.classList.toggle('need',m.includes(l)||(r.dataset.row==='pricePerMa'&&m.includes('가격')))});json()});
 app.addEventListener('submit',e=>{e.preventDefault();if(!st.saving)submit()});
 $('back').addEventListener('click',()=>backToFile('등록을 취소했어요. 영상은 그대로 있어요'));
@@ -838,9 +886,9 @@ function shop(){{const ta=$('s-said');if(ta)SHOPSAID=ta.value}const x=SHOP,ck=(a
   spreview()}
 function readShop(){const f=$('sform'),g=n=>(f.elements[n]?.value||'').trim(),m=n=>[...f.querySelectorAll(`input[name="${n}"]:checked`)].map(i=>i.value);
   return {name:g('name'),zone:g('zone'),floor:g('floor'),ho:g('ho'),open:g('open'),close:g('close'),days:m('days'),closedEtc:g('closedEtc'),tel:g('tel'),items:m('items'),ways:m('ways'),intro:g('intro')}}
-function spreview(){const x=$('sform').elements.length?readShop():SHOP;shopWarn(x);const last=MINE.find(m=>m.thumbId);const loc=locOf(x);
+function spreview(){const x=$('sform').elements.length?readShop():SHOP;shopWarn(x);const loc=locOf(x);
   const c=[x.days.length?x.days.join('·')+'요일':'',x.closedEtc].filter(Boolean).join(', ');
-  $('spreview').innerHTML=`<div class="scard"><div class="im">${last?`<img src="/_blob/${encodeURIComponent(last.thumbId)}" alt="">`:sw({c1:'#b5603a',c2:'#9c4d2b'},'shopsw')}</div><div class="tx">
+  $('spreview').innerHTML=`<div class="scard"><div class="im shopim"><img id="shop-img" src="${esc(window.KJSeller&&KJSeller.storeImage||'/images/stores/default.jpg')}" alt="우리 가게 사진"></div><div class="tx">
     <span class="loc">${loc?esc(loc):'<span class="q">위치 확인 필요</span>'}</span><h3>${esc(x.name||'가게 이름')}</h3>
     ${x.intro?`<p class="intro">${esc(x.intro)}</p>`:''}
     <dl><dt>영업시간</dt><dd>${x.open&&x.close?esc(x.open+' ~ '+x.close):'<span class="q">확인 필요</span>'}</dd><dt>휴무일</dt><dd>${c?esc(c):'<span class="q">확인 필요</span>'}</dd><dt>연락처</dt><dd>${x.tel?esc(x.tel):'<span class="q">확인 필요</span>'}</dd></dl>
@@ -920,6 +968,7 @@ if($('gsw'))$('gsw').innerHTML=[['#ece3d1','#d8cab0',0],['#dfe5ef','#b9c6dc',1],
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="/js/kj-config.js"></script>
 <script src="/js/kj-client.js"></script>
+<script src="/js/kj-pay.js"></script>
 <script src="/js/kj-seller.js"></script>
 </body>
 </html>

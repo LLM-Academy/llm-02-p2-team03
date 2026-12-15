@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync, readdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { plain, flush, fakeDom, textOf, findAll } from './fake-dom.ts';
 
 const webDir = new URL('../../웹사이트/', import.meta.url);
@@ -88,12 +89,12 @@ function shop(o: { cart?: Record<string, number>; likes?: string[]; role?: strin
   return { kj, calls, reads, cart, likes: () => likes, orders: () => orders };
 }
 
-function boot(kj: any, search = '', hash = '') {
+function boot(kj: any, search = '', hash = '', more: any = {}) {
   const { document, els } = fakeDom();
   const replaced: string[] = [];
   const location = { pathname: '/cart/', search, hash, href: '', origin: 'https://shop.test' };
   const history = { replaceState: (_a: unknown, _b: unknown, url: string) => { replaced.push(url); } };
-  const win: any = { KJ: kj, location };
+  const win: any = { KJ: kj, location, ...more };
   const ctx = vm.createContext({ window: win, document, location, history, console, setTimeout, clearTimeout, setInterval, clearInterval });
   vm.runInContext(COMMON, ctx);
   vm.runInContext(KJPAY, ctx);
@@ -104,6 +105,8 @@ function boot(kj: any, search = '', hash = '') {
 const act = (root: any, action: string, id?: string) => findAll(root, e => e.tagName === 'BUTTON' && e.attrs['data-action'] === action && (id === undefined || e.attrs['data-id'] === id))[0];
 const press = async (el: any) => { el.listeners.click[0]({ preventDefault() {} }); await flush(); };
 const lines = (p: any) => findAll(p.$('cart-list'), e => e.tagName === 'LI');
+// 빈 화면의 추천 원단(QL-…) 읽기는 빼고, 주소·찜·장바구니 때문에 읽은 것만
+const ownReads = (s: any) => s.reads.filter((r: any) => r.table === 'products' && !r.ids.some((id: string) => /^QL-/.test(id)));
 const puts = (calls: Call[]) => calls.filter(c => c.method === 'PUT').map(c => ({ ...c, body: plain(c.body) }));
 
 // ── 순수 함수 ───────────────────────────────────────────────
@@ -395,7 +398,7 @@ test('?add=: 올바르지 않은 번호는 무시하고 안내한다 (서버도 
   const p = boot(s.kj, '?add=..%2Fetc');
   await flush();
   assert.equal(puts(s.calls).length, 0);
-  assert.equal(s.reads.length, 0);
+  assert.equal(ownReads(s).length, 0);
   assert.equal(p.$('cart-alert').textContent, '상품 주소가 올바르지 않아요');
   assert.deepEqual(p.replaced, ['/cart/']);
 });
@@ -511,7 +514,7 @@ test('찜이 하나도 없으면 상품을 읽지 않고 안내만 보인다', a
   const s = shop();
   const p = boot(s.kj, '', '#likes');
   await flush();
-  assert.equal(s.reads.length, 0);
+  assert.equal(ownReads(s).length, 0);
   assert.equal(p.$('likes-empty').hidden, false);
 });
 
@@ -954,4 +957,217 @@ test('주문 내역 탭: 탭을 열 때마다 다시 읽고, 장바구니 탭만
 test('cart/index.html: 주문 내역 탭과 패널이 있다', () => {
   assert.ok(CART_HTML.includes('id="tab-orders"') && CART_HTML.includes('id="panel-orders"'));
   assert.ok(CART_HTML.includes('id="orders-list"') && CART_HTML.includes('id="orders-empty"'));
+});
+
+// ── 새 디자인과 디자이너 권 (2026-12-15 사용자 요청) ─────────────────
+
+test('디자이너 권: 탭과 담은 개수에 맞는 말을 하고, 아직 못 읽었으면 개수를 말하지 않는다', () => {
+  const { kwonSay } = lib();
+  assert.match(kwonSay('cart', 0), /아직/);
+  assert.match(kwonSay('cart', 2), /2가지/);
+  assert.match(kwonSay('likes', 3), /3가지/);
+  assert.match(kwonSay('orders', 1), /1건/);
+  for (const t of ['cart', 'likes', 'orders']) assert.ok(kwonSay(t, null).length > 5 && !/null|\d/.test(kwonSay(t, null)), t);
+});
+
+test('탭을 바꾸면 큰 제목과 권의 말이 바뀌고, 탭에 개수가 나온다', async () => {
+  const s = shop({ cart: { P001: 2, P002: 3 }, likes: ['P001'], orders: [PAID] });
+  const p = boot(s.kj);
+  await flush();
+  assert.equal(p.$('page-title').textContent, '장바구니');
+  assert.equal(p.$('n-cart').textContent, '2');
+  assert.equal(p.$('n-likes').textContent, '1');
+  assert.match(p.$('kwon-say').textContent, /2가지/);
+  assert.equal(p.$('cart-count').textContent, '2가지');
+  await press(p.$('tab-likes'));
+  assert.equal(p.$('page-title').textContent, '찜한 원단');
+  await press(p.$('tab-orders'));
+  assert.equal(p.$('page-title').textContent, '주문 내역');
+  assert.equal(p.$('n-orders').textContent, '1');
+});
+
+test('상인 계정에는 권의 말을 보이지 않는다', async () => {
+  const p = boot(shop({ role: 'merchant' }).kj);
+  await flush();
+  assert.equal(p.$('kwon').hidden, true);
+});
+
+test('주문 내역: 원단 500개(QL-)의 주문 줄에는 원단 사진과 원단 화면 링크가 있고, 다른 상품에는 빈 블록', async () => {
+  const ql = cartOrd('OQL000000001', 'paid', '2026-12-14T03:00:00.000Z', [item('I1', 'QL-060549', 'ready', 20600, { productName: '화이트 면 시어서커' }), item('I2', 'P001', 'ready', 10000, { productName: '리넨' })]);
+  const { cards } = await ordersTab({ orders: [ql] });
+  const card = cards()[0];
+  assert.deepEqual(findAll(card, e => e.tagName === 'IMG').map(e => e.attrs.src), ['/images/fabrics/QL-060549.jpg']);
+  assert.deepEqual(findAll(card, e => e.tagName === 'A').map(e => e.attrs.href), ['/#fabric-QL-060549']);
+  assert.equal(findAll(card, e => /thumb-empty/.test(e.className)).length, 1);
+});
+
+// ── 고른 색 (js/kj-colors.js) ──────────────────────────────
+
+const COLORS = read('js/kj-colors.js');
+function memoryStorage() {
+  const m = new Map<string, string>();
+  return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, String(v)); }, removeItem: (k: string) => { m.delete(k); } };
+}
+function colorBook(localStorage: any = memoryStorage()) {
+  const ctx = vm.createContext({ window: {}, localStorage });
+  vm.runInContext(COLORS, ctx);
+  return (ctx as any).window.KJColors;
+}
+
+test('고른 색: 손님마다 따로 기억하고, 장바구니에 없는 원단의 색은 잊는다', () => {
+  const b = colorBook();
+  b.set('u1', 'P001', '네이비'); b.set('u1', 'P002', '레드'); b.set('u2', 'P001', '그린');
+  assert.equal(b.get('u1', 'P001'), '네이비');
+  assert.equal(b.get('u2', 'P001'), '그린');
+  b.keep('u1', ['P001']);
+  assert.deepEqual(plain(b.pick('u1', ['P001', 'P002'])), { P001: '네이비' });
+  b.set('u1', 'P001', '<b>x</b>');
+  assert.equal(b.get('u1', 'P001'), '네이비', '색 이름이 아닌 글은 받지 않는다');
+  assert.equal(b.get('', 'P001'), '');
+});
+
+test('고른 색: 저장을 막아 둔 브라우저나 깨진 저장값에서도 멈추지 않는다', () => {
+  const broken = colorBook({ getItem() { throw new Error('막힘'); }, setItem() { throw new Error('막힘'); } });
+  broken.set('u1', 'P001', '네이비');
+  assert.equal(broken.get('u1', 'P001'), '');
+  const junk = memoryStorage(); junk.setItem('kj-cart-colors:u1', '[1,');
+  assert.equal(colorBook(junk).get('u1', 'P001'), '');
+});
+
+test('장바구니: 고른 색을 보여 주고, 주문할 때 함께 보낸다. 안 고른 원단은 고르러 가는 링크', async () => {
+  const s = shop({ cart: { P001: 2, P002: 1 } });
+  const book = colorBook();
+  book.set('u1', 'P001', '네이비'); book.set('u1', 'P010', '레드');
+  const p = boot(s.kj, '', '', { KJColors: book, KJ_CONFIG: { tossClientKey: 'test_ck_abc' } });
+  await flush();
+  assert.match(textOf(lines(p)[0]), /색: 네이비/);
+  assert.doesNotMatch(textOf(lines(p)[1]), /색: /);
+  assert.equal(book.get('u1', 'P010'), '', '장바구니에서 빠진 원단의 색은 잊는다');
+  tossStub(p);
+  await press(p.$('cart-pay'));
+  assert.deepEqual(plain(posts(s.calls)[0].body), { colors: { P001: '네이비' } });
+});
+
+// ── 빈 화면 (2026-12-15 사용자 요청: 글 한 줄뿐이라 허전함) ─────────────────
+
+const QL = (id: string, storeId: string, inStock = true) => ({ id, storeId, name: '원단 ' + id, sellUnitMa: 0.5, minMa: 1, pricePerMa: 15200, inStock, status: 'visible' });
+async function withFabrics(list: any[], run: () => Promise<void>) {
+  ALL.push(...list);
+  try { await run(); } finally { ALL.splice(ALL.length - list.length, list.length); }
+}
+
+test('pickPerStore: 가게마다 하나씩, 앞의 원단이 품절이거나 숨겨졌으면 뒤의 원단, 둘 다 없으면 그 가게는 뺀다', () => {
+  const { pickPerStore } = lib();
+  const groups = [['A1', 'A2'], ['B1', 'B2'], ['C1', 'C2']];
+  const rows = [{ id: 'A1', inStock: true }, { id: 'A2', inStock: true }, { id: 'B1', inStock: false }, { id: 'B2', inStock: true }, { id: 'C1', inStock: false }];
+  assert.deepEqual(plain(pickPerStore(groups, rows).map((r: any) => r.id)), ['A1', 'B2']);
+  assert.deepEqual(plain(pickPerStore(groups, [])), []);
+});
+
+test('빈 장바구니: 가게마다 원단 하나씩 보여 주고, 가격은 서버 값, 누르면 원단 상세로 간다. 담긴 것이 있으면 안 보인다', async () => {
+  await withFabrics([QL('QL-041868', 'S1'), QL('QL-059103', 'S2', false), QL('QL-060419', 'S2'), QL('QL-057642', 'S1')], async () => {
+    const s = shop({ likes: ['P001'] });
+    const p = boot(s.kj);
+    await flush();
+    assert.equal(p.$('picks').hidden, false);
+    const cards = findAll(p.$('picks-list'), e => e.tagName === 'LI');
+    assert.equal(cards.length, 3);
+    const t = textOf(cards[1]);
+    for (const w of ['원단 QL-060419', '다온상회', '15,200원']) assert.ok(t.includes(w), w);
+    assert.equal(findAll(cards[1], e => e.tagName === 'A')[0].attrs.href, '/#fabric-QL-060419');
+    assert.equal(findAll(cards[1], e => e.tagName === 'IMG')[0].attrs.src, '/images/fabrics/QL-060419.jpg');
+    await press(p.$('tab-likes'));
+    assert.equal(p.$('picks').hidden, true, '찜이 있는 탭에서는 안 보인다');
+    await press(p.$('tab-orders'));
+    assert.equal(p.$('picks').hidden, false, '주문이 없는 탭에서는 보인다');
+
+    const full = shop({ cart: { P001: 2 } });
+    const q = boot(full.kj);
+    await flush();
+    assert.equal(q.$('picks').hidden, true);
+    assert.equal(full.reads.filter(r => r.ids.some(id => /^QL-/.test(id))).length, 0, '안 보일 때는 읽지도 않는다');
+  });
+});
+
+test('빈 화면의 추천 원단을 못 읽거나 3개가 안 되면 조용히 감춘다 (오류를 띄우지 않는다)', async () => {
+  const s = shop();
+  const p = boot(s.kj);
+  await flush();
+  assert.equal(p.$('picks').hidden, true);
+  assert.equal(p.$('cart-alert').textContent, '');
+});
+
+test('빈 화면에 쓰는 원단 사진이 실제로 있고, 세 탭 모두 같은 빈 화면 모양을 쓴다', () => {
+  const { PICKS } = lib();
+  const ids: string[] = Object.values(plain(PICKS)).flat() as string[];
+  const storeOf = Object.fromEntries(JSON.parse(read('data/catalog.json')).fabrics.map((f: any) => [f.id, f.storeId]));
+  for (const [store, list] of Object.entries(plain(PICKS)) as [string, string[]][]) {
+    assert.ok(list.length >= 5, store + ': 광고 중일 때 다섯 칸을 채울 만큼');
+    for (const id of list) assert.equal(storeOf[id], store, id);
+  }
+  assert.equal(new Set(ids).size, ids.length);
+  for (const id of [...ids, ...[...read('cart/cart.css').matchAll(/fabrics\/(QL-\d+)\.jpg/g)].map(m => m[1])]) assert.ok(readFileSync(new URL(`images/fabrics/${id}.jpg`, webDir)).length > 1000, id);
+  assert.equal(CART_HTML.split('class="c-empty"').length - 1, 3);
+  assert.equal(CART_HTML.split('class="c-fan" aria-hidden="true"').length - 1, 3);
+});
+
+// ── 빈 화면의 원단을 광고 가게 것으로 (2026-12-15 사용자 요청) ────────────────
+
+const KJAds = createRequire(import.meta.url)('../../웹사이트/js/kj-ads.js');
+const adsToday = (ads: any[], round = 0) => ({ KJAds: { ...KJAds, load: async () => ({ today: '2026-12-15', round, ads }) } });
+const ad = (seat: number, storeId: string, storeName: string) => ({ id: seat, seat, storeId, storeName, slot: 'holiday' });
+const stock = (store: string, n = 7, out: string[] = []) => (plain(lib().PICKS)[store] as string[]).slice(0, n).map(id => QL(id, store, !out.includes(id)));
+
+test('pickAds: 광고 가게 원단만 다섯 개. 가게가 여럿이면 번갈아, 3일마다(회차) 첫 가게가 바뀌고, 품절은 건너뛴다', () => {
+  const { pickAds } = lib();
+  const by = { A: ['A1', 'A2', 'A3', 'A4', 'A5', 'A6'], B: ['B1', 'B2', 'B3'] };
+  const rows = ['A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'B1', 'B2', 'B3'].map(id => ({ id, inStock: id !== 'A2' }));
+  const ids = (ads: any[], round: number, r = rows) => plain(pickAds(ads, round, by, r).map((x: any) => x.id));
+  const A = { storeId: 'A', seat: 1 }, B = { storeId: 'B', seat: 2 };
+  assert.deepEqual(ids([A], 0), ['A1', 'A3', 'A4', 'A5', 'A6']);
+  assert.deepEqual(ids([B, A], 0), ['A1', 'B1', 'A3', 'B2', 'A4'], '자리 순서대로');
+  assert.deepEqual(ids([A, B], 1), ['B1', 'A1', 'B2', 'A3', 'B3']);
+  assert.deepEqual(ids([A, B], -1), ['B1', 'A1', 'B2', 'A3', 'B3'], '회차가 음수여도');
+  assert.deepEqual(ids([B], 0), ['B1', 'B2', 'B3'], '모자라면 있는 만큼');
+  assert.deepEqual(ids([], 0), []);
+  assert.deepEqual(ids([{ storeId: '없는 가게', seat: 1 }], 0), []);
+});
+
+test("광고 가게가 있으면 빈 화면의 다섯 칸이 모두 그 가게 원단이고 '광고' 표시가 붙는다", async () => {
+  STORES.push({ id: 'S05', name: '포근원단 (가상)' });
+  try {
+    await withFabrics([...stock('S05'), ...stock('S01'), ...stock('S02'), ...stock('S03')], async () => {
+      const p = boot(shop().kj, '', '', adsToday([ad(1, 'S05', '포근원단 (가상)')]));
+      await flush();
+      assert.equal(p.$('picks').hidden, false);
+      const cards = findAll(p.$('picks-list'), e => e.tagName === 'LI');
+      assert.equal(cards.length, 5);
+      for (const c of cards) assert.ok(textOf(c).includes('포근원단'), textOf(c));
+      assert.equal(p.$('picks-title').textContent, '포근원단을 소개해요');
+      assert.equal(p.$('picks-ad').hidden, false, '돈을 받고 보여 주는 것은 광고라고 밝힌다');
+
+      const many = boot(shop().kj, '', '', adsToday([ad(1, 'S05', '포근원단 (가상)'), ad(2, 'S01', '한올상회 (가상)')]));
+      await flush();
+      assert.equal(many.$('picks-title').textContent, '가게 2곳의 원단을 소개해요');
+    });
+  } finally { STORES.pop(); }
+});
+
+test("광고가 없거나, 못 읽었거나, 광고 가게 원단이 3개가 안 되면 가게마다 하나씩이고 '광고' 표시가 없다", async () => {
+  await withFabrics([...stock('S05', 2), ...stock('S01'), ...stock('S02'), ...stock('S03')], async () => {
+    for (const more of [adsToday([]), adsToday([ad(1, 'S05', '포근원단 (가상)')]), { KJAds: { ...KJAds, load: async () => { throw new Error('끊김'); } } }, {}]) {
+      const p = boot(shop().kj, '', '', more);
+      await flush();
+      assert.equal(p.$('picks').hidden, false);
+      assert.equal(findAll(p.$('picks-list'), e => e.tagName === 'LI').length, 4);
+      assert.equal(p.$('picks-title').textContent, '가게마다 원단 하나씩 골라 봤어요');
+      assert.equal(p.$('picks-ad').hidden, true);
+    }
+  });
+});
+
+test("장바구니 페이지는 광고 읽는 파일을 cart.js 보다 먼저 싣고, '광고' 표시는 처음에 숨어 있다", () => {
+  const at = CART_HTML.indexOf('/js/kj-ads.js');
+  assert.ok(at > 0 && at < CART_HTML.indexOf('/cart/cart.js'));
+  assert.match(CART_HTML, /<span id="picks-ad" class="ad-tag"[^>]* hidden>광고<\/span>/);
 });
