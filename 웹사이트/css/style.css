@@ -1030,6 +1030,10 @@ html:has(.fabric-dialog[open]) { overflow: hidden; scrollbar-gutter: stable; }
 .hero.is-editorial { margin-bottom: 0; }
 @media (min-width: 961px) {
   .hero.is-editorial { aspect-ratio: 1920 / 760; max-height: 800px; }
+  /* 넓고 낮은 화면에서도 위 메뉴 + 배너가 한 화면에 들어오게 (PR 47 을 '빠른 검색' 칸을 뺀 지금 화면에 맞춤). 520px 는 글이 잘리지 않는 최소, --head-h 는 main.js */
+  @supports (height: 100svh) {
+    .hero.is-editorial { max-height: clamp(520px, calc(100svh - var(--head-h, 121px)), 800px); }
+  }
   /* 배너 아래 '빠른 검색' 칸은 뺐다 (2026-12-14 사용자 요청). 종류 칩·상세 필터는 원단 목록 머리의 '상세 필터' 안으로.
      --qs-h(예전 검색 칸 높이)는 이제 넣지 않아서 0 이다 */
 }
@@ -1205,7 +1209,7 @@ html:has(.fabric-dialog[open]) { overflow: hidden; scrollbar-gutter: stable; }
   .hero.is-editorial[data-look="sh-poster"] .hero-kicker { justify-content: center; }
   .hero.is-editorial[data-look="sh-poster"] .hero-title::after { margin-left: auto; margin-right: auto; }
   .hero.is-editorial[data-look="sh-poster"] :is(.hero-swatches, .hero-actions) { justify-content: center; }
-  .hero.is-editorial[data-look="sh-poster"] .hero-en { font-size: clamp(48px, 6vw, 112px); }
+  .hero.is-editorial[data-look="sh-poster"] .hero-en { font-size: clamp(48px, 6vw, 112px); font-size: clamp(48px, min(6vw, calc((100svh - var(--head-h, 121px)) * .147)), 112px); } /* 배너가 낮아지면 제목도 작게 */
   .hero.is-editorial[data-look="sh-poster"] .hero-counter { left: 50%; transform: translateX(-50%); bottom: clamp(20px, 2.6%, 34px); }
 
   /* ② 계절 반반 판: 왼쪽 짙은 색 판 + 큰 계절 글씨, 오른쪽 사진 */
