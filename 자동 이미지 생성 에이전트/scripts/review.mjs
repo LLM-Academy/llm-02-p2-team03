@@ -2,8 +2,9 @@
 // AI(제미나이 무료)가 배너 사진을 직접 보고 글씨·계절·실제 가게처럼 보이는지·주문서와 맞는지·이상한 모양을 본다.
 // 사람은 나와도 된다 (2026-12-13 사용자 결정). 다만 일그러진 손·얼굴은 '이상한 모양'으로 떨어뜨린다.
 //   배너 큰 사진: 한 번 떨어지면 글씨가 끼어들 틈이 없는 원단 장면으로 다시 그려 한 번 더 본다. 두 번 떨어지면 사진 없이 글만(기본 배너).
-//   웹사이트 디자인 사진(photos): 떨어지면 그 자리를 비운다 → 웹사이트가 넣어 둔 기본 사진을 쓴다(다시 그리지 않음, 무료 양 아끼기).
-//   실제 원단 사진을 보고 그린 사진은 그 원단 견본과 같은지도 본다('원단이 다름', 2026-12-15). 다시 그려도 원단만 다르면 사진은 두고 '사진 속 원단' 표시만 뺀다.
+//   웹사이트 디자인 사진(photos): 떨어지면 그 자리를 비운다(무료 양을 아끼려고 다시 그리지 않음). '원단이 다름'일 때만 같은 원단으로 한 번 다시 그려 본다.
+//   실제 원단 사진을 보고 그린 사진은 그 원단 견본과 같은지도 본다('원단이 다름', 2026-12-15). 다시 그려도 다르면 그 사진을 뺀다
+//   (배너 사진과 원단 동그라미가 어긋나지 않게, 2026-12-15 사용자). 남은 사진이 없으면 웹사이트가 그 원단의 실제 사진을 보여 준다.
 //   AI 를 못 부르는 날은 검수를 건너뛰고 그 사실을 기록한다(지금까지처럼 올라감). 회차는 멈추지 않는다.
 // 결과는 plan.json 의 banner.review 에 남는다(9단계 기록).
 // 실행: `npm run review -- 2026-12-21`
@@ -14,6 +15,7 @@ import { ROOT, loadEnv, periodStart, todayKst } from './lib.mjs';
 import { makeAi, askJson, explainError } from './ai.mjs';
 import { makeImageSource, explainImageError, markFabric } from './image.mjs';
 import { fabricRef } from './photo_fabric.mjs';
+import { designPrompts, makeDesignDrawer } from './design_photos.mjs';
 import { textRoomFor } from './text_room.mjs';
 
 export const PROBLEMS = ['글씨', '계절', '실제 가게', '주문서와 다름', '이상한 모양', '글 자리 가림', '부탁과 다름', '원단이 다름'];
@@ -98,22 +100,31 @@ function dropMain(b, log) {
   log(`  → ${b.label ?? b.slot}: 사진이 검수를 두 번 통과하지 못해 사진 없이 글만 있는 기본 배너로 바꿔요`);
 }
 
-/** 원단만 다르다고 떨어진 판정인지 (사진 자체는 쓸 만함) */
-const onlyFabric = (v) => Boolean(v) && !v.ok && v.problems.every((p) => p === '원단이 다름');
-
-/** 사진은 그대로 쓰고 '사진 속 원단' 표시만 뺀다. 실제 원단과 다른 사진을 그 원단이라고 하지 않게 */
-function dropClaim(b, log) {
-  markFabric(b, 'main', false);
-  b.review.photos.main = { ok: true, problems: [], note: "원단이 견본과 달라 '사진 속 원단' 표시는 뺐어요" };
-  b.review.status = 'fixed';
-  log(`  → ${b.label ?? b.slot}: 사진은 괜찮지만 원단이 견본과 달라 '사진 속 원단' 표시만 빼요`);
+/** 디자인 사진의 원단만 견본과 다를 때: 같은 원단으로 한 번 다시 그려 통과하면 true */
+async function retryPhoto({ ai, b, key, dir, redrawPhoto, readFile, writeFile, review, log }) {
+  const ref = fabricRef(b.photoFabric?.id);
+  if (!redrawPhoto || !ref) return false;
+  try {
+    log(`  디자인 사진 ${key.slice(6)}: 원단이 견본과 달라 다시 그려요...`);
+    const rel = b.photos[key.slice(6)];
+    writeFile(path.join(dir, rel), await redrawPhoto({ banner: b, key: key.slice(6), ref }));
+    markFabric(b, key, true);
+    const again = await reviewPhotos({ ai, banner: b, photos: [{ key, rel }], dir, readFile });
+    review.photos[key] = again[key];
+    review.rounds = 2;
+    return again[key].ok;
+  } catch (err) {
+    log(`  ⚠ 다시 그리기·검수를 못 했어요: ${(err.provider ? explainImageError(err) : explainError(err)).split('\n')[0]}`);
+    return false;
+  }
 }
 
 /**
  * 이번 회차 배너 사진을 모두 검수한다. banner.review = { status, checkedAt, rounds, photos:{ key:{ok,problems,note} } }
  * redrawWide({ subject, textSide, ref }) -> Buffer : 큰 사진 다시 그리기(없으면 다시 그리지 않고 바로 글만으로)
+ * redrawPhoto({ banner, key, ref }) -> Buffer : 디자인 사진 한 장 다시 그리기(원단이 다를 때만. 없으면 그 자리를 비움)
  */
-export async function reviewBanners({ ai, banners, dir, redrawWide = null, log = () => {}, now = () => new Date(), readFile, writeFile = fs.writeFileSync }) {
+export async function reviewBanners({ ai, banners, dir, redrawWide = null, redrawPhoto = null, log = () => {}, now = () => new Date(), readFile, writeFile = fs.writeFileSync }) {
   const tally = { pass: 0, fixed: 0, dropped: 0, skipped: 0 };
   for (const b of banners) {
     if (b.kept) continue; // 다시 만들기에서 그대로 둔 칸 (이미 검수하고 올렸던 사진)
@@ -136,6 +147,7 @@ export async function reviewBanners({ ai, banners, dir, redrawWide = null, log =
     // 디자인 사진: 떨어진 자리는 비운다(웹사이트 기본 사진)
     for (const [k, v] of Object.entries(verdict)) {
       if (!k.startsWith('photo-') || v.ok) continue;
+      if (v.problems.every((p) => p === '원단이 다름') && await retryPhoto({ ai, b, key: k, dir, redrawPhoto, readFile, writeFile, review, log })) continue;
       delete b.photos[k.slice(6)];
       markFabric(b, k, false);
       log(`  ✗ 디자인 사진 ${k.slice(6)}: ${v.problems.join('·')} — ${v.note} → 웹사이트 기본 사진으로`);
@@ -145,7 +157,7 @@ export async function reviewBanners({ ai, banners, dir, redrawWide = null, log =
     const mainKeys = Object.keys(verdict).filter((k) => !k.startsWith('photo-'));
     const mainBad = mainKeys.filter((k) => !verdict[k].ok);
     if (!mainBad.length) {
-      const anyBad = Object.values(verdict).some((v) => !v.ok);
+      const anyBad = review.rounds > 1 || Object.values(verdict).some((v) => !v.ok); // 다시 그려 통과한 것도 '고쳐서 통과'
       review.status = anyBad ? 'fixed' : 'pass';
       tally[anyBad ? 'fixed' : 'pass']++;
       if (!anyBad) log('  ✓ 통과');
@@ -153,11 +165,8 @@ export async function reviewBanners({ ai, banners, dir, redrawWide = null, log =
     }
     for (const k of mainBad) log(`  ✗ ${k}: ${verdict[k].problems.join('·')} — ${verdict[k].note}`);
     const canRedraw = redrawWide && b.image && b.imageSource === 'cloudflare';
-    const soft = onlyFabric(verdict.main) && mainBad.length === 1; // 원단만 다르면 사진을 버리지 않는다
-    if (!canRedraw && soft) { dropClaim(b, log); tally.fixed++; continue; }
     if (!canRedraw) { dropMain(b, log); review.status = 'dropped'; tally.dropped++; continue; }
     const file = path.join(dir, b.image);
-    const first = soft ? (readFile ?? fs.readFileSync)(file) : null; // 다시 그린 것이 더 나쁘면 되돌릴 처음 사진
     try {
       log('  원단만 있는 장면으로 다시 그려요...');
       const ref = fabricRef(b.photoFabric?.id); // 처음과 같은 실제 원단
@@ -168,11 +177,9 @@ export async function reviewBanners({ ai, banners, dir, redrawWide = null, log =
       review.photos.main = again.main;
       if (again.main.ok) { review.status = 'fixed'; tally.fixed++; log('  ✓ 다시 그린 사진 통과'); continue; }
       log(`  ✗ 다시 그린 사진도: ${again.main.problems.join('·')} — ${again.main.note}`);
-      if (onlyFabric(again.main)) { dropClaim(b, log); tally.fixed++; continue; }
     } catch (err) {
       log(`  ⚠ 다시 그리기·검수를 못 했어요: ${(err.provider ? explainImageError(err) : explainError(err)).split('\n')[0]}`);
     }
-    if (first) { writeFile(file, first); dropClaim(b, log); tally.fixed++; continue; }
     dropMain(b, log);
     review.status = 'dropped';
     tally.dropped++;
@@ -195,6 +202,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     try { ai = makeAi({ log: (m) => console.log(`  ⚠ ${m}`) }); } catch (err) { console.log(`⚠ AI 를 못 불러서 사진 검수를 건너뛰어요: ${err.message}`); }
     if (ai) {
       let redrawWide = null;
+      let redrawPhoto = null;
       try {
         const imageAi = makeImageSource();
         if (imageAi.name === 'cloudflare' && imageAi.wide) {
@@ -202,8 +210,18 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
           redrawWide = async (o) => (await imageAi.drawWide(o)).buffer;
         }
       } catch { redrawWide = null; }
+      try {
+        const { CLOUDFLARE_ACCOUNT_ID: account, CLOUDFLARE_API_TOKEN: token, CF_IMAGE_MODEL } = process.env;
+        if (account && token) {
+          const draw = makeDesignDrawer({ account, token, model: CF_IMAGE_MODEL || undefined, log: (m) => console.log(m) });
+          redrawPhoto = async ({ banner, key, ref }) => {
+            const { prompt, width, height } = designPrompts(banner, { ref }).find((p) => p.key === key);
+            return draw({ prompt, width, height, ref });
+          };
+        }
+      } catch { redrawPhoto = null; }
       console.log(`${week} 회차 사진 검수 (${ai.name})`);
-      const t = await reviewBanners({ ai, banners: plan.banners ?? [], dir, redrawWide, log: (m) => console.log(`  ${m}`) });
+      const t = await reviewBanners({ ai, banners: plan.banners ?? [], dir, redrawWide, redrawPhoto, log: (m) => console.log(`  ${m}`) });
       plan.reviewedAt = new Date().toISOString();
       fs.writeFileSync(planFile, `${JSON.stringify(plan, null, 2)}\n`);
       console.log(`검수 끝: 통과 ${t.pass} · 고쳐서 통과 ${t.fixed} · 글만으로 ${t.dropped}${t.skipped ? ` · 못 함 ${t.skipped}` : ''}`);

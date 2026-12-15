@@ -259,15 +259,33 @@ window.BannerAgent = (() => {
     return [...list.filter((f) => !dark(f)), ...list.filter(dark)];
   }
 
-  /**
-   * '사진 속 원단'이라고 써도 되는 원단 번호. 배너에 남은 사진이 모두 그 원단을 보고 그린 것일 때만
-   * (배치마다 보이는 사진이 달라서, 하나라도 다르면 쓰지 않는다: 실제와 다른 말을 하지 않게)
-   */
+  /** 배너 사진을 만들 때 정한 실제 원단 번호. 정한 배너는 사진도 동그라미도 이 원단이다 (2026-12-15 사용자 "똑같이 되도록") */
   function photoFabricId(b) {
     const p = b && b.photoFabric;
-    if (!p || !p.id || !Array.isArray(p.shown)) return null;
-    const keys = [...(b.image ? ['main'] : []), ...Object.entries(b.photos || {}).filter(([, v]) => v).map(([k]) => `photo-${k}`)];
-    return keys.length && keys.every((k) => p.shown.includes(k)) ? p.id : null;
+    return p && p.id ? p.id : null;
+  }
+
+  /**
+   * 화면에 보여 줄 배너 사진. 원단을 정한 배너는 그 원단을 보고 그린 사진(shown)만 남긴다.
+   * 하나도 안 남으면 모두 null → main.js 가 그 원단의 실제 사진을 보여 준다
+   */
+  function ownPhotos(b) {
+    const own = photoFabricId(b) ? (b.photoFabric.shown || []) : null;
+    const photos = Object.entries(b.photos && typeof b.photos === 'object' ? b.photos : {}).filter(([k, v]) => /^[a-c]$/.test(k) && v && (!own || own.includes(`photo-${k}`)));
+    return {
+      image: b.image && (!own || own.includes('main')) ? b.image : null,
+      images: b.images && !own ? b.images : null, // 좌우 두 장은 찾아온 사진이라 정한 원단이 아니다
+      photos: photos.length ? Object.fromEntries(photos) : null,
+    };
+  }
+
+  /**
+   * 실제 원단 없이 글로만 그린 예전 배너에 눈으로 골라 둔 '사진과 가장 비슷한 원단' (data/banner-basis.json 의 similar).
+   * 같은 회차·같은 제목일 때만: 다시 만들어 사진이 바뀐 칸에는 쓰지 않는다
+   */
+  function similarFabricId(b, fill, week) {
+    const x = fill && fill.week === week && fill.similar ? fill.similar[b.slot] : null;
+    return x && x.title === b.title && !photoFabricId(b) ? x.id : null;
   }
 
   function toSlide(b, base, cards, items, week) {
@@ -276,7 +294,8 @@ window.BannerAgent = (() => {
     const recs = b.memorial ? [] : (b.recommendations || []);
     const recIds = rel ? rel.ids : recs.map((r) => r.fabricId);
     const why = rel ? rel.why : Object.fromEntries(recs.map((r) => [r.fabricId, r.reason]));
-    const credits = Object.values(b.credits || {}).filter((c) => c && c.photographer);
+    const own = ownPhotos(b);
+    const credits = own.image || own.images ? Object.values(b.credits || {}).filter((c) => c && c.photographer) : [];
     return {
       source: 'agent',
       slot: b.slot,
@@ -288,11 +307,11 @@ window.BannerAgent = (() => {
       titleFont: b.titleFont === 'serif' ? 'serif' : 'sans',
       descLines: [].concat(b.desc || []).filter(Boolean),
       pointColor: safeColor(b.pointColor),
-      textSide: b.images ? 'center' : (b.textSide === 'left' ? 'left' : 'right'),
-      image: url(base, b.image),
+      textSide: own.images ? 'center' : (b.textSide === 'left' ? 'left' : 'right'),
+      image: url(base, own.image),
       // 웹사이트 배너 디자인용 사진 세트 { a, b, c } (에이전트 design_photos 단계). 없는 자리는 기본 사진
-      photos: b.photos && typeof b.photos === 'object' ? Object.fromEntries(Object.entries(b.photos).filter(([k, v]) => /^[a-c]$/.test(k) && v).map(([k, v]) => [k, url(base, v)])) : null,
-      images: b.images ? { left: url(base, b.images.left), right: url(base, b.images.right) } : null,
+      photos: own.photos ? Object.fromEntries(Object.entries(own.photos).map(([k, v]) => [k, url(base, v)])) : null,
+      images: own.images ? { left: url(base, own.images.left), right: url(base, own.images.right) } : null,
       memorial: Boolean(b.memorial),
       // 배너 배치 (에이전트 text_room.mjs 가 회차마다 정함, 7장이 모두 다름). 없으면 main.js 가 같은 규칙으로 정한다
       look: typeof b.look === 'string' ? b.look : null,
@@ -396,5 +415,5 @@ window.BannerAgent = (() => {
     };
   }
 
-  return { load, relatedNow, swatchBackground, relatedOf, photoFirst, photoFabricId, softFirst, wideFocus }; // relatedOf: 배너 에이전트 시험이 같은 규칙인지 비교할 때 씀
+  return { load, relatedNow, swatchBackground, relatedOf, photoFirst, photoFabricId, ownPhotos, similarFabricId, softFirst, wideFocus }; // relatedOf: 배너 에이전트 시험이 같은 규칙인지 비교할 때 씀
 })();

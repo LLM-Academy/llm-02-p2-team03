@@ -1171,6 +1171,8 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 /* ══ 칸마다 다른 모양 7가지 (2026-12-14 사용자 결정: "배너가 너무 비슷해, 칸마다 모양 다르게") ══
    main.js SHAPES: ①행사 포스터 ②계절 반반 판 ③DIY 패턴 종이 ④아기 둥근 창 ⑤트렌드 잡지 표지 ⑥많이 찾는 순위표 ⑦새 원단 입고 꼬리표.
    다른 쇼핑몰 배너를 베끼지 않고 원단 가게 소재로 새로 짰다. 961px 이상에서만 모양대로, 그보다 좁으면 사진 한 장 + 아래 글 */
+/* 그 원단으로 그린 사진이 없는 배너: 원단의 실제 사진 (자·이름표가 있는 가장자리는 잘라 낸다, 2026-12-15) */
+.hero-pic img.is-fabric, .hero-pic.is-shape .sh-stage img.is-fabric { object-position: 0 0 !important; transform: scale(1.9) !important; transform-origin: 8% 4% !important; clip-path: inset(1.9% 43.6% 45.5% 3.8%); }
 .hero-pic.is-shape .sh-mobile { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .hero-pic.is-shape .sh-stage { display: none; }
 @media (min-width: 961px) {
@@ -1267,13 +1269,13 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
   .hero.is-editorial[data-look^="sh-"] :is(.hero-swatches-label, .hero-swatches li:not(.is-photo)) { display: none; }
   .hero.is-editorial[data-look^="sh-"] .hero-swatches .is-photo { display: flex; align-items: center; gap: 10px; margin: 0 0 0 4px; }
   .hero.is-editorial[data-look^="sh-"] .hero-swatches .is-photo button { width: 26px; height: 26px; }
-  .hero.is-editorial[data-look^="sh-"] .hero-swatches .is-photo::after { content: "사진 속 원단"; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .hero.is-editorial[data-look^="sh-"] .hero-swatches .is-photo::after { content: attr(data-tag); font-size: 12px; font-weight: 600; white-space: nowrap; }
   .hero.is-editorial[data-look^="sh-"] .hero-swatches:has(.is-photo) + .hero-actions { margin-top: 12px; }
   .hero-pic[data-shape="sh-cover"] .sh-mast span { display: none; }
   .hero.is-editorial[data-look="sh-poster"] .hero-en { font-size: clamp(40px, 5vw, 64px); }
   .hero.is-editorial[data-look="sh-poster"] .hero-copy { margin-bottom: 44px; }
   .hero.is-editorial[data-look="sh-cover"] .hero-en { font-size: clamp(36px, 4.2vw, 54px); }
-  .hero.is-editorial[data-look="sh-cover"] .hero-copy { margin-bottom: 40px; }
+  .hero.is-editorial[data-look="sh-cover"] .hero-copy { width: 39.5%; margin-left: 62px; margin-bottom: 40px; } /* 왼쪽 화살표(12~52px)가 글을 가리지 않게 (2026-12-15) */
   .hero.is-editorial:is([data-look="sh-window"], [data-look="sh-tag"]) .hero-copy { padding-top: 16px; padding-bottom: 16px; }
 }
 /* 960px 이하: 배너 색이 짙은 칸(tone dark)은 사진 아래 글도 밝은 글씨 (예전부터 짙은 초록 위 짙은 글씨였음, 2026-12-14) */
