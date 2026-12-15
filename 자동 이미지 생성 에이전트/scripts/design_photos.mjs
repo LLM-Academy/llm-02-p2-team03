@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ROOT, loadEnv, periodStart, todayKst } from './lib.mjs';
-import { makeCloudflare, withRetry, explainImageError, ImageError, isDailyLimit, fitPrompt, attachFabricRef, markFabric } from './image.mjs';
+import { makeCloudflare, withRetry, explainImageError, ImageError, isDailyLimit, fitPrompt, attachFabricRef, markFabric, canReuse } from './image.mjs';
 import { fabricRef, withFabricRef } from './photo_fabric.mjs';
 
 /** 칸마다 웹사이트 배치에 맞춘 사진 자리 크기 (장면은 정하지 않는다: 제미나이가 designPrompts 로 쓴다) */
@@ -48,7 +48,7 @@ export async function drawDesignPhotos({ draw, banners, dir, force = false, log 
     for (const s of shots) {
       const rel = `images/design/${b.slot}-${s.key}.jpg`;
       const file = path.join(dir, rel);
-      if (!force && fs.existsSync(file)) { b.photos[s.key] = rel; continue; }
+      if (!force && fs.existsSync(file) && canReuse(b, `photo-${s.key}`, ref)) { b.photos[s.key] = rel; continue; }
       try {
         log(`${b.label ?? b.slot} 디자인 사진 ${s.key} 그리는 중...`);
         fs.writeFileSync(file, await draw({ prompt: s.prompt, width: s.width, height: s.height, ref }));

@@ -125,6 +125,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   let history = [];
   try { history = await readSource(args[1] ?? `${SITE_URL}/history.json`); } catch (err) { console.log(`history.json 을 못 받아 ⑥칸 '건너뛴 단어' 이유는 비워요: ${err.message}`); }
   const r = backfillBasis(current, { history });
+  // 눈으로 골라 둔 '사진과 가장 비슷한 원단'(similar)은 같은 회차면 그대로 둔다
+  try { const old = await readSource(outFile); if (old.week === r.week && old.similar) r.similar = old.similar; } catch { /* 처음 만드는 날 */ }
   fs.mkdirSync(path.dirname(outFile), { recursive: true });
   fs.writeFileSync(outFile, `${JSON.stringify(r, null, 2)}\n`);
   console.log(`${r.week} 회차 (${r.updatedAt} 에 만든 배너) 근거 다시 맞춤 → ${outFile}`);

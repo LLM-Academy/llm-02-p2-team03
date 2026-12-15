@@ -49,6 +49,12 @@ export function markFabric(banner, key, drawn) {
   banner.fabricShown = drawn ? [...rest, key] : rest;
 }
 
+/**
+ * 폴더에 이미 있는 사진을 그대로 써도 되는지. 원단을 정한 칸은 '그 원단으로 그렸다'고 적힌 사진만 다시 쓴다.
+ * (같은 회차를 다시 만들면 원단이 바뀌는데, 예전 원단 사진이 남아 동그라미와 어긋날 수 있다. 2026-12-15)
+ */
+export const canReuse = (banner, key, ref) => !ref || Boolean(banner.kept) || Boolean(banner.fabricShown?.includes(key));
+
 export class ImageError extends Error {
   constructor({ httpStatus, message, provider }) {
     super(message);
@@ -340,10 +346,10 @@ export async function drawBanners({ imageAi, banners, dir, force = false, log = 
     const wideRel = `images/${b.slot}.jpg`;
     let fellBack = false;
     if (imageAi.name === 'cloudflare' && imageAi.wide) {
-      if (!force && fs.existsSync(path.join(dir, wideRel))) { b.image = wideRel; delete b.images; continue; }
+      const ref = fabricRef(b.photoFabric?.id); // 고른 실제 원단의 사진 (없으면 글로만)
+      if (!force && fs.existsSync(path.join(dir, wideRel)) && canReuse(b, 'main', ref)) { b.image = wideRel; delete b.images; continue; }
       try {
         log(`${b.label} 넓은 사진 그리는 중 (Cloudflare)...`);
-        const ref = fabricRef(b.photoFabric?.id); // 고른 실제 원단의 사진 (없으면 글로만)
         const { buffer } = await imageAi.drawWide({ subject: b.imagePrompt.trim(), textSide: b.textSide ?? 'right', ref });
         fs.writeFileSync(path.join(dir, wideRel), buffer);
         markFabric(b, 'main', Boolean(ref));
@@ -355,9 +361,14 @@ export async function drawBanners({ imageAi, banners, dir, force = false, log = 
         delete b.imageReason;
         continue;
       } catch (err) {
+        markFabric(b, 'main', false);
+        if (ref) { // 실제 원단을 정한 칸: 찾아온 사진은 다른 원단이라 넣지 않는다 → 웹사이트가 그 원단의 실제 사진을 보여 준다 (2026-12-15)
+          log(`  ⚠ Cloudflare 로 못 그렸어요: ${explainImageError(err).split('\n')[0]}`);
+          noPhoto(b, log);
+          continue;
+        }
         log(`  ⚠ Cloudflare 가 끝내 안 돼서 차선책(Pixabay)으로 바꿔요: ${explainImageError(err).split('\n')[0]}`);
         fellBack = true;
-        markFabric(b, 'main', false); // 찾아온 사진은 그 원단이 아니다
         if (!candidates) { noPhoto(b, log); continue; }
       }
     }
