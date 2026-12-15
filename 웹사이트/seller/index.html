@@ -39,6 +39,7 @@ body{background:var(--bg);color:var(--ink);font:15px/1.6 "Pretendard Variable",P
 .hero-card p{margin:12px 0 0;font-size:13px;color:var(--sub)}
 .hero-card p b{color:var(--ink)}
 .sec{border-top:1px solid var(--line);padding-top:30px}
+#v-reg>.sec:first-child{border-top:0;padding-top:40px}
 .sec h2{font-size:24px;margin:0 0 18px;font-weight:700;letter-spacing:-.01em}
 .grid{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:clamp(20px,4vw,44px);align-items:start}
 .phone{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 24px 44px -32px rgba(60,30,10,.55)}
@@ -397,23 +398,10 @@ h1,.hero h1,.sec h2,.poster h3,.mhead h1{font-family:"Nanum Myeongjo","Noto Seri
   <p class="who">사장님 화면 · 상인 고객센터 053-000-0000 (시연용)</p>
 </div></header>
 <nav class="gnb"><div class="in">
-  <div class="menu" id="menu"><a class="on" href="#" data-v="reg">상품 등록</a><a href="#" data-v="mine">내 상품</a><a href="#" data-v="quote">견적·주문</a><a href="#" data-v="shop">가게 정보</a></div>
+  <div class="menu" id="menu"><a href="#" data-v="dash">대시보드</a><a class="on" href="#" data-v="reg">상품 등록</a><a href="#" data-v="mine">내 상품</a><a href="#" data-v="quote">견적·주문</a><a href="#" data-v="shop">가게 정보</a></div>
 </div></nav>
 <div class="wrap">
  <div class="view" id="v-reg">
-  <header class="hero">
-    <section class="notes hero-notes" aria-label="에이전트가 하는 일">
-        <p class="eyebrow">Merchant Studio · 상품 등록 에이전트</p>
-        <h1>에이전트가 하는 일</h1>
-        <p class="lead" id="demoLead">지금은 화면과 흐름을 보여 주는 시연 버전이에요.</p>
-        <div id="notes"></div>
-        <details>
-          <summary>에이전트가 돌려주는 결과 (JSON)</summary>
-          <p class="muted" style="margin-top:8px">주문 도우미 담당과 맞출 칸 이름과 모양입니다. 칸마다 값과 출처(말·영상·추정)가 함께 옵니다.</p>
-          <pre id="json"></pre>
-        </details>
-      </section>
-  </header>
   <section class="sec">
     <p class="eyebrow">New Swatch</p>
     <h2>새 원단 등록하기</h2>
@@ -426,6 +414,7 @@ h1,.hero h1,.sec h2,.poster h3,.mhead h1{font-family:"Nanum Myeongjo","Noto Seri
     </div>
   </section>
  </div>
+ <div class="view" id="v-dash" hidden></div>
  <div class="view" id="v-mine" hidden>
   <header class="mhead">
     <div><p class="eyebrow">My Swatches</p><h1>내 상품</h1><p id="mcount"></p></div>
@@ -546,7 +535,7 @@ function product(){const tags=val('tags');const sources={};ALLK.forEach(k=>{if(s
     sheer:val('sheer')||null,stretch:val('stretch')||null,blend:String(val('blend')||'').trim()||null,fireproof:val('fireproof')??null,inStock:val('inStock')!==false,
     wash:val('wash')||null,yarn:String(val('yarn')||'').trim()||null,intro:String(val('intro')||'').trim()||null,
     tags:Array.isArray(tags)?tags:String(tags||'').split(',').map(x=>x.trim()).filter(Boolean),sources}}
-function json(){const el=$('json');if(!st.p){el.textContent='영상을 분석하거나 예시를 고르면 여기에 결과가 나와요.';return}
+function json(){const el=$('json');if(!el)return;if(!st.p){el.textContent='영상을 분석하거나 예시를 고르면 여기에 결과가 나와요.';return}
   el.textContent=JSON.stringify({...product(),said:st.said||null,media:{video:st.up?'저장소에 올림':st.ex?'예시':'없음',thumbnail:'영상 첫 구간 장면'},missingRequired:missing(),status:st.step>=3?'등록됨':'확인 중'},null,2)}
 // AI 분석·음성 인식은 상인으로 로그인했을 때만 (서버도 로그인 토큰을 확인해요, 2026-12-15)
 async function aiHeaders(){const h={'content-type':'application/json'};try{const r=window.KJ&&KJ.sb?await KJ.sb.auth.getSession():null;const t=r&&r.data&&r.data.session&&r.data.session.access_token;if(t)h.authorization='Bearer '+t}catch(e){}return h}
@@ -554,7 +543,7 @@ const needLogin=()=>C.role!=='live'&&(C.aiKey||C.sttKey);
 function aiSync(){C.ai=!!C.aiKey&&C.role==='live';C.stt=!!C.sttKey&&C.role==='live';C.ready=C.aiKey!==undefined&&!!C.role;if(st.step===0&&!rec.on&&!rec.busy){st.said=$('said')?.value??st.said;render()}}
 // js/kj-seller.js 가 로그인을 확인한 뒤 불러요: 'live'(상인) | 'login'(로그인 전) | 'other'(상인이 아님)
 window.kjRole=role=>{C.role=role;
-  if(role==='live'){$('demoLead').textContent='사장님이 찍은 영상과 말로 상품을 등록해요.';$('demoFoot').textContent='상품과 견적, 가게 사진은 저장돼요 · 가게 정보 글은 아직 이 화면에서만 유지돼요'} // 로그인한 상인에게 '저장되지 않아요'라고 하지 않게
+  if(role==='live'){if($('demoLead'))$('demoLead').textContent='사장님이 찍은 영상과 말로 상품을 등록해요.';$('demoFoot').textContent='상품과 견적, 가게 사진은 저장돼요 · 가게 정보 글은 아직 이 화면에서만 유지돼요'} // 로그인한 상인에게 '저장되지 않아요'라고 하지 않게
   aiSync()};
 const micOff=()=>toast(needLogin()?'상인 계정으로 로그인하면 마이크를 쓸 수 있어요. 지금은 직접 적어 주세요':'음성 인식(Deepgram) 키가 없어서 마이크가 꺼져 있어요. 직접 적어 주세요');
 function modeNote(){if(!C.ready)return '<p class="mode">AI 분석 서버를 확인하는 중이에요…</p>';
@@ -622,7 +611,7 @@ function render(){
   $('ttl').textContent=['새 원단 등록','분석 중','정보 확인','등록 완료'][st.step];
   $('back').hidden=st.step!==2;
   $('app').innerHTML=view();
-  $('notes').innerHTML=NOTES.map((n,i)=>`<div class="note-card${i===st.step?' on':''}${openNotes.has(i)?' open':''}" data-n="${i}" role="button" tabindex="0" aria-expanded="${openNotes.has(i)}"><i class="no" aria-hidden="true">${i+1}</i><b>${n[0]}</b><p class="sum1">${n[1]}</p><p class="more">${n[2]}</p></div>`).join('');
+  if($('notes'))$('notes').innerHTML=NOTES.map((n,i)=>`<div class="note-card${i===st.step?' on':''}${openNotes.has(i)?' open':''}" data-n="${i}" role="button" tabindex="0" aria-expanded="${openNotes.has(i)}"><i class="no" aria-hidden="true">${i+1}</i><b>${n[0]}</b><p class="sum1">${n[1]}</p><p class="more">${n[2]}</p></div>`).join('');
   json();
 }
 let runId=0,ac=null;
@@ -791,7 +780,7 @@ app.addEventListener('submit',e=>{e.preventDefault();if(!st.saving)submit()});
 $('back').addEventListener('click',()=>backToFile('등록을 취소했어요. 영상은 그대로 있어요'));
 const toggleNote=e=>{const c=e.target.closest('.note-card');if(!c)return;if(e.type==='keydown'&&e.key!=='Enter'&&e.key!==' ')return;e.preventDefault();const i=+c.dataset.n;
   openNotes.has(i)?openNotes.delete(i):openNotes.add(i);c.classList.toggle('open');c.setAttribute('aria-expanded',openNotes.has(i))};
-$('notes').addEventListener('click',toggleNote);$('notes').addEventListener('keydown',toggleNote);
+if($('notes')){$('notes').addEventListener('click',toggleNote);$('notes').addEventListener('keydown',toggleNote)} // '에이전트가 하는 일' 칸은 2026-12-15 뺐어요
 
 // ---------- 내 상품 ----------
 const ST={sale:['판매 중',''],need:['확인 필요','need'],out:['품절','out'],hide:['숨김','out']};
@@ -834,7 +823,7 @@ async function act(a,id){const m=MINE.find(x=>x.id===id);if(!m)return;
     delAsk=null;if(m.local){MINE=MINE.filter(x=>x!==m);mine();return}
     try{await C.db.doc(PATH()+'/'+id).delete();for(const aid of [m.videoId,m.thumbId])if(aid)C.assets.delete(aid).catch(()=>{});toast('삭제했어요')}catch(e){toast('삭제하지 못했어요')}}}
 function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2200)}
-function go(v,noTop){['reg','mine','quote','shop'].forEach(k=>$('v-'+k).hidden=k!==v);if(v==='quote')quote();if(v==='shop')shop();
+function go(v,noTop){['dash','reg','mine','quote','shop'].forEach(k=>$('v-'+k).hidden=k!==v);if(v==='dash'&&window.KJDash)KJDash.show();if(v==='quote')quote();if(v==='shop')shop();
   document.querySelectorAll('#menu a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));if(v==='mine')mine();if(!noTop)window.scrollTo({top:0})}
 document.addEventListener('click',e=>{const a=e.target.closest('#menu a');if(a){e.preventDefault();if(a.dataset.v)go(a.dataset.v);else toast('아직 없는 화면이에요');return}
   const g=e.target.closest('[data-go]');if(g){e.preventDefault();if(g.dataset.go==='upload'){go('reg',true);if(st.step!==0||st.file)reset();requestAnimationFrame(()=>{const el=document.querySelector('#v-reg .sec'),z=parseFloat(document.documentElement.style.zoom)||1;window.scrollTo({top:Math.max(0,(el.getBoundingClientRect().top+scrollY)*(CSS.supports('zoom','1')&&!('currentCSSZoom' in el)?z:1)-80),behavior:'smooth'})});return}go(g.dataset.go);return}
@@ -970,5 +959,6 @@ if($('gsw'))$('gsw').innerHTML=[['#ece3d1','#d8cab0',0],['#dfe5ef','#b9c6dc',1],
 <script src="/js/kj-client.js"></script>
 <script src="/js/kj-pay.js"></script>
 <script src="/js/kj-seller.js"></script>
+<script src="/js/kj-dashboard.js"></script>
 </body>
 </html>
