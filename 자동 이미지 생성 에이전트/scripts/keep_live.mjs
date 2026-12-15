@@ -37,10 +37,10 @@ export async function keepLive({ siteDir, slots, siteUrl, fetchFn = fetch, log =
   for (const slot of slots) {
     const b = (live.banners ?? []).find((x) => x.slot === slot);
     if (!b) throw new Error(`지금 배너에 '${slot}' 칸이 없어요`);
-    // 같은 회차면 새 사진과 이름이 같다 → kept/ 에 따로 둔다
+    // 같은 회차면 새 사진과 이름이 같다 → 'kept-' 를 붙인다. 폴더는 images/design 만 (다시 만들기 때 site.mjs 가 만드는 폴더)
     const take = async (rel, key) => {
       if (!rel) return rel;
-      const to = `${fresh.week}/images/kept/${slot}-${key}${path.extname(rel) || '.jpg'}`;
+      const to = `${fresh.week}/images/design/kept-${slot}-${key}${path.extname(rel) || '.jpg'}`;
       pictures.push([to, Buffer.from(await (await get(rel)).arrayBuffer())]);
       return to;
     };

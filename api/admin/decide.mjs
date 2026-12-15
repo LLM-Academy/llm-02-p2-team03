@@ -47,7 +47,7 @@ export default async function handler(req, res) {
       method: 'POST',
       body: JSON.stringify({ ref: 'main', inputs: { run_id: String(runId), action, by: who.who, ...(keep.length ? { keep: keep.join(',') } : {}) } }),
     });
-    res.status(200).json({ ok: true, message: action === 'approve' ? `승인했어요. 1~2분 뒤 ${keep.length ? `${7 - keep.length}칸만 바뀌고, 취소한 ${keep.length}칸은 그대로예요` : '웹 배너가 바뀌어요'}` : '새 배너를 취소했어요. 사이트 배너는 그대로예요' });
+    res.status(200).json({ ok: true, message: action === 'approve' ? `승인했어요. 1~2분 뒤 ${keep.length ? `웹 배너가 바뀌고, 취소한 ${keep.length}칸은 그대로예요` : '웹 배너가 바뀌어요'}` : '새 배너를 취소했어요. 사이트 배너는 그대로예요' });
   } catch (err) {
     res.status(err.status || 500).json({ error: 'github', message: err.message });
   }

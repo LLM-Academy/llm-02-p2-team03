@@ -64,7 +64,9 @@ main[hidden]{display:none}
 .tape .d.today::after{content:"오늘";margin-left:6px;padding:1px 8px;border-radius:999px;background:#fff;color:var(--acc);font-size:12px;font-weight:800}
 @media (max-width:1700px){.tape .more{display:none}}
 @media (max-width:1100px){.stage .mat{grid-template-columns:auto minmax(0,1fr)}.facts{grid-column:1/-1;grid-row:1;grid-template-columns:repeat(3,minmax(0,1fr));margin:0}.facts a{padding:24px 10px 10px}.facts a::before{top:7px}}
-@media (max-width:700px){.stage .mat{padding-top:16px}.stage .mat>img{height:118px}.stage .bubble{padding:14px 16px}.tape .more{display:none}.tape .d{font-size:12px;padding-left:5px}.tape .d.start{font-size:12px}.tape .d small{left:5px;font-size:11px}.tape .d.today::after{display:block;width:max-content;margin:2px 0 0;padding:0 5px;font-size:10px}.tape .d.start.today::after{display:none}}
+@media (max-width:700px){.stage .mat{padding-top:16px}.stage .mat>img{height:118px}.stage .bubble{padding:14px 16px}.tape .more{display:none}.tape .d{font-size:12px;padding-left:5px}.tape .d.start{font-size:12px}.tape .d small{left:5px;font-size:11px}.tape .d.today::after{display:block;width:max-content;margin:2px 0 0;padding:0 5px;font-size:10px}.tape .d.start.today::after{display:none}
+.tape{grid-template-columns:1.9fr 1fr 1fr 1.9fr 1fr 1fr}.tape .d:nth-child(n+7){display:none}
+.slotcard .name{gap:8px 6px;padding:10px}.slotcard .name .sp{flex:1 0 100%;height:0;margin-top:-8px}.slotcard .name label,.slotcard .name .big{padding:5px 8px;font-size:12px;gap:4px}}
 .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px 24px}
 .card h2{margin:0 0 4px;font-size:20px;font-weight:800}
 .card .lead{margin:0 0 14px;max-width:110ch;color:var(--sub);font-size:14px}
@@ -101,18 +103,29 @@ main[hidden]{display:none}
 .shot b{font-size:14px}.shot small{font-size:12px;color:var(--sub)}
 .shot.new .pic{border:2px solid var(--ok)}
 /* 칸마다: 실제 웹사이트 화면(줄여서) 지금 ↔ 새 배너 + 다시 만들기 고르기·부탁 글 (2026-12-14) */
-.slots{display:grid;margin:8px 0 8px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
-.cmphead,.cmprow{display:grid;grid-template-columns:118px 1fr 22px 1fr;gap:10px;align-items:center;padding:10px 12px}
-.cmphead{background:var(--bg2);font-size:13px;font-weight:800;position:sticky;top:0;z-index:2}
-.cmphead .r{color:var(--ok)}
-.slotcard{border-top:1px solid var(--line)}
-.slotcard.picked{background:#fffaf2}
-.cmprow .name b{display:block;font-size:14px;margin-bottom:6px}
-.cmprow .name label{font-size:12px;font-weight:700;color:var(--warn);display:flex;align-items:center;gap:5px;cursor:pointer}
-.cmprow .name input{width:17px;height:17px;accent-color:#b8741a}
-.cmprow .arrow{text-align:center;color:var(--acc);font-size:18px}
+/* 칸마다 카드 하나: 남색 머리띠(몇 번째 칸·이름·바뀜/그대로·고르기) + 지금(회색 바탕) → 새 배너(초록 바탕) (2026-12-15 사용자: 서로 구분되게) */
+.slots{display:grid;gap:22px;margin:0}
+.slotcard{border:2px solid var(--navy);border-radius:14px;overflow:hidden;background:#fff;scroll-margin-top:72px}
+.slotcard .name{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;padding:10px 14px;background:var(--navy);color:#fff}
+.slotcard .name .n{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--tape);color:var(--tapeink);font-size:14px;font-weight:800}
+.slotcard .name b{font-size:17px}
+.slotcard .name .is{padding:2px 10px;border-radius:999px;font-size:12px;font-weight:800;background:var(--tape);color:var(--tapeink)}
+.slotcard .name .sp{flex:1}
+.slotcard .name label,.slotcard .name .big{display:flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;background:#fff;font-size:13px;font-weight:700;color:var(--warn);text-decoration:none;cursor:pointer}
+.slotcard .name .big{color:var(--navy)}.slotcard .name label.drop{color:var(--bad)}
+.slotcard .name input{width:17px;height:17px;margin:0;accent-color:#b8741a}.slotcard .name .drop input{accent-color:var(--bad)}
+.cmprow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);position:relative}
+.cmprow .view{padding:12px 20px 16px 14px;background:var(--bg2)}.cmprow .view.new{padding:12px 14px 16px 20px;background:#dcefe3}
+.cmprow .view small{display:flex;align-items:center;gap:8px;min-height:26px;margin-bottom:8px;font-size:14px;color:var(--ink);font-weight:700}
+.cmprow .arrow{position:absolute;left:50%;top:54%;z-index:1;display:grid;place-items:center;width:36px;height:36px;margin:-18px 0 0 -18px;border-radius:50%;background:var(--ok);border:3px solid #fff;color:#fff;font-size:17px;font-weight:800}
+.slotcard .wish{padding:12px 14px;margin:0;background:#fff6e2;border-top:1px solid var(--line)}
+/* 지금과 똑같은 칸: 머리띠를 옅게, 새 배너 쪽도 회색으로 → 바뀐 칸만 눈에 들어온다 */
+.slotcard.same{border-color:#cfcac2}.slotcard.same .name{background:#e9e6e0;color:var(--ink)}
+.same .name .n{background:#fff;color:var(--sub)}.same .name .is{background:#fff;color:var(--sub)}
+.same .cmprow .view.new{background:var(--bg2)}.same .site.new{border:1px solid var(--line)}.same .w.new{background:#fff;color:#3a3632}.same .cmprow .arrow{background:#a39c92}
+.wait .cmprow .view.new{background:var(--bg2)}.wait .w.new{background:#fff;border-color:#cfcac2;color:var(--sub)}.wait .cmprow .arrow{background:#a39c92} /* 새 배너가 아직 없을 때 */
+.chgs{display:block;margin-top:8px}.chgs a{display:inline-block;margin:4px 6px 0 0;padding:3px 12px;border-radius:999px;background:var(--navy);color:#fff;font-size:13px;font-weight:700;text-decoration:none}
 .site.empty{border:1px dashed var(--line);background:#fff}
-.slotcard .wish{padding:0 12px 12px 140px}
 .approve-why{font-size:13px;color:var(--sub)}
 .cmp-actions.two{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:stretch}
 .actbox{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:#fff;display:flex;flex-direction:column;gap:8px}
@@ -135,7 +148,7 @@ main[hidden]{display:none}
 .wish{display:none;margin-top:10px}
 .slotcard.picked .wish{display:block}
 .wish textarea{width:100%;min-height:60px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit;font-size:14px;resize:vertical}
-@media (max-width:700px){.pair{grid-template-columns:1fr}.pair .arrow{transform:rotate(90deg)}.cmphead,.cmprow{grid-template-columns:80px 1fr 14px 1fr;gap:6px}.slotcard .wish{padding:0 12px 12px}}
+@media (max-width:700px){.pair{grid-template-columns:1fr}.pair .arrow{transform:rotate(90deg)}.cmprow .view{padding:8px 10px 10px 8px}.cmprow .view.new{padding:8px 8px 10px 10px}.cmprow .view small{flex-wrap:wrap;gap:4px;min-height:48px;align-content:flex-start;font-size:12px}.w{font-size:12px}.w i{display:none}.cmprow .arrow{width:26px;height:26px;margin:-13px 0 0 -13px;font-size:13px}}
 /* 에이전트 흐름 (한눈에: 끝남 초록 · 지금 주황 · 걸림 빨강 · 아직 회색) */
 .flow{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;margin:6px 0 14px;counter-reset:st}
 @media (max-width:900px){.flow{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -160,11 +173,9 @@ main[hidden]{display:none}
 .fix b{color:var(--bad)}.fix p{margin:6px 0;font-size:13px}
 .cmp-actions{position:sticky;bottom:0;background:#fff;padding:14px 0 4px;border-top:1px solid var(--line);display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 #decideMsg{grid-column:1/-1;margin:0}#decideMsg:empty{display:none}
-.cmphead{z-index:1}.cmp-actions{z-index:2}
+.cmp-actions{z-index:2}
 /* 휴대폰: 칸 이름을 위로 올려 두 화면을 크게, 아래 단추 칸은 화면에 붙이지 않는다 (표 머리글과 겹치고 화면을 다 가렸다) */
-@media (max-width:700px){.cmp td.slot{display:none}.cmp-actions{position:static}
-.cmphead,.cmprow{grid-template-columns:1fr 14px 1fr}.cmphead>span:first-child{display:none}
-.cmprow .name{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between}.cmprow .name b{margin:0}}
+@media (max-width:700px){.cmp td.slot{display:none}.cmp-actions{position:static}}
 .titles{margin:8px 0 16px;padding:0;list-style:none;display:grid;gap:6px}
 .titles li{display:flex;gap:10px;font-size:14px}.titles em{font-style:normal;color:var(--sub);flex:none;width:92px}
 .actions{display:flex;gap:10px;flex-wrap:wrap}
@@ -217,7 +228,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
 .nowbox .titles{margin-bottom:0}.nowbox .titles li{font-size:13px}
 .slotcard.fill{display:none}
 .sline{border-radius:10px;background:var(--bg2);padding:12px 16px;margin-bottom:12px}
-.w{display:inline-block;margin-right:6px;padding:1px 8px;border-radius:999px;background:var(--bg2);color:#3a3632;font-weight:700}.w.new{background:var(--okbg);color:var(--ok)}
+.w{flex:none;padding:3px 11px;border-radius:999px;background:#fff;border:1px solid #cfcac2;color:#3a3632;font-size:13px;font-weight:800}.w.new{background:var(--ok);border-color:var(--ok);color:#fff}.w i{font-style:normal;font-weight:600}.same .w.new{border-color:#cfcac2}
 .big{font-size:12px;font-weight:700;white-space:nowrap}
 @media (min-width:1200px){
 .desk{display:grid;grid-template-columns:minmax(0,1fr) clamp(290px,17vw,340px);gap:20px;align-items:start}
@@ -225,21 +236,15 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
 .rail .cmp-actions{position:static;border:0;padding:0}.rail .cmp-actions.two{grid-template-columns:1fr}
 }
 @media (min-width:1500px){
-.slots{grid-template-columns:1fr 1fr;gap:12px;border:0;border-radius:0;overflow:visible;margin:0}
-.slots .cmphead{display:none}
-.slotcard{border:1px solid var(--line);border-radius:12px;overflow:hidden}
-.slotcard .cmprow{grid-template-columns:minmax(0,1fr) 16px minmax(0,1fr);gap:8px}
-.slotcard .name{grid-column:1/-1;display:flex;align-items:center;gap:14px}.slotcard .name b{margin:0 auto 0 0;font-size:15px}
-.slotcard .wish{padding:0 12px 12px}
-.slotcard.fill{display:flex;align-items:flex-end;gap:18px;padding:22px 24px 0;background:var(--mat);border-color:var(--matline);color:var(--navy)}
+.slots{grid-template-columns:1fr 1fr}
+.slotcard.fill{display:flex;align-items:flex-end;border-width:1px;gap:18px;padding:22px 24px 0;background:var(--mat);border-color:var(--matline);color:var(--navy)}
 .fill img{height:210px;width:auto;align-self:flex-end}.fill div{align-self:center;padding-bottom:22px}.fill b{font-size:17px}.fill p{margin:6px 0 12px;font-size:14px;color:#46526b}
 .fill a{display:inline-block;padding:10px 18px;border-radius:999px;background:var(--navy);color:#fff;font-size:14px;font-weight:700;text-decoration:none}
 }
 /* 칸마다 취소: 취소한 칸은 새 배너를 흐리게, 지금 배너에 초록 테두리 (2026-12-15 사용자) */
-.cmprow .name label.drop{color:var(--bad)}.cmprow .name label.drop input{accent-color:var(--bad)}
-.slotcard:not(.dropped) .dropnote{display:none}
+.slotcard:not(.dropped) .dropnote,.slotcard:not(.dropped) .is.x,.dropped .is:not(.x){display:none}.slotcard .name .is.x{background:#fff;color:var(--bad)}
+.dropped .site.new{border:1px dashed #d9b4aa}.dropped .cmprow .view.new{background:#f7ebe7}.dropped .w.new{background:#fff;border-color:#d9b4aa;color:var(--bad)}.dropped .site:not(.new){border:2px solid var(--ok)}.dropped .cmprow .arrow{display:none}
 .dropnote{position:absolute;inset:0;display:grid;place-items:center;background:#fffffff0;color:var(--bad);font-weight:800;font-size:14px;text-align:center}
-.dropped .site.new{border:1px dashed #d9b4aa}.dropped .site:not(.new){border:2px solid var(--ok)}.dropped .arrow{visibility:hidden}
 .dropsay{flex:none!important;color:var(--bad)!important;font-weight:700}.dropsay:empty{display:none}
 /* 일이 도는 동안 권이 그 칸 안에서만 왔다 갔다 뛰고, 끝나면 기뻐한다 (2026-12-15 사용자) */
 .actbox.working>p:not(.tsay){display:none}
@@ -428,18 +433,17 @@ details.adhow summary{cursor:pointer;font-weight:700;color:var(--ink)}details.ad
   //   left/right = { data, mode, label } · right 가 없으면 오른쪽은 빈 칸(emptyText)
   const dropped = new Set(); // 취소한 칸: 승인해도 지금 배너 그대로 (다시 그려도 남는다)
   let droppedFor = null; // 어느 회차 새 배너에서 고른 것인지
-  function slotCards(slots, { left, right, emptyText = '아직 없음' }) {
-    const head = `<div class="cmphead"><span>칸</span><span>${left.label}</span><span></span><span class="r">${right ? right.label : '바뀔 배너'}</span></div>`;
-    return `<div class="slots">${head}${slots.map((slot) => {
+  function slotCards(slots, { left, right, changed = null, emptyText = '아직 없음' }) {
+    return `<div class="slots">${slots.map((slot, i) => {
       const l = left.data && left.data.banners.find((x) => x.slot === slot);
       const r = right && right.data && right.data.banners.find((x) => x.slot === slot);
       const name = SLOT[slot] || (r || l || {}).label || slot;
-      const view = (x, side, cls) => `<div class="view"><small><span class="w ${cls}">${cls ? '새 배너' : '지금'}</span>${x ? esc(x.title) : ''}</small>${x ? frame(slot, side.mode, cls) : '<div class="site empty"><span class="none">없음</span></div>'}</div>`;
-      return `<div class="slotcard${l && r && dropped.has(slot) ? ' dropped' : ''}" data-slot="${esc(slot)}">
-        <div class="cmprow">
-          <div class="name"><b>${esc(name)}</b><label><input type="checkbox" data-pick="${esc(slot)}"> 다시 만들기</label>${l && r ? `<label class="drop"><input type="checkbox" data-drop="${esc(slot)}"${dropped.has(slot) ? ' checked' : ''}> 취소</label>` : ''}${r ? `<a class="big" href="/?slot=${encodeURIComponent(slot)}&amp;banner=preview" target="_blank" rel="noopener">크게 보기 ↗</a>` : ''}</div>
-          ${view(l, left)}<div class="arrow">→</div>${right ? view(r, right, 'new') : `<div class="view"><small><span class="w new">새 배너</span></small><div class="site empty"><span class="none">${emptyText}</span></div></div>`}
-        </div>
+      const same = Boolean(r && changed && !changed.includes(slot)); // 지금과 글·사진이 똑같은 칸 (api/admin/status.mjs changedSlots)
+      const week = (side) => (side && side.data ? `<i> · ${md(side.data.week)} 회차</i>` : '');
+      const view = (x, side, cls) => `<div class="view ${cls}"><small><span class="w ${cls}">${cls ? '새 배너' : '지금 사이트'}${week(side)}</span>${x ? `<span>${esc(x.title)}</span>` : ''}</small>${x ? frame(slot, side.mode, cls) : `<div class="site empty"><span class="none">${cls && !right ? emptyText : '없음'}</span></div>`}</div>`;
+      return `<div class="slotcard${same ? ' same' : ''}${r ? '' : ' wait'}${l && r && dropped.has(slot) ? ' dropped' : ''}" id="slot-${esc(slot)}" data-slot="${esc(slot)}">
+        <div class="name"><span class="n">${i + 1}</span><b>${esc(name)}</b>${r && changed ? `<span class="is">${same ? '지금과 같아요' : '바뀌어요'}</span>${same ? '' : '<span class="is x">취소했어요</span>'}` : ''}<span class="sp"></span><label><input type="checkbox" data-pick="${esc(slot)}"> 다시 만들기</label>${l && r && !same ? `<label class="drop"><input type="checkbox" data-drop="${esc(slot)}"${dropped.has(slot) ? ' checked' : ''}> 취소</label>` : ''}${r ? `<a class="big" href="/?slot=${encodeURIComponent(slot)}&amp;banner=preview" target="_blank" rel="noopener">크게 보기 ↗</a>` : ''}</div>
+        <div class="cmprow">${view(l, left, '')}<div class="arrow" aria-hidden="true">→</div>${view(r, right, 'new')}</div>
         <div class="wish"><textarea data-note="${esc(slot)}" maxlength="200" placeholder="어떻게 바뀌면 좋을지 적어 주세요 (예: 더 밝은 색으로, 아기 이불 사진으로, 제목을 더 짧게). 비워도 돼요"></textarea></div>
       </div>`;
     }).join('')}${slots.length % 2 ? `<div class="slotcard fill"><img src="/images/kwon/kwon.webp" alt="" width="377" height="480"><div>${right
@@ -483,9 +487,10 @@ details.adhow summary{cursor:pointer;font-weight:700;color:var(--ink)}details.ad
   // 위: 한눈에 보는 비교표 (지금 사이트 ↔ 승인할 배너), 아래: 두 칸
   function renderPending(b) {
     const live = b.live;
-    const LIVE = { data: live || null, mode: 'live', label: live ? `지금 사이트 · 손님이 보는 화면 (${md(live.week)} 회차)` : '지금 사이트' };
+    const LIVE = { data: live || null, mode: 'live' };
     const w = b.waiting;
     const p = w && b.preview && b.preview.week === w.week ? b.preview : null;
+    const changed = p && Array.isArray(b.changed) ? b.changed : null;
     let head, why = '';
     if (w && w.week !== droppedFor) { dropped.clear(); droppedFor = w.week; } // 다른 칸을 다시 만드는 동안에는 취소한 칸을 기억한다
     if (w) head = `<span class="tag warn">승인 기다림</span> <b>${md(w.week)} 회차</b> <span class="note">· 만든 시각 ${esc(kst(w.createdAt))} · <a href="${esc(w.url)}" target="_blank" rel="noopener">실행 #${esc(w.number)}</a></span>`;
@@ -498,14 +503,16 @@ details.adhow summary{cursor:pointer;font-weight:700;color:var(--ink)}details.ad
       else { head = `승인할 배너가 없어요. 다음 회차(${md(b.nextPeriod)}) 새벽에 새로 만들면 오른쪽에 떠요. ${makeBtn('7칸 모두 지금 새로 만들기')}`; why = '지금은 승인할 배너가 없어요. 새 배너가 만들어지면 버튼이 켜져요'; }
       if (exp) head += `<br>2일 넘게 결정하지 않은 ${md(exp.week)} 회차 배너가 있어요. <button class="btn plain" data-run="${exp.runId}" data-act="approve">그래도 승인</button>`;
     }
+    if (changed) for (const x of [...dropped]) if (!changed.includes(x)) dropped.delete(x); // 지금과 같은 칸은 취소할 것이 없다
     const table = p
-      ? slotCards(slotsOf(p, live), { left: LIVE, right: { data: p, mode: 'preview', label: `승인할 배너 · 승인하면 이걸로 바뀜 (${md(p.week)} 회차)` } })
+      ? slotCards(slotsOf(p, live), { left: LIVE, right: { data: p, mode: 'preview' }, changed })
       : live ? slotCards(slotsOf(live), { left: LIVE, right: null, emptyText: w ? '미리보기를 불러오지 못했어요' : b.making ? '만드는 중' : '승인할 배너 없음' }) : '';
     // 에이전트가 먼저 검사한 결과: 사람은 여기 적힌 것만 보면 된다 (2026-12-15)
     const a = p && p.auto;
     const checked = !a ? '' : a.ok
       ? '<br><span class="tag ok">자동 검사 통과</span> 실제 원단·사진·글·광고 가게를 에이전트가 모두 확인했어요. 따로 볼 것이 없어요.'
       : `<br><span class="tag bad">이것만 봐 주세요</span> ${a.problems.map((x) => esc(x)).join('<br>')}`;
+    if (changed) head += `<span class="chgs">${changed.length ? `<b>${slotsOf(p).length}칸 중 ${changed.length}칸이 바뀌어요.</b> ${changed.map((x) => `<a href="#slot-${esc(x)}">${esc(SLOT[x] || x)}</a>`).join('')}` : '<b>지금 사이트와 모두 같아요.</b>'}</span>`;
     head += checked;
     $('#pending').innerHTML = `<div class="sline">${head}</div>${table}`;
     $('#decide').innerHTML = `${actionBoxes(p ? w : null, w && !p ? '새 배너 미리보기를 불러오지 못했어요' : why, Boolean(table) && !b.making)}`;

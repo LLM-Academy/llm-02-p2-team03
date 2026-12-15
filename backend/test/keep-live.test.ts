@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { parseKeep, keepLive } from '../../자동 이미지 생성 에이전트/scripts/keep_live.mjs';
 import { cleanKeep } from '../../api/admin/decide.mjs';
+import { changedSlots } from '../../api/admin/status.mjs';
 
 const root = new URL('../../', import.meta.url);
 const SLOTS = ['holiday', 'season', 'diy', 'baby', 'trend', 'search', 'new'];
@@ -38,6 +39,8 @@ test('고른 칸은 지금 배너의 글·사진 그대로, 나머지 칸은 새
   assert.deepEqual(c.banners.map((b: any) => b.slot), SLOTS, '칸 순서 그대로');
   assert.equal(by('new').title, '지금 new');
   assert.equal(by('diy').title, '새 diy');
+  // 다음에 [다시 만들기]가 이 사진을 다시 묶을 때 쓰는 폴더는 images 와 images/design 뿐이다 (site.mjs buildSite)
+  assert.match(by('new').image, /^2026-12-14\/images\/design\/[^/]+$/);
   assert.equal(fs.readFileSync(path.join(w.dir, by('new').image), 'utf8'), '지금 2026-12-14/images/new.jpg');
   assert.equal(fs.readFileSync(path.join(w.dir, by('new').photos.a), 'utf8'), '지금 2026-12-14/images/design/new-a.jpg');
   assert.equal(fs.readFileSync(path.join(w.dir, by('diy').image), 'utf8'), '새 2026-12-14/images/diy.jpg');
@@ -89,4 +92,17 @@ test('올리기 실행과 관리자 화면이 이어져 있다', () => {
   const html = fs.readFileSync(new URL('웹사이트/admin/index.html', root), 'utf8');
   assert.match(html, /data-drop="/);
   assert.match(html, /keep: /);
+});
+
+test('바뀐 칸 가리기: 글이 다르거나, 글이 같아도 사진 내용이 다르면 바뀐 칸. 사진을 못 읽으면 모른다고 한다', async () => {
+  const live = site('2026-12-14', '지금'), preview = site('2026-12-14', '지금', { new: { title: '새 제목' } });
+  const tags: Record<string, string> = { 'https://b/2026-12-14/images/design/diy-a.jpg': '"other"' };
+  const head = async (u: string) => new Response(null, { headers: { etag: tags[u] ?? `"${new URL(u).pathname}"` } });
+  assert.deepEqual(await changedSlots(live, preview, 'https://a', 'https://b', head as any), ['diy', 'new']);
+  assert.equal(await changedSlots(live, preview, 'https://a', 'https://b', (async () => new Response(null, { status: 500 })) as any), null);
+  assert.equal(await changedSlots(null, preview, 'https://a', 'https://b', head as any), null);
+  const moved = site('2026-12-14', '지금'); // 사진 이름만 다르고 내용이 같으면 그대로
+  moved.banners[0].image = '2026-12-14/images/design/kept-holiday-main.jpg';
+  tags['https://b/2026-12-14/images/design/kept-holiday-main.jpg'] = '"/2026-12-14/images/holiday.jpg"'; tags['https://b/2026-12-14/images/design/diy-a.jpg'] = '"/2026-12-14/images/design/diy-a.jpg"';
+  assert.deepEqual(await changedSlots(live, moved, 'https://a', 'https://b', head as any), []);
 });
