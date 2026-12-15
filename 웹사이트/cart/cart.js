@@ -16,6 +16,8 @@
   var Q = window.KJQuote;
   var h = Q.h, msgOf = Q.msgOf;
   var SHOP = '/api/shop';
+  // 고른 색 (js/kj-colors.js). 파일을 못 읽어도 장바구니는 그대로 써요
+  var Colors = window.KJColors || { get: function () { return ''; }, keep: function () {}, pick: function () { return {}; } };
   var MAX_MA = 1000;
   var ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
   var HIDDEN_PROBLEM = '지금은 살 수 없어요';
@@ -217,6 +219,14 @@
 
   // ── 그리기 ─────────────────────────────────────────────────
 
+  // 고른 색 + 고르러 가는 링크. 링크는 첫 화면 원단 창이 열리는 원단(QL-…)에만 있어요.
+  function colorRow(id) {
+    var color = Colors.get(me && me.id, id);
+    var link = /^QL-/.test(id) ? h('a', { class: 'c-color-link', href: '/#fabric-' + encodeURIComponent(id) }, color ? '색 바꾸기' : '색 고르기') : null;
+    if (!color && !link) return null;
+    return h('span', { class: 'c-color' }, color ? h('b', null, '색: ' + color) : h('span', { class: 'sub' }, '고른 색이 없어요'), link);
+  }
+
   function cartLine(item) {
     var p = item.product;
     var blocked = item.problem === HIDDEN_PROBLEM || item.problem === SOLD_OUT_PROBLEM;
@@ -225,6 +235,7 @@
       thumb(p),
       h('div', { class: 'c-info' },
         h('strong', { class: 'c-name' }, p.name),
+        colorRow(p.id),
         h('span', { class: 'sub' }, storeNames[p.storeId] || ''),
         h('span', { class: 'sub num' }, '1마 ' + formatWon(p.pricePerMa)),
         item.problem ? h('span', { class: 'c-problem' }, item.problem) : null),
@@ -332,6 +343,7 @@
   async function applyView(v) {
     await ensureStores((v.items || []).map(function (it) { return it.product && it.product.storeId; }));
     view = v;
+    Colors.keep(me && me.id, (v.items || []).map(function (it) { return it.product && it.product.id; }));
   }
 
   async function loadCart() {
@@ -382,7 +394,7 @@
     }, false);
   }
 
-  // 결제하기: 서버가 지금 장바구니로 주문을 만들고(본문 없음), 그 주문의 금액·번호로 결제창을 열어요.
+  // 결제하기: 서버가 지금 장바구니로 주문을 만들고(고른 색이 있으면 함께 보내요), 그 주문의 금액·번호로 결제창을 열어요.
   // 장바구니에 문제가 생겼으면(409) 서버 문구를 보이고 장바구니를 다시 읽어요. 결제창을 닫아도 장바구니는 그대로예요.
   // 결제창을 닫거나 결제창에서 오류가 나면 방금 만든 결제 대기 주문을 취소해요. 그대로 두면 주문 내역에
   // "결제를 기다리고 있어요"로 남아요. 승인이 진행 중인 주문은 서버가 취소를 거절하니(409) 그때는 그대로 둬요.
@@ -390,7 +402,8 @@
     var chk = Q.tossKeyCheck((window.KJ_CONFIG || {}).tossClientKey);
     if (!chk.ok) { setAlert(chk.message); return Promise.resolve(); }
     return mutate(async function () {
-      var order = await api(SHOP + '/orders', {}, 'POST');
+      var colors = Colors.pick(me && me.id, (view ? view.items : []).map(function (it) { return it.product.id; }));
+      var order = await api(SHOP + '/orders', Object.keys(colors).length ? { colors: colors } : {}, 'POST');
       if (!order || typeof order.id !== 'string' || !Number.isSafeInteger(order.totalAmount) || order.totalAmount <= 0) throw new Error(ORDER_FAIL);
       try {
         await window.KJToss.open({

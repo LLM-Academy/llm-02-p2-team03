@@ -7,6 +7,8 @@ import { PendingCartOrderExists } from '../repo/repo.ts';
 import { cancelUnpaid, markPaid, markReady, markSoldOut, type QuoteRequest, type Status } from '../quote/transitions.ts';
 
 const bodies = {
+  // 손님이 고른 색 { 상품 번호: 색 이름 }. 장바구니에 없는 번호는 무시한다
+  order: z.object({ colors: z.record(z.string(), z.string().regex(/^[가-힣A-Za-z0-9 ·/()-]{1,20}$/)).optional() }),
   confirm: z.object({
     paymentKey: z.string().regex(/^[A-Za-z0-9_-]{1,200}$/),
     orderId: z.string().regex(/^[A-Za-z0-9_-]{6,64}$/),   // 토스의 orderId 규칙
@@ -159,8 +161,9 @@ export function createShopApp(deps: Deps): App {
      * 장바구니 전체로 결제 대기 주문을 만든다. 본문은 보지 않는다(금액·수량·상품은 서버의 장바구니와 상품만 쓴다).
      * 결제 줄이 없는 결제 대기 장바구니 주문이 이미 있으면(결제하기를 다시 눌렀다) 먼저 취소한다.
      */
-    'POST /orders': async ({ user }) => {
+    'POST /orders': async ({ req, user }) => {
       needCustomer(user);
+      const { colors = {} } = parse(bodies.order, req.body ?? {});
       const lines = await cartLines(repo, user.id);
       if (lines.length === 0) throw new HttpError(400, CART_EMPTY);
       const problems = lines.filter(l => l.problem !== null).map(l => ({ productId: l.product.id, problem: l.problem! }));
@@ -186,7 +189,7 @@ export function createShopApp(deps: Deps): App {
         if (!(await repo.updateOrderStatus(o.id, 'pending_payment', 'cancelled'))) throw new HttpError(409, PAY_IN_PROGRESS);
       }
       const order = orderFromCart({
-        user, lines: lines.map(l => ({ product: l.product, qtyMa: l.qtyMa })),
+        user, lines: lines.map(l => ({ product: l.product, qtyMa: l.qtyMa, color: colors[l.product.id] })),
         ids: { order: newOrderId(), items: lines.map(() => newItemId()) }, now: deps.now(),
       });
       try {

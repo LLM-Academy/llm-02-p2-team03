@@ -324,6 +324,51 @@ window.BannerAgent = (() => {
     };
   }
 
+  /* ── 사진 위·아래에 같이 그려진 흰 띠 잘라 내기 (2026-12-15: ⑦ 가방 사진 아래쪽) ── */
+  /**
+   * 흰 띠가 위·아래 몇 줄인지. 진짜 흰 벽·흰 천을 자르지 않게, 줄 전체가 하얗고 그 안쪽 줄은 갑자기 하얗지 않을 때만.
+   * data: RGBA 값. 높이의 2% 보다 얇거나 30% 보다 두꺼우면 띠로 보지 않는다
+   */
+  function blankEdges(data, w, h) {
+    const white = (y) => {
+      let n = 0;
+      for (let x = 0; x < w; x += 1) { const i = (y * w + x) * 4; if (data[i] > 238 && data[i + 1] > 238 && data[i + 2] > 238) n += 1; }
+      return n / w;
+    };
+    const run = (at) => {
+      let n = 0;
+      while (n < h && white(at(n)) > 0.97) n += 1;
+      if (n < h * 0.02 || n > h * 0.3) return 0;
+      return white(at(Math.min(h - 1, n + 2))) < 0.3 ? n : 0; // n + 2: 경계 줄은 반쯤 섞인 색일 수 있다
+    };
+    return { top: run((n) => n), bottom: run((n) => h - 1 - n) };
+  }
+  /** 띠가 있으면 잘라 낸 사진의 주소(blob:), 없거나 읽지 못하면 null */
+  function trimPhoto(src) {
+    return new Promise((resolve) => {
+      const im = new Image();
+      im.crossOrigin = 'anonymous';
+      im.onerror = () => resolve(null);
+      im.onload = () => {
+        try {
+          const w = im.naturalWidth; const h = im.naturalHeight;
+          const c = document.createElement('canvas');
+          const g = c.getContext('2d', { willReadFrequently: true });
+          c.width = 96; c.height = h; // 가로만 줄여서 본다 (세로는 줄 수가 정확해야 함)
+          g.drawImage(im, 0, 0, 96, h);
+          const e = blankEdges(g.getImageData(0, 0, 96, h).data, 96, h);
+          if (!e.top && !e.bottom) { resolve(null); return; }
+          const top = e.top ? e.top + 3 : 0; // 경계의 번진 줄까지
+          const bottom = e.bottom ? e.bottom + 3 : 0;
+          c.width = w; c.height = h - top - bottom;
+          g.drawImage(im, 0, -top);
+          c.toBlob((b) => resolve(b ? URL.createObjectURL(b) : null), 'image/jpeg', 0.93);
+        } catch { resolve(null); }
+      };
+      im.src = src;
+    });
+  }
+
   /* ── 읽기 ─────────────────────────────── */
   async function getJson(href, timeoutMs) {
     const ctrl = new AbortController();
@@ -415,5 +460,5 @@ window.BannerAgent = (() => {
     };
   }
 
-  return { load, relatedNow, swatchBackground, relatedOf, photoFirst, photoFabricId, ownPhotos, similarFabricId, softFirst, wideFocus }; // relatedOf: 배너 에이전트 시험이 같은 규칙인지 비교할 때 씀
+  return { blankEdges, trimPhoto, load, relatedNow, swatchBackground, relatedOf, photoFirst, photoFabricId, ownPhotos, similarFabricId, softFirst, wideFocus }; // relatedOf: 배너 에이전트 시험이 같은 규칙인지 비교할 때 씀
 })();

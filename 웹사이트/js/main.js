@@ -564,6 +564,12 @@
     const like = $('[data-fd-like]', dlgInner);
     like.setAttribute('aria-pressed', String(liked.has(f.id)));
     like.textContent = liked.has(f.id) ? '찜했어요' : '찜하기';
+    colorNote();
+  }
+  function colorNote(text) {
+    const n = $('#fd-colors-note');
+    n.classList.toggle('is-ask', Boolean(text));
+    n.textContent = text || (pick.color ? `고른 색: ${pick.color}` : '원하는 색을 눌러 주세요.');
   }
   /**
    * 비슷한 원단 (2026-12-14): 같은 조직(골지·트윌…)이 가장 크게, 그다음 소재·무늬·두께(무게)·용도·신축성·가격이 가까울수록 점수.
@@ -651,7 +657,11 @@
     if (!f || f.source !== 'catalog') return;
     const wasOpen = dlg.open;
     const st = storeById[f.storeId] || {};
-    pick = { id, qty: Math.max(f.minMa || 1, f.sellUnitMa || 1) };
+    const groups = colorGroups(f);
+    // 색: 이미 담은 원단이면 그때 고른 색, 색이 하나뿐이면 그 색 (2026-12-15)
+    const kept = shopUser ? window.KJColors.get(shopUser.id, id) : '';
+    const color = groups.some(([c]) => c === kept) ? kept : groups.length === 1 ? groups[0][0] : '';
+    pick = { id, color, qty: Math.max(f.minMa || 1, f.sellUnitMa || 1) };
     dlgInner.innerHTML = `
       <button class="fd-close" type="button" data-close aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       <div class="fd-media">
@@ -663,12 +673,12 @@
         <h2 class="fd-name" id="fd-name">${esc(f.name)}</h2>
         <p class="fd-en">${esc(f.nameEn)}</p>
         <p class="fd-price"><strong>${won(f.price)}원</strong><small>/ 1마 (약 90cm)</small></p>
-        <div class="fd-colors" role="group" aria-labelledby="fd-colors-title">
-          <p class="fd-colors-title" id="fd-colors-title">이 원단의 색 <span class="fd-color-total">전체 ${f.colors.length}색${colorGroups(f).length < f.colors.length ? ' · 숫자는 비슷한 색의 수' : ''}</span></p>
+        <div class="fd-colors" role="radiogroup" aria-labelledby="fd-colors-title" aria-describedby="fd-colors-note">
+          <p class="fd-colors-title" id="fd-colors-title">색 고르기 <span class="fd-color-total">전체 ${f.colors.length}색${colorGroups(f).length < f.colors.length ? ' · 숫자는 비슷한 색의 수' : ''}</span></p>
           <div class="fd-color-list">
-            ${colorGroups(f).map(([c, n]) => `<span class="fd-color" title="${esc(c)}${n > 1 ? ` ${n}가지` : ''}"><span class="fd-chip" style="background:${esc(hexOf(c))}"></span>${n > 1 ? `<span class="fd-color-n" aria-hidden="true">${n}</span>` : ''}<span class="sr-only">${esc(c)}${n > 1 ? ` ${n}가지` : ''}</span></span>`).join('')}
+            ${groups.map(([c, n]) => `<label class="fd-color" title="${esc(c)}${n > 1 ? ` ${n}가지` : ''}"><input type="radio" name="fd-color" value="${esc(c)}"${c === color ? ' checked' : ''}><span class="fd-chip" style="background:${esc(hexOf(c))}"></span>${n > 1 ? `<span class="fd-color-n" aria-hidden="true">${n}</span>` : ''}<span class="sr-only">${esc(c)}${n > 1 ? ` ${n}가지` : ''}</span></label>`).join('')}
           </div>
-          <p class="fd-colors-note">장바구니에는 색이 따로 저장되지 않아요.</p>
+          <p class="fd-colors-note" id="fd-colors-note" aria-live="polite"></p>
         </div>
         <div class="fd-buy">
           <div class="fd-stepper" role="group" aria-label="수량 (마)">
@@ -728,13 +738,28 @@
     if (!f) return;
     if (e.target.closest('[data-fd-like]')) { toggleLike(f.id); return; }
     const addBtn = e.target.closest('[data-fd-add]');
+    if (addBtn && !pick.color && colorGroups(f).length) {
+      colorNote('색을 먼저 골라 주세요.');
+      $('.fd-color input', dlgInner).focus();
+      return;
+    }
     if (addBtn) {
       addBtn.disabled = true;
-      addToCart(f.id, pick.qty).then((ok) => {
+      addToCart(f.id, pick.qty, pick.color).then((ok) => {
         addBtn.disabled = false;
         if (ok && dlg.open) dlg.close();
       });
     }
+  });
+
+  dlg.addEventListener('change', (e) => {
+    if (e.target.name !== 'fd-color') return;
+    pick.color = e.target.value;
+    // 이미 담긴 원단이면 '담기'를 다시 누르지 않아도 장바구니의 색이 바뀐다 (장바구니의 '색 바꾸기' 링크로 온 손님)
+    const inCart = shopUser && serverCart.has(pick.id);
+    if (inCart) window.KJColors.set(shopUser.id, pick.id, pick.color);
+    colorNote();
+    if (inCart) $('#fd-colors-note').textContent += ' · 장바구니에 담긴 것도 이 색으로 바꿨어요.';
   });
 
   /* ── 검색 ─────────────────────────────── */
@@ -1055,6 +1080,17 @@
     showSlide(Math.max(0, at));
     startAuto();
   }
+
+  // 에이전트 사진에 흰 띠가 같이 그려졌으면 잘라 낸 사진으로 바꾼다 (banner-agent.js trimPhoto, 2026-12-15)
+  const trimmed = new Map(); // 사진 주소 → 잘라 낸 주소(또는 null)를 기다리는 Promise
+  heroMedia.addEventListener('load', (e) => {
+    const im = e.target;
+    const src = im.getAttribute && im.getAttribute('src');
+    const own = (s) => s.source === 'agent' && (s.image === src || Object.values(s.photos || {}).includes(src));
+    if (!src || src.startsWith('blob:') || !slides.some(own)) return;
+    if (!trimmed.has(src)) trimmed.set(src, window.BannerAgent.trimPhoto(src));
+    trimmed.get(src).then((u) => { if (u && im.getAttribute('src') === src) im.src = u; });
+  }, true);
 
   // 마우스가 올라가 있거나 키보드로 배너 안을 보고 있으면 자동으로 넘기지 않는다
   const hold = { hover: false, focus: false, user: false }; // user: 손님이 멈춤 단추를 누름
@@ -1708,6 +1744,7 @@
   function applyCartView(v) {
     serverCart.clear();
     for (const it of (v && v.items) || []) serverCart.set(it.product.id, it.qtyMa);
+    if (shopUser) window.KJColors.keep(shopUser.id, [...serverCart.keys()]);
     updateCart();
   }
   function reflectLike(id) {
@@ -1749,14 +1786,17 @@
     }
   }
   /** 담기: 서버 장바구니는 '몇 마'를 정하는 방식이라, 이미 담은 만큼에 더한다 */
-  async function addToCart(id, qty) {
+  async function addToCart(id, qty, color) {
     if (!(await needShopper())) return false;
     const f = byId[id];
     try {
       applyCartView(await shopCall('/cart')); // 장바구니 화면이나 다른 기기에서 바꾼 수량을 덮어쓰지 않게, 지금 담긴 양부터 다시 읽는다 (2026-12-15 점검)
       const next = Math.round(((serverCart.get(id) || 0) + qty) * 100) / 100;
       applyCartView(await shopCall(`/cart/${encodeURIComponent(id)}`, { qtyMa: next }, 'PUT'));
-      toast(`${f.name} ${qty}마를 장바구니에 담았어요${next !== qty ? ` (모두 ${next}마)` : ''}.`);
+      const before = window.KJColors.get(shopUser.id, id);
+      if (color) window.KJColors.set(shopUser.id, id, color);
+      if (color && before && before !== color) { toast(`${f.name} ${next}마를 모두 ${color} 색으로 담았어요. 한 원단은 한 가지 색으로만 담겨요.`); return true; }
+      toast(`${f.name}${color ? ` (${color})` : ''} ${qty}마를 장바구니에 담았어요${next !== qty ? ` (모두 ${next}마)` : ''}.`);
       return true;
     } catch (err) {
       toast(err.message || '장바구니에 담지 못했어요. 잠시 뒤 다시 해 주세요.');
