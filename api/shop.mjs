@@ -42779,7 +42779,7 @@ if (shouldShowDeprecationWarning()) console.warn("\u26A0\uFE0F  Node.js 20 and b
 var rules_default = {
   clothes: {
     "\uC544\uAE30 \uC6D0\uD53C\uC2A4": {
-      table: { "80": { "110": 100, "150": 80 }, "90": { "110": 110, "150": 90 }, "100": { "110": 140, "150": 100 } },
+      table: { "80": { "110": 100, "132": 100, "150": 80 }, "90": { "110": 110, "132": 110, "150": 90 }, "100": { "110": 140, "132": 120, "150": 100 } },
       source: "Twig + Tale Children's Fable Dress \uC6D0\uB2E8 \uD544\uC694\uB7C9 \uD45C (\uD574\uC678 \uD328\uD134 1\uC885 \uAE30\uC900)"
     }
   },
