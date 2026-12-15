@@ -11,6 +11,7 @@
   var h = Q.h, won = Q.won, msgOf = Q.msgOf;
   var API = '/api/quote';
   var READ_ONLY = '견적을 요청한 대화는 이어 쓸 수 없어요';
+  var QUOTE_CHANGED = '그 사이 사야 하는 양이나 금액이 바뀌었어요. 새 견적을 확인해 주세요'; // 서버(routes/quote.ts)와 같은 글
   var NOT_FOUND = '대화를 찾지 못했어요';
   var CONFIRM_MARK = '[고객 확인 완료]'; // 서버가 넣는 안내 글이라 지난 글 다시 그리기에서는 감춰요
   var REFRESH_LIST = { '/chat': 1, '/confirm': 1, '/quotes': 1 };
@@ -30,6 +31,7 @@
   var locked = false;
   var selectedCount = 0;    // 화면에서 고른 원단 수
   var pendingConfirm = null;
+  var quoteCards = [];      // 지금까지 보여 준 견적 카드. 새 견적이 나오면 앞의 것은 잠가요
   var watcher = null;
   var sessionsCache = [];
   var seq = 0;
@@ -103,7 +105,8 @@
   function get(path) { return KJ.api(API + path); }
 
   // 한 번에 하나씩만 보내요. 실패하면 알림 칸에 문구를 띄우고 입력 칸을 다시 열어요.
-  async function call(path, body) {
+  // handled(오류)가 true를 돌려주면 부른 쪽이 알아서 한다는 뜻이라 알림을 띄우지 않아요.
+  async function call(path, body, handled) {
     if (busy) return null;
     var my = epoch;
     busy = true; setInputs(); showAlert('');
@@ -114,7 +117,7 @@
       if (REFRESH_LIST[path]) loadList();
       return r;
     } catch (e) {
-      if (my === epoch) onFail(e);
+      if (my === epoch && !(handled && handled(e))) onFail(e);
       return null;
     } finally {
       wait.remove();
@@ -324,12 +327,20 @@
 
   function quoteCard(card) {
     var v = card.view;
-    return push(h('div', { class: 'card' },
+    // 크기나 원단을 바꿔 새 견적이 나왔으면 앞의 견적으로는 요청하지 못하게 잠가요(숫자가 달라서 헷갈려요).
+    quoteCards.forEach(function (c) {
+      lockCard(c);
+      if (c.className.indexOf('old') < 0) { c.className += ' old'; c.append(h('div', { class: 'fine' }, '아래에 새 견적이 있어요.')); }
+    });
+    var el = push(h('div', { class: 'card' },
       h('h3', null, '예상 견적'),
       v.amountRange && h('div', { class: 'price num' }, '약 ' + won(v.amountRange.min) + ' ~ ' + won(v.amountRange.max)),
       v.amountRange && h('div', { class: 'fine' }, '가게가 다른 원단이라 금액은 범위로 보여 드려요. 원단을 누르면 그 원단의 금액이 보여요.'),
       v.rows.map(function (r) { return quoteRow(r, (card.steps || {})[r.productId] || [], card.source); }),
+      (card.skipped || []).map(function (s) { return h('div', { class: 'row' }, h('div', { class: 'top' }, h('span', null, s.name)), h('div', { class: 'warn' }, s.message)); }),
       h('div', { class: 'fine' }, '사장님 확인 전 예상 금액이에요. 1마 = 90cm 기준.')));
+    quoteCards = [el];
+    return el;
   }
 
   function quoteRow(r, steps, source) {
@@ -344,7 +355,10 @@
     }) }, '원단 추천으로 돌아가기') : null;
     function fill(row) {
       var ask = h('button', { type: 'button', onclick: act(async function () {
-        var q = await call('/quotes', { sessionId: sessionId, productId: row.productId });
+        var changed = false;
+        var q = await call('/quotes', { sessionId: sessionId, productId: row.productId, buyMa: row.buyMa, amount: row.amount },
+          function (e) { changed = !!e && e.status === 409 && e.message === QUOTE_CHANGED; return changed; });
+        if (changed) { bot(QUOTE_CHANGED); show(await call('/confirm', { sessionId: sessionId })); return; }
         if (!q) return;
         ask.disabled = true;
         user(row.name + ' ' + row.buyMa + '마로 견적을 요청할게요');
@@ -463,6 +477,12 @@
       }
       if (q.status === 'countered') {
         var text = h('div', null, explained || '내용을 확인하고 있어요…');
+        // 바뀐 숫자는 AI 글과 따로 항상 보여 줘요. 얼마인지 모르고 수락하지 않게요.
+        var ma = m.buyMa != null ? m.buyMa : q.buyMa, per = m.pricePerMa != null ? m.pricePerMa : q.pricePerMa;
+        kids.push(h('div', { class: 'grid2', 'data-role': 'counter' },
+          h('span', { class: 'sub' }, '양'), h('span', { class: 'num' }, ma === q.buyMa ? ma + '마' : q.buyMa + '마 → ' + ma + '마'),
+          h('span', { class: 'sub' }, '1마 값'), h('span', { class: 'num' }, per === q.pricePerMa ? won(per) : won(q.pricePerMa) + ' → ' + won(per)),
+          h('span', { class: 'sub' }, '금액'), h('span', { class: 'price num' }, won(q.amount) + (q.counterAmount != null ? ' → ' + won(q.counterAmount) : ''))));
         kids.push(text, h('div', { class: 'sub' }, '사유: ' + (m.reason || '') + (m.memo ? ' · ' + m.memo : '') + ' · 준비 예상: ' + (m.readyIn || '')));
         if (!explained) {
           get('/quotes/' + q.id + '/explain').then(function (x) { explained = x.text; text.textContent = x.text; })
@@ -547,7 +567,7 @@
   // ── 대화 열기 ─────────────────────────────────────────────
 
   function resetState() {
-    busy = false; selectedCount = 0; pendingConfirm = null;
+    busy = false; selectedCount = 0; pendingConfirm = null; quoteCards = [];
     stopWatch();
     unlockConversation();
     suggest([]);

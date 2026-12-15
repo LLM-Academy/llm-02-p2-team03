@@ -36,6 +36,7 @@ body { background: var(--bg-soft); min-height: 100vh; display: flex; flex-direct
 .msg.bot { align-self: flex-start; background: var(--accent-soft); border-bottom-left-radius: 3px; }
 .card { align-self: stretch; border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 8px; background: var(--bg); }
 .card.closed { border-left-color: var(--line); }
+.card.old { border-left-color: var(--line); opacity: .7; } /* 새 견적이 나와서 잠근 앞의 견적 */
 .card h2, .card h3 { margin: 0; font-size: 15px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .sub { color: var(--muted); font-size: 13px; }
 .fine { font-size: 12px; color: var(--muted); }

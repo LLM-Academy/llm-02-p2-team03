@@ -33973,16 +33973,36 @@ function buildQuoteView(items) {
 
 // src/catalog/products.ts
 var USES = ["\uC544\uAE30 \uC637", "\uC637", "\uC18C\uD488", "\uAC00\uBC29", "\uCEE4\uD2BC", "\uCE68\uAD6C"];
-var MATERIALS = ["\uBA74", "\uB9B0\uB128", "\uD3F4\uB9AC", "\uC6B8", "\uAC00\uC8FD"];
+var MATERIALS = ["\uBA74", "\uB9B0\uB128", "\uD3F4\uB9AC\uC5D0\uC2A4\uD130", "\uC6B8", "\uB098\uC77C\uB860", "\uB808\uC774\uC628", "\uB9AC\uC624\uC140", "\uB77C\uBBF8", "\uC544\uD06C\uB9B4", "\uC2E4\uD06C", "\uAC00\uC8FD"];
+var SAME_MATERIAL = {
+  "\uD3F4\uB9AC": ["\uD3F4\uB9AC\uC5D0\uC2A4\uD130"],
+  "\uD3F4\uB9AC\uC5D0\uC2A4\uD14C\uB974": ["\uD3F4\uB9AC\uC5D0\uC2A4\uD130"],
+  "\uB9AC\uB128": ["\uB9B0\uB128"],
+  "\uB9C8": ["\uB9B0\uB128", "\uB77C\uBBF8"],
+  "\uBAA8\uC2DC": ["\uB77C\uBBF8"],
+  "\uC21C\uBA74": ["\uBA74"],
+  "\uCF54\uD2BC": ["\uBA74"],
+  "\uBAA8": ["\uC6B8"],
+  "\uC591\uBAA8": ["\uC6B8"],
+  "\uC778\uACAC": ["\uB808\uC774\uC628"],
+  "\uBE44\uC2A4\uCF54\uC2A4": ["\uB808\uC774\uC628"],
+  "\uD150\uC140": ["\uB9AC\uC624\uC140"],
+  "\uBE44\uB2D0": ["PVC", "TPU", "EVA"],
+  "\uC778\uC870\uAC00\uC8FD": ["\uAC00\uC8FD"],
+  "\uB808\uB354": ["\uAC00\uC8FD"]
+};
+var sameMaterials = (words) => [...new Set(words.map((w) => w.trim()).flatMap((w) => SAME_MATERIAL[w] ?? [w]))];
 var MAX_RECOMMEND = 3;
 function createProductStore(products) {
   const byId = new Map(products.map((p) => [p.id, p]));
   const unique = (values) => [...new Set(values)];
   function find(cond) {
-    const hasMaterials = cond.materials !== void 0 && cond.materials.length > 0;
+    const materials = cond.materials && sameMaterials(cond.materials);
+    const hasMaterials = materials !== void 0 && materials.length > 0;
+    const materialOf = (p) => materials?.includes("\uAC00\uC8FD") && p.name.includes("\uAC00\uC8FD") ? "\uAC00\uC8FD" : p.material;
     let candidates;
     if (cond.use) candidates = products.filter((p) => p.uses.includes(cond.use));
-    else if (hasMaterials) candidates = products.filter((p) => cond.materials.includes(p.material));
+    else if (hasMaterials) candidates = products.filter((p) => materials.includes(materialOf(p)));
     else return [];
     const matches = candidates.map((product) => {
       const matched = [];
@@ -33993,7 +34013,7 @@ function createProductStore(products) {
         if (wanted.includes(value)) matched.push(`${label}: ${value}`);
         else differs.push(`${label}${particle} \uB2EC\uB77C\uC694: ${value}`);
       };
-      check2(cond.materials, product.material, "\uC18C\uC7AC", "\uAC00");
+      check2(materials, materialOf(product), "\uC18C\uC7AC", "\uAC00");
       check2(cond.thickness, product.thickness, "\uB450\uAED8", "\uAC00");
       check2(cond.colors, product.color, "\uC0C9", "\uC774");
       return { product, matched, differs };
@@ -34005,6 +34025,12 @@ function createProductStore(products) {
     get: (id) => byId.get(id),
     find,
     registeredUses: () => unique(products.flatMap((p) => p.uses)),
+    /** 등록된 소재. 상품이 많은 순서 */
+    registeredMaterials: () => {
+      const n = /* @__PURE__ */ new Map();
+      for (const p of products) n.set(p.material, (n.get(p.material) ?? 0) + 1);
+      return [...n].sort((a, b) => b[1] - a[1]).map(([m]) => m);
+    },
     registeredColors: () => unique(products.map((p) => p.color)),
     all: () => [...products]
   };
@@ -34196,9 +34222,10 @@ var findFabrics = {
     const { item: item2, ...cond } = parsed.data;
     const notice = item2 && !supportedItems(ctx.rules).includes(item2) ? `${NO_RULE_TEXT}. \uC6D0\uB2E8\uC744 \uACE0\uB978 \uB4A4 \uD544\uC694\uD55C \uC591\uC744 \uB9C8\uB098 cm\uB85C \uC54C\uB824 \uC8FC\uC2DC\uBA74 \uACAC\uC801\uC744 \uB0BC \uC218 \uC788\uC5B4\uC694.` : void 0;
     if (item2) ctx.session.itemText = item2;
+    const known = [...MATERIALS, ...ctx.products.registeredMaterials()];
     const words = [
       ...cond.use ? [{ word: cond.use, kind: "use" }] : [],
-      ...(cond.materials ?? []).filter((m) => MATERIALS.includes(m.trim())).map((word) => ({ word, kind: "material" }))
+      ...sameMaterials(cond.materials ?? []).filter((m) => known.includes(m)).map((word) => ({ word, kind: "material" }))
     ];
     for (const w of words) {
       const word = w.word.trim();
@@ -34290,22 +34317,27 @@ function quoteItems(inputs, productIds, products, rules) {
   const items = [];
   const steps = {};
   const sources = [];
+  const skipped = [];
   for (const id of productIds) {
     const product = products.get(id);
     if (!product) return { ok: false, message: `\uC5C6\uB294 \uC0C1\uD488\uC774\uC5D0\uC694: ${id}`, isError: true };
     const req = calcRequirement(inputs, product.widthCm, rules);
-    if (!req.ok) return { ok: false, message: req.message, isError: false };
+    if (!req.ok) {
+      skipped.push({ productId: id, name: product.name, message: req.message });
+      continue;
+    }
     const quote2 = calcQuote(req.needCm, product, { direct: inputs.type === "direct" });
     items.push({ product, quote: quote2 });
     steps[id] = [...req.steps, ...quote2.steps];
     if (!sources.includes(req.source)) sources.push(req.source);
   }
-  return { ok: true, items, steps, source: sources.join(" / ") };
+  if (items.length === 0) return { ok: false, message: skipped[0]?.message ?? "\uC544\uC9C1 \uACC4\uC0B0\uD560 \uC218 \uC5C6\uC5B4\uC694.", isError: false };
+  return { ok: true, items, steps, source: sources.join(" / "), skipped };
 }
 var quoteSchema = external_exports.object({ productIds: external_exports.array(external_exports.string().min(1).max(20)).min(1).max(MAX_RECOMMEND) });
 var quote = {
   name: "quote",
-  description: '\uACE0\uAC1D\uC774 \uACE0\uB978 \uC6D0\uB2E8\uB9C8\uB2E4 \uD544\uC694\uD55C \uC591, \uC0AC\uC57C \uD558\uB294 \uC591, \uC608\uC0C1 \uAE08\uC561\uC744 \uACC4\uC0B0\uD55C\uB2E4. "[\uACE0\uAC1D \uD655\uC778 \uC644\uB8CC]"\uB85C \uC2DC\uC791\uD558\uB294 \uBA54\uC2DC\uC9C0\uB97C \uBC1B\uC740 \uB4A4\uC5D0\uB9CC \uBD80\uB978\uB2E4. \uCE58\uC218\uB294 \uB118\uAE30\uC9C0 \uC54A\uB294\uB2E4. \uACE0\uAC1D\uC774 \uD655\uC778\uD55C \uAC12\uC774 \uC790\uB3D9\uC73C\uB85C \uC4F0\uC778\uB2E4. productIds\uC5D0\uB294 \uADF8 \uBA54\uC2DC\uC9C0\uC5D0 \uC801\uD78C \uC0C1\uD488 ID\uB9CC \uB123\uB294\uB2E4. \uACB0\uACFC\uC758 \uC22B\uC790\uB9CC \uB9D0\uD558\uACE0 \uC9C1\uC811 \uACC4\uC0B0\uD558\uC9C0 \uC54A\uB294\uB2E4. mode\uAC00 mixed\uBA74 \uC6D0\uB2E8\uBCC4 \uAE08\uC561\uC774 \uC5C6\uC73C\uB2C8 \uBC94\uC704\uB9CC \uB9D0\uD55C\uB2E4.',
+  description: '\uACE0\uAC1D\uC774 \uACE0\uB978 \uC6D0\uB2E8\uB9C8\uB2E4 \uD544\uC694\uD55C \uC591, \uC0AC\uC57C \uD558\uB294 \uC591, \uC608\uC0C1 \uAE08\uC561\uC744 \uACC4\uC0B0\uD55C\uB2E4. "[\uACE0\uAC1D \uD655\uC778 \uC644\uB8CC]"\uB85C \uC2DC\uC791\uD558\uB294 \uBA54\uC2DC\uC9C0\uB97C \uBC1B\uC740 \uB4A4\uC5D0\uB9CC \uBD80\uB978\uB2E4. \uCE58\uC218\uB294 \uB118\uAE30\uC9C0 \uC54A\uB294\uB2E4. \uACE0\uAC1D\uC774 \uD655\uC778\uD55C \uAC12\uC774 \uC790\uB3D9\uC73C\uB85C \uC4F0\uC778\uB2E4. productIds\uC5D0\uB294 \uADF8 \uBA54\uC2DC\uC9C0\uC5D0 \uC801\uD78C \uC0C1\uD488 ID\uB9CC \uB123\uB294\uB2E4. \uACB0\uACFC\uC758 \uC22B\uC790\uB9CC \uB9D0\uD558\uACE0 \uC9C1\uC811 \uACC4\uC0B0\uD558\uC9C0 \uC54A\uB294\uB2E4. skipped\uAC00 \uC788\uC73C\uBA74 \uADF8 \uC6D0\uB2E8\uC740 \uACC4\uC0B0\uD560 \uC218 \uC5C6\uC5B4\uC11C \uBE90\uB2E4\uACE0 \uC54C\uB9B0\uB2E4. mode\uAC00 mixed\uBA74 \uC6D0\uB2E8\uBCC4 \uAE08\uC561\uC774 \uC5C6\uC73C\uB2C8 \uBC94\uC704\uB9CC \uB9D0\uD55C\uB2E4.',
   input_schema: {
     type: "object",
     properties: { productIds: { type: "array", items: { type: "string" }, minItems: 1, maxItems: MAX_RECOMMEND } },
@@ -34324,9 +34356,11 @@ var quote = {
       return { content: r.message };
     }
     const view = buildQuoteView(r.items);
-    ctx.cards.push({ type: "quote", view, steps: r.steps, source: r.source });
+    const skipped = r.skipped.length ? { skipped: r.skipped } : {};
+    ctx.cards.push({ type: "quote", view, steps: r.steps, source: r.source, ...skipped });
     return ok({
       ...view,
+      ...skipped,
       rows: view.rows.map((row) => row.amount === void 0 ? row : { ...row, amountText: won(row.amount) }),
       ...view.amountRange ? { amountRangeText: `${won(view.amountRange.min)} ~ ${won(view.amountRange.max)}` } : {}
     });
@@ -34415,7 +34449,8 @@ async function runTurn(a) {
     return { text: FAIL_TEXT2, cards: [], searches: [], failed };
   };
   const ctx = { session, products: a.products, rules: a.rules, cards: [], searches: [] };
-  const system = buildSystemPrompt({ materials: MATERIALS, uses: USES, supportedItems: supportedItems(a.rules) });
+  const registered = a.products.registeredMaterials();
+  const system = buildSystemPrompt({ materials: registered.length ? [.../* @__PURE__ */ new Set([...registered, "\uAC00\uC8FD"])] : MATERIALS, uses: USES, supportedItems: supportedItems(a.rules) });
   const tools = TOOLS.map((t) => ({ name: t.name, description: t.description, input_schema: t.input_schema }));
   session.messages.push({ role: "user", content: a.userText });
   for (let step = 0; step < MAX_STEPS; step++) {
@@ -34536,17 +34571,23 @@ var bodies = {
   back: external_exports.object({ sessionId, productId, reason: external_exports.enum(["below_min", "rejected"]), quoteId: external_exports.string().max(20).optional() }),
   confirm: external_exports.object({ sessionId, inputs: inputsSchema.optional() }),
   product: external_exports.object({ sessionId, productId }),
+  // 손님이 본 카드의 양과 금액. 서버가 지금 계산한 것과 다르면 요청을 받지 않는다 (예전 화면은 안 보낼 수 있다)
+  request: external_exports.object({ sessionId, productId, buyMa: external_exports.number().positive().optional(), amount: external_exports.number().int().nonnegative().optional() }),
   decision: external_exports.object({ decision: external_exports.enum(["accept", "cancel"]) })
 };
 var SESSION_NOT_FOUND = "\uB300\uD654\uB97C \uCC3E\uC9C0 \uBABB\uD588\uC5B4\uC694";
 var QUOTE_NOT_FOUND = "\uACAC\uC801 \uC694\uCCAD\uC744 \uCC3E\uC9C0 \uBABB\uD588\uC5B4\uC694";
 var ALREADY = "\uC774\uBBF8 \uCC98\uB9AC\uB41C \uC694\uCCAD\uC774\uC5D0\uC694";
+var QUOTE_CHANGED = "\uADF8 \uC0AC\uC774 \uC0AC\uC57C \uD558\uB294 \uC591\uC774\uB098 \uAE08\uC561\uC774 \uBC14\uB00C\uC5C8\uC5B4\uC694. \uC0C8 \uACAC\uC801\uC744 \uD655\uC778\uD574 \uC8FC\uC138\uC694";
 var TITLE_LENGTH = 20;
 var ID_RETRIES = 3;
 var newQuoteId = () => randomId("Q", 6);
 function forMerchant(q) {
   const { userId: _u, sessionId: _s, ...rest } = q;
-  return q.status === "countered" ? { ...rest, counterAmount: counterDiff(q).newAmount } : rest;
+  return withCounter(rest, q);
+}
+function withCounter(out, q) {
+  return q.status === "countered" ? { ...out, counterAmount: counterDiff(q).newAmount } : out;
 }
 function messagesForView(messages) {
   return messages.map((m) => ({
@@ -34580,7 +34621,7 @@ function createQuoteApp(deps) {
       if (r.isError) throw new HttpError(400, r.message);
       return { type: "unsupported", message: r.message, supported: supportedItems(rules) };
     }
-    return { type: "quote", view: buildQuoteView(r.items), steps: r.steps, source: r.source };
+    return { type: "quote", view: buildQuoteView(r.items), steps: r.steps, source: r.source, ...r.skipped.length ? { skipped: r.skipped } : {} };
   };
   const visibleQuote = async (id, user) => {
     const q = await repo.getQuote(id);
@@ -34589,7 +34630,7 @@ function createQuoteApp(deps) {
     if (user.role === "merchant" && user.storeId && user.storeId === q.storeId) return q;
     throw new HttpError(404, QUOTE_NOT_FOUND);
   };
-  const view = (q, user) => q.userId === user.id ? q : forMerchant(q);
+  const view = (q, user) => q.userId === user.id ? withCounter(q, q) : forMerchant(q);
   const insertWithNewId = async (make) => {
     for (let attempt = 0; ; attempt++) {
       const q = make(newQuoteId());
@@ -34706,7 +34747,7 @@ function createQuoteApp(deps) {
       return quoteCard(session.confirmedInputs, [b.productId], await productStore());
     },
     "POST /quotes": async ({ req, user }) => {
-      const b = parse3(bodies.product, req.body);
+      const b = parse3(bodies.request, req.body);
       const session = await loadSession(b.sessionId, user);
       writable(session);
       if (!session?.confirmedInputs) throw new HttpError(409, "\uD06C\uAE30\uB97C \uD655\uC778\uD55C \uB4A4\uC5D0 \uACAC\uC801\uC744 \uC694\uCCAD\uD560 \uC218 \uC788\uC5B4\uC694");
@@ -34714,6 +34755,7 @@ function createQuoteApp(deps) {
       const r = quoteItems(session.confirmedInputs, [b.productId], await productStore(), rules);
       if (!r.ok) throw new HttpError(400, r.message);
       const { product, quote: quote2 } = r.items[0];
+      if (b.buyMa !== void 0 && b.buyMa !== quote2.buyMa || b.amount !== void 0 && b.amount !== quote2.amount) throw new HttpError(409, QUOTE_CHANGED);
       const inputs = session.confirmedInputs;
       const now = deps.now();
       const q = await insertWithNewId((id) => newRequest({
