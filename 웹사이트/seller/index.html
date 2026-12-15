@@ -360,8 +360,9 @@ ol.steps li.on i,ol.steps li.done i{background:var(--acc);color:#fff}
 .cutline li{counter-increment:n;padding:10px;border-radius:12px;background:var(--bg2);font-size:12.5px;line-height:1.4;color:var(--sub);word-break:keep-all}
 .cutline b{display:block;font-size:14px;color:var(--ink)}.cutline b::before{content:counter(n) ". ";color:var(--acc)}
 .pane .drop{margin:0 0 10px}.pane .media video{max-height:230px;object-fit:contain;background:#222}
-details.gv summary,details.ex summary{cursor:pointer;padding:8px 0;font-size:14px;font-weight:700;color:var(--acc)}
-details.gv video{display:block;width:100%;max-height:260px;border-radius:12px;background:#222}
+details.ex summary{cursor:pointer;padding:8px 0;font-size:14px;font-weight:700;color:var(--acc)}
+.gv{margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:10px 14px 14px;background:var(--card)}.gv-h{display:block;padding:8px 0;font-size:14px;color:var(--acc)}
+.gv video{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px;background:#222} /* 접지 않고 바로 보여요. 누르기 전에는 첫 장면(guide-poster.jpg)이 보여요 */
 details.ex{margin-top:12px;border-top:1px solid var(--line);padding-top:6px}details.ex .chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .phone[data-step="1"] .body,.phone[data-step="3"] .body{max-width:520px;margin:0 auto}
 .chk{display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr);gap:26px;align-items:start}
@@ -556,7 +557,7 @@ function view(){
     <ol class="cutline">${[['전체','펼쳐서 위에서'],['가까이','짜임과 결'],['만지기','구기고 당기기'],['빛 비추기','비침 정도']].map(c=>`<li><b>${c[0]}</b><span>${c[1]}</span></li>`).join('')}</ol>
     ${st.file?`<div class="media vwrap"><video src="${st.vurl}" controls playsinline muted></video><button type="button" class="xbtn" id="unfile" data-unfile="1" aria-label="올린 영상 취소" title="영상 취소">✕</button></div><button type="button" class="unfile2" data-unfile="1">✕ 영상 취소</button><p class="muted">${esc(st.file.name)} · ${(st.file.size/1048576).toFixed(1)}MB${big?' · <b class="bad">32MB를 넘어요. 15초 안팎으로 다시 찍거나 화질을 낮춰 주세요.</b>':''}</p>`:''}
     <div class="drop" id="drop"><label class="btn${st.file?' ghost':''}" for="file">${st.file?'다른 영상 고르기':'영상 올리기'}</label><input type="file" id="file" accept="video/*"><p class="drophint">또는 영상 파일을 여기로 끌어다 놓으세요</p></div>
-    <details class="gv" data-keep="guide"${kept.guide?' open':''}><summary>촬영 예시 영상 보기 (25초)</summary><video class="hv" src="guide-video.mp4" controls muted playsinline preload="none" aria-label="원단 촬영 방법 가이드 영상 (우리 팀 촬영)"></video></details></section>
+    <div class="gv"><b class="gv-h">촬영 예시 영상 (25초)</b><video class="hv" src="guide-video.mp4" poster="guide-poster.jpg" controls muted playsinline preload="metadata" aria-label="원단 촬영 방법 가이드 영상 (우리 팀 촬영)"></video></div></section>
     <section class="pane"><h2><i>2</i>원단 설명하기</h2><p class="muted">🎙 버튼을 누르고 말하거나 직접 적어 주세요.</p><div class="saybox merged"><label for="said" class="mg-h"><span>이것만은 꼭 넣어 주세요 (필수)</span></label><ul class="mg-req"><li>원단 종류</li><li>폭</li><li>판매 단위</li><li>가격</li><li>혼용률</li><li class="opt">커튼이면 방염</li></ul>
       <div class="tawrap"><textarea id="said" rows="3" placeholder="예) 면 100% 광목이고요, 폭은 110이에요. 한 마에 오천 원이고 한 마부터 팔아요.">${esc(st.said)}</textarea>${true?`<button type="button" class="micbtn${C.stt?'':' off'}${rec.on?' on':''}${rec.busy?' busy':''}" id="mic" aria-pressed="${rec.on}" aria-label="${rec.on?'녹음 멈추기':'말로 설명하기'}" title="${rec.on?'녹음 멈추기':'말로 설명하기'}"${rec.busy?' disabled':''}>${rec.on?STOPSVG:MICSVG}</button>`:''}</div>
       <p class="mg-sub">세탁 방법, 번수도 알면 같이 말해 주세요.</p><p class="recst" id="recst" aria-live="polite">${rec.on?`<b class="dotred"></b>듣는 중 <span id="rect">${fmtT(rec.sec)}</span> · 다 말하면 ■ 버튼을 눌러 주세요`:rec.busy?'말한 내용을 글로 바꾸는 중이에요…':''}</p></div>
