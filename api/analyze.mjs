@@ -2,6 +2,8 @@
 // 버셀 서버 함수. API 키는 환경변수 GEMINI_API_KEY 에만 두고 화면 코드에는 넣지 않아요.
 // 지시문은 서버에서 만들어요 (화면이 아무 글이나 보내 키를 마음대로 쓰지 못하게).
 
+import { requireMerchant } from './_merchant_auth.mjs';
+
 export const config = { maxDuration: 30 };
 
 const MODELS = [process.env.GEMINI_MODEL || 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];
@@ -45,6 +47,7 @@ export default async function handler(req, res) {
   if (req.method === 'GET') { res.status(200).json({ ok: true, hasKey: !!key, model: MODELS[0] }); return; }
   if (req.method !== 'POST') { res.status(405).json({ error: 'method', message: 'POST만 받아요' }); return; }
   if (!key) { res.status(503).json({ error: 'no_key', message: 'GEMINI_API_KEY가 설정되지 않았어요' }); return; }
+  if (!(await requireMerchant(req, res))) return; // 로그인 없이 AI 를 마음대로 부르지 못하게 (2026-12-15 점검)
 
   let body = req.body;
   if (typeof body === 'string') { try { body = JSON.parse(body); } catch { body = null; } }

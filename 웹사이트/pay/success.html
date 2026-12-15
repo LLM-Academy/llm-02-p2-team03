@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="same-origin">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>큰장이음 · 결제 확인</title>
+<link rel="icon" href="/images/favicon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;700;800&display=swap">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/quote/quote.css">
+</head>
+<body data-page="success">
+<header class="q-head">
+  <a class="brand" href="/">큰장이음</a>
+  <h1>결제 확인</h1>
+</header>
+
+<main class="q-main">
+  <div id="setup" class="notice setup" role="status" hidden></div>
+  <div id="alert" class="notice error" role="alert" hidden></div>
+  <section class="card" aria-live="polite">
+    <h2 id="resultTitle">결제를 확인하고 있어요…</h2>
+    <p id="resultText" class="sub"></p>
+    <div class="btns"><a id="backLink" href="/quote/">견적 화면으로 돌아가기</a></div>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/js/kj-config.js"></script>
+<script src="/js/kj-client.js"></script>
+<script src="/pay/pay.js"></script>
+</body>
+</html>

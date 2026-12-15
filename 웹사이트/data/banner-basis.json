@@ -1,0 +1,260 @@
+{
+  "note": "배너에 근거가 실리기 전에 만든 회차라, 배너를 만들 때 쓴 규칙표·자료로 근거를 다시 맞춰 둔 파일 (자동 이미지 생성 에이전트/scripts/backfill_basis.mjs)",
+  "week": "2026-12-14",
+  "updatedAt": "2026-12-14T03:36:30.839Z",
+  "made": "2026-12-14T12:43:57.703Z",
+  "banners": {
+    "holiday": {
+      "via": "calendar",
+      "event": "크리스마스·연말",
+      "kind": "event",
+      "date": "2026-12-25",
+      "daysLeft": 11,
+      "early": false,
+      "period": null,
+      "words": {
+        "materials": [
+          "체크 기모",
+          "펠트",
+          "플란넬"
+        ],
+        "colors": [
+          "레드",
+          "그린",
+          "딥그린",
+          "화이트",
+          "골드"
+        ]
+      },
+      "sources": [
+        {
+          "title": "한국천문연구원 특일 정보 (공공데이터포털)",
+          "url": "https://www.data.go.kr/data/15012690/openapi.do"
+        }
+      ],
+      "backfilled": true
+    },
+    "season": {
+      "via": "season-table",
+      "season": "겨울",
+      "months": [
+        12,
+        1,
+        2
+      ],
+      "leadDays": 14,
+      "thickness": "두꺼움",
+      "words": {
+        "materials": [
+          "기모",
+          "플리스",
+          "누빔",
+          "뽀글이",
+          "울"
+        ],
+        "colors": [
+          "레드",
+          "그린",
+          "네이비",
+          "크림"
+        ],
+        "patterns": [
+          "체크",
+          "헤링본",
+          "무지"
+        ]
+      },
+      "sources": [],
+      "backfilled": true
+    },
+    "diy": {
+      "via": "diy-table",
+      "project": "포근한 넥워머·핫팩 파우치",
+      "season": "겨울",
+      "choices": [
+        "포근한 넥워머·핫팩 파우치",
+        "크리스마스 오너먼트·리스",
+        "누빔 방석·쿠션 커버"
+      ],
+      "words": {
+        "materials": [
+          "플리스",
+          "극세사",
+          "뽀글이"
+        ]
+      },
+      "sources": [],
+      "backfilled": true
+    },
+    "baby": {
+      "via": "season-table",
+      "season": "겨울",
+      "words": {
+        "materials": [
+          "누빔",
+          "극세사"
+        ]
+      },
+      "sources": [],
+      "backfilled": true
+    },
+    "trend": {
+      "via": "runway",
+      "backfill": "trend",
+      "runway": "2026 F/W 서울패션위크",
+      "runwaySeen": "블랙이 가장 많고, 레드(레더 재킷·수트·누빔 코트)가 포인트. 퍼·시어링(우리 원단표 '뽀글이'), 누빔 코트, 새틴, 시스루, 크로셰 니트, 플라워 자카드 스커트. 체크는 무대 배경의 하운드투스.",
+      "season": "겨울",
+      "fromRunway": [
+        "울",
+        "네이비",
+        "블랙",
+        "레드",
+        "브라운",
+        "그린",
+        "플라워",
+        "체크"
+      ],
+      "fromSeason": [
+        "기모"
+      ],
+      "unsourced": [
+        "차콜"
+      ],
+      "words": {
+        "colors": [
+          "네이비",
+          "차콜",
+          "블랙",
+          "레드",
+          "브라운",
+          "그린"
+        ],
+        "materials": [
+          "울",
+          "기모"
+        ],
+        "patterns": [
+          "플라워",
+          "체크"
+        ]
+      },
+      "summary": "",
+      "sources": [
+        {
+          "title": "서울패션위크 2026 F/W 컬렉션 (서울특별시)",
+          "url": "https://seoulfashionweek.org/hmpg/fawk/high/seapHigtListPage.do"
+        }
+      ],
+      "backfilled": true
+    },
+    "search": {
+      "via": "search",
+      "word": "기모",
+      "rank": 2,
+      "skipped": [
+        {
+          "word": "누빔",
+          "why": "recent"
+        }
+      ],
+      "weeks": [
+        "2026-11-16",
+        "2026-11-23",
+        "2026-11-30",
+        "2026-12-07",
+        "2026-12-14"
+      ],
+      "counts": [
+        55,
+        60,
+        70,
+        78,
+        84
+      ],
+      "top": [
+        {
+          "word": "누빔",
+          "count": 95
+        },
+        {
+          "word": "기모",
+          "count": 84
+        },
+        {
+          "word": "뽀글이",
+          "count": 79
+        },
+        {
+          "word": "극세사",
+          "count": 60
+        },
+        {
+          "word": "체크",
+          "count": 50
+        }
+      ],
+      "demo": true,
+      "words": {
+        "materials": [
+          "기모"
+        ]
+      },
+      "sources": [],
+      "backfilled": true
+    },
+    "new": {
+      "via": "new-arrivals",
+      "days": 28,
+      "count": 6,
+      "stale": false,
+      "latest": "2026-12-16",
+      "demo": true,
+      "words": {
+        "materials": [
+          "얇은 니트",
+          "방수천",
+          "울 혼방",
+          "울",
+          "시어서커",
+          "면",
+          "면 40수",
+          "코듀로이"
+        ]
+      },
+      "sources": [],
+      "backfilled": true
+    }
+  },
+  "missing": [],
+  "similarNote": "이 회차 사진은 실제 원단 없이 글로만 그려서, 2026-12-15 에 사진을 눈으로 보고 원단 500개 중 가장 비슷한 것을 골라 둠. 웹사이트 동그라미 맨 앞에 \"사진과 비슷한 원단\"으로 나온다",
+  "similar": {
+    "holiday": {
+      "title": "설레는 크리스마스",
+      "id": "QL-038503"
+    },
+    "season": {
+      "title": "포근한 겨울 텍스처",
+      "id": "QL-042002"
+    },
+    "diy": {
+      "title": "포근 방한 소품 만들기",
+      "id": "QL-009342"
+    },
+    "baby": {
+      "title": "아가의 첫 겨울 안식처",
+      "id": "QL-041377"
+    },
+    "trend": {
+      "title": "멋스러운 울 코트 룩",
+      "id": "QL-037044"
+    },
+    "search": {
+      "title": "기모 원단",
+      "id": "QL-034523"
+    },
+    "new": {
+      "title": "머스타드 코듀로이 입고",
+      "id": "QL-032673"
+    }
+  }
+}

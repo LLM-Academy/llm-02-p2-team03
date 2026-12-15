@@ -3,10 +3,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/** 배너에이전트 폴더 */
+/** 에이전트 폴더 ('자동 이미지 생성 에이전트', 처음 이름 '배너에이전트') */
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-/** 배너에이전트/.env 를 읽어 process.env 에 넣는다. 이미 있는 값과 빈 값은 건드리지 않는다. */
+/** 에이전트 폴더의 .env 를 읽어 process.env 에 넣는다. 이미 있는 값과 빈 값은 건드리지 않는다. */
 /** 열쇠·설정값 앞뒤의 빈칸·줄바꿈을 지운다 (붙여 넣기로 GitHub Secrets 에 줄바꿈이 섞여 들어간 일이 있었음, 2026-12-11) */
 export function cleanEnv(env = process.env) {
   for (const k of Object.keys(env)) {
@@ -27,7 +27,7 @@ export function loadEnv(file = path.join(ROOT, '.env')) {
   }
 }
 
-/** 배너에이전트 폴더 기준 상대 경로의 JSON 을 읽는다. */
+/** 에이전트 폴더 기준 상대 경로의 JSON 을 읽는다. */
 export function readJson(rel) {
   return JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
 }

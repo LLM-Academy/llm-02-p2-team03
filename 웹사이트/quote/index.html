@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>큰장이음 · 원단 견적 도우미</title>
+<link rel="icon" href="/images/favicon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;700;800&display=swap">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/quote/quote.css">
+</head>
+<body>
+<header class="site-header kj-top">
+  <div class="topbar container">
+    <p class="topbar-note">대구 서문시장 원단 상가 · <strong>큰장이음</strong></p>
+    <a class="logo" href="/" aria-label="큰장이음 첫 화면"><img class="logo-img" src="/images/logo.png" alt="큰장이음" width="720" height="162"></a>
+    <nav class="account" aria-label="계정">
+      <a href="/login/" data-soon>로그인</a>
+      <a href="/login/#signup" data-soon>회원가입</a>
+      <a href="/cart/#orders" data-soon>마이페이지</a>
+      <a href="/quote/" data-soon>견적 도우미</a>
+      <a href="/cart/" data-soon>장바구니</a>
+    </nav>
+  </div>
+</header>
+<header class="q-head">
+  <h1>원단 견적 도우미</h1>
+  <p class="lead">만들고 싶은 것을 말해 주시면 맞는 원단과 필요한 양, 예상 금액을 알려 드려요.</p>
+</header>
+
+<main class="q-main">
+  <div id="setup" class="notice setup" role="status" hidden></div>
+  <div id="alert" class="notice error" role="alert" hidden></div>
+
+  <div class="layout">
+    <details class="sessions" id="sessionsBox" open>
+      <summary>대화 목록</summary>
+      <button type="button" id="newBtn">새 대화</button>
+      <ul id="sessionList" aria-label="지난 대화"></ul>
+    </details>
+
+    <section class="pane" aria-label="대화">
+      <div id="log" role="log" aria-live="polite"></div>
+      <div id="lockNote" class="notice lock" hidden></div>
+      <div id="suggest" aria-label="예시 문장"></div>
+      <form id="send" autocomplete="off">
+        <label for="text" class="sr-only">메시지</label>
+        <input type="text" id="text" placeholder="만들고 싶은 것을 말해 보세요" maxlength="500">
+        <button type="submit" id="sendBtn">보내기</button>
+      </form>
+    </section>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/js/kj-config.js"></script>
+<script src="/js/kj-client.js"></script>
+<script src="/js/kj-nav.js"></script>
+<script src="/quote/common.js"></script>
+<script src="/js/kj-pay.js"></script>
+<script src="/quote/customer.js"></script>
+</body>
+</html>

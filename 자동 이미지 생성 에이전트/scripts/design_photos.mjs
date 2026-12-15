@@ -9,7 +9,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ROOT, loadEnv, periodStart, todayKst } from './lib.mjs';
-import { makeCloudflare, withRetry, explainImageError, ImageError } from './image.mjs';
+import { makeCloudflare, withRetry, explainImageError, ImageError, isDailyLimit, fitPrompt, attachFabricRef, markFabric, canReuse } from './image.mjs';
+import { fabricRef, withFabricRef } from './photo_fabric.mjs';
 
 /** 칸마다 웹사이트 배치에 맞춘 사진 자리 크기 (장면은 정하지 않는다: 제미나이가 designPrompts 로 쓴다) */
 export const PHOTO_SETS = {
@@ -25,14 +26,14 @@ export const PHOTO_SETS = {
 /** 자리 모양을 제미나이에게 알려 줄 말 (예: '896x1024 세로로 긴') */
 export const shapeOf = ({ width, height }) => `${width}x${height} ${width === height ? '정사각형' : width > height ? '가로로 긴' : '세로로 긴'}`;
 
-/** 칸 하나의 사진 주문서들: 제미나이가 쓴 자리별 묘사, 빠진 자리는 큰 사진 묘사 */
-export function designPrompts(banner) {
+/** 칸 하나의 사진 주문서들: 제미나이가 쓴 자리별 묘사, 빠진 자리는 큰 사진 묘사. ref: 실제 원단 사진을 같이 보낼 때 */
+export function designPrompts(banner, { ref = null } = {}) {
   const set = PHOTO_SETS[banner.slot];
   const own = Array.isArray(banner.designPrompts) ? banner.designPrompts : [];
   if (!set) return [];
   return set.map((p, i) => ({ ...p, text: String(own[i] ?? '').trim() || String(banner.imagePrompt ?? '').trim() }))
     .filter((p) => p.text)
-    .map(({ text, ...p }) => ({ ...p, prompt: `Photograph for a fabric shop website banner. ${text}` }));
+    .map(({ text, ...p }) => { const t = `Photograph for a fabric shop website banner. ${text}`; return { ...p, prompt: fitPrompt(ref ? withFabricRef(t) : t) }; });
 }
 
 /** 이번 회차 배너마다 사진 세트를 그려 dir/images/design 에 저장하고 banner.photos 를 채운다 */
@@ -40,17 +41,19 @@ export async function drawDesignPhotos({ draw, banners, dir, force = false, log 
   fs.mkdirSync(path.join(dir, 'images', 'design'), { recursive: true });
   let made = 0; let failed = 0;
   for (const b of banners) {
-    const shots = designPrompts(b);
+    const ref = fabricRef(b.photoFabric?.id); // 큰 사진과 같은 실제 원단 (2026-12-15)
+    const shots = designPrompts(b, { ref });
     if (!shots.length) continue;
     b.photos = {};
     for (const s of shots) {
       const rel = `images/design/${b.slot}-${s.key}.jpg`;
       const file = path.join(dir, rel);
-      if (!force && fs.existsSync(file)) { b.photos[s.key] = rel; continue; }
+      if (!force && fs.existsSync(file) && canReuse(b, `photo-${s.key}`, ref)) { b.photos[s.key] = rel; continue; }
       try {
         log(`${b.label ?? b.slot} 디자인 사진 ${s.key} 그리는 중...`);
-        fs.writeFileSync(file, await draw({ prompt: s.prompt, width: s.width, height: s.height }));
+        fs.writeFileSync(file, await draw({ prompt: s.prompt, width: s.width, height: s.height, ref }));
         b.photos[s.key] = rel;
+        markFabric(b, `photo-${s.key}`, Boolean(ref));
         made++;
       } catch (err) {
         failed++;
@@ -67,19 +70,20 @@ export async function drawDesignPhotos({ draw, banners, dir, force = false, log 
   return { made, failed };
 }
 
-// 하루 무료 양(10,000 뉴런)을 다 쓴 것: 다시 해도 소용없으니 바로 멈춘다 (2026-12-11 확인: 429 + code 4006)
-export const isDailyLimit = (err) => /daily free allocation|code 4006/i.test(String(err?.message ?? err));
+// 하루 무료 양(10,000 뉴런)을 다 쓴 것: 다시 해도 소용없으니 바로 멈춘다 (image.mjs 에 있는 규칙을 같이 쓴다)
+export { isDailyLimit };
 
 /** Cloudflare 로 원하는 크기 한 장 (flux-2 는 multipart) */
 export function makeDesignDrawer({ account, token, model, fetchFn = fetch, log = () => {} }) {
   const cf = makeCloudflare({ account, token, model, fetchFn });
   if (!cf.wide) throw new Error('디자인 사진은 크기를 고를 수 있는 모델(flux-2)로만 그려요. CF_IMAGE_MODEL 을 비워 주세요.');
   const scrub = (s) => String(s).split(token).join('***');
-  return async ({ prompt, width, height }) => withRetry(async () => {
+  return async ({ prompt, width, height, ref = null }) => withRetry(async () => {
     const form = new FormData();
     form.append('prompt', prompt);
     form.append('width', String(width));
     form.append('height', String(height));
+    attachFabricRef(form, ref);
     const res = await fetchFn(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(account)}/ai/run/${cf.model}`, {
       method: 'POST', headers: { authorization: `Bearer ${token}` }, body: form,
     });

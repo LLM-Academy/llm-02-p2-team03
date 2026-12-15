@@ -2,18 +2,22 @@
 // 느낌(2026-12-10 사용자가 보내 준 예시): 아주 넓은 배너(16:5). 원단·소품 flat lay 사진이 양쪽 가장자리를 채우고,
 // 가운데 크림색 빈 곳에 [감성 한 줄] → [아주 큰 제목] → [설명 2줄] → [원단 더보기]를 가운데 정렬로 얹는다.
 // 글씨체(모두 무료·상업용 가능, SIL OFL): Pretendard(고딕), Noto Serif KR(명조)
-// 실행: 배너에이전트 폴더에서 `npm run render -- 2026-12-21` → out/2026-12-21/banners.html, compare.html
+// 실행: '자동 이미지 생성 에이전트' 폴더에서 `npm run render -- 2026-12-21` → out/2026-12-21/banners.html, compare.html
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { ROOT, readJson, periodStart, todayKst } from './lib.mjs';
+import { ROOT, periodStart, todayKst } from './lib.mjs';
+import { siteFabrics } from './site_fabrics.mjs';
 
 const MARKS = ['①', '②', '③', '④', '⑤', '⑥', '⑦'];
 const DEFAULT_POINT = '#6B4A33';
 const FONT_LINKS = `<link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700;900&display=swap">`;
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700;900&family=Cormorant+Garamond:ital,wght@0,500;1,400&family=Lato:wght@700&display=swap">`;
+
+/** 영어 제목: 첫 단어만 기울임 */
+const enHtml = (t) => { const [a, ...r] = String(t).split(' '); return r.length ? `<em>${esc(a)}</em> ${esc(r.join(' '))}` : esc(a); };
 
 /** AI 가 쓴 글을 HTML 에 넣기 전에 꼭 거친다 */
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -47,6 +51,11 @@ h3.part { max-width:1440px; margin:36px auto 14px; padding:0 24px; font-size:15p
   background:radial-gradient(ellipse 36% 64% at 50% 50%, rgba(248,243,234,.9) 0%, rgba(248,243,234,.62) 58%, rgba(248,243,234,0) 100%); }
 .copy { position:absolute; inset:0; z-index:2; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:0 22% 2.4cqw; }
 .eyebrow { font:600 1.75cqw/1.3 var(--sans); color:var(--sub); margin:0 0 .3em; letter-spacing:-.01em; }
+.en-kicker { font:700 1.2cqw/1.3 'Lato',var(--sans); letter-spacing:.28em; text-transform:uppercase; margin:0 0 .35em; color:var(--sub); }
+.en-kicker .ko { margin-left:.9em; font-family:var(--sans); font-weight:600; letter-spacing:0; text-transform:none; opacity:.8; }
+.en-title { font:500 6cqw/1 'Cormorant Garamond',serif; margin:0 0 .15em; color:#2b241f; }
+.en-title em { font-style:italic; font-weight:400; color:var(--point); }
+.en-title + .title { font-size:3cqw; }
 .title { font-size:5.2cqw; line-height:1.12; color:var(--point); margin:0; letter-spacing:-.035em; word-break:keep-all; }
 .title.sans { font-family:var(--sans); font-weight:800; }
 .title.serif { font-family:'Noto Serif KR',serif; font-weight:900; }
@@ -61,6 +70,7 @@ h3.part { max-width:1440px; margin:36px auto 14px; padding:0 24px; font-size:15p
 .banner.wide .copy { align-items:flex-start; text-align:left; padding:0 7% 1.5cqw 55%; }
 .banner.wide.text-left .copy { padding:0 55% 1.5cqw 7%; }
 .banner.wide .title { font-size:4.4cqw; }
+.banner.wide .en-title + .title { font-size:2.6cqw; } .banner.wide .en-title { font-size:5.2cqw; }
 @container (max-width: 640px) {
   .banner { aspect-ratio:auto; }
   .banner.wide .copy, .banner.wide.text-left .copy { padding:6cqw 8cqw 8cqw; }
@@ -136,7 +146,7 @@ export function bannerHtml(b) {
   return `<div class="bwrap"><section class="banner${wide}${b.memorial ? ' memorial' : ''}" style="--point:${safeColor(b.pointColor)}">
     ${photoHtml(b)}
     <div class="copy">
-      <p class="eyebrow">${esc(b.eyebrow)}</p>
+      ${b.en && b.en.title ? `<p class="en-kicker">${esc(b.en.kicker)}${b.eyebrow ? `<span class="ko">${esc(b.eyebrow)}</span>` : ''}</p><p class="en-title" lang="en">${enHtml(b.en.title)}</p>` : `<p class="eyebrow">${esc(b.eyebrow)}</p>`}
       <h2 class="title ${font}">${esc(b.title)}</h2>
       ${desc ? `<p class="desc">${desc}</p>` : ''}
       ${more}
@@ -150,7 +160,8 @@ function recsHtml(b, fabricsById) {
   const cards = b.relatedIds.map((id) => {
     const f = fabricsById.get(id);
     if (!f) return '';
-    return `<li><b>${esc(f.name)}</b><span class="where">${esc(f.store)} · ${esc(f.floor)} · 폭 ${esc(f.widthCm)}cm</span></li>`;
+    const where = [f.source === 'SWATCHON' ? `SWATCHON ${f.store}` : f.store, f.floor, f.widthCm ? `폭 ${f.widthCm}cm` : ''].filter(Boolean).map(esc).join(' · '); // 빈 칸은 빼고 (실제 원단 데이터는 층이 없음)
+    return `<li><b>${esc(f.name)}</b><span class="where">${where}</span></li>`;
   }).join('');
   const rq = b.related ?? {};
   const rule = rq.newOnly ? '새로 들어온 원단 전부' : `소재(${(rq.materials ?? []).join('·') || '-'}) 또는 용도(${(rq.uses ?? []).join('·') || '-'})가 맞는 원단 전부`;
@@ -204,6 +215,8 @@ export function renderBanner(b, i, fabricsById = new Map()) {
 export function renderPage(plan, fabrics = []) {
   const byId = new Map(fabrics.map((f) => [f.id, f]));
   const trendNote = plan.trends?.fallback ? ' · 이번 주 ⑤칸은 트렌드 검색 대신 계절 기본값' : '';
+  // 원단 출처 (2026-12-12: 실제 원단 데이터로 바꾼 뒤에도 '시연용 가상 데이터'라고 적던 것을 고침)
+  const fabricNote = fabrics.some((f) => f.source === 'SWATCHON') ? '원단은 실제 원단 데이터(SWATCHON, 서문시장 재고 아님)' : '원단은 시연용 가상 데이터';
   const slides = plan.banners.map((b) => `<div class="slide">${bannerHtml(b)}</div>`).join('\n');
   const dots = plan.banners.map((_, i) => `<button aria-label="${i + 1}번째 배너"${i === 0 ? ' class="on"' : ''}></button>`).join('');
   return `<!doctype html>
@@ -216,7 +229,7 @@ ${FONT_LINKS}
 <style>${CSS}</style>
 </head>
 <body>
-<header class="top"><div class="brand">큰장이음</div><p>${esc(plan.week)} 주 메인 배너 6장 미리보기 · ${esc(plan.ai)}${esc(trendNote)} · 원단은 시연용 가상 데이터</p></header>
+<header class="top"><div class="brand">큰장이음</div><p>${esc(plan.week)} 주 메인 배너 ${(plan.banners ?? []).length}장 미리보기 · ${esc(plan.ai)}${esc(trendNote)} · ${esc(fabricNote)}</p></header>
 <section class="hero" aria-label="메인 배너">
   <div class="track">
 ${slides}
@@ -300,7 +313,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     process.exit(1);
   }
   const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
-  fs.writeFileSync(path.join(ROOT, 'out', week, 'banners.html'), renderPage(plan, readJson('data/fabrics.json').items));
+  fs.writeFileSync(path.join(ROOT, 'out', week, 'banners.html'), renderPage(plan, siteFabrics().items));
   const refDir = path.join(ROOT, 'out', 'reference');
   const ownRefs = fs.existsSync(refDir) ? fs.readdirSync(refDir).filter((f) => /\.(webp|png|jpe?g)$/i.test(f)) : [];
   fs.writeFileSync(path.join(ROOT, 'out', week, 'compare.html'), renderCompare(week, ownRefs));

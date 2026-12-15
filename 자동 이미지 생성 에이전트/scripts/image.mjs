@@ -5,13 +5,14 @@
 //                1분에 100번. 사진은 반드시 내려받아 우리 쪽에 저장해서 쓴다(바로 링크 금지). 상표·로고가 보이는 사진은 쓰지 않는다.
 //   pexels     — Pexels 무료 사진 검색. 2026-12-11 기준 새 열쇠 발급이 멈춰 있음. 열쇠가 있으면 쓸 수 있게 남겨 둠.
 //   cloudflare — Cloudflare Workers AI 로 새로 그리기(flux-1-schnell, 정사각형). 무료 등급 하루 10,000 뉴런.
-// 실행: 배너에이전트 폴더에서 `npm run images -- 2026-12-21` (plan.json 대로 사진을 넣고 저장. 그 뒤 npm run render)
+// 실행: '자동 이미지 생성 에이전트' 폴더에서 `npm run images -- 2026-12-21` (plan.json 대로 사진을 넣고 저장. 그 뒤 npm run render)
 //   가져오는 곳 고르기: `npm run images -- 2026-12-21 --source cloudflare` (또는 pixabay). 다시 받기: --force
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ROOT, loadEnv, periodStart, todayKst } from './lib.mjs';
 import { makeAi, askJson, explainError } from './ai.mjs';
+import { fabricRef, withFabricRef } from './photo_fabric.mjs';
 
 // 2026-12-11: 사용자 예시처럼 '넓은 사진 한 장 + 사진 위 글'로 바꾸며 flux-2-klein-4b 로 (넓은 크기 가능, 한 장 약 100 뉴런).
 // flux-1-schnell 은 정사각형만 그려서 왼쪽·오른쪽 두 장 방식일 때만 쓴다.
@@ -22,11 +23,37 @@ export const WIDE_SIZE = { width: 1600, height: 512 };
 /**
  * 넓은 배너 사진 주문서: AI(제미나이)가 칸마다 쓴 사진 묘사를 그대로 보낸다.
  * 2026-12-11 사용자: 코드가 붙이던 고정 장면은 정한 적 없는 조건이라 지웠다. 장면은 제미나이가 칸마다 가장 잘 어울리게,
- * 저번 회차 사진과 다르게 정한다(scenes.mjs). 코드는 아무것도 덧붙이지 않는다.
+ * 저번 회차 사진과 다르게 정한다(scenes.mjs). 여기(image.mjs)서는 아무것도 덧붙이지 않는다.
+ * (2026-12-13: 사진 분위기 문장(CATALOG_LOOK)은 plan.mjs 가 주문서에 빠졌을 때만 붙인다)
  */
-export function widePrompt(subject) {
-  return `Wide photograph for a fabric shop website banner. ${String(subject).trim()}`;
+// 그림 AI(flux) 주문서는 2048자까지 → 넘으면 그림 대신 오류가 나서 남는 자리로 넘어간다. 1900자에서 쉼표 단위로 자른다 (2026-12-13)
+export const fitPrompt = (p, max = 1900) => { const t = String(p).trim(); if (t.length <= max) return t; const cut = t.slice(0, max); return cut.slice(0, Math.max(cut.lastIndexOf(','), max - 200)).trim() + '.'; };
+// 글 자리 문장(text_room.mjs)의 'uncluttered for text' 같은 말과 'website banner' 를 그대로 보내면 그림 AI 가 가짜 영문 글씨·흰 띠를 그린다.
+// 2026-12-15 같은 장면 4개 비교: 그대로 보내면 4장 중 2장에 글씨·1장에 띠, 이 말을 빼면 0장. 주문서(plan.json)와 검수에는 원래 문장을 남긴다
+const emptyRoom = (s) => s.replace(/\buncluttered for [^,.;]*\b(?:text|headline|title|copy|card|band)s?\b/gi, 'empty');
+export function widePrompt(subject, { ref = null } = {}) {
+  const p = `Wide photograph. ${emptyRoom(String(subject).trim())}`;
+  return fitPrompt(ref ? withFabricRef(p) : p); // 실제 원단 사진을 같이 보낼 때만 그 사진이 무엇인지 적는다
 }
+
+/**
+ * 실제 원단 사진을 그림 AI 에게 같이 보낸다 (flux-2 의 input_image_0, 2026-12-15).
+ * Cloudflare 안내: 참고 그림은 input_image_0 ~ 3, 한 변 512px 보다 작게 → data/photo-fabrics/ 조각은 256px
+ */
+export const attachFabricRef = (form, ref) => { if (ref) form.append('input_image_0', new Blob([ref], { type: 'image/jpeg' }), 'fabric.jpg'); };
+
+/** 이 자리(main, photo-a …)의 사진이 고른 실제 원단(photoFabric)으로 그려졌는지 적는다. 웹사이트는 이게 있을 때만 '사진 속 원단'이라고 쓴다 */
+export function markFabric(banner, key, drawn) {
+  if (!banner.photoFabric) return;
+  const rest = (banner.fabricShown ?? []).filter((k) => k !== key);
+  banner.fabricShown = drawn ? [...rest, key] : rest;
+}
+
+/**
+ * 폴더에 이미 있는 사진을 그대로 써도 되는지. 원단을 정한 칸은 '그 원단으로 그렸다'고 적힌 사진만 다시 쓴다.
+ * (같은 회차를 다시 만들면 원단이 바뀌는데, 예전 원단 사진이 남아 동그라미와 어긋날 수 있다. 2026-12-15)
+ */
+export const canReuse = (banner, key, ref) => !ref || Boolean(banner.kept) || Boolean(banner.fabricShown?.includes(key));
 
 export class ImageError extends Error {
   constructor({ httpStatus, message, provider }) {
@@ -58,7 +85,7 @@ export const isFabricPhoto = (tags) => GOOD_TAGS.test(tags ?? '') && !BAD_TAGS.t
 
 /** AI 그리기용(정사각형 모델일 때): 왼쪽·오른쪽 주문서. 장면 조건은 덧붙이지 않는다(widePrompt 와 같은 까닭) */
 export function sidePrompts(subject) {
-  const prompt = `Square photograph for a fabric shop website banner. ${String(subject).trim()}`;
+  const prompt = fitPrompt(`Square photograph for a fabric shop website banner. ${String(subject).trim()}`);
   return { left: prompt, right: prompt };
 }
 
@@ -157,6 +184,7 @@ export async function pickPhotos({ ai, banner, candidates, fetchFn = fetch }) {
     if (!r.ok) continue;
     images.push({ id: c.id, mimeType: 'image/jpeg', data: Buffer.from(await r.arrayBuffer()).toString('base64') });
   }
+  if (!images.length) throw new Error(`${banner.label}: 후보 사진을 하나도 내려받지 못했어요`);
   const ids = images.map((im) => String(im.id));
   const schema = {
     type: 'object',
@@ -177,7 +205,9 @@ export async function pickPhotos({ ai, banner, candidates, fetchFn = fetch }) {
     ],
   });
   // 같은 사진을 두 번 고르면 오른쪽은 다른 후보로 바꾼다 (멈추지 않게)
-  const right = d.right === d.left ? ids.find((id) => id !== d.left) : d.right;
+  // (미리보기를 1장만 받았으면 내려받지 못한 후보 중에서라도 다른 것을, 2026-12-11 점검: 없으면 멈췄음)
+  const right = d.right !== d.left ? d.right
+    : (ids.find((id) => id !== d.left) ?? candidates.map((c) => String(c.id)).find((id) => id !== d.left) ?? d.left);
   return { left: Number(d.left), right: Number(right), reason: d.reason };
 }
 
@@ -209,6 +239,9 @@ export function makePexels({ key, fetchFn = fetch } = {}) {
   };
 }
 
+/** Cloudflare 하루 무료 양(10,000 뉴런)을 다 쓴 것: 다시 해도 소용없다 (2026-12-11 확인: 429 + code 4006) */
+export const isDailyLimit = (err) => /daily free allocation|code 4006/i.test(String(err?.message ?? err));
+
 /** Cloudflare Workers AI 로 새로 그리기 */
 /** 잠깐 막힌 것(429 바쁨, 5xx 서버 오류, 연결 끊김, 그림 없음)은 다시 해 본다. 열쇠·권한·주문서 문제(400·401·403)는 바로 포기 */
 export const isRetryable = (err) => !(err instanceof ImageError) || !err.httpStatus || err.httpStatus === 429 || err.httpStatus >= 500 || err.httpStatus === 200;
@@ -230,22 +263,32 @@ export function makeCloudflare({ account, token, model = CF_DEFAULT_MODEL, fetch
     model,
     wide: !model.includes('flux-1-schnell'),
     /** 넓은 사진 한 장 (flux-2 는 multipart 로 보낸다) */
-    async drawWide({ subject }) {
-      return withRetry(() => this.drawWideOnce({ subject }), { log: this.retryLog, ...retry });
+    // 하루 양이 끝나면 이 회차의 남은 칸은 Cloudflare 를 부르지 않고 바로 차선책으로 (2026-12-11 시험 실행: 칸마다 1분 반씩 버림)
+    exhausted: false,
+    async drawWide({ subject, ref = null }) {
+      if (this.exhausted) throw new ImageError({ httpStatus: 429, message: 'Cloudflare 하루 무료 양을 다 썼어요 (daily free allocation)', provider: 'cloudflare' });
+      try {
+        return await withRetry(() => this.drawWideOnce({ subject, ref }), { log: this.retryLog, ...retry });
+      } catch (err) {
+        if (isDailyLimit(err)) this.exhausted = true;
+        throw err;
+      }
     },
-    async drawWideOnce({ subject }) {
+    async drawWideOnce({ subject, ref = null }) {
       const form = new FormData();
-      form.append('prompt', widePrompt(subject));
+      form.append('prompt', widePrompt(subject, { ref }));
       form.append('width', String(WIDE_SIZE.width));
       form.append('height', String(WIDE_SIZE.height));
+      attachFabricRef(form, ref);
       const res = await fetchFn(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(account)}/ai/run/${model}`, {
         method: 'POST', headers: { authorization: `Bearer ${token}` }, body: form,
       });
       const { raw, data } = await readJsonResponse(res);
       const b64 = data.result?.image ?? data.image;
       if (!res.ok || !b64) {
-        const msg = (data.errors ?? []).map((e) => e.message).join(' / ') || raw.slice(0, 200);
-        throw new ImageError({ httpStatus: res.status, message: scrub(msg), provider: 'cloudflare' });
+        const msg = (data.errors ?? []).map((e) => `${e.message}${e.code ? ` (code ${e.code})` : ''}`).join(' / ') || raw.slice(0, 200);
+        // 하루 양 끝은 400 으로 바꿔 다시 하지 않게 (design_photos.mjs 와 같은 규칙)
+        throw new ImageError({ httpStatus: isDailyLimit(msg) ? 400 : res.status, message: scrub(msg), provider: 'cloudflare' });
       }
       return { buffer: Buffer.from(b64, 'base64'), credit: null };
     },
@@ -280,6 +323,7 @@ export function makeImageSource({ env = process.env, fetchFn = fetch, retry = {}
 
 export function explainImageError(err) {
   if (!(err instanceof ImageError)) return err?.message ?? String(err);
+  if (isDailyLimit(err)) return `Cloudflare 하루 무료 양을 다 썼어요 (한국 시간 오전 9시에 다시 채워짐).\n${err.message}`;
   const who = err.provider === 'pixabay' ? 'Pixabay 열쇠(PIXABAY_API_KEY)' : err.provider === 'pexels' ? 'Pexels 열쇠(PEXELS_API_KEY)' : 'Cloudflare 열쇠(CLOUDFLARE_API_TOKEN)나 계정 번호(CLOUDFLARE_ACCOUNT_ID)';
   if (err.httpStatus === 401 || err.httpStatus === 403) return `${who}가 맞지 않아요.\n${err.message}`;
   if (err.httpStatus === 429) return `사진 가져오기를 너무 많이 했어요. 잠시 뒤 다시 해 주세요.\n${err.message}`;
@@ -302,11 +346,13 @@ export async function drawBanners({ imageAi, banners, dir, force = false, log = 
     const wideRel = `images/${b.slot}.jpg`;
     let fellBack = false;
     if (imageAi.name === 'cloudflare' && imageAi.wide) {
-      if (!force && fs.existsSync(path.join(dir, wideRel))) { b.image = wideRel; delete b.images; continue; }
+      const ref = fabricRef(b.photoFabric?.id); // 고른 실제 원단의 사진 (없으면 글로만)
+      if (!force && fs.existsSync(path.join(dir, wideRel)) && canReuse(b, 'main', ref)) { b.image = wideRel; delete b.images; continue; }
       try {
         log(`${b.label} 넓은 사진 그리는 중 (Cloudflare)...`);
-        const { buffer } = await imageAi.drawWide({ subject: b.imagePrompt.trim(), textSide: b.textSide ?? 'right' });
+        const { buffer } = await imageAi.drawWide({ subject: b.imagePrompt.trim(), textSide: b.textSide ?? 'right', ref });
         fs.writeFileSync(path.join(dir, wideRel), buffer);
+        markFabric(b, 'main', Boolean(ref));
         b.image = wideRel;
         b.textSide = b.textSide ?? 'right';
         delete b.images;
@@ -315,6 +361,12 @@ export async function drawBanners({ imageAi, banners, dir, force = false, log = 
         delete b.imageReason;
         continue;
       } catch (err) {
+        markFabric(b, 'main', false);
+        if (ref) { // 실제 원단을 정한 칸: 찾아온 사진은 다른 원단이라 넣지 않는다 → 웹사이트가 그 원단의 실제 사진을 보여 준다 (2026-12-15)
+          log(`  ⚠ Cloudflare 로 못 그렸어요: ${explainImageError(err).split('\n')[0]}`);
+          noPhoto(b, log);
+          continue;
+        }
         log(`  ⚠ Cloudflare 가 끝내 안 돼서 차선책(Pixabay)으로 바꿔요: ${explainImageError(err).split('\n')[0]}`);
         fellBack = true;
         if (!candidates) { noPhoto(b, log); continue; }
@@ -367,6 +419,7 @@ export async function drawBanners({ imageAi, banners, dir, force = false, log = 
       b.imageCredits = {};
       for (const side of ['left', 'right']) {
         const c = cands.find((x) => x.id === choice[side]);
+        if (!c) { log(`  ⚠ 고른 사진(${choice[side]})이 후보에 없어요`); break; }
         const img = await fetchFn(c.imageURL).catch(() => ({ ok: false, status: 0 }));
         if (!img.ok) { log(`  ⚠ 사진을 내려받지 못했어요 (${img.status})`); break; }
         fs.writeFileSync(path.join(dir, rels[side]), Buffer.from(await img.arrayBuffer()));

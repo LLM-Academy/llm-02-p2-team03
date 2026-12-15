@@ -3,7 +3,8 @@
  * - 다른 쇼핑몰 배너는 '느낌'만 참고하고, 구성은 원단 가게 소재로 새로 짠다:
  *   원단 꼬리표, 핑킹가위 테두리, 줄자, 식서(원단 가장자리) 글씨띠, 가게 도장, 패턴 종이, 단추, 입고 상자.
  * - 배너 에이전트의 글(제목·설명·추천 원단)은 그대로 쓰고, 제목을 크게 배너의 중심 글씨로 쓴다.
- * - 사진 속 원단은 원단 데이터(data/products.json · stores.json)의 원단이다. fabrics 에 상품 번호를 적는다.
+ * - 배너에 적는 원단은 배너 에이전트가 고른 그 배너의 관련 원단(실제 원단 데이터)이다 (2026-12-12).
+ *   에이전트 원단을 못 읽었을 때만 웹사이트 시연용 원단(data/products.json · stores.json, fabrics 의 상품 번호)을 쓴다.
  *   지금은 팀 시연용 가상 원단 18개. 실제 원단 데이터로 바꾸고 상품에 image(원단 사진 주소)가 있으면
  *   배너의 '사진 속 원단' 견본과 색 칩이 그 사진으로 바뀐다. 사진(photos)도 그 원단으로 다시 만들면 된다.
  * - 판은 1920×860 비율. 위치는 %, 크기는 cqw(배너 너비의 1%)라서 화면이 줄어도 같은 모양.
@@ -39,9 +40,12 @@ window.BANNER_DESIGNS = (() => {
   // 기본 사진 이름 → 사진 세트 자리: r-holiday-a → a, r-search-2 → b, r-new → a
   const slotKey = (name) => ({ 1: 'a', 2: 'b', 3: 'c' }[name.slice(-1)] || (/-[abc]$/.test(name) ? name.slice(-1) : 'a'));
   const photo = (name) => (CUR && CUR.photos && CUR.photos[slotKey(name)]) || `${IMG}${name}.jpg`;
-  // 사진 속 원단: 기본 사진이면 원단 데이터(ids), 에이전트 사진이면 그 배너 원단
+  // 배너 원단: 에이전트가 고른 그 배너의 관련 원단(실제 원단 데이터)이 있으면 늘 그것을 쓴다.
+  // (2026-12-12 사용자 요청: 기본 사진일 때도 실제 원단으로. 그래서 제목은 '사진 속 원단' 대신 '이 배너의 원단')
+  // 에이전트 원단이 없을 때(배너 에이전트를 못 읽음)만 웹사이트 시연용 원단(ids)으로.
+  const realFabrics = () => Boolean(CUR && CUR.swatches && CUR.swatches.length);
   function fabricItems(ids, data) {
-    if (agentPhotos() && CUR.swatches && CUR.swatches.length) {
+    if (realFabrics()) {
       return CUR.swatches.map((c) => ({ name: c.name, color: (c.colors || []).join('·'), store: c.shop, image: c.image, swatchBg: c.swatch, isDemo: c.demo }));
     }
     return ids.map((id) => data.product(id)).filter(Boolean);
@@ -52,7 +56,7 @@ window.BANNER_DESIGNS = (() => {
     if (!items.length) return '';
     const demo = items.some((p) => p.isDemo);
     const li = items.map((p) => `<li><i style="background:${esc(swatchCss(p))}"></i>${esc(p.name)}${short ? '' : `<em>${esc(p.color)}${p.store ? ` · ${esc(p.store)}` : ''}</em>`}</li>`).join('');
-    return `<div class="d-abs d-fabnote${dark ? ' is-dark' : ''}" style="${style}"><b>${agentPhotos() ? '이 배너의 원단' : '사진 속 원단'}</b><ul>${li}</ul>${demo ? '<small>시연용 가상 데이터</small>' : ''}</div>`;
+    return `<div class="d-abs d-fabnote${dark ? ' is-dark' : ''}" style="${style}"><b>${realFabrics() ? '이 배너의 원단' : '사진 속 원단'}</b><ul>${li}</ul>${demo ? '<small>시연용 가상 데이터</small>' : ''}</div>`;
   }
 
   // 입고 송장: 보낸 곳·받는 곳 + 원단 목록(데이터에서)
@@ -111,12 +115,12 @@ window.BANNER_DESIGNS = (() => {
       layout: 'holiday', tone: 'light', main: IMG + 'r-holiday-a.jpg', solid: '#f4ece0', bg: '#f4ece0',
       fabrics: ['P011', 'P007', 'P017'],
       html: (s, d) =>
-        ph('r-holiday-a', 'right:0;top:0;width:44%;height:100%') +
-        vertical('left:47.5%;top:7%', '올해의 마지막 선물은<br><em>원단</em>으로') +
-        ph('r-holiday-b', 'left:43%;top:57%;width:15%;aspect-ratio:1;transform:rotate(-5deg)', 'd-shadow', pinked(24, 1.5)) +
-        tag('left:40.5%;top:54%;transform:rotate(-16deg)', s.label || '행사', 'No.12') +
+        ph('r-holiday-a', 'right:0;top:0;width:50%;height:100%') +
+        vertical('left:42.6%;top:5%', '올해의 마지막 선물은<br><em>원단</em>으로') +
+        ph('r-holiday-b', 'left:40.5%;top:57%;width:16%;height:38%;transform:rotate(-5deg)', 'd-shadow', pinked(24, 1.5)) +
+        tag('left:39%;top:54%;transform:rotate(-16deg)', s.label || '행사', 'No.12') +
         stamp('left:88%;top:76%;width:9%;transform:rotate(-10deg)', '연말 원단 · 큰장이음 · 서문시장 · ', '12월', '#f4ece0') +
-        star('left:40%;top:12%;width:1.3%', '#b8893f') + star('left:52.5%;top:84%;width:1.1%', '#9b1c2e') +
+        star('left:41%;top:4%;width:1.3%', '#b8893f') + star('left:57.5%;top:90%;width:1.1%', '#9b1c2e') +
         fabricNote('left:6%;top:86%;width:35%', ['P011', 'P007', 'P017'], d, { short: true }),
     },
     // ② 계절: 왼쪽 진한 단색 판에 글 + 오른쪽 핑킹 사진 세 장, 판 아래 식서 띠
@@ -126,10 +130,10 @@ window.BANNER_DESIGNS = (() => {
       html: (s, d) =>
         note('left:5.4%;top:8%', 'Winter Fabric — warm &amp; brushed', 'is-serif is-light') +
         selvedge('left:0;top:93%;width:46%;height:4.6%', ['#e9c46a', '#d98b5f', '#f4ecdc', '#9cb6a4'], true) +
-        ph('r-season-a', 'left:50%;top:6%;width:23%;height:78%', 'd-shadow', pinked(30, 1)) +
-        ph('r-season-b', 'left:75%;top:6%;width:21%;height:37%', 'd-shadow', pinked(22, 1.4)) +
-        ph('r-season-c', 'left:75%;top:47%;width:21%;height:37%', 'd-shadow', pinked(22, 1.4)) +
-        fabricNote('left:50%;top:88%;width:46%', ['P018', 'P016', 'P017'], d, { short: true }),
+        ph('r-season-a', 'left:48.5%;top:4%;width:28%;height:92%', 'd-shadow', pinked(30, 1)) +
+        ph('r-season-b', 'left:78%;top:4%;width:20.5%;height:45%', 'd-shadow', pinked(22, 1.4)) +
+        ph('r-season-c', 'left:78%;top:51%;width:20.5%;height:45%', 'd-shadow', pinked(22, 1.4)) +
+        fabricNote('left:5.4%;top:85%;width:39%', ['P018', 'P016', 'P017'], d, { dark: true, short: true }),
     },
     // ③ DIY: 패턴 종이 위 — 줄자, 원형 재단 조각, 시접 메모
     diy: {
@@ -137,12 +141,12 @@ window.BANNER_DESIGNS = (() => {
       fabrics: ['P009'],
       html: (s, d) => '<div class="d-dotgrid"></div>' +
         box('left:0;top:3%;width:100%;height:4.6%', '', 'd-measure') +
-        ph('r-diy-a', 'left:48.5%;top:16%;width:25%;aspect-ratio:1', 'is-round is-cut') +
-        note('left:72.8%;top:15%', '✂', 'is-scissor') +
-        note('left:47%;top:88%', '시접 1cm 남기고 동그랗게 자르기', 'is-ko') +
-        ph('r-diy-b', 'left:77%;top:30%;width:19.5%;height:44%;transform:rotate(4deg)', 'd-shadow', pinked(18, 1.6)) +
-        note('left:78%;top:20%', '재료 준비', 'is-ko') +
-        fabricNote('left:77%;top:80%;width:20%', ['P009'], d),
+        ph('r-diy-a', 'left:44.5%;top:14%;width:32%;aspect-ratio:1', 'is-round is-cut') +
+        note('left:75.2%;top:12%', '✂', 'is-scissor') +
+        note('left:58%;top:90%', '시접 1cm 남기고 동그랗게 자르기', 'is-ko') +
+        ph('r-diy-b', 'left:78%;top:19%;width:20%;height:62%;transform:rotate(4deg)', 'd-shadow', pinked(18, 1.6)) +
+        note('left:79%;top:9.5%', '재료 준비', 'is-ko') +
+        fabricNote('left:78%;top:86%;width:20%', ['P009'], d),
     },
     // ④ 아기: 크림 바탕, 둥근 사진 두 장을 실 땀으로 잇고 단추를 흩뿌림
     baby: {
@@ -150,9 +154,9 @@ window.BANNER_DESIGNS = (() => {
       fabrics: ['P004', 'P009', 'P001'],
       html: (s, d) =>
         `<svg class="d-abs d-thread" style="left:44%;top:4%;width:54%;height:92%" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M2 22 C 20 2, 30 42, 48 32 S 80 72, 98 62" fill="none" stroke="#e5a49c" stroke-width="2" stroke-dasharray="7 6" vector-effect="non-scaling-stroke"/></svg>` +
-        ph('r-baby-a', 'left:49%;top:7%;width:25%;aspect-ratio:1', 'is-round is-rim d-shadow') +
-        ph('r-baby-b', 'left:73%;top:37%;width:21%;aspect-ratio:1', 'is-round is-rim d-shadow') +
-        button('left:45%;top:66%;width:4%', '#f4c6be') + button('left:91%;top:11%;width:3.2%', '#cfe6da') + button('left:71%;top:4%;width:2.4%', '#f6d993') + button('left:66%;top:84%;width:2.6%', '#f4c6be') +
+        ph('r-baby-a', 'left:43.5%;top:3%;width:31%;aspect-ratio:1', 'is-round is-rim d-shadow') +
+        ph('r-baby-b', 'left:71.5%;top:33%;width:26%;aspect-ratio:1', 'is-round is-rim d-shadow') +
+        button('left:41%;top:76%;width:4%', '#f4c6be') + button('left:92%;top:8%;width:3.2%', '#cfe6da') + button('left:76%;top:5%;width:2.4%', '#f6d993') + button('left:63%;top:86%;width:2.6%', '#f4c6be') +
         fabricNote('left:6%;top:86%;width:40%', ['P004', 'P009', 'P001'], d, { short: true }),
     },
     // ⑤ 트렌드: 이번 철 색 — 위 식서 띠, 데이터에서 뽑은 색 칩, 길게 자른 원단, 큰 사진
@@ -163,10 +167,10 @@ window.BANNER_DESIGNS = (() => {
         const chips = fabricItems(['P006', 'P010', 'P008', 'P012'], d)
           .map((p) => `<div><i style="background:${esc(swatchCss(p))}"></i><b>${esc(p.color)}</b><span>${esc(p.name)}</span></div>`).join('');
         return selvedge('left:0;top:0;width:100%;height:5.5%', ['#24324a', '#a2a19d', '#7b7a4c', '#3d3d40'], true) +
-          `<div class="d-abs d-chips" style="left:44.5%;top:12%;width:10.5%;height:76%">${chips}</div>` +
-          ph('r-trend-b', 'left:56.5%;top:12%;width:7%;height:76%', 'd-shadow', pinked(30, 3)) +
-          ph('r-trend-a', 'left:65.5%;top:9%;width:31%;height:82%', 'd-shadow') +
-          note('left:44.5%;top:91%', 'this season’s palette', 'is-serif');
+          `<div class="d-abs d-chips" style="left:42%;top:13%;width:10.5%;height:76%">${chips}</div>` +
+          ph('r-trend-b', 'left:54%;top:13%;width:8%;height:76%', 'd-shadow', pinked(30, 3)) +
+          ph('r-trend-a', 'left:63.5%;top:5.5%;width:36.5%;height:94.5%') +
+          note('left:42%;top:7%', 'this season’s palette', 'is-serif');
       },
     },
     // ⑥ 많이 찾는 원단: 번호표 — 위에 사진, 아래 떼는 순위 표(원단 이름)
@@ -174,10 +178,10 @@ window.BANNER_DESIGNS = (() => {
       layout: 'search', tone: 'dark', main: IMG + 'r-search-1.jpg', solid: '#2b2420', bg: '#2b2420',
       fabrics: ['P009', 'P007', 'P008'],
       html: (s, d) => '<div class="d-quilt"></div>' +
-        [['r-search-1', 40, 1, 'P009', '누빔 조끼'], ['r-search-2', 59, 2, 'P009', '누빔 가방'], ['r-search-3', 78, 3, 'P007', '원단 묶음']].map(([img, x, n, id, what], i) => {
-          const p = agentPhotos() ? (fabricItems([], d)[i] || null) : d.product(id);
-          if (agentPhotos()) what = '';
-          return `<div class="d-abs d-ticket" style="left:${x}%;top:${9 + i * 4}%;width:18%;height:${80 - i * 4}%">
+        [['r-search-1', 39.5, 1, 'P009', '누빔 조끼'], ['r-search-2', 59.5, 2, 'P009', '누빔 가방'], ['r-search-3', 79.5, 3, 'P007', '원단 묶음']].map(([img, x, n, id, what], i) => {
+          const p = realFabrics() ? (fabricItems([], d)[i] || null) : d.product(id);
+          if (realFabrics()) what = '';
+          return `<div class="d-abs d-ticket" style="left:${x}%;top:${5 + i * 3}%;width:19%;height:${90 - i * 3}%">
             <figure class="d-ph"><img src="${photo(img)}" alt="" loading="lazy"></figure>
             <div class="d-stub"><b>${n}</b><span>위</span><em>${what ? `${esc(what)}<br>` : ''}${esc(p ? p.name : '')}</em></div>
           </div>`;
@@ -190,11 +194,11 @@ window.BANNER_DESIGNS = (() => {
       layout: 'new', tone: 'light', main: IMG + 'r-new.jpg', solid: '#dcc7a6', bg: '#dcc7a6',
       fabrics: ['P001', 'P005', 'P004', 'P006', 'P009', 'P011', 'P007', 'P008', 'P016'],
       html: (s, d) => '<div class="d-kraft"></div>' +
-        ph('r-new', 'left:47%;top:6%;width:38%;height:86%', 'is-boxed d-shadow') +
-        box('left:44.6%;top:7%;width:8%;height:4.2%;transform:rotate(-38deg)', '', 'd-ptape') +
-        box('left:79.6%;top:84%;width:8%;height:4.2%;transform:rotate(-38deg)', '', 'd-ptape') +
-        packingList('left:79%;top:9%;width:18%;transform:rotate(2.5deg)', ['P001', 'P005', 'P004', 'P006', 'P009', 'P011', 'P007', 'P008', 'P016'], d) +
-        stamp('left:39%;top:66%;width:10.5%;transform:rotate(-12deg)', '서문시장 입고 · 큰장이음 · NEW · ', '입고', '#b3352a'),
+        ph('r-new', 'left:41%;top:4%;width:42%;height:92%', 'is-boxed d-shadow') +
+        box('left:38.6%;top:5%;width:8%;height:4.2%;transform:rotate(-38deg)', '', 'd-ptape') +
+        box('left:77.6%;top:88%;width:8%;height:4.2%;transform:rotate(-38deg)', '', 'd-ptape') +
+        packingList('left:81%;top:6%;width:17.5%;transform:rotate(2.5deg)', ['P001', 'P005', 'P004', 'P006', 'P009', 'P011', 'P007', 'P008', 'P016'], d) +
+        stamp('left:39.5%;top:60%;width:9.5%;transform:rotate(-12deg)', '서문시장 입고 · 큰장이음 · NEW · ', '입고', '#b3352a'),
     },
   };
   // 그리는 동안 CUR 에 지금 배너를 둔다. main(휴대폰 사진)도 사진 세트 a 가 있으면 그것
