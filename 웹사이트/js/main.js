@@ -65,8 +65,19 @@
     use: new Set(),     // 용도 묶음 (useGroups)
     store: '',          // 가게 하나만 볼 때 그 가게 id
     limit: PAGE,        // 지금 몇 개까지 보여 주는지
+    adIds: new Set(),   // 배너 광고 가게의 원단 (더보기 맨 앞, '광고' 표시, 2026-12-15)
+    adStore: '',
   };
   const SPEC_KEYS = ['thickness', 'width', 'price', 'stretch', 'fiber', 'pattern', 'use'];
+
+  /* ── 광고 가게 (2026-12-15 사용자 결정) ─────────────────────────────
+     관리자 화면에서 넣은 '오늘 광고 중인 가게'를 서버(/api/ads)에서 열 때마다 읽는다 → 넣으면 바로, 끝나면 바로 빠짐.
+     어느 배너에 보일지는 js/kj-ads.js (3일마다 다른 배너, 맞는 원단이 없으면 다른 배너, 그래도 없으면 가게 칸 맨 앞) */
+  let adsNow = { ads: [] };
+  let adsFront = []; // 배너에 맞는 원단이 없어 '가게 둘러보기' 맨 앞에 둘 광고 가게
+  const adsReady = window.KJAds ? window.KJAds.load() : Promise.resolve({ ads: [] });
+  const AD_TITLE = '돈을 받고 보여 드리는 가게예요. 견적 도우미 추천에는 광고가 들어가지 않아요';
+  const shortStore = (name) => String(name || '').replace(/\s*\(가상\)\s*$/, '');
   const liked = new Set();
   const cart = new Map(); // 원단 목록을 못 읽었을 때의 예전 시연 원단만 (브라우저 안)
 
@@ -145,7 +156,9 @@
     if (state.ids) {
       // 추천 순서를 지키고, 정렬을 바꿨을 때만 다시 줄 세운다
       const list = state.ids.map((id) => byId[id]).filter(Boolean).filter(matches);
-      return state.sort === 'popular' ? list : [...list].sort(SORTS[state.sort]);
+      if (state.sort === 'popular') return list;
+      const ad = list.filter((f) => state.adIds.has(f.id)); // 정렬을 바꿔도 광고 원단은 맨 앞에 남고 나머지만 다시 줄 세움
+      return [...ad, ...list.filter((f) => !state.adIds.has(f.id)).sort(SORTS[state.sort])];
     }
     // 원단 실제데이터 500개. 못 읽었을 때만 예전 시연 원단(검색은 배너 에이전트의 시연 원단까지)
     const base = catalogState === 'ready' ? catalogIds : catalogState === 'failed' ? FABRICS.map((f) => f.id) : [];
@@ -171,6 +184,7 @@
     const badge = f.badge ? BADGES[f.badge] : null;
     const isCat = f.source === 'catalog';
     const reason = state.ids && reasons[f.id];
+    const isAd = Boolean(state.ids && state.adIds.has(f.id));
     const price = f.price != null
       ? `<span class="product-price">${won(f.price)}원<small>/ ${esc(f.unit)}</small></span>`
       : '<span class="product-price is-ask">가격 문의</span>';
@@ -188,7 +202,7 @@
         : `<button class="quick-add" type="button" data-ask="${esc(f.id)}">상인에게 문의하기</button>`;
     return `
       <li>
-        <article class="product-card${f.source === 'agent' ? ' is-agent' : ''}" id="card-${esc(f.id)}" data-id="${esc(f.id)}">
+        <article class="product-card${f.source === 'agent' ? ' is-agent' : ''}${isAd ? ' is-ad' : ''}" id="card-${esc(f.id)}" data-id="${esc(f.id)}">
           <div class="product-media">
             ${mediaHTML(f)}
             ${badge ? `<span class="badge ${badge.tone}">${badge.label}</span>` : ''}
@@ -198,7 +212,7 @@
             ${action}
           </div>
           <div class="product-body">
-            <p class="product-shop">${esc(f.shop)}</p>
+            <p class="product-shop">${esc(f.shop)}${isAd ? ` <span class="ad-tag" title="${AD_TITLE}">광고</span>` : ''}</p>
             <h3 class="product-name">${isCat ? `<button class="product-open" type="button" data-open="${esc(f.id)}">${esc(f.name)}</button>` : esc(f.name)}</h3>
             ${f.spec ? `<p class="product-spec">${esc(f.spec)}</p>` : ''}
             ${isCat ? colorDotsHTML(f) : ''}
@@ -223,13 +237,18 @@
    * 가게 안에서는 잘 맞는 순서 그대로.
    */
   function shopGroupsHTML(list) {
+    const ad = list.filter((f) => state.adIds.has(f.id));
+    const adHTML = ad.length ? `
+      <li class="shop-group is-ad"><img class="ad-kwon" src="images/kwon/kwon-face.webp" alt="" width="40" height="40"><h3 class="shop-group-name">${esc(ad[0].shop || state.adStore)}</h3><span class="ad-tag" title="${AD_TITLE}">광고</span><span class="shop-group-count">${ad.length}개 · 이 배너 조건에 맞는 원단</span></li>
+      ${ad.map(cardHTML).join('')}` : '';
     const groups = new Map();
     for (const f of list) {
+      if (state.adIds.has(f.id)) continue;
       const k = f.shop || '가게 정보 없음';
       if (!groups.has(k)) groups.set(k, []);
       groups.get(k).push(f);
     }
-    return [...groups].map(([shop, fs]) => `
+    return adHTML + [...groups].map(([shop, fs]) => `
       <li class="shop-group"><h3 class="shop-group-name">${esc(shop)}</h3><span class="shop-group-count">${fs.length}개</span></li>
       ${fs.map(cardHTML).join('')}`).join('');
   }
@@ -433,7 +452,7 @@
     });
     render();
   }
-  function clearIds() { state.ids = null; state.idsLabel = ''; state.byShop = false; state.basis = null; reasons = {}; }
+  function clearIds() { state.ids = null; state.idsLabel = ''; state.byShop = false; state.basis = null; state.adIds = new Set(); state.adStore = ''; reasons = {}; }
 
   // 주 메뉴의 원단 종류 링크
   $$('.main-nav [data-cat]').forEach((a) => a.addEventListener('click', () => {
@@ -459,12 +478,15 @@
   function renderStores() {
     storeSelect.innerHTML = '<option value="">전체 가게</option>'
       + catalog.stores.map((s) => `<option value="${esc(s.id)}">${esc(s.name)} (${s.count})</option>`).join('');
-    $('#store-grid').innerHTML = catalog.stores.map((s) => `
+    storeSelect.value = state.store || ''; // 다시 그려도 고른 가게는 그대로
+    const frontIds = adsFront.map((a) => a.storeId);
+    const ordered = [...catalog.stores.filter((s) => frontIds.includes(s.id)), ...catalog.stores.filter((s) => !frontIds.includes(s.id))];
+    $('#store-grid').innerHTML = ordered.map((s) => `
       <li>
-        <article class="store-card">
+        <article class="store-card${frontIds.includes(s.id) ? ' is-ad' : ''}">
           <div class="store-cover" aria-hidden="true">${(s.cover || []).map((src) => `<img src="${esc(src)}" alt="" loading="lazy" width="400" height="400">`).join('')}</div>
           <div class="store-body">
-            <p class="store-place">${esc(s.place)} <span class="store-virtual">가상 가게</span></p>
+            <p class="store-place">${esc(s.place)} <span class="store-virtual">가상 가게</span>${frontIds.includes(s.id) ? ` <span class="ad-tag" title="${AD_TITLE}">광고</span>` : ''}</p>
             <h3 class="store-name">${esc(s.name)}</h3>
             <p class="store-specialty">${esc(s.specialty)}</p>
             <p class="store-intro">${esc(s.intro)}</p>
@@ -712,9 +734,10 @@
   }
 
   /* ── 정해진 원단만 보기: 배너 더보기, 기획전 ─────────────────────────────── */
-  function showOnly(ids, label, why = {}, byShop = false, basis = null) {
+  function showOnly(ids, label, why = {}, byShop = false, basis = null, ad = null) {
     state.query = ''; searchInput.value = '';
     state.ids = ids; state.idsLabel = label; state.byShop = byShop; state.basis = basis;
+    state.adIds = new Set(ad ? ad.ids : []); state.adStore = ad ? ad.store : '';
     reasons = why;
     state.store = ''; storeSelect.value = '';
     state.limit = STEP;
@@ -732,6 +755,11 @@
   const heroSecondary = $('#hero-secondary');
   const heroAi = $('#hero-ai');
   const heroCredit = $('#hero-credit');
+  const heroAd = $('#hero-ad');
+  const heroAdTag = $('#hero-adtag');
+  const heroAdSwatches = $('#hero-ad-swatches');
+  // 광고 묶음 높이를 CSS 에 알려 준다 (좁은 화면에서 글·버튼 아래에 그만큼 자리를 만든다)
+  if (heroAd && 'ResizeObserver' in window) new ResizeObserver(() => hero.style.setProperty('--ad-h', `${Math.round(heroAd.offsetHeight)}px`)).observe(heroAd);
   let slides = [];
   let current = 0;
   let autoTimer;
@@ -911,10 +939,30 @@
     hero.dataset.side = s.look ? '' : s.textSide;
     hero.style.setProperty('--point', s.pointColor || 'var(--accent)');
 
+    // 배너 광고 (2026-12-15): 디자이너 권 말풍선 + 그 가게의 이 배너 조건에 맞는 실제 원단. 'AI 생성' 바로 옆에 '광고'.
+    //   광고 칸에서는 '관련 원단' 견본 줄 대신 광고 가게 원단 카드를 보여 준다 (두 줄을 같이 두지 않음)
+    const ad = s.ad || null;
+    hero.classList.toggle('has-ad', Boolean(ad));
+    if (heroAd) {
+      heroAd.hidden = !ad;
+      heroAdTag.hidden = !ad;
+      const bubble = $('#hero-ad-bubble');
+      bubble.textContent = '';
+      if (ad) { // 가게 이름은 줄이 바뀌어도 끊기지 않게 묶음
+        const at = ad.bubble.indexOf(ad.short);
+        const name = document.createElement('b');
+        name.textContent = ad.short;
+        if (at < 0) bubble.textContent = ad.bubble;
+        else bubble.append(ad.bubble.slice(0, at), name, ad.bubble.slice(at + ad.short.length));
+      }
+      $('#hero-ad-label').textContent = ad ? `실제 원단 · ${ad.store}` : '';
+      heroAdSwatches.innerHTML = ad ? ad.swatches.map(swatchButton).join('') : '';
+    }
+
     // 추천 원단 견본
-    $('.hero-swatches').hidden = !s.swatches.length;
+    $('.hero-swatches').hidden = !s.swatches.length || Boolean(ad);
     $('#hero-swatches-label').textContent = s.swatchLabel;
-    heroSwatches.innerHTML = s.swatches.map(swatchButton).join('');
+    heroSwatches.innerHTML = ad ? '' : s.swatches.map(swatchButton).join('');
 
     // 버튼: 배너에 추천 원단이 있으면 '원단 더보기', 기리는 날 배너는 버튼 없이
     $('.hero-actions').hidden = Boolean(s.memorial);
@@ -941,6 +989,7 @@
   function setSlides(list, source) {
     slides = list;
     hero.dataset.source = source;
+    if (source === 'site') applyAds([]); // 배너 에이전트를 못 읽은 날: 광고 가게는 모두 '가게 둘러보기' 맨 앞 (리뷰 2026-12-15)
     heroMedia.innerHTML = list.map(picHTML).join('');
     heroSlides.innerHTML = list.map((s, i) => slideHTML(s, i, list.length)).join('');
     $('#hero-total').textContent = String(list.length).padStart(2, '0');
@@ -986,6 +1035,12 @@
   function moreOf(s) {
     if (!s.more) return null;
     const label = s.more.related ? `‘${s.more.title}’ 배너 관련 원단 · 가게별` : `‘${s.more.title}’ 배너 추천 원단`;
+    if (s.ad) { // 광고 칸: 광고 가게의 이 배너 조건에 맞는 원단을 모두 맨 앞 한 묶음으로 (배너 카드에 보인 것부터)
+      const adIds = window.KJAds.adGroup(s.more.ids, (s.more.basis || {}).matched, s.ad.storeId, (id) => (byId[id] || {}).storeId, s.ad.ids);
+      const ids = [...adIds, ...s.more.ids.filter((id) => !adIds.includes(id))];
+      const basis = s.more.basis ? { ...s.more.basis, ad: { store: s.ad.store, count: adIds.length } } : null;
+      return [ids, label, s.more.reasons, true, basis, { ...s.ad, ids: adIds }];
+    }
     return [s.more.ids, label, s.more.reasons, true, s.more.basis || null]; // 가게별로 묶기
   }
   /** 더보기를 누른 순간 원단 자료를 새로 읽어서, 상인이 방금 품절로 바꾼 원단은 빼고 보여 준다 */
@@ -1007,7 +1062,7 @@
     e.preventDefault();
     openMore(slides[current]);
   });
-  heroSwatches.addEventListener('click', (e) => {
+  const onSwatch = (e) => {
     const btn = e.target.closest('[data-swatch]');
     if (!btn) return;
     const id = btn.dataset.swatch;
@@ -1020,7 +1075,9 @@
       goToFabrics();
     }
     flashCard(id);
-  });
+  };
+  heroSwatches.addEventListener('click', onSwatch);
+  if (heroAdSwatches) heroAdSwatches.addEventListener('click', onSwatch); // 광고 견본도 같은 '원단 더보기'로
 
   /* ── 배너 관련 원단: 원단 실제데이터 500개에서 고른다 (2026-12-14 사용자 요청) ─────────────────────────────── */
   // 배너 에이전트가 정한 조건(related: 소재·무늬·용도·색·피할 것·채우기)을 원단 500개의 조직·가공·혼용률·무늬·용도에 맞춰 본다.
@@ -1187,7 +1244,31 @@
       s.swatchLabel = '이 배너와 관련된 원단';
       changed = true;
     }
+    applyAds(list);
     return changed;
+  }
+
+  /** 오늘 광고 중인 가게를 배너에 붙인다 (s.ad). 맞는 원단이 없는 가게는 adsFront('가게 둘러보기' 맨 앞) */
+  function applyAds(list) {
+    for (const s of list) s.ad = null;
+    adsFront = [];
+    if (!window.KJAds || !adsNow.ads.length || catalogState !== 'ready') return;
+    const pool = list.filter((s) => s.more && s.more.catalog && s.more.basis && !s.memorial);
+    // 조건에 맞는 원단(목록 앞 matched 개)만 광고 원단으로. 뒤의 '비슷한 원단'은 쓰지 않는다 (리뷰 2026-12-15)
+    const placed = window.KJAds.place(adsNow.ads, pool.map((s) => ({ slot: s.more.basis.slot, ids: s.more.ids, matched: s.more.basis.matched })), (id) => (byId[id] || {}).storeId);
+    for (const s of pool) {
+      const p = placed.bySlot[s.more.basis.slot];
+      if (!p) continue;
+      const short = shortStore(p.ad.storeName);
+      s.ad = {
+        storeId: p.ad.storeId, store: p.ad.storeName, short, ids: p.ids,
+        swatches: p.ids.map((id) => byId[id]).filter(Boolean),
+        // 문구 (2026-12-15 사용자, 표시광고법 실증 책임): 트렌드 칸만 '트렌드', 나머지는 '이 배너에 어울리는'
+        bubble: s.more.basis.slot === 'trend' ? `요즘 트렌드에 맞는 ${short} 원단이에요` : `이 배너에 어울리는 ${short} 원단이에요`,
+      };
+    }
+    adsFront = placed.front;
+    renderStores(); // 맞는 배너가 없는 광고 가게를 '가게 둘러보기' 맨 앞에
   }
 
   /* ── 근거 칸: 배너마다 '왜 이 원단인가' (배너 에이전트 current.json 의 basis) ─────────────────────────────── */
@@ -1387,11 +1468,12 @@
     const srcs = (b.sources || []).filter((x) => x && /^https?:\/\//.test(x.url || ''));
     return `
       <div class="mb-text">
-        <p class="mb-kicker">${esc(b.label || '이번 주 배너')} · 왜 이 원단인가요</p>
+        <p class="mb-kicker"><img class="mb-kwon" src="images/kwon/kwon-face.webp" alt="" width="36" height="36"><span>디자이너 권이 알려 드려요 · ${esc(b.label || '이번 주 배너')} · 왜 이 원단인가요</span></p>
         <h3 class="mb-title">‘${esc(b.title || '')}’ 배너는 이렇게 골랐어요</h3>
         <p class="mb-lead">${parts.lead || ''}</p>
         ${parts.body || ''}
         ${parts.note ? `<p class="mb-note">${esc(parts.note)}</p>` : ''}
+        ${b.ad ? `<p class="mb-ad"><span class="ad-tag" title="${AD_TITLE}">광고</span> ${esc(b.ad.store)} 원단 ${b.ad.count}개를 맨 앞에 놓았어요. 광고 원단도 이 배너 조건에 맞는 원단이에요.</p>` : ''}
       </div>
       <div class="mb-side">
         ${parts.chips || ''}
@@ -1649,6 +1731,17 @@
     if (state.limit === PAGE) goToFabrics();
   });
 
+  /* 작품 게시판(js/works.js)에 넘기는 것: 원단 상세 창 열기, 원단 찾기, 오늘 광고 (2026-12-15) */
+  let siteReady;
+  window.KJSite = {
+    ready: new Promise((r) => { siteReady = r; }),
+    openFabric: (id) => { if (byId[id]) openFabric(id); },
+    fabric: (id) => byId[id] || null,
+    store: (id) => storeById[id] || null,
+    ads: () => adsNow.ads || [],
+    toast,
+  };
+
   render();
   catalogReady.then(async (data) => {
     basisFill = await basisFillReady;
@@ -1656,6 +1749,7 @@
       catalogState = 'failed';
       console.warn('[큰장이음] 원단 자료(data/catalog.json)를 읽지 못해 예전 시연 원단을 보여 줘요.');
       render();
+      siteReady();
       return;
     }
     catalog = data;
@@ -1664,15 +1758,17 @@
     catalogIds = data.fabrics.map((f) => f.id);
     CATS = data.categories;
     catalogState = 'ready';
+    adsNow = await adsReady; // 오늘 광고 (못 읽으면 광고 없이)
     renderFilterBar();
-    renderStores();
     // 배너가 먼저 왔으면 관련 원단·견본을 원단 500개에서 다시 고르고 배너를 다시 그린다
     if (hero.dataset.source === 'agent' && useCatalogForSlides(slides)) {
       heroMedia.innerHTML = slides.map(picHTML).join('');
       heroSlides.innerHTML = slides.map((s, i) => slideHTML(s, i, slides.length)).join('');
       showSlide(current);
-    }
+    } else if (hero.dataset.source === 'site') applyAds([]); // 기본 슬라이드: 광고 가게는 모두 가게 칸 맨 앞
+    renderStores(); // 배너가 아직 없어도 가게 칸은 그린다 (배너가 오면 applyAds 가 다시 그림)
     render();
+    siteReady();
     openFromHash();
   });
 })();

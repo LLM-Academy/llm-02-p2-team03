@@ -4,6 +4,7 @@
  *   2) 로그인 전이면 예시는 그대로 두고 로그인 안내를 보여 줘요.
  *   3) 위쪽 '사장님 화면' 글 옆에 가게 이름과 로그아웃을 넣어요.
  *   4) 주소가 /seller/#quote 이면 '견적·주문' 칸을 바로 열어요.
+ *   5) 우리 가게 광고가 일주일 안에 끝나면 맨 위에 디자이너 권 알림을 띄워요 (2026-12-15 사용자). [연장 문의하기]는 관리자 화면에 '연장 문의'로 보여요.
  */
 (function () {
   'use strict';
@@ -59,6 +60,66 @@
     window.KJ.mountLogout(who, user, '/');
   }
 
+  // ── 광고 끝 알림 ─────────────────────────────────────────
+  var WEEK = ['일', '월', '화', '수', '목', '금', '토'];
+  function dayParts(iso) {
+    var y = +String(iso).slice(0, 4), m = +String(iso).slice(5, 7), d = +String(iso).slice(8, 10);
+    return { m: m, d: d, w: WEEK[new Date(Date.UTC(y, m - 1, d)).getUTCDay()] };
+  }
+  KJSeller.adNoticeText = function (n) {
+    if (n.asked) return '연장 문의를 보냈어요. 관리자가 곧 연락드릴게요.';
+    var name = String(n.storeName || '').replace(/\s*\(가상\)\s*$/, '');
+    var p = dayParts(n.endsOn);
+    var when = n.daysLeft === 0 ? '오늘(' + p.m + '월 ' + p.d + '일 ' + p.w + '요일)' : p.m + '월 ' + p.d + '일(' + p.w + ')에';
+    return '사장님, ' + name + ' 광고가 ' + when + ' 끝나요. 광고를 조금 더 이어 가시겠어요?';
+  };
+  // host 안에 알림을 넣어요. send(action, id) 는 서버에 'ask-extend' 나 'dismiss' 를 보내는 약속(Promise)
+  KJSeller.mountAdNotice = function (host, n, send) {
+    var box = el('section', { 'class': 'kj-ad-notice', 'aria-label': '광고 끝 알림' });
+    box.style.cssText = 'display:flex;align-items:flex-start;gap:12px;margin:18px 0 0;padding:14px 16px;border:1px solid #e9cdbd;border-radius:14px;background:#f6e7de;color:#2b241f';
+    var face = el('img', { src: '/images/kwon/kwon-face.webp', alt: '디자이너 권', width: '48', height: '48' });
+    face.style.cssText = 'flex:none;width:48px;height:48px;border-radius:50%;background:#fff';
+    var text = el('p');
+    text.style.cssText = 'margin:2px 0 0;font-size:15px;font-weight:600;line-height:1.55;word-break:keep-all';
+    var say = function (t) { text.replaceChildren(document.createTextNode(t)); };
+    say(KJSeller.adNoticeText(n));
+    var acts = el('div');
+    acts.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;margin-top:10px';
+    var busy = false;
+    function act(action) {
+      if (busy) return;
+      busy = true;
+      Promise.resolve().then(function () { return send(action, n.id); }).then(function () {
+        if (action === 'dismiss') { box.hidden = true; box.style.display = 'none'; return; }
+        say(KJSeller.adNoticeText({ asked: true }));
+        acts.replaceChildren();
+      }, function () {
+        say('보내지 못했어요. 잠시 뒤 다시 눌러 주세요.');
+      }).then(function () { busy = false; });
+    }
+    function btn(label, main, action) {
+      var b = el('button', { type: 'button' });
+      b.append(document.createTextNode(label));
+      b.style.cssText = 'padding:8px 14px;border-radius:999px;font-size:14px;font-weight:700;cursor:pointer;' +
+        (main ? 'border:0;background:#b4552c;color:#fff' : 'border:1px solid #d9c3b5;background:#fff;color:#2b241f');
+      b.addEventListener('click', function () { act(action); });
+      return b;
+    }
+    if (!n.asked) acts.append(btn('연장 문의하기', true, 'ask-extend'), btn('이번엔 괜찮아요', false, 'dismiss'));
+    var body = el('div');
+    body.append(text, acts);
+    box.append(face, body);
+    host.append(box);
+    return box;
+  };
+  function showAdNotice(kj, n) {
+    var wrap = document.querySelector('.wrap');
+    if (!wrap) return;
+    var host = el('div');
+    wrap.insertBefore(host, wrap.firstChild);
+    KJSeller.mountAdNotice(host, n, function (action, id) { return kj.api('/api/ads', { action: action, id: id }); });
+  }
+
   function openFromHash() {
     if (window.location.hash !== '#quote') return;
     var a = document.querySelector('#menu a[data-v="quote"]');
@@ -73,7 +134,11 @@
     if (!view || !kj || !kj.ready) return; // 설정 전이면 예시 그대로
     kj.user().then(function (u) {
       var mode = KJSeller.modeFor(u);
-      if (mode === 'live') showLive(view); else showNote(view, mode);
+      if (mode === 'live') {
+        showLive(view);
+        // 광고 끝 알림: 끝나기 7일 전부터 (서버가 골라 줘요). 못 읽으면 조용히 넘어가요
+        kj.api('/api/ads?view=merchant').then(function (d) { if (d && d.notice) showAdNotice(kj, d.notice); }).catch(function () {});
+      } else showNote(view, mode);
       showAccount(u);
     }).catch(function () { /* 예시 그대로 */ });
   }

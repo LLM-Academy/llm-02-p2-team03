@@ -126,6 +126,26 @@ GitHub Actions 가 3일마다 배너를 만들고, 사람이 승인하면 Cloudf
   로그인하지 않았으면 안내 뒤 로그인 화면으로, 상인·관리자 계정이면 '손님 계정으로 로그인' 안내. 위쪽 장바구니 숫자는 서버 장바구니의 원단 수.
   (원단 목록을 못 읽은 날의 예전 시연 원단 9개만 예전처럼 화면 안에서 센다)
 
+## 광고 가게 · 손님 작품 · 디자이너 권 (2026-12-15)
+
+설계: `docs/superpowers/specs/2026-12-15-작품-게시판-design.md` ('2026-12-15 사용자 결정' 칸), 계획: `docs/superpowers/plans/2026-12-15-광고-작품게시판.md`.
+
+- **광고 가게**: 관리자 화면(/admin/)의 '광고 가게' 칸에서 가게·시작하는 날·끝나는 날을 넣으면, 손님이 첫 화면을 새로 열 때 바로 보인다.
+  - 자리 6개 = 배너 ①행사 ②계절 ③DIY ④아기 ⑤트렌드 ⑦새 원단 (⑥ 검색 배너에는 광고 없음). 3일마다 자리마다 다른 배너로 돈다 (`api/_ads.mjs` `slotFor`, 2026-12-14 시작).
+  - 그 배너 조건에 맞는 그 가게 원단이 없으면 맞는 다른 빈 배너로, 그래도 없으면 '가게 둘러보기' 맨 앞에 '광고' 표시로 (`js/kj-ads.js` `place`).
+  - 배너 오른쪽 아래: 디자이너 권 전신 + 말풍선("이 배너에 어울리는 ○○ 원단이에요", 트렌드 칸만 "요즘 트렌드에 맞는 ○○ 원단이에요") + '실제 원단 · 가게' 카드. 'AI 생성' 옆에 '광고'.
+  - '원단 더보기': 광고 가게 원단이 맨 앞 한 묶음('광고' 표시, 정렬을 바꿔도 맨 앞), 근거 칸에 "광고 원단도 이 배너 조건에 맞는 원단이에요" 한 줄.
+  - 끝나는 날이 지나거나 [광고 끝내기]를 누르면 배너·가게 칸·권 댓글에서 바로 빠진다. [끝 날 바꾸기]로 연장하면 같은 광고가 이어진다.
+  - 상인 센터(/seller/): 끝나기 7일 전부터 맨 위에 권 알림 "사장님, ○○ 광고가 M월 D일(요일)에 끝나요…" [연장 문의하기] [이번엔 괜찮아요]. 문의는 관리자 화면에 '연장 문의 있음'으로 보인다.
+  - 견적 도우미 추천에는 광고가 들어가지 않는다.
+- **서버**: `api/ads.mjs` (+ `api/_ads.mjs`) 하나로 공개 GET(오늘 광고) · `?view=admin` · `?view=merchant` · POST `add`/`end`/`extend`(관리자) · `ask-extend`/`dismiss`(그 가게 상인). 벌셀 함수 12개째(Hobby 한도 12).
+  - 자료는 Supabase `store_ads` 표. **합치기 전에 팀원이 `backend/db/008_store_ads.sql` 을 Supabase 에 먼저 적용해야 한다** (없으면 관리자 화면에 그렇게 안내, 첫 화면은 광고 없이).
+- **손님 작품** (`#works`, `js/works.js`, `data/works.json`): 지금은 예시 작품 6개. 사진은 배너 에이전트가 AI로 만든 사진, 만든 사람·하트·댓글은 가상('예시'·'AI 사진' 표시). 쓴 원단을 누르면 원단 상세 창이 열린다.
+  광고 중인 가게의 원단이 들어간 작품에만 디자이너 권 댓글이 보인다(가게마다 미리 써 둔 문구 `kwon`). 작품 올리기·하트·댓글 저장은 다음 단계("다음 단계에서 열어요").
+- **디자이너 권**: 팀 캐릭터(`images/kwon/`). 배너 광고, 근거 칸 머리("디자이너 권이 알려 드려요"), 작품 칸, 작품 댓글, 오른쪽 아래 "권에게 물어보기"(견적 도우미 입구), 상인 알림.
+- **미리보기**: `serve.mjs` 가 `/api/ads` 는 넘기지 않고 내 컴퓨터 파일에 저장한다 (기본 `%TEMP%/keunjang-preview/store-ads.json`, `--ads-file=` 로 바꿈, `--ads=live` 면 실제 사이트로 넘김).
+  관리자 화면은 실제 관리자 계정으로 로그인해서 쓴다. 로그인 없이 시험할 때만 `--test-role=admin` 또는 `--test-role=merchant:S05` (내 컴퓨터 시험용, 벌셀에는 없음).
+
 ## 파일
 
 | 파일 | 내용 |
@@ -137,7 +157,9 @@ GitHub Actions 가 3일마다 배너를 만들고, 사람이 승인하면 Cloudf
 | `data/catalog.json` | 데이터베이스 원단 500개 + 가게 5곳 + 종류·필터 숫자 (`tools/build-catalog.py --db` 로 만듦) |
 | `js/data.js` | 예전 시연 원단 9개(원단 500개를 못 읽은 날의 대안), 기본 슬라이드 3장. **시연용 가상 데이터** |
 | `js/banner-agent.js` | 배너 에이전트의 current.json·fabrics.json 을 읽어 슬라이드·원단 카드로 바꾼다 |
-| `js/main.js` | 첫 화면 배너, 원단 목록(catalog.json), 종류·상세 필터, 가게, 정렬, 검색, 자세히 보기, 찜·장바구니(로그인한 손님은 서버에 저장) |
+| `js/main.js` | 첫 화면 배너, 원단 목록(catalog.json), 종류·상세 필터, 가게, 정렬, 검색, 자세히 보기, 찜·장바구니(로그인한 손님은 서버에 저장), 배너 광고 |
+| `js/kj-ads.js` | 오늘 광고 읽기(`/api/ads`)와 어느 배너에 붙일지 (`place`) |
+| `js/works.js`, `data/works.json` | 손님 작품 칸 (예시 작품 6개)과 작품 창, 디자이너 권 댓글 |
 | `serve.mjs` | 미리보기 서버 (http://localhost:4174, `/banner/` = `자동 이미지 생성 에이전트/site`) |
 | `images/` | 사진 (아래 출처). `images/fabrics/` 는 원단 500개 사진 (SWATCHON) |
 
@@ -147,6 +169,8 @@ GitHub Actions 가 3일마다 배너를 만들고, 사람이 승인하면 Cloudf
 
 - Pixabay 무료 사진 (Pixabay 콘텐츠 라이선스): `hero-bolts`, `hero-swatches`, `fabric-check-red`, `fabric-minky-gray`, `fabric-denim`, `fabric-knit-mocha`, `fabric-satin-ivory`, `fabric-ribbon-set`, `fabric-herringbone`
 - 배너 에이전트가 AI로 만든 사진: `hero-holiday`, `fabric-quilt-cream`, `fabric-linen-natural`, `make-quilt-pouch`, `make-navy-tote`
+- 예시 작품 사진(2026-12-15): `make-quilt-pouch`, `make-navy-tote`, `banner-design/r-holiday-b`, `r-trend-a`, `r-season-a`, `r-baby-a` (모두 배너 에이전트가 AI로 만든 사진)
+- 디자이너 권 (`images/kwon/`): 팀 캐릭터 그림 (발표 자료 `12월14일/img/디자이너권.png`, `디자이너권_빼꼼.png` 를 줄임)
 
 시안의 첫 화면 사진(서문시장 포목점 상인)은 원본 파일이 없어 원단 사진으로 대신했다.
 실제 사진이 생기면 `images/hero-bolts.jpg` 를 같은 이름으로 바꿔 넣으면 된다.
