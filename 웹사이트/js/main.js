@@ -1265,14 +1265,19 @@
     return changed;
   }
 
+  /** 광고 가게를 어느 배너에 둘지. 조건에 맞는 원단(목록 앞 matched 개)만 광고 원단으로, 뒤의 '비슷한 원단'은 쓰지 않는다 (리뷰 2026-12-15) */
+  function placeAds(ads, list) {
+    const pool = list.filter((s) => s.more && s.more.catalog && s.more.basis && !s.memorial);
+    const placed = window.KJAds.place(ads, pool.map((s) => ({ slot: s.more.basis.slot, ids: matchedFirst(s.more), matched: s.more.basis.matched })), (id) => (byId[id] || {}).storeId);
+    return { pool, placed };
+  }
+
   /** 오늘 광고 중인 가게를 배너에 붙인다 (s.ad). 맞는 원단이 없는 가게는 adsFront('가게 둘러보기' 맨 앞) */
   function applyAds(list) {
     for (const s of list) s.ad = null;
     adsFront = [];
     if (!window.KJAds || !adsNow.ads.length || catalogState !== 'ready') return;
-    const pool = list.filter((s) => s.more && s.more.catalog && s.more.basis && !s.memorial);
-    // 조건에 맞는 원단(목록 앞 matched 개)만 광고 원단으로. 뒤의 '비슷한 원단'은 쓰지 않는다 (리뷰 2026-12-15)
-    const placed = window.KJAds.place(adsNow.ads, pool.map((s) => ({ slot: s.more.basis.slot, ids: matchedFirst(s.more), matched: s.more.basis.matched })), (id) => (byId[id] || {}).storeId);
+    const { pool, placed } = placeAds(adsNow.ads, list);
     for (const s of pool) {
       const p = placed.bySlot[s.more.basis.slot];
       if (!p) continue;
@@ -1592,6 +1597,7 @@
   }
 
   let heroShown = false;
+  let agentSettled = false; // 배너 에이전트를 읽었거나 못 읽은 것이 정해졌나 (광고 위치를 관리자 화면에 알려 줄 때)
   const fallbackTimer = setTimeout(() => { // 배너 에이전트가 늦으면 기본 슬라이드부터
     if (!heroShown) { heroShown = true; setSlides(siteSlides(), 'site'); }
   }, 1500);
@@ -1605,7 +1611,8 @@
       console.warn('[큰장이음] 배너 에이전트를 읽지 못해 기본 슬라이드를 보여 줘요.', err);
       clearTimeout(fallbackTimer);
       if (!heroShown) { heroShown = true; setSlides(siteSlides(), 'site'); }
-    });
+    })
+    .finally(() => { agentSettled = true; });
 
   // 페이지를 열어 둔 동안에도 새 배너가 올라오면 바꾼다 (마우스를 올려 둔 동안은 다음 확인 때로 미룸)
   async function checkForNewBanners() {
@@ -1769,12 +1776,16 @@
 
   /* 작품 게시판(js/works.js)에 넘기는 것: 원단 상세 창 열기, 원단 찾기, 오늘 광고 (2026-12-15) */
   let siteReady;
+  let siteIsReady = false;
   window.KJSite = {
-    ready: new Promise((r) => { siteReady = r; }),
+    ready: new Promise((r) => { siteReady = () => { siteIsReady = true; r(); }; }),
     openFabric: (id) => { if (byId[id]) openFabric(id); },
     fabric: (id) => byId[id] || null,
     store: (id) => storeById[id] || null,
     ads: () => adsNow.ads || [],
+    /** 이 광고들이 지금 첫 화면 어디에 나오나 { 광고 번호: 배너 칸 | 'front' }. 배너·원단을 아직 읽는 중이면 null (관리자 화면이 물어봄, 2026-12-15) */
+    adPlaces: (ads) => (window.KJAds && siteIsReady && agentSettled && catalogState === 'ready'
+      ? window.KJAds.whereOf(placeAds(ads, hero.dataset.source === 'agent' ? slides : []).placed) : null),
     toast,
   };
 

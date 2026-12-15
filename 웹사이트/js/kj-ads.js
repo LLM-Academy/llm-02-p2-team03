@@ -56,6 +56,14 @@
     return { bySlot: bySlot, front: front };
   }
 
+  /** place 결과 → { 광고 번호: 지금 나오는 배너 칸, 배너에 못 들어갔으면 'front' } (관리자 화면 표시용) */
+  function whereOf(placed) {
+    var out = {};
+    Object.keys(placed.bySlot).forEach(function (slot) { out[placed.bySlot[slot].ad.id] = slot; });
+    placed.front.forEach(function (ad) { out[ad.id] = 'front'; });
+    return out;
+  }
+
   /** 목록에서 배너 조건에 맞는 원단만 (matched 를 모르면 모두) */
   function conditionIds(ids, matched) {
     var list = ids || [];
@@ -69,7 +77,7 @@
     return first.concat(mine.filter(function (id) { return first.indexOf(id) < 0; }));
   }
 
-  var KJAds = { AD_SLOTS: AD_SLOTS, load: load, place: place, adGroup: adGroup };
+  var KJAds = { AD_SLOTS: AD_SLOTS, load: load, place: place, whereOf: whereOf, adGroup: adGroup };
   if (typeof module !== 'undefined' && module.exports) module.exports = KJAds;
   else root.KJAds = KJAds;
 })(this);
