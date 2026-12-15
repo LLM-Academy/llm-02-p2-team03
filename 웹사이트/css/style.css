@@ -1261,7 +1261,14 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 }
 /* 961~1280px: 배너가 낮아 모양 안 글을 조금 줄인다 */
 @media (min-width: 961px) and (max-width: 1280px) {
+  /* 동그라미를 다 보이면 글이 넘친다 → 사진 속 원단 하나만 이름표와 함께 (2026-12-15). 사진 속 원단이 없는 배너는 예전처럼 감춘다 */
   .hero.is-editorial[data-look^="sh-"] .hero-swatches { display: none; }
+  .hero.is-editorial[data-look^="sh-"] .hero-swatches:has(.is-photo) { display: flex; margin-top: 14px; }
+  .hero.is-editorial[data-look^="sh-"] :is(.hero-swatches-label, .hero-swatches li:not(.is-photo)) { display: none; }
+  .hero.is-editorial[data-look^="sh-"] .hero-swatches .is-photo { display: flex; align-items: center; gap: 10px; margin: 0 0 0 4px; }
+  .hero.is-editorial[data-look^="sh-"] .hero-swatches .is-photo button { width: 26px; height: 26px; }
+  .hero.is-editorial[data-look^="sh-"] .hero-swatches .is-photo::after { content: "사진 속 원단"; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .hero.is-editorial[data-look^="sh-"] .hero-swatches:has(.is-photo) + .hero-actions { margin-top: 12px; }
   .hero-pic[data-shape="sh-cover"] .sh-mast span { display: none; }
   .hero.is-editorial[data-look="sh-poster"] .hero-en { font-size: clamp(40px, 5vw, 64px); }
   .hero.is-editorial[data-look="sh-poster"] .hero-copy { margin-bottom: 44px; }

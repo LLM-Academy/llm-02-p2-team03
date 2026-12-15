@@ -180,7 +180,7 @@
     return `<p class="product-colors" aria-label="색 ${f.colors.length}가지">${dots}<span class="dot-more">${f.colors.length}색</span></p>`;
   }
 
-  const PHOTO_TITLE = 'AI가 이 원단 사진을 보고 배너 사진을 그렸어요. 실제 색·무늬는 조금 다를 수 있어요';
+  const PHOTO_TITLE = 'AI가 이 원단 사진을 보고 배너 사진을 그렸어요. 색이 조금 다르거나 무늬 크기가 실제와 다를 수 있어요'; // 누빔·체크는 실제보다 크게 그려지기도 한다 (2026-12-15)
 
   function cardHTML(f) {
     const badge = f.badge ? BADGES[f.badge] : null;
@@ -1485,7 +1485,7 @@
     return `
         <div class="mb-photo">
           ${f.image ? `<img src="${esc(f.image)}" alt="" width="72" height="72">` : ''}
-          <p><span class="photo-tag">사진 속 원단</span> <b>${esc(f.name)}</b> · ${esc(f.shop)}<small>AI가 이 원단 사진을 보고 배너 사진을 그렸어요. 실제 색·무늬는 조금 다를 수 있어요.${slot === 'new' && !f.isNew ? ' 소재에 맞춰 고른 원단이고, 이번에 새로 들어온 원단은 아니에요.' : ''}</small></p>
+          <p><span class="photo-tag">사진 속 원단</span> <b>${esc(f.name)}</b> · ${esc(f.shop)}<small>${PHOTO_TITLE}.${slot === 'new' && !f.isNew ? ' 소재에 맞춰 고른 원단이고, 이번에 새로 들어온 원단은 아니에요.' : ''}</small></p>
           <button class="btn btn-line btn-sm" type="button" data-open="${esc(f.id)}">이 원단 보기</button>
         </div>`;
   }

@@ -2889,6 +2889,46 @@ t('사진 원단: 이름의 색과 사진의 색이 다른 원단(아이보리�
   assert.ok(!siteFabrics.some((f) => skip.includes(f.id)));
 });
 
+t('사진 원단: 무늬 한 칸이 조각 안에 다 보이지 않는 원단은 후보에서 빠진다 (큰 체크가 잔 체크로 그려지던 문제, 2026-12-15)', () => {
+  const py = fsx.readFileSync('scripts/make_photo_fabrics.py', 'utf8');
+  const table = (name) => new Map([...py.match(new RegExp(`^${name} = \\{([\\s\\S]*?)^\\}`, 'm'))[1].matchAll(/'(QL-\d+)': (\([^)]*\)|'[^']*')/g)].map((m) => [m[1], m[2]]));
+  const [crop, wide, skip] = ['CROP', 'WIDE', 'SKIP'].map(table);
+  const big = ['QL-051209', 'QL-019339', 'QL-026339', 'QL-038931', 'QL-060717']; // 체크·줄·꽃 하나가 사진보다 크거나 스티커에 가린 원단
+  for (const id of big) { assert.ok(skip.has(id), `${id} 는 쓰지 않는 원단`); assert.equal(PF.fabricRef(id), null, id); }
+  for (const slot of ['holiday', 'season', 'diy', 'baby', 'trend', 'search', 'new']) {
+    const c = PF.photoCandidates(siteFabrics, { slot, season: seasonOf('2026-12-17'), theme: { fabrics: ['체크', '폴리에스터', '면'], patterns: ['체크'] }, week: '2026-12-17', limit: 60 });
+    assert.ok(c.length > 0, slot);
+    assert.ok(!c.some((f) => skip.has(f.id)), slot);
+  }
+  // 넓게 자른 원단은 조각이 있고, 한 원단이 두 표에 같이 있지 않다
+  assert.ok(wide.size > 20);
+  for (const id of wide.keys()) { assert.ok(PF.fabricRef(id), id); assert.ok(!crop.has(id) && !skip.has(id), `${id} 는 한 표에만`); }
+  for (const id of crop.keys()) assert.ok(!skip.has(id), `${id} 는 한 표에만`);
+  // 체크 한 칸이 다 들어가게 옆으로 넓힌 조각 (정사각형이면 칸이 잘린다)
+  const size = (b) => { for (let i = 2; i < b.length;) { const m = b[i + 1]; if (m >= 0xc0 && m <= 0xc2) return [b.readUInt16BE(i + 7), b.readUInt16BE(i + 5)]; i += 2 + b.readUInt16BE(i + 2); } return [0, 0]; };
+  for (const id of ['QL-045905', 'QL-061002', 'QL-055660']) { const [w, h] = size(PF.fabricRef(id)); assert.ok(w > h && w <= 256, `${id} ${w}x${h}`); }
+  // 문서에 적은 조각 수가 실제와 같다
+  const made = fsx.readdirSync(pathx.join('data', 'photo-fabrics')).filter((f) => f.endsWith('.jpg')).length;
+  assert.ok(fsx.readFileSync('상태판.md', 'utf8').includes(`\`data/photo-fabrics/\`(${made}개`), `조각 ${made}개`);
+});
+
+t('사이트 설명: 배너 사진은 무늬 크기도 실제와 다를 수 있다고 알린다 (누빔·체크가 실제보다 크게 그려짐, 2026-12-15)', () => {
+  const main = fsx.readFileSync(pathx.join('..', '웹사이트', 'js', 'main.js'), 'utf8');
+  const note = main.match(/const PHOTO_TITLE = '([^']+)'/)[1];
+  assert.match(note, /무늬 크기/); assert.match(note, /색/);
+  assert.equal(main.split('PHOTO_TITLE').length - 1, 3); // 정하는 곳 하나 + 원단 카드 표시 + 근거 칸 (두 곳의 말이 달라지지 않게)
+  assert.ok(!/실제 색·무늬는 조금 다를 수/.test(main));
+});
+
+t('중간 너비(961~1280px) 배너: 동그라미를 다 감추지 않고 사진 속 원단 하나는 이름표와 함께 보인다', () => {
+  const css = fsx.readFileSync(pathx.join('..', '웹사이트', 'css', 'style.css'), 'utf8');
+  const from = css.lastIndexOf('@media (min-width: 961px) and (max-width: 1280px)'); // 칸마다 다른 모양(sh-)의 규칙은 뒤쪽 묶음
+  const mid = css.slice(from, css.indexOf('\n}', from));
+  assert.match(mid, /\[data-look\^="sh-"\] \.hero-swatches:has\(\.is-photo\) \{ display: flex;/);
+  assert.match(mid, /li:not\(\.is-photo\)[^{]*\{ display: none; \}/);
+  assert.match(mid, /\.is-photo::after \{ content: "사진 속 원단";/);
+});
+
 t('사이트 설명: ⑦ 칸의 사진 속 원단이 새 원단이 아니면 그렇다고 적고, 검색 칸은 "가장 많이 찾은 단어"라고 하지 않는다', () => {
   const main = fsx.readFileSync(pathx.join('..', '웹사이트', 'js', 'main.js'), 'utf8');
   assert.match(main, /slot === 'new' && !f\.isNew \? '[^']*새로 들어온 원단은 아니에요/);
