@@ -34,16 +34,17 @@ export default async function handler(req, res) {
     if (s.making) { res.status(409).json({ error: 'busy', message: '이미 배너를 만드는 중이에요. 다 되면 다시 해 주세요' }); return; }
     // 승인을 기다리는 배너를 고쳐 달라는 것: 그 배너는 거절로 닫고, 미리보기 배너에서 안 고른 칸을 가져온다
     const waiting = s.waiting && (!body.runId || Number(body.runId) === s.waiting.runId) ? s.waiting : null;
+    // 만들기를 먼저 깨운다. 거절부터 하면, 만들기를 못 깨웠을 때 기다리던 배너까지 잃었다 (2026-12-15 점검)
+    await gh(`/repos/${REPO}/actions/workflows/banner-weekly.yml/dispatches`, {
+      method: 'POST',
+      body: JSON.stringify({ ref: 'main', inputs: { redo: JSON.stringify({ from: waiting ? 'preview' : 'live', slots: c.slots }) } }),
+    });
     if (waiting) {
       await gh(`/repos/${REPO}/actions/workflows/banner-publish.yml/dispatches`, {
         method: 'POST',
         body: JSON.stringify({ ref: 'main', inputs: { run_id: String(waiting.runId), action: 'reject', by: `${who.who} (다시 만들기)` } }),
       });
     }
-    await gh(`/repos/${REPO}/actions/workflows/banner-weekly.yml/dispatches`, {
-      method: 'POST',
-      body: JSON.stringify({ ref: 'main', inputs: { redo: JSON.stringify({ from: waiting ? 'preview' : 'live', slots: c.slots }) } }),
-    });
     const n = Object.keys(c.slots).length;
     res.status(200).json({ ok: true, message: `${n}칸을 다시 만들기 시작했어요. 나머지 칸은 그대로예요. 보통 1~3분 뒤 이 화면 비교표 오른쪽에 새 배너가 저절로 떠요. 확인하고 [승인]을 눌러야 사이트가 바뀌어요 (승인 뒤 1~2분)` });
   } catch (err) {

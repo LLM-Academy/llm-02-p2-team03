@@ -149,13 +149,22 @@
   }
 
   function loadAccount() {
+    // 관리자 비교 화면(?slot=)은 배너만 보는 작은 틀이라 로그인 도우미를 읽지 않아요 (틀 14개가 모두 읽어 관리자 화면이 느렸음, 2026-12-15)
+    if ((window.KEUNJANG_CONFIG || {}).frameSlot) return;
     if (window.KJ) { showAccount(); return; }
     loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2', function () {
       loadScript('/js/kj-config.js', function () { loadScript('/js/kj-client.js', showAccount); });
     });
   }
 
+  // 비밀번호 바꾸기 메일의 링크가 첫 화면으로 떨어지면(Supabase 에 로그인 화면 주소가 안 적혀 있을 때) 로그인 화면으로 넘겨요
+  KJNav.recoveryTarget = function (hash) {
+    return /(^#|&)(type=recovery|error_code=otp_expired)(&|$)/.test(String(hash || '')) ? '/login/' + hash : null;
+  };
+
   function start() {
+    var to = KJNav.recoveryTarget(window.location && window.location.hash);
+    if (to) { window.location.replace(to); return; }
     wireLinks();
     addQuoteEntries();
     document.addEventListener('click', onClick, true);

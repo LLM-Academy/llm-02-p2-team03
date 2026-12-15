@@ -35,6 +35,14 @@ h1{font-size:22px;margin:0 0 4px;letter-spacing:-.01em;font-family:var(--serif)}
 .msg.error{background:var(--red-bg);color:var(--red)}
 .msg.info{background:var(--ok-bg);color:var(--ok)}
 .msg.setup{background:var(--accent-soft);color:var(--accent-dark)}
+.sublink{margin:12px 0 0;text-align:center}
+.textbtn{border:0;background:none;padding:6px 8px;color:var(--muted);font-size:14px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.textbtn:hover{color:var(--accent-dark)}
+.formtitle{margin:0 0 4px;font-size:17px}
+.formhint{margin:0 0 14px;font-size:13px}
+.agree{display:flex;gap:8px;align-items:flex-start;margin:0 0 14px;font-size:13px;cursor:pointer}
+.agree input{flex:none;width:18px;height:18px;margin:1px 0 0;accent-color:var(--accent)}
+.agree a{color:var(--accent-dark)}
 .rolepick{border:0;padding:0;margin:0 0 14px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .rolepick legend{font-size:13px;font-weight:700;margin-bottom:6px;padding:0}
 .rolepick label{display:flex;gap:8px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line,#ddd);border-radius:12px;cursor:pointer}
@@ -68,6 +76,34 @@ h1{font-size:22px;margin:0 0 4px;letter-spacing:-.01em;font-family:var(--serif)}
       <input id="login-password" name="password" type="password" autocomplete="current-password" required>
     </div>
     <button type="submit" class="btn">로그인</button>
+    <p class="sublink"><button type="button" class="textbtn" id="to-forgot">비밀번호를 잊으셨나요?</button></p>
+  </form>
+
+  <!-- 비밀번호 찾기: 메일로 링크를 보내고(panel-forgot), 그 링크로 돌아오면 새 비밀번호를 정해요(panel-reset) -->
+  <form id="panel-forgot" aria-labelledby="forgot-title" novalidate hidden>
+    <h2 class="formtitle" id="forgot-title">비밀번호 바꾸기</h2>
+    <p class="hint formhint">가입한 이메일을 적으면 비밀번호를 바꾸는 링크를 보내 드려요.</p>
+    <div class="field">
+      <label for="forgot-email">이메일</label>
+      <input id="forgot-email" name="email" type="email" autocomplete="email" required>
+    </div>
+    <button type="submit" class="btn">메일 받기</button>
+    <p class="sublink"><button type="button" class="textbtn" data-back>로그인으로 돌아가기</button></p>
+  </form>
+
+  <form id="panel-reset" aria-labelledby="reset-title" novalidate hidden>
+    <h2 class="formtitle" id="reset-title">새 비밀번호 정하기</h2>
+    <div class="field">
+      <label for="reset-password">새 비밀번호</label>
+      <input id="reset-password" name="password" type="password" autocomplete="new-password" minlength="8" required aria-describedby="reset-hint">
+      <p class="hint" id="reset-hint">8자 이상으로 정해 주세요.</p>
+    </div>
+    <div class="field">
+      <label for="reset-again">새 비밀번호 한 번 더</label>
+      <input id="reset-again" name="again" type="password" autocomplete="new-password" minlength="8" required>
+    </div>
+    <button type="submit" class="btn">비밀번호 바꾸기</button>
+    <p class="sublink"><button type="button" class="textbtn" data-again>메일 다시 받기</button></p>
   </form>
 
   <form id="panel-signup" role="tabpanel" aria-labelledby="tab-signup" novalidate hidden>
@@ -94,11 +130,13 @@ h1{font-size:22px;margin:0 0 4px;letter-spacing:-.01em;font-family:var(--serif)}
       <input id="signup-password" name="password" type="password" autocomplete="new-password" minlength="8" required aria-describedby="signup-password-hint">
       <p class="hint" id="signup-password-hint">8자 이상으로 정해 주세요.</p>
     </div>
+    <label class="agree"><input type="checkbox" id="signup-agree"> <span><a href="/terms/" target="_blank">이용약관</a>과 <a href="/privacy/" target="_blank">개인정보처리방침</a>을 읽었고 동의해요 (필수)</span></label>
     <button type="submit" class="btn">가입하기</button>
   </form>
 
 </main>
 
+<script>window.KJ_HASH = location.hash; /* Supabase 가 주소의 # 뒤를 읽고 지우기 전에 남겨 둬요 (비밀번호 바꾸기 링크) */</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="/js/kj-config.js"></script>
 <script src="/js/kj-client.js"></script>
@@ -129,15 +167,18 @@ h1{font-size:22px;margin:0 0 4px;letter-spacing:-.01em;font-family:var(--serif)}
     if (/invalid login credentials/i.test(m)) return '이메일이나 비밀번호가 맞지 않아요';
     if (/already registered|already been registered/i.test(m)) return '이미 가입된 이메일이에요. 로그인해 주세요';
     if (/email not confirmed/i.test(m)) return '이메일 확인이 아직 안 됐어요. 받은 편지함을 확인해 주세요';
-    if (/rate limit|too many/i.test(m)) return '잠시 후 다시 시도해 주세요';
+    if (/should be different/i.test(m)) return '지금 쓰는 비밀번호와 달라야 해요';
+    if (/session missing/i.test(m)) return '링크가 오래됐어요. 메일을 다시 받아 주세요';
+    if (/rate limit|too many|security purposes/i.test(m)) return '잠시 후 다시 시도해 주세요';
     return fallback;
   }
 
   // 설정이 비어 있으면 안내를 보여 줘요.
   if (!KJ.ready) KJ.showSetupNotice(setupEl);
 
-  // 이미 로그인돼 있으면 바로 보내요.
-  if (KJ.ready) {
+  // 이미 로그인돼 있으면 바로 보내요. 비밀번호 바꾸기 링크로 온 사람은 보내지 않고 새 비밀번호 칸을 보여 줘요.
+  var recovery = KJ.recoveryState(window.KJ_HASH);
+  if (KJ.ready && !recovery) {
     KJ.user().then(function (u) { if (u) location.replace(hasNext ? next : KJ.homeFor(u.role)); }).catch(function () { showError(PROFILE_FAIL); });
   }
 
@@ -163,6 +204,52 @@ h1{font-size:22px;margin:0 0 4px;letter-spacing:-.01em;font-family:var(--serif)}
       else if (e.key === 'End') { e.preventDefault(); selectTab(1, true); }
     });
   });
+  // 탭 대신 비밀번호 칸 하나만 보여 줘요. which: 'forgot' | 'reset' | null(로그인으로)
+  function showPassword(which) {
+    document.querySelector('.tabs').hidden = !!which;
+    $('panel-forgot').hidden = which !== 'forgot';
+    $('panel-reset').hidden = which !== 'reset';
+    if (which) { panels[0].hidden = true; panels[1].hidden = true; clearMessages(); $(which === 'forgot' ? 'forgot-email' : 'reset-password').focus(); }
+    else selectTab(0, false);
+  }
+  $('to-forgot').addEventListener('click', function () { $('forgot-email').value = $('login-email').value; showPassword('forgot'); });
+  document.querySelector('[data-back]').addEventListener('click', function () { showPassword(null); });
+  document.querySelector('[data-again]').addEventListener('click', function () { showPassword('forgot'); });
+  if (recovery === 'recovery') showPassword('reset');
+  if (recovery === 'expired') { showPassword('forgot'); showError('링크가 오래됐거나 이미 쓴 링크예요. 메일을 다시 받아 주세요'); }
+
+  $('panel-forgot').addEventListener('submit', function (e) {
+    e.preventDefault();
+    clearMessages();
+    var email = $('forgot-email').value.trim();
+    if (!KJ.ready) return showError('설정이 필요해요');
+    if (!KJ.emailLooksValid(email)) return showError('이메일 형식을 확인해 주세요');
+    var form = e.currentTarget;
+    busy(form, true);
+    KJ.sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + '/login/' }).then(function (r) {
+      busy(form, false);
+      if (r.error) return showError(friendly(r.error, '메일을 보내지 못했어요. 잠시 후 다시 시도해 주세요'));
+      // 가입한 이메일인지 아닌지는 알려 주지 않아요 (남의 가입 여부를 알아낼 수 없게)
+      showNotice('가입된 이메일이면 비밀번호를 바꾸는 링크를 보냈어요. 메일이 안 보이면 스팸함도 확인해 주세요');
+    }).catch(function () { busy(form, false); showError('메일을 보내지 못했어요. 잠시 후 다시 시도해 주세요'); });
+  });
+
+  $('panel-reset').addEventListener('submit', function (e) {
+    e.preventDefault();
+    clearMessages();
+    var password = $('reset-password').value;
+    var pw = KJ.passwordProblem(password);
+    if (!KJ.ready) return showError('설정이 필요해요');
+    if (pw) return showError(pw);
+    if (password !== $('reset-again').value) return showError('두 비밀번호가 서로 달라요');
+    var form = e.currentTarget;
+    busy(form, true);
+    KJ.sb.auth.updateUser({ password: password }).then(function (r) {
+      if (r.error) { busy(form, false); return showError(friendly(r.error, '비밀번호를 바꾸지 못했어요. 메일을 다시 받아 주세요')); }
+      return goAfterLogin();
+    }).catch(function () { busy(form, false); showError('비밀번호를 바꾸지 못했어요. 잠시 후 다시 시도해 주세요'); });
+  });
+
   if (location.hash === '#signup') selectTab(1, false); // 첫 화면의 '회원가입'으로 오면 가입 탭부터 보여요
 
   function busy(form, on) {
@@ -209,6 +296,7 @@ h1{font-size:22px;margin:0 0 4px;letter-spacing:-.01em;font-family:var(--serif)}
     if (!KJ.emailLooksValid(email)) return showError('이메일 형식을 확인해 주세요');
     var pw = KJ.passwordProblem(password);
     if (pw) return showError(pw);
+    if (!$('signup-agree').checked) return showError('이용약관과 개인정보처리방침에 동의해 주세요');
     var form = e.currentTarget;
     busy(form, true);
     KJ.sb.auth.signUp({ email: email, password: password, options: { data: asMerchant ? { name: name, role: 'merchant', store_name: storeName } : { name: name } } }).then(function (r) {

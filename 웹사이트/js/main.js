@@ -171,6 +171,12 @@
       : `<div class="swatch-art" role="img" aria-label="${esc(f.alt)}" style="background:${esc(f.tone || f.swatch)}"></div>`;
   }
 
+  // 같은 색 이름은 하나로 모아 [이름, 개수]. 자료의 색 이름이 같으면 화면 색도 똑같아서, 같은 점이 여러 번 나와 잘못된 것처럼 보였다 (2026-12-15)
+  function colorGroups(f) {
+    const m = new Map();
+    for (const c of f.colors || []) m.set(c, (m.get(c) || 0) + 1);
+    return [...m];
+  }
   // 카드의 색 점: 앞쪽 색 6개(같은 색은 한 번) + 나머지 개수
   function colorDotsHTML(f) {
     if (!f.colors || !f.colors.length) return '';
@@ -293,6 +299,7 @@
       ? `<span class="rn-count">조건에 맞는 원단 <strong>${won(list.length)}개</strong></span>`
         + tags.map(([k, v, t]) => `<button class="rn-tag" type="button" data-untag="${esc(k)}" data-value="${esc(v)}" aria-label="${esc(t)} 조건 빼기">${esc(t)}${X_ICON}</button>`).join('')
         + '<button class="rn-reset" type="button" data-reset>모두 지우기</button>'
+        + window.KJSearch.guideOf(state.query).map((g) => `<p class="rn-guide">원단 자료에 ‘${esc(g.word)}’ 용도가 따로 적혀 있지 않아서, ${esc(g.word + g.about)}에 많이 쓰는 종류(${g.kinds.map(esc).join('·')})를 모았어요. 살 때 가게에 한 번 더 물어보세요.</p>`).join('')
       : '';
     syncFilterBar();
     renderTypeChips();
@@ -657,9 +664,9 @@
         <p class="fd-en">${esc(f.nameEn)}</p>
         <p class="fd-price"><strong>${won(f.price)}원</strong><small>/ 1마 (약 90cm)</small></p>
         <div class="fd-colors" role="group" aria-labelledby="fd-colors-title">
-          <p class="fd-colors-title" id="fd-colors-title">이 원단의 색 <span class="fd-color-total">전체 ${f.colors.length}색</span></p>
+          <p class="fd-colors-title" id="fd-colors-title">이 원단의 색 <span class="fd-color-total">전체 ${f.colors.length}색${colorGroups(f).length < f.colors.length ? ' · 숫자는 비슷한 색의 수' : ''}</span></p>
           <div class="fd-color-list">
-            ${f.colors.map((c, i) => `<span class="fd-color" title="#${i + 1} ${esc(c)}"><span class="fd-chip" style="background:${esc(hexOf(c))}"></span><span class="sr-only">#${i + 1} ${esc(c)}</span></span>`).join('')}
+            ${colorGroups(f).map(([c, n]) => `<span class="fd-color" title="${esc(c)}${n > 1 ? ` ${n}가지` : ''}"><span class="fd-chip" style="background:${esc(hexOf(c))}"></span>${n > 1 ? `<span class="fd-color-n" aria-hidden="true">${n}</span>` : ''}<span class="sr-only">${esc(c)}${n > 1 ? ` ${n}가지` : ''}</span></span>`).join('')}
           </div>
           <p class="fd-colors-note">장바구니에는 색이 따로 저장되지 않아요.</p>
         </div>
@@ -684,16 +691,26 @@
     if (!dlg.open) dlg.showModal();
     if (wasOpen) $('.fd-close', dlgInner).focus(); // 추천 원단을 눌러 바뀌었을 때 초점이 사라지지 않게
     dlgInner.scrollTop = 0;
-    history.replaceState(null, '', `#fabric-${f.id}`);
+    // 휴대폰의 '뒤로 가기'가 사이트를 나가지 않고 창만 닫게, 창을 열 때 방문 기록을 한 칸 만든다 (2026-12-15).
+    // 원단 주소로 바로 들어왔거나(이미 #fabric-), 창 안에서 다른 원단으로 바뀐 것은 칸을 더 만들지 않는다
+    const push = !wasOpen && !location.hash.startsWith('#fabric-');
+    if (!wasOpen) histAdded = push;
+    history[push ? 'pushState' : 'replaceState'](null, '', `#fabric-${f.id}`);
   }
+  let histAdded = false; // 이 창을 열며 방문 기록을 한 칸 만들었는지
   dlg.addEventListener('close', () => {
-    if (location.hash.startsWith('#fabric-')) history.replaceState(null, '', location.pathname + location.search + '#fabrics');
+    if (!location.hash.startsWith('#fabric-')) return; // '뒤로 가기'로 닫힘
+    if (histAdded && !dlg.dataset.leaving) history.back(); // X 로 닫으면 만든 칸도 되돌린다. 안 그러면 뒤로 가기를 창 연 만큼 눌러야 함
+    else history.replaceState(null, '', location.pathname + location.search + '#fabrics');
   });
+  window.addEventListener('popstate', () => { if (dlg.open && !location.hash.startsWith('#fabric-')) dlg.close(); });
   const openFromHash = () => {
     const m = /^#fabric-(.+)$/.exec(decodeURIComponent(location.hash));
     if (m && byId[m[1]] && byId[m[1]].source === 'catalog') openFabric(m[1]);
   };
   window.addEventListener('hashchange', openFromHash);
+  // 창에서 '이 가게 원단 보기'를 누르면 목록으로 옮겨 가므로, 닫으며 예전 자리로 되돌리지 않는다
+  dlg.addEventListener('click', (e) => { if (e.target.closest('[data-store]')) { dlg.dataset.leaving = '1'; setTimeout(() => { delete dlg.dataset.leaving; }, 500); } }, true);
   dlg.addEventListener('click', (e) => {
     if (e.target === dlg || e.target.closest('[data-close]')) { dlg.close(); return; }
     const sim = e.target.closest('[data-open]');
@@ -1040,14 +1057,22 @@
   }
 
   // 마우스가 올라가 있거나 키보드로 배너 안을 보고 있으면 자동으로 넘기지 않는다
-  const hold = { hover: false, focus: false };
+  const hold = { hover: false, focus: false, user: false }; // user: 손님이 멈춤 단추를 누름
   function startAuto() {
     stopAuto();
-    if (CONFIG.frameSlot || reduceMotion || slides.length < 2 || hold.hover || hold.focus || document.hidden) return;
+    if (CONFIG.frameSlot || reduceMotion || slides.length < 2 || hold.user || hold.hover || hold.focus || document.hidden) return;
     autoTimer = setInterval(() => showSlide(current + 1), CONFIG.bannerIntervalMs || 6500);
   }
   function stopAuto() { clearInterval(autoTimer); }
 
+  const pauseBtn = $('#hero-pause');
+  if (reduceMotion || CONFIG.frameSlot) pauseBtn.hidden = true; // 저절로 넘어가지 않는 화면
+  pauseBtn.addEventListener('click', () => {
+    hold.user = !hold.user;
+    pauseBtn.setAttribute('aria-label', hold.user ? '배너 자동 넘김 다시 시작' : '배너 자동 넘김 멈춤');
+    pauseBtn.classList.toggle('is-paused', hold.user);
+    startAuto();
+  });
   $('#hero-prev').addEventListener('click', () => { showSlide(current - 1, { announce: true }); startAuto(); });
   $('#hero-next').addEventListener('click', () => { showSlide(current + 1, { announce: true }); startAuto(); });
   hero.addEventListener('mouseenter', () => { hold.hover = true; stopAuto(); });

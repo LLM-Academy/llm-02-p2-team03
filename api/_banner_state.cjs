@@ -99,13 +99,18 @@ function skipReason({ made, publishRuns, liveWeek, now = new Date() }) {
 async function gather(get, { repo, now = new Date(), days = 4, excludeRunId = null } = {}) {
   const since = new Date(now.getTime() - days * 86400_000).toISOString().slice(0, 10);
   const q = `per_page=30&created=${encodeURIComponent(`>=${since}`)}`;
-  const weekly = await get(`/repos/${repo}/actions/workflows/banner-weekly.yml/runs?${q}`);
+  // 세 가지 목록은 서로 상관이 없어 한꺼번에 읽는다 (관리자 화면이 늦게 뜨던 것, 2026-12-15)
+  const [weekly, artifacts, published] = await Promise.all([
+    get(`/repos/${repo}/actions/workflows/banner-weekly.yml/runs?${q}`),
+    get(`/repos/${repo}/actions/artifacts?per_page=100`),
+    Promise.resolve(get(`/repos/${repo}/actions/workflows/banner-publish.yml/runs?${q}`)).catch(() => null), // 아직 '배너 올리기' 실행이 없으면
+  ]);
   const runs = new Map((weekly.workflow_runs || []).map((r) => [r.id, r]));
   const made = [];
   // 성공한 실행 + 예전 방식(깃허브 승인)의 실행도 올릴 묶음이 있으면 포함:
   //   승인을 기다리던 것(waiting), 깃허브 승인을 없애며 취소한 것(cancelled, 2026-12-14 #11). 만들다 취소된 것은 묶음이 없어 빠진다
   // 묶음 목록에서 거꾸로 실행을 찾는다: 예약이 30분마다 돌면 '최근 실행 30개'가 하루도 안 돼서 기다리는 배너를 놓쳤다 (2026-12-15 점검)
-  const arts = (await get(`/repos/${repo}/actions/artifacts?per_page=100`)).artifacts || [];
+  const arts = artifacts.artifacts || [];
   const seen = new Set();
   for (const art of arts) {
     const id = art.workflow_run && art.workflow_run.id;
@@ -114,10 +119,7 @@ async function gather(get, { repo, now = new Date(), days = 4, excludeRunId = nu
     const run = runs.get(id) || await get(`/repos/${repo}/actions/runs/${id}`);
     if (run.conclusion === 'success' || run.conclusion === 'cancelled' || run.status === 'waiting') made.push({ runId: run.id, number: run.run_number, week: artifactWeek(art.name, run.created_at), createdAt: run.created_at, url: run.html_url });
   }
-  let publishRuns = [];
-  try {
-    publishRuns = (await get(`/repos/${repo}/actions/workflows/banner-publish.yml/runs?${q}`)).workflow_runs || [];
-  } catch { /* 아직 '배너 올리기' 실행이 없으면 */ }
+  const publishRuns = published?.workflow_runs || [];
   return { made, publishRuns };
 }
 
