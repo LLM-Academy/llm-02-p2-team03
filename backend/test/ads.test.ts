@@ -2,12 +2,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 // @ts-expect-error 타입 선언이 없는 .mjs
-import { handleAds, roundOf, slotFor, AD_SLOTS } from '../../api/_ads.mjs';
+import { handleAds, roundOf, slotFor, AD_SLOTS, cleanPhone } from '../../api/_ads.mjs';
 
 const STORES = ['S01', 'S02', 'S03', 'S04', 'S05', 'S06', 'S07'].map((id) => ({ id, name: `가게${id}` }));
 /** 메모리 저장소 (실제는 Supabase store_ads 표) */
 function memStore() {
   const rows: any[] = [];
+  const reqs: any[] = [];
   let next = 1;
   return {
     rows,
@@ -22,6 +23,10 @@ function memStore() {
       Object.assign(r, patch);
       return { ...r };
     },
+    reqs,
+    requests: async () => reqs.map((r) => ({ ...r })),
+    insertRequest: async (row: any) => { const r = { id: reqs.length + 1, done_at: null, created_at: '2026-12-15T03:00:00Z', ...row }; reqs.push(r); return r; },
+    updateRequest: async (id: number, patch: any) => Object.assign(reqs.find((x) => x.id === id), patch),
     stores: async () => STORES,
   };
 }
@@ -174,6 +179,84 @@ test('광고 표가 아직 없으면 첫 화면은 광고 없이, 관리자에�
   const adm = await call('GET', '/api/ads?view=admin', undefined, 'admin');
   assert.equal(adm.status, 503);
   assert.match(adm.body.message, /008_store_ads\.sql/);
+});
+
+// ── 광고 신청서 · 만료까지 남은 날 (2026-12-15 사용자) ──
+test('전화번호: 줄표를 넣어 맞추고, 이상한 것은 받지 않는다', () => {
+  assert.equal(cleanPhone('01012345678'), '010-1234-5678');
+  assert.equal(cleanPhone(' 053-123-4567 '), '053-123-4567');
+  assert.equal(cleanPhone('02 123 4567'), '02-123-4567');
+  assert.equal(cleanPhone('(053) 1234.5678'), '053-1234-5678');
+  for (const bad of ['', '010-12', '12345678901', '010-1234-567a', '<b>01012345678</b>', null, '010123456789']) assert.equal(cleanPhone(bad), null, String(bad));
+});
+
+test('신청서: 상인이 보내면 관리자 목록에 접수되고, 공개·상인 보기에는 전화번호가 안 나간다', async () => {
+  const { store, call } = setup();
+  const r = await call('POST', '/api/ads', { action: 'apply', storeName: '  가게   오 ', phone: '01012345678', storeId: 'S01' }, 'm05');
+  assert.equal(r.status, 201);
+  assert.deepEqual([store.reqs[0].store_id, store.reqs[0].store_name, store.reqs[0].phone], ['S05', '가게 오', '010-1234-5678'], '가게 번호는 로그인한 가게로');
+  const adm = await call('GET', '/api/ads?view=admin', undefined, 'admin');
+  assert.deepEqual(adm.body.requests, [{ id: 1, storeId: 'S05', storeName: '가게S05', typedName: '가게 오', phone: '010-1234-5678', createdAt: '2026-12-15T03:00:00Z' }]);
+  const mer = await call('GET', '/api/ads?view=merchant', undefined, 'm05');
+  assert.deepEqual(mer.body.request, { createdAt: '2026-12-15T03:00:00Z' });
+  assert.doesNotMatch(JSON.stringify([mer.body, (await call('GET', '/api/ads')).body]), /1234/);
+  assert.equal((await call('GET', '/api/ads?view=merchant', undefined, 'm01')).body.request, null);
+});
+
+test('신청서: 다시 보내면 한 건을 고치고, 손님·로그인 안 한 사람·틀린 값·광고 중인 가게는 받지 않는다', async () => {
+  const { store, call, add } = setup();
+  const apply = (body: any, token?: string) => call('POST', '/api/ads', { action: 'apply', ...body }, token);
+  const good = { storeName: '가게', phone: '010-1234-5678' };
+  await apply(good, 'm05');
+  await apply({ ...good, phone: '010-9999-8888' }, 'm05');
+  assert.deepEqual(store.reqs.map((r) => r.phone), ['010-9999-8888']);
+  assert.equal((await apply(good)).status, 401);
+  assert.equal((await apply(good, 'cust')).status, 403);
+  assert.equal((await apply({ ...good, storeName: ' ' }, 'm01')).status, 400);
+  assert.equal((await apply({ ...good, phone: '123' }, 'm01')).status, 400);
+  await add('S01', '2026-12-15', '2027-01-14');
+  assert.equal((await apply(good, 'm01')).status, 409);
+  assert.equal(store.reqs.length, 1);
+});
+
+test('신청서: [처리 완료]를 누르거나 그 가게 광고를 넣으면 목록에서 빠진다', async () => {
+  const { store, call, add } = setup();
+  const good = { action: 'apply', storeName: '가게', phone: '010-1234-5678' };
+  await call('POST', '/api/ads', good, 'm05');
+  await call('POST', '/api/ads', good, 'm01');
+  assert.equal((await call('POST', '/api/ads', { action: 'request-done', id: 1 }, 'm05')).status, 403);
+  assert.equal((await call('POST', '/api/ads', { action: 'request-done', id: 9 }, 'admin')).status, 404);
+  assert.equal((await call('POST', '/api/ads', { action: 'request-done', id: 1 }, 'admin')).status, 200);
+  await add('S01', '2026-12-15', '2027-01-14');
+  assert.ok(store.reqs.every((r) => r.done_at));
+  assert.deepEqual((await call('GET', '/api/ads?view=admin', undefined, 'admin')).body.requests, []);
+});
+
+test('신청서 표(010)가 아직 없어도 광고 목록·상인 보기는 그대로, 신청은 안내와 함께 503', async () => {
+  const { store, call, add } = setup();
+  await add('S05', '2026-12-15', '2027-01-14');
+  store.requests = async () => { throw Object.assign(new Error('없음'), { code: 'no-table' }); };
+  const adm = await call('GET', '/api/ads?view=admin', undefined, 'admin');
+  assert.equal(adm.status, 200);
+  assert.equal(adm.body.ads.length, 1);
+  assert.match(adm.body.requestsNote, /010_ad_requests\.sql/);
+  assert.equal((await call('GET', '/api/ads?view=merchant', undefined, 'm01')).status, 200);
+  const r = await call('POST', '/api/ads', { action: 'apply', storeName: '가게', phone: '010-1234-5678' }, 'm01');
+  assert.equal(r.status, 503);
+  assert.match(r.body.message, /고객센터/);
+  assert.equal((await add('S02', '2026-12-15', '2027-01-14')).status, 201);
+});
+
+test('상인 보기: 광고 만료까지 남은 날, 시작 전 광고, 광고가 없으면 없음', async () => {
+  const { call, add } = setup();
+  await add('S05', '2026-12-15', '2027-01-14');
+  const a = (await call('GET', '/api/ads?view=merchant', undefined, 'm05')).body;
+  assert.deepEqual(a.ad, { startsOn: '2026-12-15', endsOn: '2027-01-14', active: true, daysLeft: 30, asked: false });
+  assert.equal(a.notice, null);
+  assert.equal(a.storeName, '가게S05');
+  assert.equal((await call('GET', '/api/ads?view=merchant', undefined, 'm01')).body.ad, null);
+  await add('S01', '2026-12-20', '2027-01-19');
+  assert.equal((await call('GET', '/api/ads?view=merchant', undefined, 'm01')).body.ad.active, false);
 });
 
 // ── 배포 함수 (api/ads.mjs): Supabase store_ads 표 · 로그인 확인 ──
