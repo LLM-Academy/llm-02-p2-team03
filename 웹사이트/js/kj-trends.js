@@ -15,9 +15,9 @@
       match: function (f) { return /Quilted|누빔/i.test(f.kind + f.name) || has(f.finishes, /Quilted|누빔/i); },
     },
     {
-      id: 'red-check', seen: '레드', title: '겨울 옷장의 한 점, 레드 체크', desc: '올겨울 포인트 색 레드를 체크로 즐겨요', en: 'Red Check Collection',
+      id: 'red', seen: '레드', title: '겨울 옷장의 한 점, 레드 원단', desc: '올겨울 포인트 색, 레드로 하나 만들어요', en: 'Red Collection',
       image: 'images/trends/red-check.jpg', alt: '빨간 체크 원단과 실패, 단추',
-      match: function (f) { return /레드/.test(f.name) && has(f.patternGroups, /체크/); },
+      match: function (f) { return /레드/.test(f.name); }, // 체크는 무대 배경의 무늬였으므로 색만 본다 (2026-12-15 사용자 요청)
     },
     {
       id: 'shearling', seen: '시어링', title: '복슬복슬 시어링, 뽀글이와 플리스', desc: '조끼와 담요로 만들기 좋은 따뜻한 털 원단', en: 'Shearling & Fleece Collection',

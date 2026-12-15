@@ -488,7 +488,7 @@
 
   // 배너 밑 '요즘 트렌드' (js/kj-trends.js)
   $('#trend-grid').innerHTML = window.KJTrends.cardsHTML();
-  $('#trend-source').innerHTML = `<a href="${window.KJTrends.source.url}" target="_blank" rel="noopener">${esc(window.KJTrends.source.name)}</a>에서 본 흐름이에요. 사진은 AI로 만들었어요.`;
+  $('#trend-source').innerHTML = `<a href="${window.KJTrends.source.url}" target="_blank" rel="noopener">${esc(window.KJTrends.source.name)}</a> 컬렉션 일부를 보고 고른 원단이에요. 링크에서 2026 FW를 골라 보세요. 사진은 AI로 만들었어요.`;
 
   // 주 메뉴는 누르면 새 페이지로 간다 (2026-12-15 사용자 요청, js/kj-menu.js). 지금 페이지 표시만
   window.KJMenu.wire(mainNav, $('#mega'));

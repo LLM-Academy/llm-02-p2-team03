@@ -25,8 +25,17 @@ test('트렌드 근거(출처)가 배너 에이전트가 모은 자료와 같다
   for (const t of KJTrends.list) assert.ok(basis.runwaySeen.includes(t.seen), t.seen);
 });
 
-test('레드 체크는 빨강이면서 체크인 원단만', () => {
-  for (const f of KJTrends.pick(fabrics, 'red-check')) assert.ok(/레드/.test(f.name) && f.patternGroups.includes('체크'), f.name);
+test("'레드' 카드: 무대에서 본 것은 레드 색이라, 체크로 좁히지 않고 레드 원단을 모두 모은다", () => {
+  const red = KJTrends.pick(fabrics, 'red');
+  assert.ok(red.length && red.every((f: { name: string }) => /레드/.test(f.name)));
+  assert.equal(red.length, fabrics.filter((f: { name: string }) => /레드/.test(f.name)).length);
+  assert.doesNotMatch(KJTrends.get('red').title + KJTrends.get('red').desc, /체크/);
+});
+
+test('출처 문장은 본 만큼만 말한다 (전체 흐름이라고 하지 않는다)', () => {
+  const js = readFileSync(site('js/main.js'), 'utf8');
+  assert.match(js, /컬렉션 일부를 보고 고른 원단이에요\. 링크에서 2026 FW를 골라 보세요\. 사진은 AI로 만들었어요\./);
+  assert.doesNotMatch(js, /에서 본 흐름이에요/);
 });
 
 test('주소 /?trend= 는 원단 페이지, 모르는 트렌드는 첫 화면', () => {
