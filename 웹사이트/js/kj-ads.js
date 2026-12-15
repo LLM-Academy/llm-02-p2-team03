@@ -3,6 +3,7 @@
  *   - 가게마다 이번 회차 배너(ad.slot, 3일마다 다른 배너)가 정해져 있다. 그 배너 목록에 그 가게 원단이 있으면 그 배너에,
  *     없으면 다음 배너들 중 비어 있고 그 가게 원단이 맞는 배너에, 어디에도 없으면 '가게 둘러보기' 맨 앞(front)에.
  *   - ⑥ '손님이 많이 찾는 원단'(search)에는 광고를 넣지 않는다.
+ *   - 광고 기간은 한 달 (monthEnd). 관리자 화면이 끝나는 날을 채울 때 쓴다.
  * 브라우저에서는 window.KJAds, 시험(node)에서는 module.exports.
  */
 (function (root) {
@@ -77,7 +78,16 @@
     return first.concat(mine.filter(function (id) { return first.indexOf(id) < 0; }));
   }
 
-  var KJAds = { AD_SLOTS: AD_SLOTS, load: load, place: place, whereOf: whereOf, adGroup: adGroup };
+  /** 시작한 날부터 한 달이 끝나는 날 (12월 15일 → 1월 14일). 다음 달에 그날이 없으면 그달 마지막 날 */
+  function monthEnd(day) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day || '');
+    if (!m) return '';
+    var last = new Date(Date.UTC(+m[1], +m[2] + 1, 0)).getUTCDate(); // 다음 달 마지막 날
+    var end = +m[3] > last ? last : +m[3] - 1;
+    return new Date(Date.UTC(+m[1], +m[2], end)).toISOString().slice(0, 10);
+  }
+
+  var KJAds = { AD_SLOTS: AD_SLOTS, load: load, place: place, whereOf: whereOf, adGroup: adGroup, monthEnd: monthEnd };
   if (typeof module !== 'undefined' && module.exports) module.exports = KJAds;
   else root.KJAds = KJAds;
 })(this);
