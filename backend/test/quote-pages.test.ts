@@ -968,3 +968,25 @@ test('상인: 빈 목록 안내가 화면에서 빠진 뒤(id로 못 찾음)에�
   assert.equal(list.children.includes(note), true, '목록이 비면 안내가 돌아온다');
   assert.equal(note.hidden, false);
 });
+
+test('productView: 상품 한 줄을 상품 보기 창의 값으로 바꾸고 빈 칸은 뺀다', () => {
+  const { productView } = common();
+  const v = productView({
+    id: 'QL-000001', name: '하늘색 면 거즈', price_per_ma: 12000, sell_unit_ma: 1, min_ma: 3, material: '면', blend: '면 100%',
+    width_cm: 140, thickness: '얇음', color: '하늘색', pattern: '무지', uses: ['아기 옷', '옷'], wash: null, tags: [],
+    intro: '색상 3가지', thumb_path: 'S01/QL-000001.jpg', in_stock: true,
+  }, '한올상회 (가상)');
+  assert.equal(v.name, '하늘색 면 거즈');
+  assert.equal(v.priceText, '12,000원 / 1마');
+  assert.equal(v.thumbPath, 'S01/QL-000001.jpg');
+  assert.equal(v.soldOut, false);
+  assert.deepEqual(plain(v.facts), [
+    ['가게', '한올상회 (가상)'], ['소재', '면 100%'], ['폭', '140cm'], ['두께', '얇음'], ['색', '하늘색'], ['무늬', '무지'],
+    ['용도', '아기 옷, 옷'], ['최소 주문', '3마부터 (1마 단위)'],
+  ]);
+  assert.equal(productView(undefined, ''), null);
+  const bare = productView({ id: 'P1', name: 'x', in_stock: false }, undefined);
+  assert.equal(bare.priceText, '가격 문의');
+  assert.equal(bare.soldOut, true);
+  assert.deepEqual(plain(bare.facts), []);
+});

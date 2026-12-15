@@ -125,14 +125,55 @@
   // ── 가게 이름 ────────────────────────────────────────────
   // 추천 카드에 어느 가게 원단인지 보여 줘요. 가게와 상품은 누구나 읽을 수 있는 표라 브라우저가 바로 읽어요.
   var storeOf = {}; // 상품 번호 → 가게 이름
+  var infoOf = {};  // 상품 번호 → 상품 한 줄 (추천 카드의 사진과 '상품 보기' 창에 써요)
+  var PRODUCT_COLS = 'id,store_id,name,width_cm,sell_unit_ma,min_ma,price_per_ma,material,thickness,color,uses,pattern,touch,sheer,stretch,blend,wash,intro,tags,in_stock,thumb_path';
   async function loadStores() {
     if (!KJ || !KJ.sb) return;
     try {
-      var got = await Promise.all([KJ.sb.from('stores').select('id,name'), KJ.sb.from('products').select('id,store_id')]);
+      var got = await Promise.all([KJ.sb.from('stores').select('id,name'), KJ.sb.from('products').select(PRODUCT_COLS)]);
       var nameOf = {};
       (got[0].data || []).forEach(function (s) { nameOf[s.id] = s.name; });
-      (got[1].data || []).forEach(function (p) { if (nameOf[p.store_id]) storeOf[p.id] = nameOf[p.store_id]; });
-    } catch (e) { /* 가게 이름 없이 보여 줘요 */ }
+      (got[1].data || []).forEach(function (p) { infoOf[p.id] = p; if (nameOf[p.store_id]) storeOf[p.id] = nameOf[p.store_id]; });
+    } catch (e) { /* 가게 이름·사진 없이 보여 줘요 */ }
+  }
+
+  // ── 상품 사진과 '상품 보기' 창 ─────────────────────────────
+  // 사진은 누구나 볼 수 있는 thumbs 저장소에 있어요. 주소를 못 만들면 null(사진 없이 보여 줘요).
+  function thumbUrl(path) {
+    try {
+      if (!path || !KJ || !KJ.sb || !KJ.sb.storage) return null;
+      var r = KJ.sb.storage.from('thumbs').getPublicUrl(path);
+      return (r && r.data && r.data.publicUrl) || null;
+    } catch (e) { return null; }
+  }
+  function photo(view, cls) {
+    var url = thumbUrl(view.thumbPath);
+    return url ? h('img', { class: cls, src: url, alt: view.name + ' 사진', loading: 'lazy' })
+      : h('span', { class: cls + ' none', 'aria-hidden': 'true' }, '사진 없음');
+  }
+  var productBox = null;
+  function openProduct(id) {
+    var view = Q.productView(infoOf[id], storeOf[id]);
+    if (!view) return;
+    if (productBox) productBox.remove();
+    var close = function () { if (productBox) { if (typeof productBox.close === 'function' && productBox.open) productBox.close(); productBox.remove(); productBox = null; } };
+    productBox = h('dialog', { class: 'p-box', 'aria-label': view.name + ' 상품 정보', onclick: function (e) { if (e.target === productBox) close(); }, onclose: function () { if (productBox) { productBox.remove(); productBox = null; } } },
+      photo(view, 'p-photo'),
+      h('div', { class: 'p-body' },
+        h('h3', null, view.name, view.soldOut && h('span', { class: 'chip note' }, '품절')),
+        h('div', { class: 'price' }, view.priceText),
+        view.intro && h('div', { class: 'sub' }, view.intro),
+        h('dl', { class: 'p-facts' }, view.facts.map(function (f) { return [h('dt', null, f[0]), h('dd', null, f[1])]; })),
+        h('div', { class: 'btns' }, h('button', { type: 'button', class: 'ghost', onclick: close }, '닫기'))));
+    document.body.append(productBox);
+    if (typeof productBox.showModal === 'function') productBox.showModal(); else productBox.setAttribute('open', '');
+  }
+  // 추천 줄 왼쪽의 사진. 누르면 상품 정보를 보여 줘요. 카드가 잠겨도(원단을 고른 뒤) 볼 수 있게 버튼이 아니라 링크로 둬요.
+  function thumbLink(id) {
+    var view = Q.productView(infoOf[id], storeOf[id]);
+    if (!view) return null;
+    return h('a', { href: '#', class: 'thumb', 'data-product': id, 'aria-label': view.name + ' 상품 정보 보기', title: '상품 정보 보기',
+      onclick: function (e) { if (e && e.preventDefault) e.preventDefault(); openProduct(id); } }, photo(view, 'thumb-img'));
   }
 
   function show(result) {
@@ -207,11 +248,13 @@
       (card.items || []).map(function (i) {
         var cb = h('input', { type: 'checkbox', value: i.productId, id: 'pick-' + (++seq), onchange: sync });
         checks.push(cb);
-        return h('div', { class: 'row' },
-          h('label', { for: cb.id }, cb, h('strong', null, i.name)),
-          h('div', { class: 'chips' }, storeOf[i.productId] && h('span', { class: 'chip store' }, '가게: ' + storeOf[i.productId]), (i.matched || []).map(function (x) { return h('span', { class: 'chip' }, x); }),
-            (i.differs || []).map(function (x) { return h('span', { class: 'chip diff' }, x); }),
-            i.note && h('span', { class: 'chip note' }, i.note)));
+        var thumb = thumbLink(i.productId);
+        return h('div', { class: thumb ? 'row pick' : 'row' }, thumb,
+          h('div', { class: 'pick-body' },
+            h('label', { for: cb.id }, cb, h('strong', null, i.name)),
+            h('div', { class: 'chips' }, storeOf[i.productId] && h('span', { class: 'chip store' }, '가게: ' + storeOf[i.productId]), (i.matched || []).map(function (x) { return h('span', { class: 'chip' }, x); }),
+              (i.differs || []).map(function (x) { return h('span', { class: 'chip diff' }, x); }),
+              i.note && h('span', { class: 'chip note' }, i.note))));
       }),
       h('div', { class: 'fine' }, '최대 3개까지 고를 수 있어요. 금액은 크기를 확인한 뒤에 보여 드려요.'),
       h('div', { class: 'btns' }, btn)));
