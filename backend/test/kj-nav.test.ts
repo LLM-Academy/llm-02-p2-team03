@@ -76,19 +76,17 @@ test('장바구니 버튼을 누르면 장바구니 화면으로 간다', () => 
   assert.equal(location.href, '/cart/');
 });
 
-test('견적 도우미 입구: 주 메뉴에 링크 하나, 화면 구석에 떠 있는 버튼 하나', () => {
+test('견적 도우미 입구: 주 메뉴에는 없고, 화면 구석에 떠 있는 버튼 하나 (2026-12-15 사용자 요청)', () => {
   const { nav, body } = boot();
-  assert.equal(nav.children.length, 1);
-  assert.equal(nav.children[0].attrs.href, '/quote/');
-  assert.equal(nav.children[0].textContent, '견적 도우미');
+  assert.equal(nav.children.length, 0);
   const fab = body.children.find((c: El) => c.attrs.id === 'kj-quote-fab');
   assert.ok(fab);
   assert.equal(fab.attrs.href, '/quote/');
-  // 디자이너 권 얼굴 + "권에게 견적 도와줘" (2026-12-15 사용자 요청). 읽어 주는 이름에는 '견적 도우미'를 남긴다
+  // 디자이너 권 얼굴 + "Mr.권에게 견적 도와줘" (2026-12-15 사용자 요청). 읽어 주는 이름에는 '견적 도우미'를 남긴다
   assert.ok(String(fab.attrs['aria-label']).includes('견적 도우미'));
   const kids = fab.children;
   assert.ok(kids.some((c: El) => c.tagName === 'IMG' && String(c.attrs.src).includes('/images/kwon/')));
-  assert.ok(kids.some((c: El) => c.textContent === '권에게 견적 도와줘'));
+  assert.ok(kids.some((c: El) => c.children.some((x: El) => x.textContent === 'Mr.권에게 견적 도와줘')));
 });
 
 test('첫 화면이 kj-nav.js를 main.js 뒤에 불러온다', () => {
