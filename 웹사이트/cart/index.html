@@ -26,9 +26,19 @@
     </nav>
   </div>
 </header>
-<header class="q-head">
-  <h1>장바구니</h1>
-</header>
+<!-- 큰 제목과 디자이너 권 (2026-12-15 사용자 요청). 말은 cart.js kwonSay -->
+<div class="c-hero">
+  <div class="c-hero-in">
+    <div class="c-hero-text">
+      <p class="kicker">MY KEUNJANG</p>
+      <h1 id="page-title">장바구니</h1>
+    </div>
+    <div class="c-kwon" id="kwon">
+      <p class="c-bubble"><b>디자이너 권</b><span id="kwon-say" aria-live="polite">담아 둔 원단을 여기에 모아 둬요</span><br><a href="/quote/">얼마나 살지 물어보기</a></p>
+      <img src="/images/kwon/kwon.webp" alt="" width="377" height="480">
+    </div>
+  </div>
+</div>
 
 <main class="q-main c-main">
   <div id="setup" class="notice setup" role="status" hidden></div>
@@ -40,15 +50,18 @@
   </div>
 
   <div id="tabs" class="c-tabs" role="tablist" aria-label="장바구니, 찜, 주문 내역">
-    <button type="button" id="tab-cart" role="tab" aria-selected="true" aria-controls="panel-cart">장바구니</button>
-    <button type="button" id="tab-likes" role="tab" aria-selected="false" aria-controls="panel-likes" tabindex="-1">찜</button>
-    <button type="button" id="tab-orders" role="tab" aria-selected="false" aria-controls="panel-orders" tabindex="-1">주문 내역</button>
+    <button type="button" id="tab-cart" role="tab" aria-selected="true" aria-controls="panel-cart">장바구니<span id="n-cart" class="c-n"></span></button>
+    <button type="button" id="tab-likes" role="tab" aria-selected="false" aria-controls="panel-likes" tabindex="-1">찜<span id="n-likes" class="c-n"></span></button>
+    <button type="button" id="tab-orders" role="tab" aria-selected="false" aria-controls="panel-orders" tabindex="-1">주문 내역<span id="n-orders" class="c-n"></span></button>
   </div>
 
   <section id="panel-cart" role="tabpanel" aria-labelledby="tab-cart">
     <p id="cart-empty" class="empty-list" hidden></p>
+    <a class="c-go" href="/">원단 보러 가기</a>
     <ul id="cart-list" class="c-list" aria-label="담은 상품"></ul>
     <div id="cart-foot" class="c-foot">
+      <h2>주문 요약</h2>
+      <div class="c-sum"><span>담은 원단</span><span id="cart-count" class="num">0가지</span></div>
       <div class="c-total"><span>합계</span><strong id="cart-total" class="price num">0원</strong></div>
       <button type="button" id="cart-pay" disabled>결제하기</button>
     </div>
@@ -56,11 +69,13 @@
 
   <section id="panel-likes" role="tabpanel" aria-labelledby="tab-likes" hidden>
     <p id="likes-empty" class="empty-list" hidden></p>
-    <ul id="likes-list" class="c-list" aria-label="찜한 상품"></ul>
+    <a class="c-go" href="/">원단 보러 가기</a>
+    <ul id="likes-list" class="c-list c-grid" aria-label="찜한 상품"></ul>
   </section>
 
   <section id="panel-orders" role="tabpanel" aria-labelledby="tab-orders" hidden>
     <p id="orders-empty" class="empty-list" hidden></p>
+    <a class="c-go" href="/">원단 보러 가기</a>
     <ul id="orders-list" class="c-list" aria-label="주문 내역"></ul>
   </section>
 </main>

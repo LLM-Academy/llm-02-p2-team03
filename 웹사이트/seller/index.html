@@ -231,6 +231,13 @@ pre{overflow-x:auto;font-size:12px;line-height:1.5;margin:10px 0 0}
 .chipset label:has(input:checked){border-color:var(--ind);background:var(--indbg);color:var(--ind);font-weight:700}
 .scard{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 18px 36px -28px rgba(60,30,10,.6)}
 .scard .im svg,.scard .im img{display:block;width:100%;height:150px;object-fit:cover}
+.scard .shopim img{height:auto;aspect-ratio:8/5}
+.sphoto{display:grid;gap:8px;margin:0 0 14px}
+.sphoto p{margin:0;font-size:14px;color:var(--sub);word-break:keep-all}
+.sphoto .row{display:flex;flex-wrap:wrap;gap:8px}
+.sphoto button{flex:1 1 auto;min-height:46px;padding:8px 16px;border-radius:12px;font:inherit;font-size:15px;font-weight:700;cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--ink)}
+.sphoto button.main{border-color:#b4552c;background:#b4552c;color:#fff}
+.sphoto button:disabled{opacity:.6;cursor:default}
 .scard .tx{padding:16px 18px 18px;display:grid;gap:6px}
 .scard h3{font-family:"Nanum Myeongjo",AppleMyungjo,Batang,serif;font-size:21px;margin:0}
 .scard .loc{font-size:12px;color:var(--sub)}
@@ -409,7 +416,7 @@ h1,.hero h1,.sec h2,.poster h3,.mhead h1{font-family:"Nanum Myeongjo","Noto Seri
   </header>
   <div class="shopgrid">
     <form class="sform" id="sform"></form>
-    <aside><p class="eyebrow">Preview</p><h2 class="serif">손님에게 보이는 가게 카드</h2><div id="spreview"></div></aside>
+    <aside><p class="eyebrow">Preview</p><h2 class="serif">손님에게 보이는 가게 카드</h2><div id="sphoto" class="sphoto"></div><div id="spreview"></div></aside>
   </div>
  </div>
 </div>
@@ -513,7 +520,7 @@ const needLogin=()=>C.role!=='live'&&(C.aiKey||C.sttKey);
 function aiSync(){C.ai=!!C.aiKey&&C.role==='live';C.stt=!!C.sttKey&&C.role==='live';C.ready=C.aiKey!==undefined&&!!C.role;if(st.step===0&&!rec.on&&!rec.busy){st.said=$('said')?.value??st.said;render()}}
 // js/kj-seller.js 가 로그인을 확인한 뒤 불러요: 'live'(상인) | 'login'(로그인 전) | 'other'(상인이 아님)
 window.kjRole=role=>{C.role=role;
-  if(role==='live'){$('demoLead').textContent='사장님이 찍은 영상과 말로 상품을 등록해요.';$('demoFoot').textContent='상품과 견적은 저장돼요 · 가게 정보는 아직 이 화면에서만 유지돼요'} // 로그인한 상인에게 '저장되지 않아요'라고 하지 않게
+  if(role==='live'){$('demoLead').textContent='사장님이 찍은 영상과 말로 상품을 등록해요.';$('demoFoot').textContent='상품과 견적, 가게 사진은 저장돼요 · 가게 정보 글은 아직 이 화면에서만 유지돼요'} // 로그인한 상인에게 '저장되지 않아요'라고 하지 않게
   aiSync()};
 const micOff=()=>toast(needLogin()?'상인 계정으로 로그인하면 마이크를 쓸 수 있어요. 지금은 직접 적어 주세요':'음성 인식(Deepgram) 키가 없어서 마이크가 꺼져 있어요. 직접 적어 주세요');
 function modeNote(){if(!C.ready)return '<p class="mode">AI 분석 서버를 확인하는 중이에요…</p>';
@@ -838,9 +845,9 @@ function shop(){{const ta=$('s-said');if(ta)SHOPSAID=ta.value}const x=SHOP,ck=(a
   spreview()}
 function readShop(){const f=$('sform'),g=n=>(f.elements[n]?.value||'').trim(),m=n=>[...f.querySelectorAll(`input[name="${n}"]:checked`)].map(i=>i.value);
   return {name:g('name'),zone:g('zone'),floor:g('floor'),ho:g('ho'),open:g('open'),close:g('close'),days:m('days'),closedEtc:g('closedEtc'),tel:g('tel'),items:m('items'),ways:m('ways'),intro:g('intro')}}
-function spreview(){const x=$('sform').elements.length?readShop():SHOP;shopWarn(x);const last=MINE.find(m=>m.thumbId);const loc=locOf(x);
+function spreview(){const x=$('sform').elements.length?readShop():SHOP;shopWarn(x);const loc=locOf(x);
   const c=[x.days.length?x.days.join('·')+'요일':'',x.closedEtc].filter(Boolean).join(', ');
-  $('spreview').innerHTML=`<div class="scard"><div class="im">${last?`<img src="/_blob/${encodeURIComponent(last.thumbId)}" alt="">`:sw({c1:'#b5603a',c2:'#9c4d2b'},'shopsw')}</div><div class="tx">
+  $('spreview').innerHTML=`<div class="scard"><div class="im shopim"><img id="shop-img" src="${esc(window.KJSeller&&KJSeller.storeImage||'/images/stores/default.jpg')}" alt="우리 가게 사진"></div><div class="tx">
     <span class="loc">${loc?esc(loc):'<span class="q">위치 확인 필요</span>'}</span><h3>${esc(x.name||'가게 이름')}</h3>
     ${x.intro?`<p class="intro">${esc(x.intro)}</p>`:''}
     <dl><dt>영업시간</dt><dd>${x.open&&x.close?esc(x.open+' ~ '+x.close):'<span class="q">확인 필요</span>'}</dd><dt>휴무일</dt><dd>${c?esc(c):'<span class="q">확인 필요</span>'}</dd><dt>연락처</dt><dd>${x.tel?esc(x.tel):'<span class="q">확인 필요</span>'}</dd></dl>

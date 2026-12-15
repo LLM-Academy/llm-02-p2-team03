@@ -955,3 +955,45 @@ test('cart/index.html: 주문 내역 탭과 패널이 있다', () => {
   assert.ok(CART_HTML.includes('id="tab-orders"') && CART_HTML.includes('id="panel-orders"'));
   assert.ok(CART_HTML.includes('id="orders-list"') && CART_HTML.includes('id="orders-empty"'));
 });
+
+// ── 새 디자인과 디자이너 권 (2026-12-15 사용자 요청) ─────────────────
+
+test('디자이너 권: 탭과 담은 개수에 맞는 말을 하고, 아직 못 읽었으면 개수를 말하지 않는다', () => {
+  const { kwonSay } = lib();
+  assert.match(kwonSay('cart', 0), /아직/);
+  assert.match(kwonSay('cart', 2), /2가지/);
+  assert.match(kwonSay('likes', 3), /3가지/);
+  assert.match(kwonSay('orders', 1), /1건/);
+  for (const t of ['cart', 'likes', 'orders']) assert.ok(kwonSay(t, null).length > 5 && !/null|\d/.test(kwonSay(t, null)), t);
+});
+
+test('탭을 바꾸면 큰 제목과 권의 말이 바뀌고, 탭에 개수가 나온다', async () => {
+  const s = shop({ cart: { P001: 2, P002: 3 }, likes: ['P001'], orders: [PAID] });
+  const p = boot(s.kj);
+  await flush();
+  assert.equal(p.$('page-title').textContent, '장바구니');
+  assert.equal(p.$('n-cart').textContent, '2');
+  assert.equal(p.$('n-likes').textContent, '1');
+  assert.match(p.$('kwon-say').textContent, /2가지/);
+  assert.equal(p.$('cart-count').textContent, '2가지');
+  await press(p.$('tab-likes'));
+  assert.equal(p.$('page-title').textContent, '찜한 원단');
+  await press(p.$('tab-orders'));
+  assert.equal(p.$('page-title').textContent, '주문 내역');
+  assert.equal(p.$('n-orders').textContent, '1');
+});
+
+test('상인 계정에는 권의 말을 보이지 않는다', async () => {
+  const p = boot(shop({ role: 'merchant' }).kj);
+  await flush();
+  assert.equal(p.$('kwon').hidden, true);
+});
+
+test('주문 내역: 원단 500개(QL-)의 주문 줄에는 원단 사진과 원단 화면 링크가 있고, 다른 상품에는 빈 블록', async () => {
+  const ql = cartOrd('OQL000000001', 'paid', '2026-12-14T03:00:00.000Z', [item('I1', 'QL-060549', 'ready', 20600, { productName: '화이트 면 시어서커' }), item('I2', 'P001', 'ready', 10000, { productName: '리넨' })]);
+  const { cards } = await ordersTab({ orders: [ql] });
+  const card = cards()[0];
+  assert.deepEqual(findAll(card, e => e.tagName === 'IMG').map(e => e.attrs.src), ['/images/fabrics/QL-060549.jpg']);
+  assert.deepEqual(findAll(card, e => e.tagName === 'A').map(e => e.attrs.href), ['/#fabric-QL-060549']);
+  assert.equal(findAll(card, e => /thumb-empty/.test(e.className)).length, 1);
+});

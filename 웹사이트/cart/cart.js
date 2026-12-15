@@ -23,6 +23,7 @@
   var BAD_ADD = '상품 주소가 올바르지 않아요';
   var ORDER_FAIL = '주문을 만들지 못했어요. 잠시 뒤에 다시 눌러 주세요';
   var TABS = ['cart', 'likes', 'orders'];
+  var TITLES = { cart: '장바구니', likes: '찜한 원단', orders: '주문 내역' };
   var LINE_STATUS = { preparing: '준비 중', ready: '준비 완료', cancelled: '품절로 취소되어 환불됐어요' };
   var WAITING = '결제를 기다리고 있어요';
   var QUOTE_WAITING = '결제를 기다리고 있어요. 견적 도우미의 지난 대화에서 결제할 수 있어요';
@@ -112,7 +113,7 @@
       var pending = o.status === 'pending_payment', quote = o.source === 'quote';
       if (pending && !quote) { if (waiting) return; waiting = true; }
       out.push({
-        id: o.id, quote: quote, pending: pending, statusText: pending ? (quote ? QUOTE_WAITING : WAITING) : '', dateText: dateText(o.createdAt),
+        id: o.id, productIds: o.items.map(function (i) { return i.productId; }), quote: quote, pending: pending, statusText: pending ? (quote ? QUOTE_WAITING : WAITING) : '', dateText: dateText(o.createdAt),
         total: Number(o.totalAmount) || 0, refunded: Number(o.refundedAmount) || 0,
         lines: o.items.map(function (i) {
           return { name: i.productName || names[i.productId] || String(i.productId), qtyMa: i.qtyMa, amount: i.amount, statusText: LINE_STATUS[i.prepStatus] || '' };
@@ -121,6 +122,16 @@
     });
     return out;
   }
+
+  // 디자이너 권이 하는 말 (2026-12-15 사용자 요청). n: 개수, 아직 못 읽었으면 null
+  function kwonSay(name, n) {
+    if (name === 'likes') return n === null ? '찜한 원단을 여기에 모아 둬요' : n ? '찜한 원단이 ' + n + '가지 있어요. 품절되기 전에 담아 보세요' : '아직 찜한 원단이 없네요. 마음에 드는 원단에 하트를 눌러 주세요';
+    if (name === 'orders') return n === null ? '주문한 원단이 어디까지 준비됐는지 알려 드려요' : n ? '주문이 ' + n + '건 있어요. 준비 상태를 여기서 확인하세요' : '아직 주문이 없네요. 첫 원단을 같이 골라 볼까요?';
+    return n === null ? '담아 둔 원단을 여기에 모아 둬요' : n ? '원단을 ' + n + '가지 담으셨네요. 양이 헷갈리면 제가 계산해 드릴게요' : '아직 담은 원단이 없네요. 뭘 만들지 알려 주시면 제가 골라 드릴게요';
+  }
+
+  // 원단 500개(QL- 번호)는 첫 화면에 사진과 상세 창이 있어요
+  function isCatalog(id) { return /^QL-\d{1,12}$/.test(String(id)); }
 
   function formatWon(n) { return Number(n).toLocaleString('ko-KR') + '원'; }
   function formatQty(n) { return String(Math.round(Number(n) * 1e6) / 1e6) + '마'; }
@@ -160,6 +171,7 @@
     $('panel-cart').hidden = true;
     $('panel-likes').hidden = true;
     $('panel-orders').hidden = true;
+    $('kwon').hidden = true;
   }
 
   // 서버 호출. 403은 상인 계정이라는 뜻이라 안내로 바꾸고, 호출한 쪽에는 handled 오류로 알려요.
@@ -201,8 +213,13 @@
 
   function thumb(product) {
     var src = thumbOf(product);
-    if (src) return h('img', { class: 'c-thumb', src: src, alt: '', loading: 'lazy', width: '64', height: '64' });
-    return h('div', { class: 'c-thumb c-thumb-empty', 'aria-hidden': 'true' });
+    if (src) return h('img', { class: 'c-thumb', src: src, alt: '', loading: 'lazy', width: '400', height: '400' });
+    return emptyThumb();
+  }
+  function emptyThumb() { return h('div', { class: 'c-thumb c-thumb-empty', 'aria-hidden': 'true' }); }
+  // 원단 이름: 첫 화면에 있는 원단이면 상세 창으로 가는 링크
+  function nameOf(id, name) {
+    return h('strong', { class: 'c-name' }, isCatalog(id) ? h('a', { href: '/#fabric-' + id }, name) : name);
   }
 
   function btn(label, action, id, onclick, opts) {
@@ -224,8 +241,8 @@
     return h('li', { class: 'c-line' + (item.problem ? ' has-problem' : '') },
       thumb(p),
       h('div', { class: 'c-info' },
-        h('strong', { class: 'c-name' }, p.name),
         h('span', { class: 'sub' }, storeNames[p.storeId] || ''),
+        nameOf(p.id, p.name),
         h('span', { class: 'sub num' }, '1마 ' + formatWon(p.pricePerMa)),
         item.problem ? h('span', { class: 'c-problem' }, item.problem) : null),
       h('div', { class: 'c-side' },
@@ -264,8 +281,8 @@
     return h('li', { class: 'c-line' },
       thumb(p),
       h('div', { class: 'c-info' },
-        h('strong', { class: 'c-name' }, p.name),
         h('span', { class: 'sub' }, storeNames[p.storeId] || ''),
+        nameOf(p.id, p.name),
         h('span', { class: 'sub num' }, '1마 ' + formatWon(p.pricePerMa) + ' · 최소 ' + formatQty(p.minMa))),
       h('div', { class: 'c-side' }, add, btn('찜 빼기', 'unlike', id, function () { unlike(id); }, { ghost: true })));
   }
@@ -283,12 +300,17 @@
         h('span', { class: 'sub' }, o.dateText + (o.quote ? ' · 견적 주문' : '')),
         h('strong', { class: 'price num' }, '합계 ' + formatWon(o.total)),
         o.refunded > 0 ? h('span', { class: 'c-problem num' }, '환불 ' + formatWon(o.refunded)) : null),
-      h('ul', { class: 'o-lines' }, o.lines.map(function (l) {
+      h('ul', { class: 'o-lines' }, o.lines.map(function (l, i) {
+        var id = o.productIds[i];
+        var tone = l.statusText === LINE_STATUS.cancelled ? ' is-bad' : l.statusText === LINE_STATUS.ready ? ' is-ready' : '';
         return h('li', { class: 'o-line' },
-          h('span', { class: 'c-name' }, l.name),
-          h('span', { class: 'sub num' }, formatQty(l.qtyMa)),
-          h('span', { class: 'num' }, formatWon(l.amount)),
-          l.statusText ? h('span', { class: l.statusText === LINE_STATUS.cancelled ? 'c-problem' : 'sub' }, l.statusText) : null);
+          isCatalog(id) ? h('img', { class: 'c-thumb', src: '/images/fabrics/' + id + '.jpg', alt: '', loading: 'lazy', width: '400', height: '400' }) : emptyThumb(),
+          h('div', { class: 'c-info' },
+            nameOf(id, l.name),
+            h('span', { class: 'sub num' }, formatQty(l.qtyMa))),
+          h('div', { class: 'o-side' },
+            h('span', { class: 'o-amount num' }, formatWon(l.amount)),
+            l.statusText ? h('span', { class: 'o-state' + tone }, l.statusText) : null));
       })),
       o.pending ? h('div', { class: 'o-foot' },
         h('span', { class: 'sub' }, o.statusText),
@@ -308,6 +330,16 @@
     renderCart();
     renderLikes();
     renderOrders();
+    renderHead();
+  }
+
+  // 큰 제목, 탭의 개수, 권의 말
+  function renderHead() {
+    var n = { cart: view ? view.items.length : null, likes: likesLoaded ? likeIds.length : null, orders: ordersLoaded ? orderRows.length : null };
+    TABS.forEach(function (t) { $('n-' + t).textContent = n[t] ? String(n[t]) : ''; });
+    $('cart-count').textContent = (n.cart || 0) + '가지';
+    $('page-title').textContent = TITLES[tab];
+    $('kwon-say').textContent = kwonSay(tab, n[tab]);
   }
 
   // ── 탭 ─────────────────────────────────────────────────────
@@ -323,6 +355,7 @@
     if (updateUrl && typeof history !== 'undefined') {
       history.replaceState(null, '', location.pathname + location.search + (tab === 'cart' ? '' : '#' + tab));
     }
+    renderHead();
     // 주문 내역은 탭을 열 때마다 다시 읽어요 (처음 열 때는 init 이 로그인 뒤에 읽어요)
     if (tab === 'orders' && me && !merchant) loadOrders();
   }
@@ -485,6 +518,7 @@
       $('panel-cart').hidden = true;
       $('panel-likes').hidden = true;
       $('panel-orders').hidden = true;
+      $('kwon').hidden = true;
       return;
     }
     TABS.forEach(function (n, i) {
@@ -534,7 +568,7 @@
   }
 
   window.KJCart = {
-    stepQty: stepQty, canPay: canPay, parseAdd: parseAdd, safeImg: safeImg, orderHistory: orderHistory,
+    kwonSay: kwonSay, stepQty: stepQty, canPay: canPay, parseAdd: parseAdd, safeImg: safeImg, orderHistory: orderHistory,
     formatWon: formatWon, formatQty: formatQty,
     hooks: hooks,
     getView: function () { return view; },

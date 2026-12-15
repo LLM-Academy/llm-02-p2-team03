@@ -9,6 +9,7 @@
  *   7) 상인으로 로그인했으면 '내 상품' 칸에 내 가게의 DB 상품을 보여 줘요 (품절 처리·숨기기는 서버에 저장돼요).
  *   8) 상인으로 로그인했으면 '상품 등록'에서 등록한 원단을 DB에 저장해요 (대표 사진은 thumbs 저장소에 올려요).
  *   9) 영상은 브라우저에서 줄여서(앞 30초, 세로 480 이하) videos 저장소에 올려요. 줄이지 못하면 영상 없이 저장해요.
+ *  10) '가게 정보'에서 가게 사진을 바꿔요 (2026-12-15 사용자). 안 넣으면 기본 가게 그림이 보여요.
  */
 (function () {
   'use strict';
@@ -367,6 +368,88 @@
     if (host) KJSeller.mountAdInvite(host, function () { KJSeller.inviteLater(d.storeId, storage, Date.now()); });
   }
 
+  // ── 가게 사진 ────────────────────────────────────────────
+  var PHOTO_API = '/api/ads?view=store-photos';
+  // 가운데를 가로 8 : 세로 5 로 자르고 1200x750 까지 줄여요 (첫 화면 가게 카드 모양)
+  KJSeller.photoCrop = function (w, h) {
+    var cw = Math.min(w, Math.round(h * 8 / 5)), ch = Math.min(h, Math.round(w * 5 / 8));
+    var outW = Math.min(1200, cw);
+    return { x: Math.round((w - cw) / 2), y: Math.round((h - ch) / 2), w: cw, h: ch, outW: outW, outH: Math.round(outW * 5 / 8) };
+  };
+  // 사진 파일 → 줄인 JPEG. 다시 그리므로 사진에 들어 있던 촬영 위치 같은 정보는 빠져요
+  async function shrinkPhoto(file) {
+    var bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    var c = KJSeller.photoCrop(bmp.width, bmp.height);
+    var canvas = document.createElement('canvas');
+    canvas.width = c.outW; canvas.height = c.outH;
+    var g = canvas.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.outW, c.outH);
+    g.drawImage(bmp, c.x, c.y, c.w, c.h, 0, 0, c.outW, c.outH);
+    return new Promise(function (ok, no) { canvas.toBlob(function (b) { if (b) ok(b); else no(new Error('사진을 줄이지 못했어요')); }, 'image/jpeg', 0.86); });
+  }
+  KJSeller.saveStorePhoto = async function (kj, blob) {
+    var slot = await kj.api(PHOTO_API, { action: 'slot' });
+    var r = await kj.sb.storage.from('thumbs').uploadToSignedUrl(slot.path, slot.token, blob, { contentType: 'image/jpeg' });
+    if (r && r.error) throw new Error('사진을 올리지 못했어요');
+    return slot.url;
+  };
+  function showStoreImage(url) {
+    KJSeller.storeImage = url; // seller/index.html 의 가게 카드가 다시 그릴 때도 이 사진을 써요
+    var img = document.getElementById('shop-img');
+    if (img) img.src = url;
+  }
+  // 사진이 없을 때: 첫 화면과 같은 우리 가게 기본 그림, 그것도 없으면(새 가게) 공통 그림
+  function showBasicImage(storeId) {
+    var url = '/images/stores/' + encodeURIComponent(storeId) + '.jpg', t = new Image();
+    t.onload = function () { showStoreImage(url); };
+    t.onerror = function () { showStoreImage('/images/stores/default.jpg'); };
+    t.src = url;
+  }
+  function mountStorePhoto(kj, user) {
+    var host = document.getElementById('sphoto');
+    if (!host) return;
+    var note = el('p', { role: 'status' });
+    var say = function (t) { note.textContent = t; };
+    var file = el('input', { type: 'file', accept: 'image/*', hidden: '' });
+    var pick = el('button', { type: 'button', 'class': 'main' }), reset = el('button', { type: 'button' });
+    pick.textContent = '가게 사진 바꾸기'; reset.textContent = '기본 그림으로 되돌리기';
+    var row = el('div', { 'class': 'row' });
+    row.append(pick, reset);
+    host.replaceChildren(note, row, file);
+    var setHas = function (has) { reset.hidden = !has; say(has ? '손님에게 보이는 우리 가게 사진이에요.' : '아직 올린 사진이 없어서 기본 그림이 보여요.'); };
+    var lock = function (on) { pick.disabled = reset.disabled = on; };
+    setHas(false);
+    showBasicImage(user.storeId);
+    lock(true);
+    fetch(PHOTO_API, { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+      var url = d && d.photos && d.photos[user.storeId];
+      if (url) { showStoreImage(url); setHas(true); }
+    }).catch(function () {}).then(function () { lock(false); });
+    pick.addEventListener('click', function () { file.click(); });
+    file.addEventListener('change', async function () {
+      var f = file.files && file.files[0];
+      file.value = '';
+      if (!f) return;
+      lock(true);
+      say('사진을 올리는 중이에요…');
+      try {
+        var blob;
+        try { blob = await shrinkPhoto(f); } catch (e) { say('이 사진은 열 수 없어요. JPG나 PNG 사진을 골라 주세요.'); return; }
+        showStoreImage(await KJSeller.saveStorePhoto(kj, blob));
+        setHas(true);
+        say('가게 사진을 바꿨어요. 손님 화면에도 바로 보여요.');
+      } catch (e) { say('사진을 바꾸지 못했어요. 잠시 뒤 다시 눌러 주세요.'); } finally { lock(false); }
+    });
+    reset.addEventListener('click', async function () {
+      lock(true);
+      try {
+        await kj.api(PHOTO_API, { action: 'reset' });
+        showBasicImage(user.storeId);
+        setHas(false);
+      } catch (e) { say('되돌리지 못했어요. 잠시 뒤 다시 눌러 주세요.'); } finally { lock(false); }
+    });
+  }
+
   function openFromHash() {
     if (window.location.hash !== '#quote') return;
     var a = document.querySelector('#menu a[data-v="quote"]');
@@ -386,6 +469,7 @@
       if (mode === 'live') {
         showLive(view);
         showMine(kj);
+        mountStorePhoto(kj, u);
         // 광고 중이면 끝나기 7일 전부터 연장 알림(서버가 골라 줘요), 광고가 없으면 권하는 말. 못 읽으면 조용히 넘어가요
         kj.api('/api/ads?view=merchant').then(function (d) { if (d && d.notice) showAdNotice(kj, d.notice); else showAdInvite(d); }).catch(function () {});
       } else showNote(view, mode);

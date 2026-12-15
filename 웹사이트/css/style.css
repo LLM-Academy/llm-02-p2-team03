@@ -665,7 +665,7 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .stores { padding: 56px 0 64px; border-top: 1px solid var(--line); }
 .store-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 18px; margin: 0; padding: 0; list-style: none; }
 .store-card { display: flex; flex-direction: column; height: 100%; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: #fff; }
-.store-cover { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 2px; aspect-ratio: 1 / 1; overflow: hidden; background: var(--line); }
+.store-cover { aspect-ratio: 8 / 5; overflow: hidden; background: var(--line); }
 .store-cover img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: cover; }
 .store-body { display: flex; flex-direction: column; flex: 1; gap: 4px; padding: 16px; }
 .store-place { margin: 0; font-size: 12px; color: var(--muted); }
@@ -1319,9 +1319,9 @@ html.is-frame body{pointer-events:none}
 .hero-ad[hidden] { display: none; }
 .hero-ad-bubble {
   grid-area: bubble; justify-self: end; position: relative;
-  max-width: 14.5em; margin: 0; padding: 9px 14px; border-radius: 14px;
+  max-width: 14.5em; margin: 0; padding: 12px 18px; border-radius: 18px;
   background: #fff; box-shadow: 0 6px 18px rgba(0,0,0,.16);
-  font-size: clamp(12px, .95vw, 14px); font-weight: 600; line-height: 1.45; word-break: keep-all;
+  font-size: clamp(14px, 1.25vw, 19px); font-weight: 600; line-height: 1.45; word-break: keep-all;
 }
 .hero-ad-bubble b { font-weight: 800; white-space: nowrap; color: #8a3a1a; }
 .hero-ad-bubble::after {
@@ -1329,17 +1329,17 @@ html.is-frame body{pointer-events:none}
   width: 12px; height: 12px; margin-top: -6px; background: #fff; transform: rotate(45deg);
 }
 .hero-ad-card {
-  grid-area: card; justify-self: end; margin: 0; padding: 8px 10px 10px; border-radius: 12px;
+  grid-area: card; justify-self: end; margin: 0; padding: 11px 14px 14px; border-radius: 16px;
   background: #fffaf2; border: 1px solid rgba(43,36,31,.1); box-shadow: 0 8px 22px rgba(0,0,0,.18);
 }
-.hero-ad-card figcaption { margin: 0 0 6px; font-size: 11px; font-weight: 700; color: #6b5a4c; white-space: nowrap; }
-.hero .hero-ad-card .swatch-list { gap: 6px; }
+.hero-ad-card figcaption { margin: 0 0 8px; font-size: clamp(12px, .95vw, 14.5px); font-weight: 700; color: #6b5a4c; white-space: nowrap; }
+.hero .hero-ad-card .swatch-list { gap: 8px; }
 .hero .hero-ad-card .swatch-list button {
-  width: clamp(32px, 2.6vw, 42px); height: clamp(32px, 2.6vw, 42px);
+  width: clamp(42px, 4vw, 62px); height: clamp(42px, 4vw, 62px);
   border: 1px solid rgba(0,0,0,.12); border-radius: 8px; box-shadow: none;
 }
 .hero-ad-kwon { grid-area: kwon; display: block; align-self: end; pointer-events: none; }
-.hero-ad-kwon img { display: block; width: auto; height: clamp(104px, 9.6vw, 150px); filter: drop-shadow(0 8px 14px rgba(0,0,0,.18)); }
+.hero-ad-kwon img { display: block; width: auto; height: clamp(150px, 14.5vw, 226px); filter: drop-shadow(0 8px 14px rgba(0,0,0,.18)); }
 @media (min-width: 961px) {
   .hero.has-ad[data-look="sh-poster"] .hero-copy { width: min(52%, 760px); }
   .hero.has-ad .hero-pic[data-shape="sh-rank"] .sh-ranks { top: 6%; bottom: calc(clamp(16px, 2.2vw, 34px) + var(--ad-h, 150px) + 12px); }
@@ -1348,13 +1348,13 @@ html.is-frame body{pointer-events:none}
 @media (max-width: 960px) {
   .hero.has-ad .hero-inner { padding-bottom: calc(64px + var(--ad-h, 116px) + 8px); }
   .hero-ad { right: 10px; bottom: 54px; row-gap: 6px; column-gap: 10px; }
-  .hero-ad-bubble { max-width: calc(100vw - 130px); padding: 6px 11px; border-radius: 12px; font-size: 12px; line-height: 1.4; }
+  .hero-ad-bubble { max-width: calc(100vw - 156px); padding: 9px 14px; border-radius: 14px; font-size: 14px; line-height: 1.4; }
   .hero-ad-bubble::after { right: -5px; width: 10px; height: 10px; margin-top: -5px; }
-  .hero-ad-card { padding: 6px 8px 8px; border-radius: 10px; }
-  .hero-ad-card figcaption { margin-bottom: 5px; font-size: 10.5px; }
+  .hero-ad-card { padding: 8px 10px 10px; border-radius: 12px; }
+  .hero-ad-card figcaption { margin-bottom: 6px; font-size: 12px; }
   .hero .hero-ad-card .swatch-list { gap: 5px; }
-  .hero .hero-ad-card .swatch-list button { width: 30px; height: 30px; border-radius: 6px; }
-  .hero-ad-kwon img { height: 116px; }
+  .hero .hero-ad-card .swatch-list button { width: 42px; height: 42px; border-radius: 8px; }
+  .hero-ad-kwon img { height: 152px; }
 }
 @media (min-width: 761px) and (max-width: 960px) {
   .hero.has-ad .hero-inner { padding-bottom: calc(68px + var(--ad-h, 116px) + 8px); }
@@ -1566,3 +1566,35 @@ html.is-page .section-title { font-size: clamp(25px, 2.8vw, 34px); }
   .type-chips a { flex: none; }
 }
 body:has(.main-nav.is-open) #kj-quote-fab { display: none; } /* 펼친 메뉴를 가리지 않게 */
+
+/* 좁은 노트북 화면: 가운데 제목(①)에 말풍선이 닿지 않게 조금 작게 */
+@media (min-width: 961px) and (max-width: 1120px) {
+  .hero-ad { row-gap: 6px; }
+  .hero-ad-bubble { padding: 8px 14px; }
+  .hero-ad-card { padding: 8px 12px 10px; }
+  .hero .hero-ad-card .swatch-list button { width: 38px; height: 38px; }
+  .hero-ad-kwon img { height: 140px; }
+}
+
+/* ── 배너 밑 '요즘 트렌드' (2026-12-15 사용자 요청, js/kj-trends.js) ─────────────────────────────── */
+html.is-page .trend-pick { display: none; }
+.trend-pick { padding: 60px 0 64px; }
+.trend-title { margin: 0 0 32px; text-align: center; font-family: var(--serif); font-size: clamp(22px, 2.3vw, 30px); font-weight: 900; letter-spacing: -.03em; line-height: 1.35; }
+.trend-title span { display: block; margin-bottom: 4px; font-family: var(--sans); font-size: 13px; font-weight: 700; letter-spacing: .2em; color: var(--accent-dark); }
+.trend-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; margin: 0; padding: 0; list-style: none; }
+.trend-card { display: flex; flex-direction: column; gap: 6px; }
+.trend-photo { display: block; overflow: hidden; margin-bottom: 10px; border-radius: var(--radius); background: var(--bg-soft); }
+.trend-photo img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; transition: transform .5s; }
+.trend-card:hover img { transform: scale(1.04); }
+.trend-card strong { font-size: clamp(17px, 1.45vw, 21px); font-weight: 700; letter-spacing: -.03em; line-height: 1.4; }
+.trend-card:hover strong { color: var(--accent-dark); }
+.trend-desc { font-size: 15px; color: var(--muted); }
+.trend-en { font-size: 12.5px; color: var(--muted); letter-spacing: .02em; }
+.trend-source { margin: 26px 0 0; text-align: center; font-size: 12.5px; color: var(--muted); }
+.trend-source a { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 760px) {
+  .trend-pick { padding: 40px 0 44px; }
+  .trend-title { margin-bottom: 20px; }
+  .trend-grid { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 78%; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; margin-right: calc(var(--gutter) * -1); padding-right: var(--gutter); scrollbar-width: none; }
+  .trend-grid li { scroll-snap-align: start; }
+}
