@@ -20,6 +20,8 @@ import adminDecide from '../../api/admin/decide.mjs';
 import adminMake from '../../api/admin/make.mjs';
 // @ts-ignore 타입 선언이 없는 .mjs
 import adminRedo from '../../api/admin/redo.mjs';
+// @ts-ignore 타입 선언이 없는 .mjs
+import ads from '../../api/ads.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '웹사이트');
 const PORT = Number(process.env.PORT) || 4310;
@@ -77,6 +79,7 @@ const apis: [string, (req: http.IncomingMessage, res: http.ServerResponse) => un
   ['/api/admin/decide', vercelHandler(adminDecide)],
   ['/api/admin/make', vercelHandler(adminMake)],
   ['/api/admin/redo', vercelHandler(adminRedo)],
+  ['/api/ads', vercelHandler(ads)],
 ];
 
 export const server = http.createServer((req, res) => {
