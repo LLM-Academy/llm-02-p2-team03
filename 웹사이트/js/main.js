@@ -825,7 +825,7 @@
     const mobile = main ? img(main, 'sh-mobile') : `<div class="sh-mobile is-pattern" data-pattern="${esc(PATTERNS[s.slot] || 'quilt')}" style="--pt:${esc(s.pointColor || '#6b4a33')}"></div>`;
     const fab = (s.swatches || []).map((f) => f.name);
     // 순위표 2·3위: 사진을 한 가지 원단으로 그린 회차에는 AI 사진 대신 그 이름의 실제 원단 사진 (이름과 사진이 어긋나지 않게, 2026-12-15)
-    const real = (i, u) => (s.photoId && s.swatches[i] && s.swatches[i].image) || u;
+    const real = (i) => (i && s.photoId && s.swatches[i] && s.swatches[i].image) || '';
     let stage = '';
     switch (s.look) {
       case 'sh-poster': // 행사: 사진 전체 + 액자 테두리 + 가운데 아래 제목
@@ -844,7 +844,7 @@
         stage = `<div class="sh-mast"><b>THE FABRIC ISSUE</b><span>큰장이음 · 서문시장 원단</span></div><div class="sh-photo">${img(main)}</div>`;
         break;
       case 'sh-rank': // 많이 찾는: 1·2·3위 꼬리표
-        stage = `<ol class="sh-ranks">${[main, real(1, b), real(2, c)].map((u, i) => `<li class="r${i + 1}"><div class="sh-ph">${img(u, '', ['50% 50%', '20% 50%', '80% 50%'][i])}</div><b>${i + 1}</b><span>${esc(fab[i] || '')}</span></li>`).join('')}</ol>`;
+        stage = `<ol class="sh-ranks">${[main, b, c].map((u, i) => [real(i) || u, i]).map(([u, i]) => `<li class="r${i + 1}${real(i) ? ' is-real' : ''}"><div class="sh-ph">${img(u, '', ['50% 50%', '20% 50%', '80% 50%'][i])}</div><b>${i + 1}</b><span>${esc(fab[i] || '')}</span></li>`).join('')}</ol>`;
         break;
       case 'sh-tag': // 새 원단: 크라프트 종이 + 액자 사진 + NEW 도장
         stage = `<div class="sh-kraft"></div><div class="sh-box">${img(main)}</div><div class="sh-stamp" lang="en"><span>NEW<br>ARRIVAL</span></div>`;
@@ -1738,6 +1738,11 @@
     if (open) { openFabric(open.dataset.open); return; }
     const media = e.target.closest('.product-media');
     if (media && !e.target.closest('button')) openFabric(media.closest('.product-card').dataset.id);
+  });
+  // 배너 설명 상자의 '이 원단 보기' (사진 속 원단)
+  basisBox.addEventListener('click', (e) => {
+    const open = e.target.closest('[data-open]');
+    if (open) openFabric(open.dataset.open);
   });
   cartBtn.addEventListener('click', () => {
     if (!cart.size) { toast('장바구니가 비어 있어요. 원단 사진 위의 ‘장바구니 담기’를 눌러 보세요.'); return; }

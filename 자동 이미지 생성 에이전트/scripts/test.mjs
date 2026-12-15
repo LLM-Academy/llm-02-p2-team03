@@ -2766,4 +2766,21 @@ await tt('사진 속 원단 표시(검토 뒤 고침): 남아 있는 사진이 �
   assert.equal(win.BannerAgent.photoFabricId({ image: 'x' }), null); // 예전 배너
 });
 
+await tt('넓은 사진 주문서: 글 자리는 비워 달라고만 하고 text·headline·banner 같은 말은 그림 AI 에게 보내지 않는다 (가짜 글씨·띠가 그려져서)', async () => {
+  const { widePrompt } = await import('./image.mjs');
+  const { LOOK_ROOMS } = await import('./text_room.mjs');
+  for (const room of Object.values(LOOK_ROOMS)) {
+    const sent = widePrompt(`red plaid tote bag on a chair, warm muted tones, ${room}`, { ref: Buffer.from('x') });
+    assert.ok(!/\b(text|headline|title|titles|banner|card|band)\b/i.test(sent), sent);
+    assert.ok(sent.includes('red plaid tote bag on a chair') && /\b(empty|plain|simple)\b/.test(sent), sent);
+    assert.ok(sent.includes(room.split(',')[0]), sent); // 어디를 비울지는 그대로 알려 준다
+  }
+  assert.match(widePrompt('a wool scarf, the left side uncluttered for the shop title and text, soft light'), /the left side empty, soft light$/); // AI 가 말을 바꿔 써도
+  assert.ok(widePrompt('a quilt made for a title ceremony').includes('a quilt made for a title ceremony')); // 장면에 나온 말은 건드리지 않는다
+});
+
+t('사진 원단 주문서: 원단 이름의 색과 사진의 색이 다르면 사진을 따르라고 적는다 ("아이보리 헤링본"인데 사진은 검정·흰색)', () => {
+  assert.match(PF.FABRIC_REF_LINE, /colors? .*from the reference image, even if/i);
+});
+
 console.log(`\n${n}개 통과`);

@@ -28,8 +28,11 @@ export const WIDE_SIZE = { width: 1600, height: 512 };
  */
 // 그림 AI(flux) 주문서는 2048자까지 → 넘으면 그림 대신 오류가 나서 남는 자리로 넘어간다. 1900자에서 쉼표 단위로 자른다 (2026-12-13)
 export const fitPrompt = (p, max = 1900) => { const t = String(p).trim(); if (t.length <= max) return t; const cut = t.slice(0, max); return cut.slice(0, Math.max(cut.lastIndexOf(','), max - 200)).trim() + '.'; };
+// 글 자리 문장(text_room.mjs)의 'uncluttered for text' 같은 말과 'website banner' 를 그대로 보내면 그림 AI 가 가짜 영문 글씨·흰 띠를 그린다.
+// 2026-12-15 같은 장면 4개 비교: 그대로 보내면 4장 중 2장에 글씨·1장에 띠, 이 말을 빼면 0장. 주문서(plan.json)와 검수에는 원래 문장을 남긴다
+const emptyRoom = (s) => s.replace(/\buncluttered for [^,.;]*\b(?:text|headline|title|copy|card|band)s?\b/gi, 'empty');
 export function widePrompt(subject, { ref = null } = {}) {
-  const p = `Wide photograph for a fabric shop website banner. ${String(subject).trim()}`;
+  const p = `Wide photograph. ${emptyRoom(String(subject).trim())}`;
   return fitPrompt(ref ? withFabricRef(p) : p); // 실제 원단 사진을 같이 보낼 때만 그 사진이 무엇인지 적는다
 }
 

@@ -222,5 +222,5 @@ export const describeFabric = (f) => `${f.id} ${f.name} (${[f.nameEn, f.blend, `
  * 그림 AI 주문서 맨 앞에 붙이는 문장: 같이 보낸 원단 사진대로 만들라고 한다.
  * 장면·구도 조건이 아니라 '첨부한 사진이 무엇인지' 알려 주는 말이다.
  */
-export const FABRIC_REF_LINE = 'The attached reference image is a close-up swatch of a real fabric. The main handmade item in this photo is sewn from exactly that fabric: same print, same colors, same weave, at a natural scale. Show the finished item, not the swatch itself.';
+export const FABRIC_REF_LINE = 'The attached reference image is a close-up swatch of a real fabric. The main handmade item in this photo is sewn from exactly that fabric: same print, same colors, same weave, at a natural scale. Take the fabric colors from the reference image, even if the description names another color. Show the finished item, not the swatch itself.';
 export const withFabricRef = (prompt) => `${FABRIC_REF_LINE} ${String(prompt ?? '').trim()}`;
