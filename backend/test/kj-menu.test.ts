@@ -26,8 +26,8 @@ test('원단이 없는 종류는 메뉴에서 빠진다', () => {
 
 test('주소를 읽어 어느 페이지인지 정하고, 모르는 값이면 첫 화면', () => {
   const p = (q: string) => KJMenu.parse(q);
-  assert.deepEqual(p('?cat=knit'), { page: 'fabrics', cat: 'knit', type: '', store: '', query: '', trend: '' });
-  assert.deepEqual(p('?cat=knit&type=fleece'), { page: 'fabrics', cat: 'knit', type: 'fleece', store: '', query: '', trend: '' });
+  assert.deepEqual(p('?cat=knit'), { page: 'fabrics', cat: 'knit', type: '', store: '', query: '' });
+  assert.deepEqual(p('?cat=knit&type=fleece'), { page: 'fabrics', cat: 'knit', type: 'fleece', store: '', query: '' });
   assert.equal(p('?cat=knit&type=denim').type, ''); // 다른 종류의 것
   assert.equal(p('?page=stores').page, 'stores');
   assert.equal(p('?page=works').page, 'works');
