@@ -212,6 +212,16 @@ test('로그인 확인: 토큰 → 회원 → profiles 의 역할과 가게', as
   assert.equal(await supabaseWho({ headers: {} }, { env: ENV, fetch: fetchFn }), null);
 });
 
+test('로그인 확인: Supabase 가 잠깐 멈추면(5xx·429) 로그인 안 함(401)이 아니라 503 (관리자가 로그아웃되지 않게)', async () => {
+  for (const status of [500, 503, 429]) {
+    const who = (input: any) => supabaseWho(input, { env: ENV, fetch: async () => res(status, {}) });
+    const out = await handleAds({ method: 'GET', url: '/api/ads?view=admin', headers: { authorization: 'Bearer good' } }, { store: memStore(), now: NOW, who });
+    assert.equal(out.status, 503, `Supabase ${status}`);
+    assert.notEqual(out.body.error, 'auth');
+    assert.match(out.body.message, /잠시 후/);
+  }
+});
+
 // ── 첫 화면 배치 (웹사이트/js/kj-ads.js): 광고 가게 → 그 회차 배너 (맞는 원단이 없으면 다른 배너, 그래도 없으면 가게 칸 맨 앞) ──
 import { createRequire } from 'node:module';
 const KJAds = createRequire(import.meta.url)('../../웹사이트/js/kj-ads.js');
@@ -285,4 +295,10 @@ test('더보기 광고 묶음: 배너에 보인 원단부터, 그 가게의 조�
 test('배치: 배너가 하나도 없으면(배너 에이전트를 못 읽은 날) 광고 가게는 모두 가게 칸 맨 앞', () => {
   const r = KJAds.place([ad('S05', 1, 'holiday'), ad('S01', 2, 'season')], [], storeOf);
   assert.deepEqual(r.front.map((a: any) => a.storeId), ['S05', 'S01']);
+});
+
+test('실제 위치: 광고마다 지금 나오는 배너, 맞는 배너가 없으면 front (관리자 화면 표시용)', () => {
+  const ads = [ad('S01', 1, 'holiday'), ad('S04', 2, 'season'), ad('S09', 3, 'trend')];
+  assert.deepEqual(KJAds.whereOf(KJAds.place(ads, SLOTS, storeOf)), { 1: 'holiday', 2: 'diy', 3: 'front' });
+  assert.deepEqual(KJAds.whereOf(KJAds.place([], SLOTS, storeOf)), {});
 });
