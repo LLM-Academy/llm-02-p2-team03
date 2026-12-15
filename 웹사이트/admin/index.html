@@ -114,7 +114,12 @@ main{max-width:1180px;margin:0 auto;padding:24px max(16px,4vw) 60px;display:grid
 .fix{border:1px solid var(--bad);background:#fff6f5;border-radius:10px;padding:12px 14px;margin:0 0 12px}
 .fix b{color:var(--bad)}.fix p{margin:6px 0;font-size:13px}
 .cmp-actions{position:sticky;bottom:0;background:#fff;padding:14px 0 4px;border-top:1px solid var(--line);display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-@media (max-width:700px){.cmp td.slot{display:none}}
+#decideMsg{grid-column:1/-1;margin:0}#decideMsg:empty{display:none}
+.cmphead{z-index:1}.cmp-actions{z-index:2}
+/* 휴대폰: 칸 이름을 위로 올려 두 화면을 크게, 아래 단추 칸은 화면에 붙이지 않는다 (표 머리글과 겹치고 화면을 다 가렸다) */
+@media (max-width:700px){.cmp td.slot{display:none}.cmp-actions{position:static}
+.cmphead,.cmprow{grid-template-columns:1fr 14px 1fr}.cmphead>span:first-child{display:none}
+.cmprow .name{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between}.cmprow .name b{margin:0}}
 .titles{margin:8px 0 16px;padding:0;list-style:none;display:grid;gap:6px}
 .titles li{display:flex;gap:10px;font-size:14px}.titles em{font-style:normal;color:var(--sub);flex:none;width:92px}
 .actions{display:flex;gap:10px;flex-wrap:wrap}
@@ -172,7 +177,6 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
     <h2 id="h-wait">배너 승인·고치기</h2>
     <p class="lead">새 배너는 3일마다 자동으로 만들어 미리보기에만 올려요. 사이트 배너는 관리자가 여기서 [승인]을 눌러야만 바뀌어요. 마음에 안 드는 칸은 골라서 부탁 글을 적고 그 칸만 바로 다시 만들 수 있어요.</p>
     <div id="pending"></div>
-    <p class="msg" id="decideMsg" role="status"></p>
   </section>
 
   <!-- 광고 가게 (2026-12-15): 넣으면 첫 화면을 새로 열 때 바로 보인다 (api/ads.mjs, 미리보기는 serve.mjs) -->
@@ -240,7 +244,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
   };
 
   const SLOT = { holiday: '행사·이벤트', season: '계절 원단', diy: 'DIY 추천', baby: '아기 엄마', trend: '패션 트렌드', search: '많이 찾는 원단', new: '새로 들어온 원단' };
-  const STATE = { waiting: ['승인 기다림', 'warn'], expired: ['2일 지남', 'gray'], approved: ['올리는 중', 'ok'], live: ['사이트에 올라감', 'ok'], rejected: ['거절함', 'bad'], old: ['지난 회차', 'gray'] };
+  const STATE = { waiting: ['승인 기다림', 'warn'], expired: ['2일 지남', 'gray'], approved: ['올리는 중', 'ok'], live: ['사이트에 올라감', 'ok'], rejected: ['거절함', 'bad'], old: ['지난 회차', 'gray'], replaced: ['더 새 배너를 승인함', 'gray'] };
   const kst = (iso) => iso ? new Date(iso).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
   const md = (d) => d ? `${Number(d.slice(5, 7))}월 ${Number(d.slice(8, 10))}일` : '';
   const runResult = (r) => r.status !== 'completed' ? ['진행 중', 'warn'] : r.conclusion === 'success' ? ['성공', 'ok'] : r.conclusion === 'cancelled' ? ['취소', 'gray'] : ['실패', 'bad'];
@@ -304,6 +308,15 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
 
   // 아래 두 칸: [고른 칸 다시 만들기] · [승인하기] (2026-12-14 사용자 요청). 승인하기 칸은 늘 보이고, 승인할 배너가 없으면 버튼이 꺼진 채 이유를 적는다
   let canAct = true; // 서버에 깃허브 열쇠가 있는지 (/api/admin/status 의 canAct)
+  // 누른 결과 글: 누른 단추가 있는 칸 안에. 전에는 비교표 맨 아래(2,600px 아래)에 떠서 눌러도 아무 일 없는 것 같았다 (2026-12-15 점검)
+  let said = ['', ''];
+  function say(kind, text) {
+    said = [kind, text];
+    const m = $('#decideMsg');
+    if (!m) return;
+    m.className = `msg ${kind}`; m.textContent = text;
+    m.scrollIntoView({ block: 'nearest' });
+  }
   function actionBoxes(w, why, canRedo) {
     return `${canAct ? '' : '<p class="msg err" role="alert">승인·다시 만들기에 쓰는 깃허브 열쇠(BANNER_ADMIN_TOKEN)가 Vercel 에 아직 없어요. 지금 눌러도 사이트에 올라가지 않아요. 배포자에게 넣어 달라고 해 주세요.</p>'}<div class="cmp-actions two">
       <div class="actbox">
@@ -316,6 +329,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
         <p>${w ? `승인하면 사이트 배너가 오른쪽 <b>${md(w.week)} 회차</b> 배너로 바뀌어요. 누르기 전엔 사이트는 그대로예요.` : esc(why)}</p>
         <div class="row">${w ? `<button class="btn ok" data-run="${w.runId}" data-act="approve">승인 (사이트 배너 바꾸기)</button><a class="note" href="/?banner=preview" target="_blank" rel="noopener">새 배너로 웹사이트 전체 보기 ↗</a>` : '<button class="btn ok" disabled>승인 (사이트 배너 바꾸기)</button>'}</div>
       </div>
+      <p class="msg ${said[0]}" id="decideMsg" role="status">${esc(said[1])}</p>
     </div>`;
   }
 
@@ -533,15 +547,15 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
     if (!b) return;
     if (!confirm('지금 배너를 새로 만들까요? 20~30분 걸리고, 다 되면 여기서 승인할 수 있어요.')) return;
     b.disabled = true;
-    const m = $('#decideMsg'); m.className = 'msg'; m.textContent = '보내는 중…';
+    say('', '보내는 중…');
     try {
       const r = await api('/api/admin/make', { method: 'POST', body: '{}' });
-      m.className = 'msg good'; m.textContent = r.message;
+      say('good', r.message);
       // 고른 칸·부탁 글을 비운다 (남아 있으면 '적는 중'으로 보고 새 배너가 와도 비교표를 다시 그리지 않음)
       document.querySelectorAll('input[data-pick]').forEach((x) => { x.checked = false; });
       document.querySelectorAll('textarea[data-note]').forEach((x) => { x.value = ''; });
       watchSoon();
-    } catch (err) { m.className = 'msg err'; m.textContent = err.message; b.disabled = false; }
+    } catch (err) { say('err', err.message); b.disabled = false; }
   });
 
   // 칸 고르기: 고른 칸은 부탁 글 칸이 열리고, 버튼에 칸 수가 뜬다
@@ -563,15 +577,15 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
     const names = picked.map((x) => SLOT[x.slot] || x.slot).join(', ');
     if (!confirm(`${names} — ${picked.length}칸을 다시 만들까요? 나머지 칸은 그대로예요.${b.dataset.run ? '\n승인 기다리는 배너는 거절로 닫히고, 사이트 배너는 다시 만든 것이 나올 때까지 그대로예요.' : ''}`)) return;
     b.disabled = true;
-    const m = $('#decideMsg'); m.className = 'msg'; m.textContent = '보내는 중…';
+    say('', '보내는 중…');
     try {
       const r = await api('/api/admin/redo', { method: 'POST', body: JSON.stringify({ slots: picked, runId: b.dataset.run ? Number(b.dataset.run) : undefined }) });
-      m.className = 'msg good'; m.textContent = r.message;
+      say('good', r.message);
       // 고른 칸·부탁 글을 비운다 (남아 있으면 '적는 중'으로 보고 새 배너가 와도 비교표를 다시 그리지 않음)
       document.querySelectorAll('input[data-pick]').forEach((x) => { x.checked = false; });
       document.querySelectorAll('textarea[data-note]').forEach((x) => { x.value = ''; });
       watchSoon();
-    } catch (err) { m.className = 'msg err'; m.textContent = err.message; b.disabled = false; }
+    } catch (err) { say('err', err.message); b.disabled = false; }
   });
 
   document.addEventListener('click', async (e) => {
@@ -580,12 +594,12 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
     const approve = b.dataset.act === 'approve';
     if (!confirm(approve ? '이 배너를 사이트에 올릴까요?' : '이 배너를 거절할까요? 오늘은 다시 만들지 않고, 다음 날 새벽에 새로 만들어요.')) return;
     document.querySelectorAll('button[data-act]').forEach((x) => { x.disabled = true; });
-    const m = $('#decideMsg'); m.className = 'msg'; m.textContent = '보내는 중…';
+    say('', '보내는 중…');
     try {
       const r = await api('/api/admin/decide', { method: 'POST', body: JSON.stringify({ runId: Number(b.dataset.run), action: b.dataset.act }) });
-      m.className = 'msg good'; m.textContent = r.message;
+      say('good', r.message);
       watchSoon();
-    } catch (err) { m.className = 'msg err'; m.textContent = err.message; document.querySelectorAll('button[data-act]').forEach((x) => { x.disabled = false; }); }
+    } catch (err) { say('err', err.message); document.querySelectorAll('button[data-act]').forEach((x) => { x.disabled = false; }); }
   });
 
   /* ── 광고 가게 (2026-12-15) ── */

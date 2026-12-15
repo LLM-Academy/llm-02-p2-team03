@@ -378,9 +378,11 @@
     openFromHash();
     window.addEventListener('hashchange', openFromHash);
     var kj = window.KJ;
-    if (!view || !kj || !kj.ready) return; // 설정 전이면 예시 그대로
+    var tell = function (mode) { if (typeof window.kjRole === 'function') window.kjRole(mode); }; // AI 분석·마이크는 상인일 때만 켜요 (seller/index.html)
+    if (!view || !kj || !kj.ready) { tell('login'); return; } // 설정 전이면 예시 그대로
     kj.user().then(function (u) {
       var mode = KJSeller.modeFor(u);
+      tell(mode);
       if (mode === 'live') {
         showLive(view);
         showMine(kj);
@@ -388,7 +390,7 @@
         kj.api('/api/ads?view=merchant').then(function (d) { if (d && d.notice) showAdNotice(kj, d.notice); else showAdInvite(d); }).catch(function () {});
       } else showNote(view, mode);
       showAccount(u);
-    }).catch(function () { /* 예시 그대로 */ });
+    }).catch(function () { tell('login'); /* 예시 그대로 */ });
   }
 
   window.KJSeller = KJSeller;

@@ -507,8 +507,16 @@ function product(){const tags=val('tags');const sources={};ALLK.forEach(k=>{if(s
     tags:Array.isArray(tags)?tags:String(tags||'').split(',').map(x=>x.trim()).filter(Boolean),sources}}
 function json(){const el=$('json');if(!st.p){el.textContent='영상을 분석하거나 예시를 고르면 여기에 결과가 나와요.';return}
   el.textContent=JSON.stringify({...product(),said:st.said||null,media:{video:st.up?'저장소에 올림':st.ex?'예시':'없음',thumbnail:'영상 첫 구간 장면'},missingRequired:missing(),status:st.step>=3?'등록됨':'확인 중'},null,2)}
+// AI 분석·음성 인식은 상인으로 로그인했을 때만 (서버도 로그인 토큰을 확인해요, 2026-12-15)
+async function aiHeaders(){const h={'content-type':'application/json'};try{const r=window.KJ&&KJ.sb?await KJ.sb.auth.getSession():null;const t=r&&r.data&&r.data.session&&r.data.session.access_token;if(t)h.authorization='Bearer '+t}catch(e){}return h}
+const needLogin=()=>C.role!=='live'&&(C.aiKey||C.sttKey);
+function aiSync(){C.ai=!!C.aiKey&&C.role==='live';C.stt=!!C.sttKey&&C.role==='live';C.ready=C.aiKey!==undefined&&!!C.role;if(st.step===0&&!rec.on&&!rec.busy){st.said=$('said')?.value??st.said;render()}}
+// js/kj-seller.js 가 로그인을 확인한 뒤 불러요: 'live'(상인) | 'login'(로그인 전) | 'other'(상인이 아님)
+function kjRole(role){C.role=role;aiSync()}
+const micOff=()=>toast(needLogin()?'상인 계정으로 로그인하면 마이크를 쓸 수 있어요. 지금은 직접 적어 주세요':'음성 인식(Deepgram) 키가 없어서 마이크가 꺼져 있어요. 직접 적어 주세요');
 function modeNote(){if(!C.ready)return '<p class="mode">AI 분석 서버를 확인하는 중이에요…</p>';
-  if(C.ai)return '<p class="mode ok2">Gemini AI 분석이 켜져 있어요. 올린 영상에서 장면 4장을 뽑아 분석해요. 저장 기능은 없어서 새로고침하면 등록한 내용이 사라져요.</p>';
+  if(C.ai)return '<p class="mode ok2">Gemini AI 분석이 켜져 있어요. 올린 영상에서 장면 4장을 뽑아 분석하고, 등록하면 내 가게 상품으로 저장돼요.</p>';
+  if(needLogin())return '<p class="mode">상인 계정으로 로그인하면 AI 분석과 마이크를 쓸 수 있어요. 지금은 예시 결과로 보여 줘요. <a href="/login/?next=%2Fseller%2F">로그인하기</a></p>';
   return '<p class="mode">AI 분석 서버에 Gemini 키가 없어서 예시 결과로 보여 줘요. 새로고침하면 등록한 내용이 사라져요.</p>'}
 function view(){
   if(st.step===0){const big=st.file&&st.file.size>32*1024*1024;
@@ -624,7 +632,7 @@ const toB64=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(St
 // 말로만 등록: 영상 없이 사장님 말 → Gemini(글만) → 상품 정보 칸
 async function runVoice(){const my=++runId;ac=new AbortController();st={...st,voiceOnly:true,step:1,ex:null,p:null,vals:{},thumb:null,up:null,err:'',frames:null,frameUrls:null,thumbBlob:null,thumbIdx:0,thumbCropped:false,hands:null};render();
   try{mark(0,'run');await wait(250);mark(0,'done');mark(1,'run');
-    const r=await fetch('/api/analyze',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({said:st.said,images:[]}),signal:ac.signal});
+    const r=await fetch('/api/analyze',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({said:st.said,images:[]}),signal:ac.signal});
     const j=await r.json().catch(()=>({}));if(my!==runId)return;
     if(!r.ok)throw new Error(j.message||('서버 오류 '+r.status));
     st.p=clean(j.data,st.said);st.p.warn=(st.p.warn?st.p.warn+' ':'')+'영상 없이 말로만 등록해서 색·무늬·두께 칸은 비어 있어요. 아는 대로 골라 주세요.';mark(1,'done');
@@ -649,7 +657,7 @@ async function recSend(){
   const mime=(rec.mr&&rec.mr.mimeType)||'audio/webm';const blob=new Blob(rec.chunks,{type:mime});rec.chunks=[];
   try{if(blob.size<1500)throw new Error('너무 짧아요. 버튼을 누르고 2초 이상 말해 주세요');
     const audio=await toB64(blob);
-    const r=await fetch('/api/transcribe',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({audio,mime})});
+    const r=await fetch('/api/transcribe',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({audio,mime})});
     const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.message||('서버 오류 '+r.status));
     if(!j.text)throw new Error('말소리를 알아듣지 못했어요. 조금 더 크게, 가까이서 말해 주세요');
     const ta=$('said');const cur=(ta?ta.value:st.said).trim();st.said=(cur?cur+' ':'')+j.text;rec.busy=false;
@@ -659,7 +667,7 @@ async function recSend(){
 async function runGemini(){const my=++runId;ac=new AbortController();if(window.KJSeller&&KJSeller.dbOn&&st.file)KJSeller.startVideo(st.file);st={...st,voiceOnly:false,step:1,ex:null,p:null,vals:{},thumb:null,up:null,err:'',frames:null,frameUrls:null,thumbBlob:null,thumbIdx:0,thumbCropped:false,hands:null};render();
   try{mark(0,'run');const fr=await frames(st.vurl);if(my!==runId)return;st.frames=fr;st.frameUrls=fr.map(b=>URL.createObjectURL(b));st.thumbBlob=fr[0];st.thumb=st.frameUrls[0];mark(0,'done');
     mark(1,'run');const images=await Promise.all(fr.map(toB64));
-    const r=await fetch('/api/analyze',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({said:st.said,images}),signal:ac.signal});
+    const r=await fetch('/api/analyze',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({said:st.said,images}),signal:ac.signal});
     const j=await r.json().catch(()=>({}));if(my!==runId)return;
     if(!r.ok)throw new Error(j.message||('서버 오류 '+r.status));
     mark(1,'done');mark(2,'run');st.p=clean(j.data,st.said);st.hands=st.p.hands;await pickThumb(st.p.thumbFrame,st.p.thumbCrop);mark(2,'done');mark(3,'run');
@@ -710,7 +718,7 @@ app.addEventListener('click',e=>{const t=e.target;
   if(t.id==='again'||t.id==='restart'){reset();return}
   if(t.id==='cancel'){backToFile('분석을 취소했어요. 영상은 그대로 있어요');return}
   if(t.closest('[data-unfile]')){if(st.vurl)URL.revokeObjectURL(st.vurl);st.file=null;st.vurl=null;st.err='';render();toast('영상을 뺐어요');return}
-  if(t.closest('#mic')){if(!C.stt){toast('음성 인식(Deepgram) 키가 없어서 마이크가 꺼져 있어요. 직접 적어 주세요');return}if(rec.busy)return;if(rec.on)recStop();else recStart();return}});
+  if(t.closest('#mic')){if(!C.stt){micOff();return}if(rec.busy)return;if(rec.on)recStop();else recStart();return}});
 function setFile(f){if(!f)return;if(!/^video\//.test(f.type)&&!/\.(mp4|mov|m4v|webm)$/i.test(f.name)){toast('영상 파일만 올릴 수 있어요 (MP4, MOV, WebM)');return}
   if(st.vurl)URL.revokeObjectURL(st.vurl);st.file=f;st.vurl=URL.createObjectURL(f);st.err='';st.said=$('said')?.value||st.said;render()}
 app.addEventListener('change',e=>{if(e.target.id==='file'&&e.target.files[0])setFile(e.target.files[0])});
@@ -797,7 +805,7 @@ function shopClean(r){r=r||{};const s=v=>typeof v==='string'?v.trim():(typeof v=
 function shopApply(r){const cur=readShop(),n=shopClean(r);let k=0;SHOP={...cur};for(const key in n){const v=n[key];if(Array.isArray(v)?v.length:v){SHOP[key]=v;k++}}
   shop();const w=$('s-warn');if(w)w.scrollIntoView({block:'center',behavior:'smooth'});toast(k?`말한 내용으로 ${k}칸을 채웠어요. 확인하고 저장해 주세요`:'말한 내용에서 채울 칸을 찾지 못했어요. 조금 더 자세히 말해 주세요')}
 async function shopFill(){const ta=$('s-said');SHOPSAID=(ta?ta.value:'').trim();if(!SHOPSAID){toast('먼저 🎙 버튼을 누르고 가게를 설명해 주세요');ta&&ta.focus();return}
-  if(!SHOPAI()){toast(SHOPAI_OFF);return}
+  if(!SHOPAI()){toast(SHOPAI_OFF());return}
   const b=$('s-fill');if(b){b.disabled=true;b.textContent='AI가 칸을 채우는 중…'}
   try{shopApply(await SHOPASK(SHOPSAID))}catch(e){toast('칸을 채우지 못했어요: '+(e&&e.message||'다시 눌러 주세요'));const b2=$('s-fill');if(b2){b2.disabled=false;b2.textContent='말한 내용으로 칸 채우기'}}}
 const shopPrompt=said=>`서문시장 원단 가게 사장님이 가게 정보를 말로 설명했어요. 말한 내용만 근거로 아래 JSON을 채워 주세요. 말하지 않은 칸은 빈 값("" 또는 [])으로 두고, 전화번호·층·호수·시간은 절대 지어내지 마세요.
@@ -837,8 +845,8 @@ function spreview(){const x=$('sform').elements.length?readShop():SHOP;shopWarn(
     <div class="tags">${[...x.items,...x.ways].map(t=>`<span>${esc(t)}</span>`).join('')}</div></div></div>
     <p class="muted" style="margin-top:12px">상품 카드와 포스터의 위치 줄에도 이 정보가 들어가요.</p>`}
 
-const MICON=()=>!!C.stt,SHOPAI=()=>!!C.ai,SHOPAI_OFF='AI 분석 서버(Gemini 키)가 꺼져 있어요. 지금은 직접 적어 주세요';
-const SHOPASK=async said=>{const r=await fetch('/api/analyze',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({mode:'shop',said})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.message||('서버 오류 '+r.status));return j.data};
+const MICON=()=>!!C.stt,SHOPAI=()=>!!C.ai,SHOPAI_OFF=()=>needLogin()?'상인 계정으로 로그인하면 AI가 칸을 채워 줘요. 지금은 직접 적어 주세요':'AI 분석 서버(Gemini 키)가 꺼져 있어요. 지금은 직접 적어 주세요';
+const SHOPASK=async said=>{const r=await fetch('/api/analyze',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({mode:'shop',said})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.message||('서버 오류 '+r.status));return j.data};
 const srec={on:false,busy:false,sec:0,mr:null,chunks:[],stream:null,timer:null};
 function srecPaint(){const b=$('s-mic'),p=$('s-recst');if(b){b.classList.toggle('on',srec.on);b.classList.toggle('busy',srec.busy);b.innerHTML=srec.on?STOPSVG:MICSVG;b.title=b.ariaLabel=srec.on?'녹음 멈추기':'마이크로 말하기'}
   if(p)p.innerHTML=srec.on?`<b class="dotred"></b>듣는 중 ${fmtT(srec.sec)} · 다 말하면 ■ 버튼을 눌러 주세요`:srec.busy?'말한 내용을 글로 바꾸는 중이에요…':'🎙 버튼을 누르고 말하거나 직접 적은 뒤, 아래 버튼을 누르면 칸이 채워져요. 쉬는 날이 없으면 "연중무휴"라고 말해 주세요.'}
@@ -852,13 +860,13 @@ async function srecStart(){if(rec.on||rec.busy){toast('상품 등록 녹음이 �
 function srecStop(){if(!srec.on)return;srec.on=false;clearInterval(srec.timer);try{srec.mr.stop()}catch(e){}if(srec.stream)srec.stream.getTracks().forEach(t=>t.stop());srec.busy=true;srecPaint()}
 async function srecSend(){const mime=(srec.mr&&srec.mr.mimeType)||'audio/webm';const blob=new Blob(srec.chunks,{type:mime});srec.chunks=[];
   try{if(blob.size<1500)throw new Error('너무 짧아요. 버튼을 누르고 2초 이상 말해 주세요');const audio=await toB64(blob);
-    const r=await fetch('/api/transcribe',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({audio,mime})});const j=await r.json().catch(()=>({}));
+    const r=await fetch('/api/transcribe',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({audio,mime})});const j=await r.json().catch(()=>({}));
     if(!r.ok)throw new Error(j.message||('서버 오류 '+r.status));if(!j.text)throw new Error('말소리를 알아듣지 못했어요. 조금 더 크게, 가까이서 말해 주세요');
     const ta=$('s-said');if(ta){ta.value=((ta.value.trim()?ta.value.trim()+' ':'')+j.text);SHOPSAID=ta.value}toast('말한 내용을 적었어요. 틀린 글자는 고치고 "칸 채우기"를 눌러 주세요')}
   catch(e){toast(e.message||'글로 바꾸지 못했어요')}srec.busy=false;srecPaint()}
 $('sform').addEventListener('click',e=>{const t=e.target;
   if(t.closest('#s-fill')){shopFill();return}
-  if(t.closest('#s-mic')){if(!C.stt){toast('음성 인식(Deepgram) 키가 없어서 마이크가 꺼져 있어요. 직접 적어 주세요');return}if(srec.busy)return;if(srec.on)srecStop();else srecStart()}});
+  if(t.closest('#s-mic')){if(!C.stt){micOff();return}if(srec.busy)return;if(srec.on)srecStop();else srecStart()}});
 $('sform').addEventListener('input',spreview);$('sform').addEventListener('change',spreview);
 $('sform').addEventListener('submit',async e=>{e.preventDefault();SHOP=readShop();{const m=shopMiss(SHOP);if(m.length){toast(`필수 칸 ${m.length}개가 비어 있어요: ${m.join(', ')}`);$('s-warn')?.scrollIntoView({block:'center',behavior:'smooth'});return}}
   if(!real()){toast('예시 모드라 이 화면에서만 유지돼요');return}
@@ -903,7 +911,7 @@ render();
 
 // 버셀 시연 버전: 저장소·AI·로그인·마이크 연결 없음
 C.ai=false;C.ready=false;render();
-Promise.all(['/api/analyze','/api/transcribe'].map(u=>fetch(u).then(r=>r.ok?r.json():null).catch(()=>null))).then(([a,b])=>{C.ai=!!(a&&a.hasKey);C.stt=!!(b&&b.hasKey);C.ready=true;if(st.step===0)render()});
+Promise.all(['/api/analyze','/api/transcribe'].map(u=>fetch(u).then(r=>r.ok?r.json():null).catch(()=>null))).then(([a,b])=>{C.aiKey=!!(a&&a.hasKey);C.sttKey=!!(b&&b.hasKey);aiSync()});
 if($('gsw'))$('gsw').innerHTML=[['#ece3d1','#d8cab0',0],['#dfe5ef','#b9c6dc',1],['#efe3e0','#dcc3bd',0],['#f3efe6','#ddd3bf',0]].map((c,i)=>`<div>${sw({c1:c[0],c2:c[1],zoom:i===1,back:i===3},'g'+i)}<span>${i+1}. ${['전체','가까이','만지기','빛에 비추기'][i]}</span></div>`).join('');
 }
 </script>

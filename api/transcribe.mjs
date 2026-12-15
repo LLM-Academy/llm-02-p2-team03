@@ -6,6 +6,8 @@
 //  - WebM/Ogg 같은 컨테이너는 encoding·sample_rate를 붙이지 않아요.
 //  - model을 꼭 적어요 (안 적으면 base 모델로 떨어져요).
 
+import { requireMerchant } from './_merchant_auth.mjs';
+
 export const config = { maxDuration: 30 };
 
 const MAX_B64 = 3_000_000; // 녹음 약 2.2MB까지 (1분 안팎)
@@ -30,6 +32,7 @@ export default async function handler(req, res) {
   if (req.method === 'GET') { res.status(200).json({ ok: true, hasKey: !!key, model: 'nova-3' }); return; }
   if (req.method !== 'POST') { res.status(405).json({ error: 'method', message: 'POST만 받아요' }); return; }
   if (!key) { res.status(503).json({ error: 'no_key', message: 'DEEPGRAM_API_KEY가 설정되지 않았어요' }); return; }
+  if (!(await requireMerchant(req, res))) return; // 로그인 없이 AI 를 마음대로 부르지 못하게 (2026-12-15 점검)
 
   let body = req.body;
   if (typeof body === 'string') { try { body = JSON.parse(body); } catch { body = null; } }

@@ -46,7 +46,10 @@ export async function bannerStatus(now = new Date()) {
   const busy = items.some((m) => m.week === period && ['waiting', 'approved'].includes(m.state));
   // 에이전트 흐름 그림용: 가장 최근 실행이 어느 단계까지 왔는지 (2026-12-14 사용자 요청: 어떻게 굴러가는지 한눈에)
   let progress = null;
-  const last = making || runs.find((r) => r.status === 'completed' && r.conclusion !== 'skipped') || runs[0];
+  // 승인을 기다리는 배너가 있으면 그 배너를 만든 실행을 보여 준다(그 뒤에 쉬고 끝난 자동 실행 말고). 검사에서 걸린 것도 그대로 보인다 (2026-12-15 점검)
+  const held = !making && items.find((m) => m.state === 'waiting');
+  const heldRun = held && (runs.find((r) => r.id === held.runId) || await gh(`/repos/${REPO}/actions/runs/${held.runId}`).catch(() => null));
+  const last = making || heldRun || runs.find((r) => r.status === 'completed' && r.conclusion !== 'skipped') || runs[0];
   if (last) {
     try {
       const jobs = (await gh(`/repos/${REPO}/actions/runs/${last.id}/jobs?per_page=5`)).jobs || [];
