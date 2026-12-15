@@ -851,6 +851,10 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
   body { font-size: 14px; }
   .account { gap: 12px; }
   .account a:nth-child(n+3) { display: none; }
+  /* 장바구니·견적 화면: 아래에 큰 메뉴가 없어서, 휴대폰에서도 서로 오갈 수 있게 계정 메뉴를 한 줄 더 써서 모두 보여 준다 (2026-12-15) */
+  .kj-top .topbar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; height: auto; padding-top: 10px; padding-bottom: 10px; }
+  .kj-top .account { flex: 1 0 100%; justify-content: space-between; align-items: center; }
+  .kj-top .account a:nth-child(n) { display: inline; padding: 6px 0; }
   .hero { min-height: 0; }
   .hero-inner { padding-top: 48px; padding-bottom: 72px; }
   .hero-desc br { display: none; }
