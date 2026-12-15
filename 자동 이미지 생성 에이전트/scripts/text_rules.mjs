@@ -10,3 +10,8 @@ export const ENGLISH_BANNED = /sale|discount|cheap|price|deal|\boff\b|\bevent\b|
 export function bannedWords(text) {
   return BANNED.map((re) => String(text).match(re)?.[0]).filter(Boolean);
 }
+
+// AI 가 자주 틀리는 말 (2026-12-15: '도통한 방석', 'DIY' 를 '다이'로). 다이아몬드·다이마루·다이닝 같은 맞는 말은 건드리지 않는다
+const TYPOS = [[/도통(?=[한하해함히])/g, '도톰'], [/(^|\s)다이(?=[와로를는가]|\s|$)/g, '$1DIY']];
+/** 배너 글의 오타를 바로잡는다 */
+export const fixTypos = (text) => TYPOS.reduce((s, [re, to]) => s.replace(re, to), String(text ?? ''));

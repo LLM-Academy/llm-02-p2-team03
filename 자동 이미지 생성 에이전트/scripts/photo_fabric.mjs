@@ -104,6 +104,7 @@ export function toPhotoFabric(f, stores = {}) {
     colors: [...new Set(photoColors.flatMap((c) => [c, ...(COLOR[c] ?? [])]))],
     thickness: THICK[f.thickness] ?? f.thickness ?? '',
     uses: f.uses ?? [],
+    isNew: Boolean(f.isNew), // 웹사이트에서 새 원단으로 표시한 것
   };
 }
 

@@ -245,6 +245,21 @@ window.BannerAgent = (() => {
   }
 
   /**
+   * 넓은 AI 사진(16:5)을 작은 틀에 넣을 때 보여 줄 쪽 (object-position). 사진은 배치(look)마다 글 자리를 비우고 그려서,
+   * 가운데로 자르면 물건이 잘린다 → 물건을 둔 쪽으로. 배너 에이전트 scripts/text_room.mjs 의 LOOK_ROOMS 와 같은 쪽 (2026-12-15)
+   * center·centercard 는 가운데가 비어 있고 물건이 양옆에 있어서 한쪽(오른쪽)을 보여 준다
+   */
+  const WIDE_FOCUS = { right: '0% 50%', card: '0% 50%', left: '100% 50%', leftcard: '100% 50%', center: '100% 50%', centercard: '100% 50%' };
+  function wideFocus(look) { return WIDE_FOCUS[look] || '50% 50%'; }
+
+  /** 아기 배너 목록: 사진이 검정·차콜뿐인 원단은 뒤로 (2026-12-15: 아기 벨루어 배너 둘째 자리에 블랙 플리스가 나오던 것). 순서만 바꾼다 */
+  function softFirst(slot, list) {
+    if (slot !== 'baby') return list;
+    const dark = (f) => { const c = String(f.dbColor || '').split('·').filter(Boolean); return c.length > 0 && c.every((x) => x === '블랙' || x === '차콜'); };
+    return [...list.filter((f) => !dark(f)), ...list.filter(dark)];
+  }
+
+  /**
    * '사진 속 원단'이라고 써도 되는 원단 번호. 배너에 남은 사진이 모두 그 원단을 보고 그린 것일 때만
    * (배치마다 보이는 사진이 달라서, 하나라도 다르면 쓰지 않는다: 실제와 다른 말을 하지 않게)
    */
@@ -381,5 +396,5 @@ window.BannerAgent = (() => {
     };
   }
 
-  return { load, relatedNow, swatchBackground, relatedOf, photoFirst, photoFabricId }; // relatedOf: 배너 에이전트 시험이 같은 규칙인지 비교할 때 씀
+  return { load, relatedNow, swatchBackground, relatedOf, photoFirst, photoFabricId, softFirst, wideFocus }; // relatedOf: 배너 에이전트 시험이 같은 규칙인지 비교할 때 씀
 })();

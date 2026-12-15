@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import { loadRedo, describeNotes, mergeKept, keepWordsForColor, noteMode, lookOldPhotos, fabricPlan } from './redo.mjs';
 import { loadPhotoFabrics, photoCandidates, recentPhotoFabrics, describeFabric, fabricEn } from './photo_fabric.mjs';
-import { LIMITS, BANNED, ENGLISH_BANNED, bannedWords } from './text_rules.mjs';
+import { LIMITS, BANNED, ENGLISH_BANNED, bannedWords, fixTypos } from './text_rules.mjs';
 export { LIMITS, ENGLISH_BANNED, bannedWords };
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -25,6 +25,8 @@ export const CREAM = '#F8F3EA'; // 배너 가운데 글 바탕색
 const IMAGE_SALES = /\bsales?\s+(?:signs?|banners?|posters?|tags?)\b|\b(?:on\s+)?sale\b|\bdiscounts?\b|\bprice(?:\s+tags?|s)?\b|\bpromo(?:tion(?:al)?)?\b|\blimited[-\s]+(?:edition|time|offer|stock)s?\b|\bfree\s+(?:gifts?|shipping|samples?)\b|\bgiveaways?\b|\bcoupons?\b|\bbogo\b|\b1\s*\+\s*1\b|\bbuy\s+one\s+get\s+one\b|\bspecial\s+offers?\b|\bclearance\b|\bbargains?\b|\bdeals?\b|\bevent\s+(?:banner|sign|poster)s?\b|%|모음전|기획전|이벤트|한정|증정|무료|세일|할인|특가|사은품|쿠폰/gi;
 const NO_EVIDENCE = /인기|유행|요즘|트렌드|뜨는|대세|hot|trend|popular/i;
 export const FONTS = ['serif', 'sans']; // serif: 명조(차분·감성), sans: 굵은 고딕(밝고 경쾌)
+const RANK = /1위|최다|(?:제일|가장)\s*(?:많이|잘\s*팔|인기)/; // 근거 없이 순위를 말하는 말 ('가장 포근한' 같은 꾸밈말은 괜찮음)
+const RANK_SEARCH = /1위|최다|최고|제일|가장|대세/;
 const MEMORIAL_BANNED = /구매|주문|쇼핑|선물|원단|만들/;
 const BASE_MATERIALS = ['면', '순면', '오가닉 면']; // 계절과 상관없이 쓰는 기본 면
 const len = (s) => [...String(s ?? '')].length;
@@ -86,6 +88,32 @@ export function busyWords(themes) {
   return [...new Set(words)];
 }
 
+/** 배너 글의 오타를 바로잡은 배너 (글자 수 검사보다 먼저) */
+const fixCopy = (b) => ({ ...b, eyebrow: fixTypos(b.eyebrow), title: fixTypos(b.title), ...(Array.isArray(b.desc) ? { desc: b.desc.map(fixTypos) } : {}) });
+
+/**
+ * 글이 사진 원단을 이름으로 부르는데('부드러운 아기 벨루어') '더보기' 소재 조건에는 그 원단이 없으면(극세사·플리스)
+ * 그 이름을 맨 앞에 두고, 사진 원단에 없는 소재는 채우기로 옮긴다. 제목·사진·목록이 같은 원단을 말하게 (2026-12-15)
+ */
+export function followPhoto(b, photo) {
+  const q = b.fabricQuery;
+  if (!photo || !q) return q;
+  const flat = (x) => String(x ?? '').replace(/\s+/g, '');
+  const name = String(photo.name).split(/\s+/).at(-1);
+  const own = flat(photo.name) + flat(photo.kind);
+  const materials = q.materials ?? [];
+  if (![b.eyebrow, b.title, ...(b.desc ?? [])].join(' ').includes(name) || materials.some((m) => own.includes(flat(m)))) return q;
+  const mine = materials.filter((m) => photo.materials.includes(m));
+  return { ...q, materials: [name, ...mine], fill: [...new Set([...materials.filter((m) => !mine.includes(m)), ...(q.fill ?? [])])] };
+}
+
+/** ⑦ 칸 글에 든 사진 원단의 이름 조각 중 새로 들어온 원단(theme)에는 없는 말 */
+export function notArrived(text, photo, theme) {
+  if (!photo || photo.isNew) return [];
+  const came = `${theme.scene ?? ''} ${(theme.fabrics ?? []).join(' ')}`;
+  return String(photo.name).split(/\s+/).filter((w) => [...w].length > 1 && w !== '무늬' && String(text).includes(w) && !came.includes(w));
+}
+
 /** 칸끼리 제목이 같으면 뒤 칸에 문제로 적는다 (AI 가 다시 쓰거나, 규칙표 문구로) */
 export function sameTitleErrors(banners) {
   const seen = new Map();
@@ -121,6 +149,10 @@ export function checkDraft(draft, { theme, season }) {
     const w = text.match(/검색|자주 찾|많이 찾|인기|손님들이/)?.[0];
     if (w) errors.push(`${label}: 이번엔 손님 검색 자료가 아니라 계절로 고른 원단이라 '${w}'라고 쓸 수 없어요`);
   }
+
+  // 순위를 말하면 거짓말이 될 수 있다 (2026-12-15: 검색 3위 단어에 '제일 많이 찾는'). ⑥칸 단어는 지난 회차에 쓴 단어를 건너뛰어 1위가 아닐 때가 많다
+  const rank = text.match(theme.slot === 'search' ? RANK_SEARCH : RANK)?.[0];
+  if (rank) errors.push(`${label}: '${rank}'처럼 순위를 말하는 말은 쓸 수 없어요${theme.slot === 'search' ? " ('자주 찾는'처럼 써 주세요)" : ''}`);
 
   // 새 원단이 없는 주에 '새로·방금·신상·입고' 라고 쓰면 거짓말
   if (theme.stale) {
@@ -190,6 +222,7 @@ const PLAN_SYSTEM = `너는 대구 서문시장 원단 가게들을 잇는 온�
 - eyebrow ${LIMITS.eyebrow}자, title ${LIMITS.title}자, desc 2줄 각 ${LIMITS.desc}자 이하. 띄어쓰기도 센다. title 은 짧고 힘 있게.
 - titleFont 는 'sans'(아주 굵은 고딕, 기본) 또는 'serif'(명조, 차분한 날). 대부분 'sans' 로 쓴다.
 - pointColor 는 제목에 쓰는 진한 색 #RRGGBB. 크림색 바탕(${CREAM})에서 또렷하게 보일 만큼 진하게(예: 크리스마스 레드 #9B1C2E, 숲 초록 #2F4A3A, 네이비 #24324A, 밤색 #6B4A33). 사진 속 원단 색과 맞춘다.
+- 맞춤법을 지킨다. 특히 '도톰한'을 '도통한'으로, 'DIY'를 '다이'로 쓰지 않는다.
 - 가격, 할인, 최저가, 세일, 특가, %, 금액, SALE, OFF 를 쓰지 않는다.
 - 모음전, 기획전, 이벤트, 한정, 증정, 무료, 1+1, 사은품, 쿠폰 같은 판촉 말도 쓰지 않는다. imagePrompt 와 designPrompts 에도 sale·discount·price tag·promotion·limited·free gift·coupon·1+1·event banner 같은 판촉 말이나 간판·가격표를 넣지 않는다.
 - 원단 이름과 fabricQuery.materials 는 칸마다 준 '쓸 수 있는 소재'에서만 고른다.
@@ -214,12 +247,14 @@ function describeSlots(slotThemes, season, trends, looks = {}, candidates = {}) 
     diy: 'theme 의 만들기 하나를 콕 집어 "이번 주 이거 만들어 봐요" 느낌으로. 사진도 그 완성품과 재료 위주',
     baby: '아기 엄마를 위한 부드럽고 안전한 원단과 아기 용품',
     trend: '이번 시즌 패션 색·무늬·소재',
-    search: '손님들이 요즘 검색창에 많이 찾는 단어(theme)의 원단',
+    search: '손님들이 요즘 검색창에 많이 찾는 단어(theme)의 원단. 검색 1위가 아닐 수 있으니 "제일·가장·1위·최고·대세" 같은 말은 쓰지 않고 "자주 찾는" 정도로 쓴다',
     new: '가게에 새로 들어온 원단 소개. 새 원단 이름 목록(scene)을 참고',
   };
   // 새 원단이 없어 예전 원단으로 채운 주: '새로·방금·신상' 이라고 쓰면 거짓말
   if (slotThemes.search?.fromSeason) ROLE.search = '이맘때 많이 쓰는 원단(theme) 소개. 손님 검색 자료가 아니라 계절로 고른 것이니 "검색·자주 찾는·많이 찾는·인기" 같은 말은 쓰지 않는다';
   if (slotThemes.new?.stale) ROLE.new = '최근에 가게에 들어온 원단 소개. 이번 달 새 원단은 없으니 "새로·방금·신상·입고" 같은 말은 쓰지 않는다. 원단 이름 목록(scene)을 참고';
+  // 사진 원단은 웹사이트 원단에서 소재만 맞춰 고른 것이라 '새로 들어온 원단'이 아니다 (2026-12-15: 와인 체크 옥스포드를 신상이라고 쓰던 것)
+  if (candidates.new?.length) ROLE.new += `. 사진원단후보는 사진 속 물건을 만들 원단일 뿐 ${slotThemes.new?.stale ? '최근에' : '새로'} 들어온 원단이 아니다. eyebrow·title·desc 에는 그 원단의 이름·색·무늬를 쓰지 않고 scene 의 원단으로만 쓴다`;
   return SLOTS.map(({ slot, label }) => {
     const t = slotThemes[slot];
     const info = {
@@ -434,12 +469,16 @@ export async function planBanners({ ai, week, themes, trends, searchWord, search
     const got = d.banners.map((b) => b.slot);
     return SLOTS.every((s) => got.filter((x) => x === s.slot).length === 1) && got.length === SLOTS.length ? [] : [`${SLOTS.length}칸(${SLOTS.map((s) => s.slot).join(', ')})을 하나씩 써 주세요. 지금: ${got.join(', ')}`];
   };
-  const check = (banners) => { const dup = sameTitleErrors(banners); return Object.fromEntries(banners.map((b) => {
+  const check = (answers) => { const banners = answers.map(fixCopy); const dup = sameTitleErrors(banners); return Object.fromEntries(banners.map((b) => {
     const { errors } = checkDraft(b, { theme: slotThemes[b.slot], season });
     errors.push(...(dup[b.slot] ?? []));
     // 규칙표 문구는 장면이 정해져 있어 바꿀 수 없음. 관리자가 장면을 지키며 고쳐 달라고 한 칸도 빼기 (redo.mjs noteMode)
     if (!b.ruleCopy && !keepScene.includes(b.slot)) errors.push(...previousSceneErrors(b, previous));
     if (!mentionsTextRoom(b.imagePrompt)) errors.push(`${b.slot}: imagePrompt 구도에 그 칸의 '사진글자리' 영어 문장을 그대로 적어 주세요`);
+    if (b.slot === 'new' && !b.ruleCopy) { // 사진 원단을 새로 들어온 원단처럼 소개하지 않게
+      const w = notArrived([b.eyebrow, b.title, ...(b.desc ?? [])].join(' '), candidates.new.find((f) => f.id === b.photoFabric), slotThemes.new);
+      if (w.length) errors.push(`${slotThemes.new.label}: '${w.join('·')}'는 사진에 쓰는 원단의 이름이고 새로 들어온 원단이 아니에요. 작은 문구·제목·설명은 새로 들어온 원단(${slotThemes.new.scene})으로 써 주세요`);
+    }
     if (b.slot === 'trend' && trends.fallback) { // 검색을 못 한 주에는 근거 없는 '인기·유행' 말을 막는다
       const w = [b.eyebrow, b.title, ...(b.desc ?? [])].join(' ').match(NO_EVIDENCE)?.[0];
       if (w) errors.push(`${label.trend}: 이번 주는 트렌드 검색을 못 해서 '${w}' 같은 말을 쓸 수 없어요`);
@@ -495,7 +534,7 @@ export async function planBanners({ ai, week, themes, trends, searchWord, search
     const f = keep ? candidates[slot][0] : candidates[slot].find((x) => x.id === want);
     chosen[slot] = { ...b, ...(f ? { photoFabric: { id: f.id, name: f.name, store: f.store } } : {}) };
   }
-  return SLOTS.map(({ slot }) => ({
+  const finished = SLOTS.map(({ slot }) => ({
     ...chosen[slot],
     // 마지막 안전장치: 사진 주문서에 판촉 말이 남아 있으면 지우고 그린다
     // 원단 무늬가 주인공인 카탈로그 연출이 빠졌으면 붙인다 (기리는 날 배너는 빼고)
@@ -524,6 +563,7 @@ export async function planBanners({ ai, week, themes, trends, searchWord, search
     memorial: !!slotThemes[slot].memorial,
     showMore: slotThemes[slot].showMore !== false,
   }));
+  return finished.map((b) => (b.photoFabric && b.fabricQuery ? { ...b, fabricQuery: followPhoto(b, photoById.get(b.photoFabric.id)) } : b));
 }
 
 // ── 명령줄: 트렌드 → 배너 7장 → '더보기' 원단, out/<회차>/plan.json 에 저장 ──
