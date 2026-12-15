@@ -95,6 +95,7 @@ export function toPhotoFabric(f, stores = {}) {
     id: f.id,
     name: f.name,
     nameEn: f.nameEn ?? '',
+    storeId: f.storeId ?? '',
     store: String(stores[f.storeId] ?? '').replace(/\s*\(가상\)\s*$/, ''),
     kind: f.kind ?? '',
     blend: f.blend ?? '',
@@ -134,26 +135,36 @@ const BABY = {
 };
 const STRICT = ['방수천', '한복 원단', '노방', '양단']; // 소재가 곧 주제인 행사(장마·한복): 색을 맞추려고 다른 소재를 넣지 않는다
 
+const has = (list, words) => (words ?? []).some((w) => (list ?? []).some((v) => norm(v) === norm(w)));
+/** 그 칸 사진에 쓸 수 있는 원단 (아기 칸은 거친 원단을 뺀다). storeId 가 있으면 그 가게 원단만 */
+const poolOf = (fabrics, { slot = '', exclude = [], avoid = [], storeId = '' }) => (fabrics ?? []).filter((f) => !exclude.includes(f.id) && !has(f.materials, avoid) && (!storeId || f.storeId === storeId)
+  && !(slot === 'baby' && (has(f.materials, BABY.avoid) || has(f.patterns, BABY.patterns) || (f.uses.length && f.uses.every((u) => BABY.hardUses.includes(u))))));
+/** 그 칸 주제의 소재 (정해 둔 것이 없으면 이번 계절 소재) */
+export const themeWords = (theme = {}, season = {}) => (theme.fabrics?.length ? theme.fabrics : (season.materials ?? []));
+/** 원단이 맞는 소재 말 하나 (words 앞쪽부터) | undefined */
+export const matchOf = (f, words) => (words ?? []).find((w) => has(f.materials, [w]));
+/** 그 칸 주제의 소재에 맞는 원단 전부: 광고 가게를 이 칸에 둘 수 있는지 볼 때 쓴다 */
+export const themeMatches = (fabrics, { theme = {}, season = {}, ...rest } = {}) => (theme.memorial ? [] : poolOf(fabrics, rest).filter((f) => has(f.materials, themeWords(theme, season))));
+
 /**
  * 칸 하나의 사진 원단 후보 (잘 맞는 순). 제미나이가 이 중에서 배너 분위기에 가장 맞는 하나를 고른다.
  * 그 칸 소재에 맞는 원단만 넣고, 맞는 원단이 ENOUGH 개보다 적으면 이번 계절 소재로 채운다. 행사 색이 모자라면 그 색의 도톰하기가 맞는 원단을 더한다.
  * 순서: 행사·트렌드 색·무늬 → 계절 색·무늬 → 무늬 있는 원단(어느 원단인지 알아보기 쉬움) → 두께
  * recent: 지난 회차들에 쓴 원단(맨 뒤로), exclude: 넣지 않을 원단, avoid: 피할 소재(아기 칸)
  * want: 관리자가 다시 만들기에서 부탁한 색·무늬 { colors, patterns } → 맞는 원단을 소재보다 먼저
+ * storeId: 광고 칸이면 그 가게 원단만. 주제에 맞는 원단이 적어도 다른 소재로 채우지 않는다
  */
-export function photoCandidates(fabrics, { slot = '', theme = {}, season = {}, week = '', recent = [], exclude = [], avoid = [], want = null, limit = CANDIDATES } = {}) {
+export function photoCandidates(fabrics, { slot = '', theme = {}, season = {}, week = '', recent = [], exclude = [], avoid = [], want = null, storeId = '', limit = CANDIDATES } = {}) {
   if (theme.memorial) return []; // 기리는 날은 원단을 보여 주지 않는다
-  const has = (list, words) => (words ?? []).some((w) => (list ?? []).some((v) => norm(v) === norm(w)));
   const baby = slot === 'baby';
-  const pool = (fabrics ?? []).filter((f) => !exclude.includes(f.id) && !has(f.materials, avoid)
-    && !(baby && (has(f.materials, BABY.avoid) || has(f.patterns, BABY.patterns) || (f.uses.length && f.uses.every((u) => BABY.hardUses.includes(u))))));
+  const pool = poolOf(fabrics, { slot, exclude, avoid, storeId });
   const solid = ['무지', '솔리드', '민무늬'];
   const real = (patterns) => (patterns ?? []).filter((p) => !solid.includes(p));
   const thick = String(theme.thickness ?? season.thickness ?? '').split('~');
   // 행사 색은 앞에 적힌 색일수록 (크리스마스: 레드·그린이 화이트보다 먼저)
   const colorScore = (f) => { const i = (theme.colors ?? []).findIndex((c) => has(f.colors, [c])); return i < 0 ? 0 : 4 - Math.min(i, 5) * 0.3; };
   const babyScore = (f) => (baby ? (has(f.colors, BABY.softColors) ? 1 : 0) + (has(f.uses, BABY.softUses) ? 1 : 0) - (has(f.colors, BABY.darkColors) ? 3 : 0) : 0);
-  const wanted = theme.fabrics?.length ? theme.fabrics : (season.materials ?? []);
+  const wanted = themeWords(theme, season);
   const matScore = (f) => { const i = wanted.findIndex((w) => has(f.materials, [w])); return i < 0 ? 0 : 2 - Math.min(i, 3) * 0.3; }; // 칸 소재에 맞으면 앞에, 먼저 적힌 소재일수록
   const score = (f) => matScore(f) + colorScore(f) + babyScore(f) + (has(f.patterns, real(theme.patterns)) ? 4 : 0)
     + (has(f.colors, season.colors) ? 1 : 0) + (has(f.patterns, real(season.patterns)) ? 1 : 0)
@@ -183,11 +194,11 @@ export function photoCandidates(fabrics, { slot = '', theme = {}, season = {}, w
     if (out.length) return out;
   }
   take(pool.filter((f) => has(f.materials, wanted)), wanted);
-  if (out.length < ENOUGH) take(pool.filter((f) => has(f.materials, season.materials)), season.materials ?? []);
-  if (out.length < ENOUGH) take(pool, []);
+  if (!storeId && out.length < ENOUGH) take(pool.filter((f) => has(f.materials, season.materials)), season.materials ?? []);
+  if (!storeId && out.length < ENOUGH) take(pool, []);
   // 행사 색 원단이 모자라면(지난 회차들에 쓴 것은 빼고 셈) 그 색의 계절 원단, 그다음 도톰하기가 맞는 원단으로 채운다
   const fresh = (f) => has(f.colors, theme.colors) && !recent.includes(f.id);
-  if (theme.colors?.length && !has(wanted, STRICT)) {
+  if (!storeId && theme.colors?.length && !has(wanted, STRICT)) {
     const lack = () => ENOUGH + 1 - out.filter(fresh).length;
     const festive = pool.filter((f) => fresh(f) && !f.patterns.includes('밀리터리'));
     for (const list of [festive.filter((f) => has(f.materials, season.materials)), festive.filter((f) => thick.includes(f.thickness)), festive.filter((f) => f.thickness === '중간')])

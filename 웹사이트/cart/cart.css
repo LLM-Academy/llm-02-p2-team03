@@ -36,6 +36,8 @@ body { background: #fbf8f4; }
 .c-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
 .c-name { font-size: 17px; font-weight: 700; letter-spacing: -.02em; line-height: 1.4; }
 .c-name a:hover { color: var(--accent-dark); text-decoration: underline; text-underline-offset: 3px; }
+.c-color { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: 14px; }
+.c-color-link { color: var(--accent-dark); text-decoration: underline; text-underline-offset: 3px; padding: 4px 0; }
 .c-problem { font-size: 13.5px; font-weight: 700; color: var(--bad); }
 .c-side { display: grid; grid-template-columns: auto 118px auto; align-items: center; gap: 16px; }
 .c-side .price { text-align: right; font-size: 19px; font-weight: 800; color: var(--ink); white-space: nowrap; }

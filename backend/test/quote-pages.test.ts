@@ -921,9 +921,9 @@ test('결제 실패 화면 HTML: 서버에 물을 수 있게 kj-client.js를 pay
   assert.ok(html.includes('id="failHint"'));
 });
 
-test('결제 실패 화면: code와 message를 textContent로 보인다 (마크업으로 풀지 않는다)', () => {
+test('결제 실패 화면: 주소의 message 는 보여 주지 않고, code 에 맞는 우리 글만 보인다 (남이 꾸민 안내를 못 띄우게)', () => {
   const p = payPageBoot('fail', '?code=PAY_PROCESS_CANCELED&message=%3Cb%3E%EC%B7%A8%EC%86%8C%3C%2Fb%3E');
-  assert.equal(p.$('alert').textContent, '<b>취소</b>');
+  assert.equal(p.$('alert').textContent, '결제를 취소했어요');
   assert.equal(p.$('failCode').textContent, '오류 코드: PAY_PROCESS_CANCELED');
   assert.equal(p.$('failCode').hidden, false);
   const none = payPageBoot('fail', '');
