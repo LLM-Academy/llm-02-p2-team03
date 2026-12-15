@@ -1,14 +1,12 @@
 /* 큰장이음 — 위쪽 메뉴와 종류별 원단 페이지 (2026-12-15 사용자 요청)
  *   "누를 때마다 각 부분에 맞는 원단이 뜨도록 페이지를 새로 열어서", "펼쳐진 메뉴에서 선택하면 새로운 페이지로 그 조건에 맞는 원단이".
  *   - 주소로 페이지를 정한다 (index.html 하나를 같이 쓴다. 페이지일 때는 배너와 다른 칸을 감춘다: style.css html.is-page)
- *       /?cat=knit  /?cat=knit&type=fleece  /?store=S05  /?q=린넨  /?trend=quilt  /?page=stores  /?page=works
+ *       /?cat=knit  /?cat=knit&type=fleece  /?store=S05  /?q=린넨  /?page=stores  /?page=works
  *   - 펼침 메뉴의 종류(TYPES)는 원단 500개의 조직(kind)·소재(fibers)로 정한다. 원단이 0개인 종류는 메뉴에서 저절로 빠진다.
  * 브라우저에서는 window.KJMenu, 시험(node)에서는 module.exports.
  */
 (function (root) {
   'use strict';
-
-  var Trends = typeof module !== 'undefined' && module.exports ? require('./kj-trends.js') : root.KJTrends;
 
   var kind = function (re) { return function (f) { return re.test(f.kind || ''); }; };
   var fiber = function (name) { return function (f) { return (f.fibers || []).indexOf(name) >= 0; }; };
@@ -68,14 +66,13 @@
   /** 주소의 ? 뒤 → 어느 페이지인지. page: 'fabrics' | 'stores' | 'works' | ''(첫 화면) */
   function parse(search) {
     var q = new URLSearchParams(search || '');
-    var out = { page: '', cat: '', type: '', store: '', query: '', trend: '' };
+    var out = { page: '', cat: '', type: '', store: '', query: '' };
     if (q.has('slot')) return out; // 관리자 비교 화면은 늘 첫 화면
     var cat = q.get('cat') || '';
     var page = q.get('page') || '';
     if (Object.prototype.hasOwnProperty.call(TYPES, cat)) { out.page = 'fabrics'; out.cat = cat; out.type = typeOf(cat, q.get('type')) ? q.get('type') : ''; }
     else if (/^[A-Za-z0-9-]+$/.test(q.get('store') || '')) { out.page = 'fabrics'; out.store = q.get('store'); }
     else if ((q.get('q') || '').trim()) { out.page = 'fabrics'; out.query = q.get('q').trim(); }
-    else if (Trends && Trends.get(q.get('trend'))) { out.page = 'fabrics'; out.trend = q.get('trend'); }
     else if (page === 'stores' || page === 'works') out.page = page;
     return out;
   }

@@ -72,7 +72,6 @@
     pattern: new Set(), // 무늬 묶음 (patternGroups)
     use: new Set(),     // 용도 묶음 (useGroups)
     type: '',           // 종류 안의 작은 종류 (펼침 메뉴, kj-menu.js TYPES)
-    trend: '',          // '요즘 트렌드' 카드 하나의 원단만 (kj-trends.js)
     open: false,        // 첫 화면에서 조건 없이 전체 목록을 열었는지
     store: '',          // 가게 하나만 볼 때 그 가게 id
     limit: PAGE,        // 지금 몇 개까지 보여 주는지
@@ -122,11 +121,11 @@
   let lastCount = 0; // 지금 조건에 맞는 원단 수 (더 보기 단추가 씀)
   const note = $('#result-note');
   const basisBox = $('#more-basis');
+  const whyBox = $('#banner-why'); // 배너 바로 아래 '이렇게 골랐어요' 칸
 
   function matches(f) {
     if (state.category !== 'all' && !window.KJMenu.matches(f, state.category, state.type)) return false;
     if (state.store && f.storeId !== state.store) return false;
-    if (state.trend && !window.KJTrends.get(state.trend).match(f)) return false;
     if (state.query && !window.KJSearch.matches(f, state.query)) return false; // '검정·흰색' 같은 평소 말도 (kj-search.js)
     if (state.thickness.size && !state.thickness.has(f.thickness)) return false;
     if (state.width.size) {
@@ -249,7 +248,7 @@
     if (!listTitle) return;
     const m = state.ids && /^‘(.+)’ 배너/.exec(state.idsLabel || '');
     const typed = state.type ? window.KJMenu.typeLabel(state.category, state.type) : '';
-    const page = !NOW.page ? '' : state.trend ? window.KJTrends.get(state.trend).title : typed ? `${typed} 원단` : state.category !== 'all' ? `${catLabel()} 원단` : state.store ? `${(storeById[state.store] || {}).name || '가게'} 원단` : state.query ? `‘${state.query}’ 찾은 원단` : '';
+    const page = !NOW.page ? '' : typed ? `${typed} 원단` : state.category !== 'all' ? `${catLabel()} 원단` : state.store ? `${(storeById[state.store] || {}).name || '가게'} 원단` : state.query ? `‘${state.query}’ 찾은 원단` : '';
     listTitle.textContent = m ? `‘${m[1]}’ 배너와 어울리는 원단` : page || listTitleDefault;
     if (NOW.page === 'fabrics') document.title = `${listTitle.textContent} · 큰장이음`;
   }
@@ -294,7 +293,6 @@
     // 고른 조건 꼬리표: 하나씩 × 로 빼거나 모두 지우기
     const tags = [];
     if (state.idsLabel) tags.push(['ids', '', state.idsLabel]);
-    if (state.trend) tags.push(['trend', '', window.KJTrends.get(state.trend).title]);
     if (state.store) tags.push(['store', '', `${(storeById[state.store] || {}).name || ''} 가게`]);
     if (state.category !== 'all') tags.push(['cat', '', catLabel()]);
     if (state.type) tags.push(['type', '', window.KJMenu.typeLabel(state.category, state.type)]);
@@ -313,6 +311,7 @@
     // 트렌드 배너 '더보기': 맨 위에 트렌드 근거
     basisBox.hidden = !state.basis;
     basisBox.innerHTML = state.basis ? basisHTML(state.basis) : '';
+    syncWhy();
   }
 
   /* ── 원단 고르기 조건: 한 줄 단추 + 누르면 펼침 (2026-12-14 사용자 요청: 가안) ─────────────────────────────── */
@@ -465,7 +464,6 @@
     else if (k === 'store') { state.store = ''; storeSelect.value = ''; }
     else if (k === 'query') { state.query = ''; searchInput.value = ''; }
     else if (k === 'type') state.type = '';
-    else if (k === 'trend') state.trend = '';
     else if (k !== 'cat') state[k].delete(t.dataset.value);
     state.limit = PAGE;
     if (k === 'cat') setCategory('all'); else render();
@@ -482,11 +480,7 @@
     });
     render();
   }
-  function clearIds() { state.ids = null; state.trend = ''; state.idsLabel = ''; state.byShop = false; state.basis = null; state.adIds = new Set(); state.adStore = ''; reasons = {}; }
-
-  // 배너 밑 '요즘 트렌드' (js/kj-trends.js)
-  $('#trend-grid').innerHTML = window.KJTrends.cardsHTML();
-  $('#trend-source').innerHTML = `<a href="${window.KJTrends.source.url}" target="_blank" rel="noopener">${esc(window.KJTrends.source.name)}</a>에서 본 흐름이에요. 사진은 AI로 만들었어요.`;
+  function clearIds() { state.ids = null; state.idsLabel = ''; state.byShop = false; state.basis = null; state.adIds = new Set(); state.adStore = ''; reasons = {}; }
 
   // 주 메뉴는 누르면 새 페이지로 간다 (2026-12-15 사용자 요청, js/kj-menu.js). 지금 페이지 표시만
   window.KJMenu.wire(mainNav, $('#mega'));
@@ -834,7 +828,6 @@
     state.query = ''; searchInput.value = '';
     for (const g of FILTER_GROUPS) for (const k of g.keys || []) state[k].clear(); // 앞에서 고른 조건이 남으면 배너 원단 24개가 2개만 보였다 (2026-12-15 점검)
     if (openGroup) closeFilter();
-    state.trend = '';
     state.ids = ids; state.idsLabel = label; state.byShop = byShop; state.basis = basis;
     state.adIds = new Set(ad ? ad.ids : []); state.adStore = ad ? ad.store : '';
     reasons = why;
@@ -1097,6 +1090,19 @@
 
     $('#hero-index').textContent = String(current + 1).padStart(2, '0');
     hero.style.setProperty('--progress', `${((current + 1) / slides.length) * 100}%`);
+    syncWhy();
+  }
+
+  /** 배너 바로 아래 '이 배너는 이렇게 골랐어요' 칸 (2026-12-15 사용자 요청): 지금 보이는 배너의 이유로 바꾼다.
+   *  '원단 더보기'로 목록을 열면 같은 설명이 목록 맨 위에 나오므로 그동안은 감춘다. 이유가 없는 배너(기본 배너·기리는 날)에서도 감춘다 */
+  let whyShown = '';
+  function syncWhy() {
+    const more = !NOW.page && !state.basis && slides.length ? moreOf(slides[current]) : null;
+    const html = more && more[4] ? basisHTML(more[4]) : '';
+    if (html === whyShown) return; // 그대로면 펼쳐 둔 '출처 보기'를 닫지 않게
+    whyShown = html;
+    $('#banner-why-box').innerHTML = html;
+    whyBox.hidden = !html;
   }
 
   function setSlides(list, source) {
@@ -1125,10 +1131,10 @@
   }, true);
 
   // 마우스가 올라가 있거나 키보드로 배너 안을 보고 있으면 자동으로 넘기지 않는다
-  const hold = { hover: false, focus: false, user: false }; // user: 손님이 멈춤 단추를 누름
+  const hold = { hover: false, focus: false, user: false, away: false }; // user: 손님이 멈춤 단추를 누름, away: 배너를 지나 아래를 읽는 중
   function startAuto() {
     stopAuto();
-    if (CONFIG.frameSlot || reduceMotion || slides.length < 2 || hold.user || hold.hover || hold.focus || document.hidden) return;
+    if (CONFIG.frameSlot || reduceMotion || slides.length < 2 || hold.user || hold.hover || hold.focus || hold.away || document.hidden) return;
     autoTimer = setInterval(() => showSlide(current + 1), CONFIG.bannerIntervalMs || 6500);
   }
   function stopAuto() { clearInterval(autoTimer); }
@@ -1143,12 +1149,19 @@
   });
   $('#hero-prev').addEventListener('click', () => { showSlide(current - 1, { announce: true }); startAuto(); });
   $('#hero-next').addEventListener('click', () => { showSlide(current + 1, { announce: true }); startAuto(); });
-  hero.addEventListener('mouseenter', () => { hold.hover = true; stopAuto(); });
-  hero.addEventListener('mouseleave', () => { hold.hover = false; startAuto(); });
-  hero.addEventListener('focusin', () => { hold.focus = true; stopAuto(); });
-  hero.addEventListener('focusout', (e) => {
-    if (!hero.contains(e.relatedTarget)) { hold.focus = false; startAuto(); }
-  });
+  for (const box of [hero, whyBox]) { // 배너 아래 이유 칸을 읽는 동안에도 멈춘다
+    box.addEventListener('mouseenter', () => { hold.hover = true; stopAuto(); });
+    box.addEventListener('mouseleave', () => { hold.hover = false; startAuto(); });
+    box.addEventListener('focusin', () => { hold.focus = true; stopAuto(); });
+    box.addEventListener('focusout', (e) => {
+      if (!box.contains(e.relatedTarget)) { hold.focus = false; startAuto(); }
+    });
+  }
+  // 휴대폰에는 마우스가 없으므로: 배너 아래끝이 화면 가운데보다 위로 올라가면 멈춘다 (읽는 글이 바뀌거나 아래 화면이 밀리지 않게)
+  if ('IntersectionObserver' in window) new IntersectionObserver((seen) => {
+    hold.away = !seen[seen.length - 1].isIntersecting;
+    startAuto();
+  }, { rootMargin: '-50% 0px 0px 0px' }).observe(hero);
   hero.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowLeft') showSlide(current - 1, { announce: true });
     if (e.key === 'ArrowRight') showSlide(current + 1, { announce: true });
@@ -1923,7 +1936,7 @@
     if (media && !e.target.closest('button')) openFabric(media.closest('.product-card').dataset.id);
   });
   // 배너 설명 상자의 '이 원단 보기' (사진 속 원단)
-  basisBox.addEventListener('click', (e) => {
+  for (const box of [basisBox, whyBox]) box.addEventListener('click', (e) => {
     const open = e.target.closest('[data-open]');
     if (open) openFabric(open.dataset.open);
   });
@@ -1966,7 +1979,6 @@
     $(h1).setAttribute('role', 'heading'); $(h1).setAttribute('aria-level', '1'); // 배너의 큰 제목이 감춰지므로
     if (NOW.page !== 'fabrics') document.title = `${$(h1).textContent} · 큰장이음`;
     if (NOW.query) { state.query = NOW.query; searchInput.value = NOW.query; }
-    if (NOW.trend) state.trend = NOW.trend;
     if (NOW.cat) setCategory(NOW.cat, NOW.type);
   }
   render();
