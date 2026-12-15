@@ -1321,6 +1321,7 @@ html.is-frame body{pointer-events:none}
 .hero-shop-name .ad-tag { flex: none; }
 .hero-shop-fabric { font-size: clamp(13px, .98vw, 16px); line-height: 1.5; word-break: keep-all; }
 .hero-shop-fabric b { white-space: nowrap; }
+.hero-shop-fabric em { margin-right: 4px; padding: 1px 7px; border: 1px solid currentColor; border-radius: 999px; font-size: 11px; font-style: normal; font-weight: 700; white-space: nowrap; cursor: help; }
 @media (min-width: 961px) {
   .hero.has-ad .hero-desc { display: none; } /* 배너 높이는 그대로라 설명 두 줄 자리에 가게를 넣는다 */
   .hero.has-ad .hero-actions { margin-top: clamp(14px, 1.4vw, 24px); }
