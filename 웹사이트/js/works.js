@@ -18,6 +18,8 @@
   const inner = $('#wd-inner');
   const moreBtn = $('#works-more');
   const site = window.KJSite;
+  /** 보여 줄 작품이 없으면 칸과 위쪽 메뉴의 '손님 작품'을 함께 감춘다 (눌러도 갈 곳이 없으므로) */
+  const hideWorks = () => { $('#works').hidden = true; const nav = $('#nav-works'); if (nav) nav.hidden = true; };
   if (!grid || !dlg || !site) return;
 
   const PAGE = 4;
@@ -143,9 +145,9 @@
     .then((r) => (r.ok ? r.json() : null))
     .then((d) => {
       works = (d && Array.isArray(d.works) ? d.works : []).slice().sort((a, b) => (a.date < b.date ? 1 : -1)); // 최신순
-      if (!works.length) { $('#works').hidden = true; return; }
+      if (!works.length) { hideWorks(); return; }
       render();
       fromHash();
     })
-    .catch(() => { $('#works').hidden = true; });
+    .catch(hideWorks);
 })();
