@@ -30,15 +30,17 @@
   var WAITING = '결제를 기다리고 있어요';
   var QUOTE_WAITING = '결제를 기다리고 있어요. 견적 도우미의 지난 대화에서 결제할 수 있어요';
   var CANCEL_ASK = '결제를 기다리는 주문을 취소할까요?';
-  // 빈 화면에 보여 줄 원단 (2026-12-15 사용자 요청): 가게마다 [먼저, 그것이 품절이거나 숨겨졌을 때]. 사진에 스티커가 없고 다섯 장의 색이 어울리는 것으로 골랐어요
-  var PICKS = [
-    ['QL-041868', 'QL-059885'], // 한올상회: 레드 체크 면, 블루 줄무늬 면
-    ['QL-059103', 'QL-060419'], // 모시결: 베이지 줄무늬 린넨, 아이보리 린넨
-    ['QL-057642', 'QL-042466'], // 새벽직물: 딥그린 캔버스, 하늘색 줄무늬 데님
-    ['QL-060880', 'QL-051409'], // 달빛커튼원단: 네이비 조젯, 브라운 이중직
-    ['QL-055604', 'QL-048651'], // 포근원단: 꽃무늬 벨루어, 베이지 니트
-  ];
+  // 빈 화면에 보여 줄 원단 (2026-12-15 사용자 요청). 가게마다 사진에 스티커가 없고 색이 서로 다른 것을 앞에서부터 써요
+  //   광고 중인 가게가 있으면 다섯 칸 모두 그 가게 원단, 없으면 가게마다 하나씩
+  var PICKS = {
+    S01: ['QL-041868', 'QL-059885', 'QL-050673', 'QL-059251', 'QL-047420', 'QL-026452', 'QL-009078'], // 한올상회
+    S02: ['QL-059103', 'QL-060419', 'QL-059119', 'QL-047761', 'QL-041984', 'QL-023653', 'QL-043800'], // 모시결
+    S03: ['QL-057642', 'QL-042466', 'QL-061002', 'QL-048625', 'QL-056301', 'QL-059875', 'QL-036825'], // 새벽직물
+    S04: ['QL-060880', 'QL-051409', 'QL-060717', 'QL-042460', 'QL-041267', 'QL-055892', 'QL-036645'], // 달빛커튼원단
+    S05: ['QL-055604', 'QL-048753', 'QL-048651', 'QL-049001', 'QL-019679', 'QL-047392', 'QL-055660'], // 포근원단
+  };
   var MIN_PICKS = 3;
+  var MAX_PICKS = 5;
 
   // ── 순수 함수 (브라우저 없이 시험할 수 있어요) ──────────────────
 
@@ -147,6 +149,18 @@
       for (var i = 0; i < ids.length; i++) for (var j = 0; j < rows.length; j++) if (rows[j].id === ids[i] && rows[j].inStock) return rows[j];
       return null;
     }).filter(Boolean);
+  }
+
+  // 광고 가게 원단만 MAX_PICKS 개. 가게가 여럿이면 자리 순서대로 번갈아 담고, 첫 가게는 회차(3일)마다 바뀌어요
+  function pickAds(ads, round, byStore, rows) {
+    var stores = ads.slice().sort(function (a, b) { return a.seat - b.seat; }).map(function (a) {
+      return (byStore[a.storeId] || []).map(function (id) { return rows.filter(function (r) { return r.id === id && r.inStock; })[0]; }).filter(Boolean);
+    }).filter(function (list) { return list.length; });
+    var start = stores.length ? ((round % stores.length) + stores.length) % stores.length : 0;
+    stores = stores.slice(start).concat(stores.slice(0, start));
+    var out = [];
+    for (var turn = 0; turn < MAX_PICKS; turn++) stores.forEach(function (list) { if (list[turn] && out.length < MAX_PICKS) out.push(list[turn]); });
+    return out;
   }
 
   // 원단 500개(QL- 번호)는 첫 화면에 사진과 상세 창이 있어요
@@ -380,10 +394,21 @@
   }
 
   async function loadPicks() {
+    var groups = Object.keys(PICKS).map(function (s) { return PICKS[s]; });
+    var ads = [];
     try {
-      picks = pickPerStore(PICKS, await readProducts([].concat.apply([], PICKS)));
+      var now = { round: 0, ads: [] };
+      try { if (window.KJAds) now = await window.KJAds.load(); } catch (e) { /* 광고를 못 읽으면 광고 없이 */ }
+      var rows = await readProducts([].concat.apply([], groups));
+      picks = pickAds(now.ads, now.round, PICKS, rows);
+      if (picks.length >= MIN_PICKS) ads = now.ads.filter(function (a) { return picks.some(function (p) { return p.storeId === a.storeId; }); });
+      else picks = pickPerStore(groups, rows);
       await ensureStores(picks.map(function (p) { return p.storeId; }));
-    } catch (e) { return; }
+    } catch (e) { picks = []; return; }
+    $('picks-ad').hidden = !ads.length;
+    $('picks-title').textContent = !ads.length ? '가게마다 원단 하나씩 골라 봤어요'
+      : ads.length > 1 ? '가게 ' + ads.length + '곳의 원단을 소개해요'
+      : window.KJAds.withObject(String(ads[0].storeName || '').replace(/\s*\(가상\)\s*$/, '')) + ' 소개해요';
     $('picks-list').replaceChildren.apply($('picks-list'), picks.map(function (p) {
       return h('li', null, h('a', { href: '/#fabric-' + p.id },
         h('span', { class: 'c-pick-pic' }, h('img', { src: '/images/fabrics/' + p.id + '.jpg', alt: '', loading: 'lazy', width: '400', height: '400' })),
@@ -622,7 +647,7 @@
   }
 
   window.KJCart = {
-    kwonSay: kwonSay, pickPerStore: pickPerStore, stepQty: stepQty, canPay: canPay, parseAdd: parseAdd, safeImg: safeImg, orderHistory: orderHistory,
+    kwonSay: kwonSay, PICKS: PICKS, pickPerStore: pickPerStore, pickAds: pickAds, stepQty: stepQty, canPay: canPay, parseAdd: parseAdd, safeImg: safeImg, orderHistory: orderHistory,
     formatWon: formatWon, formatQty: formatQty,
     hooks: hooks,
     getView: function () { return view; },

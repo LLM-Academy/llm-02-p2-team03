@@ -56,7 +56,6 @@ body { background: #fbf8f4; }
 .c-total { padding-top: 14px; border-top: 2px dashed #dcbfae; font-weight: 700; }
 .c-total strong { font-size: 26px; font-weight: 800; letter-spacing: -.02em; white-space: nowrap; }
 .c-foot #cart-pay { min-height: 54px; border-radius: 14px; font-size: 17px; font-weight: 700; }
-#cart-empty:not([hidden]) ~ .c-foot, #cart-empty:not([hidden]) ~ .c-list { display: none; }
 @media (min-width: 1000px) {
   #panel-cart:has(#cart-empty[hidden]) { grid-template-columns: minmax(0, 1fr) 300px; }
   .c-foot { position: sticky; top: 20px; }
@@ -92,7 +91,7 @@ body { background: #fbf8f4; }
 .o-foot .sub { flex: 1 1 200px; color: var(--ink-2); }
 .o-foot a { font-weight: 700; color: var(--accent-dark); text-decoration: underline; text-underline-offset: 3px; }
 
-/* 비었을 때: 바느질 땀을 두른 카드 + 원단 견본 부채 (2026-12-15 사용자 요청). 사진은 cart.js PICKS 의 첫 원단 다섯 장과 같아요 */
+/* 비었을 때: 바느질 땀을 두른 카드 + 원단 견본 부채 (2026-12-15 사용자 요청). 다섯 가게의 실제 원단 사진이에요 */
 .c-empty .empty-list { margin: 0; padding: 0; text-align: inherit; font-family: var(--serif); font-size: clamp(22px, 2.4vw, 28px); font-weight: 800; letter-spacing: -.03em; line-height: 1.35; color: var(--ink); }
 .c-empty { display: none; }
 .c-empty:has(.empty-list:not([hidden])) { display: grid; grid-template-columns: minmax(0, 1fr) 400px; align-items: center; min-height: 320px; padding: 0 40px 0 56px; overflow: hidden; border: 1px solid var(--line); border-radius: 18px; background: #fff; outline: 2px dashed #e6cbbb; outline-offset: -15px; }
@@ -115,9 +114,10 @@ body { background: #fbf8f4; }
 @keyframes c-fan-open { from { transform: rotate(0deg); } }
 @media (prefers-reduced-motion: reduce) { .c-fan i { animation: none; } .c-pick-pic img { transition: none; } }
 
-/* 비었을 때 아래: 가게마다 원단 하나씩 */
+/* 비었을 때 아래: 광고 가게의 원단, 광고가 없으면 가게마다 하나씩 */
 .c-picks:not([hidden]) { display: block; margin-top: 18px; }
-.c-picks h2 { margin: 0 0 14px; font-size: 18px; font-weight: 800; letter-spacing: -.02em; }
+.c-picks-head { display: flex; align-items: center; gap: 9px; margin-bottom: 14px; }
+.c-picks h2 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -.02em; }
 .c-picks ul { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 18px; margin: 0; padding: 0; list-style: none; }
 .c-picks a { display: flex; flex-direction: column; gap: 3px; }
 /* 사진 오른쪽의 자와 아래쪽 접힌 귀퉁이가 안 보이게 왼쪽 위를 조금 키워서 보여 줘요 */

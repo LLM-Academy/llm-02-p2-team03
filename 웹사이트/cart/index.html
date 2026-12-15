@@ -99,7 +99,10 @@
 
   <!-- 보고 있는 탭이 비었을 때만 보여요 (cart.js renderPicks) -->
   <section id="picks" class="c-picks" aria-labelledby="picks-title" hidden>
-    <h2 id="picks-title">가게마다 원단 하나씩 골라 봤어요</h2>
+    <div class="c-picks-head">
+      <h2 id="picks-title">가게마다 원단 하나씩 골라 봤어요</h2>
+      <span id="picks-ad" class="ad-tag" title="돈을 받고 보여 드리는 가게예요. 견적 도우미 추천에는 광고가 들어가지 않아요" hidden>광고</span>
+    </div>
     <ul id="picks-list"></ul>
   </section>
 </main>
@@ -111,6 +114,7 @@
 <script src="/quote/common.js"></script>
 <script src="/js/kj-pay.js"></script>
 <script src="/js/kj-colors.js"></script>
+<script src="/js/kj-ads.js"></script>
 <script src="/cart/cart.js"></script>
 </body>
 </html>

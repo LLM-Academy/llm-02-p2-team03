@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync, readdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { plain, flush, fakeDom, textOf, findAll } from './fake-dom.ts';
 
 const webDir = new URL('../../웹사이트/', import.meta.url);
@@ -1097,9 +1098,76 @@ test('빈 화면의 추천 원단을 못 읽거나 3개가 안 되면 조용히 
 });
 
 test('빈 화면에 쓰는 원단 사진이 실제로 있고, 세 탭 모두 같은 빈 화면 모양을 쓴다', () => {
-  const ids = [...CART.matchAll(/'(QL-\d+)'/g)].map(m => m[1]);
-  assert.equal(ids.length, 10);
+  const { PICKS } = lib();
+  const ids: string[] = Object.values(plain(PICKS)).flat() as string[];
+  const storeOf = Object.fromEntries(JSON.parse(read('data/catalog.json')).fabrics.map((f: any) => [f.id, f.storeId]));
+  for (const [store, list] of Object.entries(plain(PICKS)) as [string, string[]][]) {
+    assert.ok(list.length >= 5, store + ': 광고 중일 때 다섯 칸을 채울 만큼');
+    for (const id of list) assert.equal(storeOf[id], store, id);
+  }
+  assert.equal(new Set(ids).size, ids.length);
   for (const id of [...ids, ...[...read('cart/cart.css').matchAll(/fabrics\/(QL-\d+)\.jpg/g)].map(m => m[1])]) assert.ok(readFileSync(new URL(`images/fabrics/${id}.jpg`, webDir)).length > 1000, id);
   assert.equal(CART_HTML.split('class="c-empty"').length - 1, 3);
   assert.equal(CART_HTML.split('class="c-fan" aria-hidden="true"').length - 1, 3);
+});
+
+// ── 빈 화면의 원단을 광고 가게 것으로 (2026-12-15 사용자 요청) ────────────────
+
+const KJAds = createRequire(import.meta.url)('../../웹사이트/js/kj-ads.js');
+const adsToday = (ads: any[], round = 0) => ({ KJAds: { ...KJAds, load: async () => ({ today: '2026-12-15', round, ads }) } });
+const ad = (seat: number, storeId: string, storeName: string) => ({ id: seat, seat, storeId, storeName, slot: 'holiday' });
+const stock = (store: string, n = 7, out: string[] = []) => (plain(lib().PICKS)[store] as string[]).slice(0, n).map(id => QL(id, store, !out.includes(id)));
+
+test('pickAds: 광고 가게 원단만 다섯 개. 가게가 여럿이면 번갈아, 3일마다(회차) 첫 가게가 바뀌고, 품절은 건너뛴다', () => {
+  const { pickAds } = lib();
+  const by = { A: ['A1', 'A2', 'A3', 'A4', 'A5', 'A6'], B: ['B1', 'B2', 'B3'] };
+  const rows = ['A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'B1', 'B2', 'B3'].map(id => ({ id, inStock: id !== 'A2' }));
+  const ids = (ads: any[], round: number, r = rows) => plain(pickAds(ads, round, by, r).map((x: any) => x.id));
+  const A = { storeId: 'A', seat: 1 }, B = { storeId: 'B', seat: 2 };
+  assert.deepEqual(ids([A], 0), ['A1', 'A3', 'A4', 'A5', 'A6']);
+  assert.deepEqual(ids([B, A], 0), ['A1', 'B1', 'A3', 'B2', 'A4'], '자리 순서대로');
+  assert.deepEqual(ids([A, B], 1), ['B1', 'A1', 'B2', 'A3', 'B3']);
+  assert.deepEqual(ids([A, B], -1), ['B1', 'A1', 'B2', 'A3', 'B3'], '회차가 음수여도');
+  assert.deepEqual(ids([B], 0), ['B1', 'B2', 'B3'], '모자라면 있는 만큼');
+  assert.deepEqual(ids([], 0), []);
+  assert.deepEqual(ids([{ storeId: '없는 가게', seat: 1 }], 0), []);
+});
+
+test("광고 가게가 있으면 빈 화면의 다섯 칸이 모두 그 가게 원단이고 '광고' 표시가 붙는다", async () => {
+  STORES.push({ id: 'S05', name: '포근원단 (가상)' });
+  try {
+    await withFabrics([...stock('S05'), ...stock('S01'), ...stock('S02'), ...stock('S03')], async () => {
+      const p = boot(shop().kj, '', '', adsToday([ad(1, 'S05', '포근원단 (가상)')]));
+      await flush();
+      assert.equal(p.$('picks').hidden, false);
+      const cards = findAll(p.$('picks-list'), e => e.tagName === 'LI');
+      assert.equal(cards.length, 5);
+      for (const c of cards) assert.ok(textOf(c).includes('포근원단'), textOf(c));
+      assert.equal(p.$('picks-title').textContent, '포근원단을 소개해요');
+      assert.equal(p.$('picks-ad').hidden, false, '돈을 받고 보여 주는 것은 광고라고 밝힌다');
+
+      const many = boot(shop().kj, '', '', adsToday([ad(1, 'S05', '포근원단 (가상)'), ad(2, 'S01', '한올상회 (가상)')]));
+      await flush();
+      assert.equal(many.$('picks-title').textContent, '가게 2곳의 원단을 소개해요');
+    });
+  } finally { STORES.pop(); }
+});
+
+test("광고가 없거나, 못 읽었거나, 광고 가게 원단이 3개가 안 되면 가게마다 하나씩이고 '광고' 표시가 없다", async () => {
+  await withFabrics([...stock('S05', 2), ...stock('S01'), ...stock('S02'), ...stock('S03')], async () => {
+    for (const more of [adsToday([]), adsToday([ad(1, 'S05', '포근원단 (가상)')]), { KJAds: { ...KJAds, load: async () => { throw new Error('끊김'); } } }, {}]) {
+      const p = boot(shop().kj, '', '', more);
+      await flush();
+      assert.equal(p.$('picks').hidden, false);
+      assert.equal(findAll(p.$('picks-list'), e => e.tagName === 'LI').length, 4);
+      assert.equal(p.$('picks-title').textContent, '가게마다 원단 하나씩 골라 봤어요');
+      assert.equal(p.$('picks-ad').hidden, true);
+    }
+  });
+});
+
+test("장바구니 페이지는 광고 읽는 파일을 cart.js 보다 먼저 싣고, '광고' 표시는 처음에 숨어 있다", () => {
+  const at = CART_HTML.indexOf('/js/kj-ads.js');
+  assert.ok(at > 0 && at < CART_HTML.indexOf('/cart/cart.js'));
+  assert.match(CART_HTML, /<span id="picks-ad" class="ad-tag"[^>]* hidden>광고<\/span>/);
 });
