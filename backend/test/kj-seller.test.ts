@@ -210,11 +210,11 @@ test('권하는 말은 광고가 없는 가게에만, [다음에 볼게요] 뒤 
   S.inviteLater('S01', broken, now);
 });
 
-// ── 상품 등록 첫머리 (2026-12-15 사용자: 큰 소개 글은 없애고 '에이전트가 하는 일'을 크게) ──
-test('상품 등록 화면: 큰 소개 글 없이 에이전트가 하는 일이 제목이고, 단계마다 한 줄 요약과 펼치는 설명이 있다', () => {
+// ── 상품 등록 첫머리 (2026-12-15 사용자: 큰 소개 글은 없애고 '에이전트가 하는 일'을 크게 → 같은 날 저녁 '에이전트가 하는 일'도 뺌) ──
+test('상품 등록 화면: 큰 소개 글도 에이전트가 하는 일 칸도 없이 바로 새 원단 등록이 나온다 (단계 설명 글은 남겨 둠)', () => {
   const html = read('seller/index.html');
   assert.doesNotMatch(html, /영상 한 번이면|온라인 진열대에|class="stats"/);
-  assert.match(html, /<h1>에이전트가 하는 일<\/h1>/);
+  assert.doesNotMatch(html, /<h1>에이전트가 하는 일<\/h1>|id="notes"/);
   const notes = vm.runInNewContext('(' + /const NOTES=(\[[\s\S]*?\]\]);/.exec(html)![1] + ')') as string[][];
   assert.deepEqual([...notes.map((n) => n[0])], ['촬영', '분석', '확인', '등록']);
   for (const n of notes) {
