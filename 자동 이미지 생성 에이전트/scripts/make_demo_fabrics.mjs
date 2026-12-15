@@ -1,4 +1,4 @@
-// 연습용(시연용 가상) 원단 72개를 만들어 data/fabrics.json 에 저장한다. 실제 서문시장 가게·원단이 아니다.
+// 연습용(시연용 가상) 원단 72개를 만들어 data/demo-fabrics.json 에 저장한다. 실제 서문시장 가게·원단이 아니다. (시험 전용. 배너는 site_fabrics.mjs 의 실제 원단만 쓴다, 2026-12-15)
 // 실행: '자동 이미지 생성 에이전트' 폴더에서 `npm run fabrics`
 // 진짜 원단 목록은 MVP ① 상품 등록에서 내보낸 파일로 바꾼다(칸 이름을 맞출 것).
 import fs from 'node:fs';
@@ -78,7 +78,7 @@ for (let k = 0; k < TEMPLATES.length * 2; k++) {
   });
 }
 
-const file = path.join(ROOT, 'data', 'fabrics.json');
+const file = path.join(ROOT, 'data', 'demo-fabrics.json');
 fs.mkdirSync(path.dirname(file), { recursive: true });
 fs.writeFileSync(file, `${JSON.stringify({ note: '시연용 가상 데이터. 실제 서문시장 가게·원단이 아니다. 가격과 재고 수량은 넣지 않는다.', items }, null, 2)}\n`);
-console.log(`연습용 원단 ${items.length}개 → data/fabrics.json (가게 ${STORES.length}곳, 품절 ${items.filter((f) => f.soldOut).length}개, 숨김 ${items.filter((f) => f.hidden).length}개)`);
+console.log(`연습용 원단 ${items.length}개 → data/demo-fabrics.json (가게 ${STORES.length}곳, 품절 ${items.filter((f) => f.soldOut).length}개, 숨김 ${items.filter((f) => f.hidden).length}개)`);

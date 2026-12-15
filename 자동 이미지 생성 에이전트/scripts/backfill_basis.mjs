@@ -92,7 +92,7 @@ export function backfillBasis(current, { history = [], ctx = {}, now = new Date(
       const named = String(p.theme ?? '').split('·').some((part) => { const key = part.trim().split(/\s+/).at(-1); return key && uses.includes(key); });
       if (named || overlap(rq.materials, p.fabrics) >= 2) pb.theme = p.theme;
     } else if (b.slot === 'new') {
-      ctx.fabrics ??= readJson('data/fabrics.json');
+      ctx.fabrics ??= readJson('data/demo-fabrics.json'); // 12-14 회차는 시연용 원단으로 만든 배너라 그 자료로 맞춰 본다
       const nt = pickNewTheme(week, ctx.fabrics.items ?? [], season);
       if (overlap(rq.materials, nt.fabrics) >= 1) pb.newIds = nt.fabricIds;
     } else if (b.slot === 'search') {

@@ -560,3 +560,12 @@ test('미리보기: 이 컴퓨터에 저장한 광고가 없으면 실제 사이
     assert.equal(asked.length, 1);
   } finally { server.kill(); live.close(); }
 });
+
+test('배치: 배너를 만들 때 정해 둔 광고 가게(made)가 있으면 자기 차례 배너보다 그 배너에 먼저', () => {
+  const slots = [{ slot: 'holiday', ids: ['S01-a', 'S05-a'] }, { slot: 'season', ids: ['S05-b', 'S01-b'], made: 'S05' }, { slot: 'diy', ids: ['S04-a'], made: 'S01' }];
+  const r = KJAds.place([ad('S05', 1, 'holiday'), ad('S01', 2, 'season')], slots, storeOf);
+  assert.equal(r.bySlot.season.ad.storeId, 'S05');
+  assert.equal(r.bySlot.holiday.ad.storeId, 'S01'); // diy 로 정해 뒀지만 그 배너에 보여 줄 원단이 없으면 예전 순서로
+  assert.equal(r.bySlot.diy, undefined);
+  assert.deepEqual(Object.keys(KJAds.place([ad('S01', 2, 'season')], slots, storeOf).bySlot), ['season']); // 정해 둔 가게의 광고가 끝났으면 다른 가게가 쓸 수 있다
+});

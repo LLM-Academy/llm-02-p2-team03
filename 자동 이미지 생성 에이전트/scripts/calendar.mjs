@@ -176,7 +176,27 @@ export function newArrivalsInfo(week, fabrics, days = NEW_DAYS, min = 3) {
   return { items: ok.sort((a, b) => b.addedAt.localeCompare(a.addedAt)).slice(0, 6), stale: true };
 }
 
+/**
+ * ⑦ 실제 원단 자료에는 입고 날짜가 없다 → '새로 들어온'이라고 지어내지 않고, 철에 맞는 실제 원단을 회차마다 돌아가며 소개한다
+ * (2026-12-15 사용자: "무조건 실제 데이터"). 자료에 addedAt 이 생기면 저절로 예전처럼 새 원단을 소개한다.
+ */
+export const INTRO_LABEL = '이번에 소개하는 원단';
+function introTheme(week, fabrics, season) {
+  const words = season.materials ?? [];
+  const round = Math.floor(daysBetween(CYCLE_ANCHOR, week) / CYCLE_DAYS);
+  const live = fabrics.filter((f) => !f.soldOut && !f.hidden);
+  const of = (w) => live.filter((f) => (f.materials ?? []).includes(w));
+  const stocked = words.filter((w) => of(w).length >= 3);
+  const materials = stocked.map((_, i) => stocked[(i + Math.max(0, round)) % stocked.length]).slice(0, 2); // 회차마다 다른 소재부터
+  return {
+    slot: 'new', label: INTRO_LABEL, theme: '이번 회차에 소개하는 원단', intro: true, stale: false,
+    fabrics: materials, fabricIds: [...new Set(materials.flatMap((w) => of(w).map((f) => f.id)))],
+    thickness: season.thickness, memorial: false, showMore: true, early: false, source: 'intro', scene: '',
+  };
+}
+
 export function pickNewTheme(week, fabrics, season) {
+  if (fabrics.length && !fabrics.some((f) => f.addedAt)) return introTheme(week, fabrics, season);
   const { items, stale } = newArrivalsInfo(week, fabrics);
   const materials = [...new Set(items.flatMap((f) => f.materials))];
   return {

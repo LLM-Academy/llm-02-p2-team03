@@ -4,6 +4,7 @@
  *     없으면 다음 배너들 중 비어 있고 그 가게 원단이 맞는 배너에, 어디에도 없으면 '가게 둘러보기' 맨 앞(front)에.
  *   - 배너 사진을 그린 원단이 그 가게 것인 배너가 있으면 그 배너가 먼저 (2026-12-15 사용자: 사진 속 원단도 광고 가게 원단이게).
  *     배너 에이전트(scripts/ad_photo.mjs)도 이 파일의 place 로 칸을 정해서, 광고 중인 가게의 원단으로 사진을 그린다.
+ *   - 배너를 만들 때 광고 가게를 정해 적어 둔 배너(made)는 적힌 대로 (2026-12-15: 3일마다 꼭 다른 배너로 가게 에이전트가 지난 회차를 보고 나눈다)
  *   - ⑥ '손님이 많이 찾는 원단'(search)에는 광고를 넣지 않는다.
  *   - 광고 기간은 한 달 (monthEnd). 관리자 화면이 끝나는 날을 채울 때 쓴다.
  * 브라우저에서는 window.KJAds, 시험(node)에서는 module.exports.
@@ -26,6 +27,7 @@
 
   /**
    * ads: [{ storeId, seat, slot, ... }], slots: [{ slot, ids, matched }] (지금 첫 화면 배너와 그 목록), storeOf(id) → 가게 id
+   *   made: 배너를 만들 때 정해 둔 광고 가게 id (없으면 null)
    *   photo: 배너 사진을 그린 실제 원단 (없거나 AI가 상상해서 그린 사진이면 null)
    *   matched: 목록 앞에서 몇 개가 배너 조건에 맞는 원단인지 (뒤는 '비슷한 원단'으로 채운 것 → 광고 원단으로 쓰지 않음, 리뷰 2026-12-15)
    * → { bySlot: { [slot]: { ad, ids } }, front: [ad] }
@@ -33,10 +35,12 @@
   function place(ads, slots, storeOf) {
     var lists = {};
     var photos = {};
+    var made = {};
     (slots || []).forEach(function (s) {
       if (AD_SLOTS.indexOf(s.slot) < 0) return;
       lists[s.slot] = conditionIds(s.ids, s.matched);
       photos[s.slot] = s.photo || null;
+      made[s.slot] = s.made || null;
     });
     var inPhoto = function (slot, storeId) { return Boolean(photos[slot]) && storeOf(photos[slot]) === storeId; };
     var mine = function (slot, storeId) {
@@ -60,6 +64,9 @@
       });
     };
     var matches = function (slot, storeId) { return mine(slot, storeId).length > 0; };
+    var planned = function (slot, storeId) { return made[slot] === storeId && matches(slot, storeId); };
+    put(true, planned);   // 0) 배너를 만들 때 이 가게로 정해 둔 배너
+    put(false, planned);
     put(true, inPhoto);   // 1) 자기 배너 사진이 그 가게 원단
     put(false, inPhoto);  // 2) 다른 배너 사진이 그 가게 원단 (배너를 그린 뒤에 넣은 광고)
     put(true, matches);   // 3) 자기 배너 조건에 맞는 원단이 있음

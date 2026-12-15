@@ -25,7 +25,7 @@ GitHub Actions 가 3일마다 배너를 만들고, 사람이 승인하면 Cloudf
 | 설정 | 지금 값 | 뜻 |
 |---|---|---|
 | `bannerSources` | `keunjang-banner.pages.dev` → `banner/` | 앞에서부터 시도. `banner/` 는 내 컴퓨터 미리보기에서 `자동 이미지 생성 에이전트/site` 폴더(인터넷이 안 될 때) |
-| `fabricsUrls` | 올린 묶음 → GitHub main 원본 → `banner/` | 관련 원단 이름·색·재고(품절). 승인해 올린 묶음의 `fabrics.json` 을 먼저 읽는다. GitHub 원본은 묶음에 아직 없을 때(12/14 회차 승인 전)만 쓰는 마지막 대안 |
+| `fabricsUrls` | 올린 묶음 → `banner/` | 관련 원단 이름·색·재고(품절). 승인해 올린 묶음의 `fabrics.json` 을 먼저 읽는다. |
 | `bannerStyle` | `editorial` | 사진 중심 배너. `collage` 는 예전 잡지형 콜라주 |
 | `bannerRefreshMs` | 5분 | 열어 둔 페이지에서 새 배너 확인 간격. 0 이면 안 함 |
 
@@ -35,7 +35,7 @@ GitHub Actions 가 3일마다 배너를 만들고, 사람이 승인하면 Cloudf
   - `en` 이 없는 예전 배너(12/11 회차 등)는 `js/banner-agent.js` 의 기본 영어 제목으로 채운다.
   - `related` 대신 `recommendations`(예전 모양)가 오면 그 목록을 그대로 보여 준다.
 - `<회차>/images/*.jpg` — 배너 사진
-- `fabrics.json` — 원단(F-0005 등)의 이름·색·무늬·가게·품절 여부
+- `fabrics.json` — 실제 원단(QL-050901 등)의 이름·색·무늬·가게·품절 여부
 
 배너 내용(current.json)만 따라간다. 에이전트의 `embed.js`·`banners.html` 디자인을 바꿔도 웹사이트 배너 모양은 바뀌지 않는다(웹사이트가 직접 그린다).
 
@@ -67,7 +67,7 @@ GitHub Actions 가 3일마다 배너를 만들고, 사람이 승인하면 Cloudf
   | ② 계절 | 계절표의 이번 계절(달)·소재·색·무늬·두께 |
   | ③ DIY | 이번 계절 만들기 목록과 이번 회차 만들기, 재료 |
   | ④ 아기 | 계절표의 아기 원단, 뺀 원단 |
-  | ⑤ 트렌드 | 어디서 본 트렌드인지(패션 기사·AI 웹 검색·서울패션위크·시장 입고·계절 기본값), 사람이 컬렉션을 보고 적은 글, 색·소재·무늬, 출처 링크. **런웨이 사진은 싣지 않는다**(서울패션위크 이용약관 이미지 복제 금지) |
+  | ⑤ 트렌드 | 어디서 본 트렌드인지(패션 기사·AI 웹 검색·서울패션위크·시장 입고·계절 기본값), 컬렉션 일부를 보고 정리한 글, 색·소재·무늬, 출처 링크. **런웨이 사진은 싣지 않는다**(서울패션위크 이용약관 이미지 복제 금지) |
   | ⑥ 검색 | 검색 단어와 주별 검색 수, 검색 순위. 1위가 아니면 몇 위인지와 위 단어를 왜 건너뛰었는지(지난 회차에 씀·철 지남·다른 칸과 겹침). 지금 검색 숫자는 시연용이라고 밝힌다. 검색 자료가 없던 회차는 계절 소재로 골랐다고 |
   | ⑦ 새 원단 | 최근 4주 안 입고 원단 수와 소재(에이전트의 시연용 원단 자료라고 밝힘) |
   첫 문장은 '사실 → 그래서 이 원단'으로 쓴다 (예: "크리스마스(12월 25일)까지 10일 남았어요. 그래서 크리스마스 색(레드·그린·딥그린)이 들어간 체크 기모·플란넬·펠트를 골랐어요." 남은 날은 보는 날 기준).
@@ -155,7 +155,6 @@ GitHub Actions 가 3일마다 배너를 만들고, 사람이 승인하면 Cloudf
 - **손님 작품** (`#works`, `js/works.js`, `data/works.json`): 지금은 예시 작품 6개. 사진은 배너 에이전트가 AI로 만든 사진, 만든 사람·하트·댓글은 가상('예시'·'AI 사진' 표시). 쓴 원단을 누르면 원단 상세 창이 열린다.
   광고 중인 가게의 원단이 들어간 작품에만 디자이너 권 댓글이 보인다(가게마다 미리 써 둔 문구 `kwon`). 작품 올리기·하트·댓글 저장은 다음 단계("다음 단계에서 열어요").
 - **디자이너 권**: 팀 캐릭터(`images/kwon/`). 배너 광고, 근거 칸 머리("디자이너 권이 알려 드려요"), 작품 칸, 작품 댓글, 오른쪽 아래 "Mr.권에게 견적 도와줘"(견적 도우미 입구), 상인 알림.
-- **요즘 트렌드** (배너 밑 `#trend-pick`, `js/kj-trends.js`, 2026-12-15 사용자 요청): 카드 3장. 누르면 `/?trend=quilt` 처럼 그 조건의 실제 원단만 모은 페이지. 근거는 2026 F/W 서울패션위크 흐름(`data/banner-basis.json` 의 `runwaySeen`), 사진은 배너 에이전트가 AI로 만든 것. **철이 바뀌면 이 목록을 손으로 고친다.**
 - **첫 화면 원단 목록은 감춰 둔다** (2026-12-15 사용자 요청): 배너 '원단 더보기'·가게·검색을 눌렀을 때와 종류·가게·검색·트렌드 페이지에서만 보인다 (`main.js` 의 `state.open`).
 - **가게 사진** (2026-12-15 사용자 요청): 가게 카드에는 사장님이 올린 사진, 없으면 기본 그림 `images/stores/<가게>.jpg`(없는 가게는 `default.jpg`). 기본 그림은 `tools/draw-store-photos.py` 가 그 가게의 실제 원단 사진을 선반에 입혀 그린다(AI 사진 아님).
   사장님은 상인 센터 '가게 정보'에서 [가게 사진 바꾸기]·[기본 그림으로 되돌리기]. 화면이 1200x750 JPG 로 줄여(촬영 위치 정보도 빠짐) Supabase 저장소 `thumbs` 통의 `stores/<가게 번호>.<올린 때>.jpg` 에 올린다. 표는 바꾸지 않는다.
@@ -176,7 +175,6 @@ GitHub Actions 가 3일마다 배너를 만들고, 사람이 승인하면 Cloudf
 | `js/banner-agent.js` | 배너 에이전트의 current.json·fabrics.json 을 읽어 슬라이드·원단 카드로 바꾼다. 사진 위·아래에 흰 띠가 같이 그려졌으면 잘라 낸다(`trimPhoto`) |
 | `js/main.js` | 첫 화면 배너, 원단 목록(catalog.json), 종류·상세 필터, 가게, 정렬, 검색, 자세히 보기, 찜·장바구니(로그인한 손님은 서버에 저장), 배너 광고 |
 | `js/kj-ads.js` | 오늘 광고 읽기(`/api/ads`)와 어느 배너에 붙일지 (`place`) |
-| `js/kj-trends.js` | 배너 밑 '요즘 트렌드' 카드와 원단 고르는 조건 |
 | `cart/` | 장바구니·찜·주문 내역 (2026-12-15 새 디자인, 큰 제목 옆 디자이너 권의 말은 `cart.js` 의 `kwonSay`. 빈 화면 아래 원단 다섯 개는 광고 중인 가게의 원단이고(`광고` 표시), 광고가 없으면 가게마다 하나씩이다. 가게별 후보는 `cart.js` 의 `PICKS`, 품절이거나 숨긴 원단은 다음 것으로 바뀐다) |
 | `js/kj-menu.js` | 위쪽 메뉴: 펼쳐지는 종류 목록(TYPES)과 페이지 주소. `/?cat=knit&type=fleece`(종류), `/?store=S05`(가게), `/?q=린넨`(검색), `/?page=stores`, `/?page=works`. 원단이 없는 종류는 저절로 빠진다 (2026-12-15) |
 | `js/kj-colors.js` | 장바구니에 담은 원단의 고른 색 (브라우저에 손님별로 저장) |
@@ -195,7 +193,7 @@ GitHub Actions 가 3일마다 배너를 만들고, 사람이 승인하면 Cloudf
 - Pixabay 무료 사진 (Pixabay 콘텐츠 라이선스): `hero-bolts`, `hero-swatches`, `fabric-check-red`, `fabric-minky-gray`, `fabric-denim`, `fabric-knit-mocha`, `fabric-satin-ivory`, `fabric-ribbon-set`, `fabric-herringbone`
 - 배너 에이전트가 AI로 만든 사진: `hero-holiday`, `fabric-quilt-cream`, `fabric-linen-natural`, `make-quilt-pouch`, `make-navy-tote`
 - 예시 작품 사진(2026-12-15): `make-quilt-pouch`, `make-navy-tote`, `banner-design/r-holiday-b`, `r-trend-a`, `r-season-a`, `r-baby-a` (모두 배너 에이전트가 AI로 만든 사진)
-- 트렌드 카드 사진(`images/trends/`): 배너 에이전트가 AI로 만든 사진을 4:3 으로 자른 것. 가게 기본 그림(`images/stores/`): `tools/draw-store-photos.py` 로 그린 것
+- 가게 기본 그림(`images/stores/`): `tools/draw-store-photos.py` 로 그린 것
 - 디자이너 권 (`images/kwon/`): 팀 캐릭터 그림 (발표 자료 `12월14일/img/디자이너권.png`, `디자이너권_빼꼼.png` 를 줄임)
 
 시안의 첫 화면 사진(서문시장 포목점 상인)은 원본 파일이 없어 원단 사진으로 대신했다.

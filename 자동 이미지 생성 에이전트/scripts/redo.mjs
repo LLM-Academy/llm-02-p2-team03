@@ -41,7 +41,7 @@ export function keptBanner(d, week) {
     ...(d.image ? { image: strip(d.image) } : {}),
     ...(d.images ? { images: { left: strip(d.images.left), right: strip(d.images.right) } } : {}),
     ...(d.photos ? { photos: Object.fromEntries(Object.entries(d.photos).map(([k, v]) => [k, strip(v)])) } : {}),
-    ...(d.photoFabric ? { photoFabric: { id: d.photoFabric.id, name: d.photoFabric.name, store: d.photoFabric.store, ...(d.photoFabric.match ? { match: d.photoFabric.match } : {}) }, fabricShown: d.photoFabric.shown ?? [] } : {}), // 사진 속 실제 원단
+    ...(d.photoFabric ? { photoFabric: { id: d.photoFabric.id, name: d.photoFabric.name, store: d.photoFabric.store, ...(d.photoFabric.match ? { match: d.photoFabric.match } : {}) }, fabricShown: d.photoFabric.shown ?? [], ...(d.photoFabric.ad ? { adStore: d.photoFabric.ad } : {}) } : {}), // 사진 속 실제 원단
     memorial: Boolean(d.memorial),
     imageCredits: d.credits ?? {},
     imageSource: d.aiLabel?.text === 'AI 생성' ? 'cloudflare' : 'pixabay',
@@ -83,7 +83,7 @@ const withoutKeep = (note) => String(note ?? '')
 export const wantsFabric = (note) => /원단|소재|무늬|패턴|(체크|격자|스트라이프|도트|헤링본)\s*(으로|로)/.test(withoutKeep(note));
 
 /**
- * 다시 만들 칸의 사진 원단: keep = 지금 원단 그대로(id, 실제 원단 전에 만든 배너면 null → 예전처럼 글로만),
+ * 다시 만들 칸의 사진 원단: keep = 지금 원단 그대로(id, 실제 원단 전에 만든 배너면 null → 실제 원단 후보에서 새로 고름, 2026-12-15),
  * want = 부탁에 나온 색·무늬, exclude = 쓰지 않을 원단(그대로 두는 칸의 원단, 바꿔 달라는 지금 원단), now = 칸마다 지금 사진의 원단(광고 칸 정할 때)
  */
 export function fabricPlan(slots, all = []) {

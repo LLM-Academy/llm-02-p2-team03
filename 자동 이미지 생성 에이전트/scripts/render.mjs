@@ -6,7 +6,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { ROOT, readJson, periodStart, todayKst } from './lib.mjs';
+import { ROOT, periodStart, todayKst } from './lib.mjs';
+import { siteFabrics } from './site_fabrics.mjs';
 
 const MARKS = ['①', '②', '③', '④', '⑤', '⑥', '⑦'];
 const DEFAULT_POINT = '#6B4A33';
@@ -312,7 +313,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     process.exit(1);
   }
   const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
-  fs.writeFileSync(path.join(ROOT, 'out', week, 'banners.html'), renderPage(plan, readJson('data/fabrics.json').items));
+  fs.writeFileSync(path.join(ROOT, 'out', week, 'banners.html'), renderPage(plan, siteFabrics().items));
   const refDir = path.join(ROOT, 'out', 'reference');
   const ownRefs = fs.existsSync(refDir) ? fs.readdirSync(refDir).filter((f) => /\.(webp|png|jpe?g)$/i.test(f)) : [];
   fs.writeFileSync(path.join(ROOT, 'out', week, 'compare.html'), renderCompare(week, ownRefs));

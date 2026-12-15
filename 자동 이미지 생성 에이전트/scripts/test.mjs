@@ -330,7 +330,7 @@ t('추천 이유의 조사: 누빔과 / 거즈와', () => {
 
 t('연습용 원단 파일: 72개, id 가 겹치지 않고, 모두 시연용 표시', () => {
   // 2026-12-12 사용자 결정: 실제 원단 데이터(SWATCHON) 대신 다시 시연용 가상 데이터. 실제 데이터는 npm run fabrics:real 로 언제든 바꿀 수 있다
-  const data = readJson('data/fabrics.json');
+  const data = readJson('data/demo-fabrics.json');
   assert.match(data.note, /시연용 가상 데이터/);
   assert.equal(data.items.length, 72);
   assert.equal(new Set(data.items.map((f) => f.id)).size, 72);
@@ -356,7 +356,7 @@ t('실제 원단 바꾸기: 영어 분류를 규칙표의 한국어 소재 이�
 });
 
 t('1년 52주 내내 ①~④ 칸마다 더보기 원단이 3개 이상 나온다', () => {
-  const { items: fabrics } = readJson('data/fabrics.json');
+  const { items: fabrics } = readJson('data/demo-fabrics.json');
   let week = '2026-12-21';
   for (let i = 0; i < 53; i++, week = addDays(week, 7)) {
     const themes = pickCalendarThemes(week, loadHolidays(week).items, rules);
@@ -526,7 +526,7 @@ await tt('지난 회차 장면 읽기: 이 컴퓨터의 plan.json → 사이트 
 });
 
 await tt('원단 고르기: 후보 id 만 고를 수 있게 하고, 후보가 없으면 AI 를 부르지 않는다', async () => {
-  const { items: fabrics } = readJson('data/fabrics.json');
+  const { items: fabrics } = readJson('data/demo-fabrics.json');
   const cands = shortlist(fabrics, goodBaby.fabricQuery);
   const client = fakeClient([reply({ picks: [{ fabricId: cands[0].fabric.id, reason: '누빔이라 따뜻해요' }] })]);
   const picks = await pickRecommendations({ ai: makeClaude({ client }), banner: goodBaby, candidates: cands });
@@ -628,7 +628,7 @@ await tt('제미나이: 기본 모델이 계속 바쁘면 예비 모델로 바�
 });
 
 t('배너 그리기: AI 글은 HTML 로 바꿔 넣고, 가운데 정렬 배너·넘겨 보기·더보기 버튼을 그린다', () => {
-  const { items: fabrics } = readJson('data/fabrics.json');
+  const { items: fabrics } = readJson('data/demo-fabrics.json');
   const f = fabrics[0];
   const base = { ...goodBaby, label: '아기 엄마', memorial: false, showMore: true, errors: [], related: { materials: ['누빔'], uses: ['방석'], newOnly: false }, relatedIds: [f.id] };
   const html = renderPage({ week: '2026-12-21', ai: 'gemini test', trends: { fallback: true }, banners: [
@@ -973,9 +973,9 @@ await tt('웹 올리기: 이번 주 페이지·쓰는 사진·배너 자료만 �
   assert.equal(chk.week, '2027-01-04');
   assert.ok(chk.banners.every((c) => 'review' in c && Array.isArray(c.errors)));
   // 원단 자료도 승인 묶음에 같이 올린다 (웹사이트가 GitHub 원본을 바로 읽지 않게)
-  assert.equal(JSON.parse(fsx.readFileSync(pathx.join(siteDir, 'fabrics.json'), 'utf8')).items.length, 72);
+  assert.equal(JSON.parse(fsx.readFileSync(pathx.join(siteDir, 'fabrics.json'), 'utf8')).items.length, 500); // 웹사이트의 실제 원단
   const firstPhoto = JSON.parse(fsx.readFileSync(pathx.join(siteDir, 'fabrics.json'), 'utf8')).items.find((f) => f.photo)?.photo;
-  if (firstPhoto) assert.ok(fsx.existsSync(pathx.join(siteDir, firstPhoto)), firstPhoto); // 원단 사진도 같이 올라감
+  assert.match(firstPhoto, /^https:\/\/axaa-three\.vercel\.app\/images\/fabrics\/QL-/);
   assert.match(fsx.readFileSync(pathx.join(siteDir, '_headers'), 'utf8'), /\/fabrics\.json\n  Access-Control-Allow-Origin: \*/);
   assert.equal(cur.banners[0].aiLabel.text, 'AI 생성');
   const hist = JSON.parse(fsx.readFileSync(pathx.join(siteDir, 'history.json'), 'utf8'));
@@ -989,7 +989,7 @@ await tt('웹 올리기: 이번 주 페이지·쓰는 사진·배너 자료만 �
 await tt('AI 가 안 되는 날: 규칙표 문구로 7칸을 새로 만들고, 일 년 내내 검사를 통과한다', async () => {
   const failing = { name: 'fake', json: async () => { throw new Error('429 무료 양 끝'); } };
   const trends = { colors: [], materials: [], patterns: [], summary: '', sources: [], fallback: true };
-  const { items: fabrics } = readJson('data/fabrics.json');
+  const { items: fabrics } = readJson('data/demo-fabrics.json');
   const log = console.log; console.log = () => {};
   try {
     for (let d = '2026-12-14'; d < '2027-12-14'; d = addDays(d, 9)) {
@@ -1513,6 +1513,7 @@ await tt('자동 실행 알림: 실패·승인 대기 이슈, 관리자 결정�
 
 await tt('자동 검사(auto_check.mjs): 깨끗한 묶음은 통과, 판촉·욕설·연락처·깨진 사진·검수 못 함·칸 빠짐은 걸림. 걸린 배너는 한 번만 자동 승인에 보냄', async () => {
   const { checkSite, SLOTS } = await import('./auto_check.mjs');
+  const siteFabrics = (await import('./photo_fabric.mjs')).loadPhotoFabrics();
   const os = await import('node:os');
   const make = (edit = () => {}, check = true) => {
     const dir = fsx.mkdtempSync(pathx.join(os.tmpdir(), 'kj-auto-'));
@@ -1520,7 +1521,7 @@ await tt('자동 검사(auto_check.mjs): 깨끗한 묶음은 통과, 판촉·욕
     fsx.mkdirSync(pathx.join(dir, 'w/images'), { recursive: true });
     fsx.writeFileSync(pathx.join(dir, 'w/banners.html'), '<html>');
     fsx.writeFileSync(pathx.join(dir, 'fabrics.json'), '{}');
-    const banners = SLOTS.map((slot) => { fsx.writeFileSync(pathx.join(dir, `w/images/${slot}.jpg`), jpg); return { slot, label: slot, eyebrow: '포근한 겨울', title: '따뜻한 누빔', desc: ['누빔으로 만드는', '겨울 소품'], en: { kicker: 'Winter', title: 'Cozy Days' }, pointColor: '#6B4A33', image: `w/images/${slot}.jpg`, photos: null, aiLabel: { text: 'AI 생성' } }; });
+    const banners = SLOTS.map((slot) => { fsx.writeFileSync(pathx.join(dir, `w/images/${slot}.jpg`), jpg); return { slot, label: slot, eyebrow: '포근한 겨울', title: '따뜻한 누빔', desc: ['누빔으로 만드는', '겨울 소품'], en: { kicker: 'Winter', title: 'Cozy Days' }, pointColor: '#6B4A33', image: `w/images/${slot}.jpg`, photos: null, aiLabel: { text: 'AI 생성' }, photoFabric: { id: siteFabrics[SLOTS.indexOf(slot)].id, name: siteFabrics[SLOTS.indexOf(slot)].name, store: '', shown: ['main'] } }; });
     const cur = { week: '2026-12-14', page: 'w/banners.html', banners };
     const chk = { week: '2026-12-14', banners: SLOTS.map((slot) => ({ slot, review: 'pass', photos: { main: true }, errors: [] })) };
     edit(cur, chk, dir);
@@ -1540,7 +1541,16 @@ await tt('자동 검사(auto_check.mjs): 깨끗한 묶음은 통과, 판촉·욕
   bad((c, k, dir) => { fsx.writeFileSync(pathx.join(dir, 'w/images/new.jpg'), 'x'); }, /너무 작음|그림 파일/);
   bad((c, k, dir) => { fsx.rmSync(pathx.join(dir, 'w/images/diy.jpg')); }, /파일 없음/);
   bad((c) => { c.banners.pop(); }, /'new' 칸이 없어요/);
-  bad((c) => { for (const b of c.banners.slice(0, 3)) b.image = null; }, /큰 사진이 있는 칸이 4칸/);
+  bad((c) => { for (const b of c.banners.slice(0, 3)) { b.image = null; b.memorial = true; } }, /큰 사진이 있는 칸이 4칸/);
+  // 실제 원단만 (2026-12-15 사용자: 무조건 실제 데이터)
+  bad((c) => { c.banners[1].photoFabric = null; }, /실제 원단이 아니에요/);
+  bad((c) => { c.banners[1].photoFabric.id = 'QL-000000'; }, /실제 원단이 아니에요/);
+  bad((c) => { c.banners[1].photoFabric.shown = []; }, /실제 원단을 보고 그리지 않은 사진/);
+  bad((c) => { c.banners[1].photoFabric.ad = 'S99'; }, /광고 가게\(S99\)의 원단이 아니에요/);
+  bad((c, k, dir) => { const pf = c.banners[1].photoFabric; pf.ad = siteFabrics.find((f) => f.id === pf.id).storeId; fsx.writeFileSync(pathx.join(dir, 'history.json'), JSON.stringify([{ week: '2026-12-11', ads: { [pf.ad]: c.banners[1].slot } }])); }, /지난 회차와 같은 배너/);
+  bad((c, k) => { k.banners[0].look = ['글: 뜻이 안 통해요']; }, /글: 뜻이 안 통해요/);
+  const real = checkSite(make((c) => { c.banners[1].image = null; c.banners[1].photoFabric.shown = []; }), { period: '2026-12-14' }); // 그린 사진이 다 떨어진 칸: 실제 원단 사진이 나오니 괜찮다
+  assert.ok(real.ok && real.notes.some((x) => /실제 원단 사진을 보여/.test(x)), JSON.stringify(real));
   bad((c, k) => { k.banners[0].review = 'skipped'; }, /검수를 못 했어요/);
   bad((c, k) => { k.banners[1].photos.main = false; }, /떨어진 사진이 남아/);
   bad((c, k) => { k.banners[2].errors = ['제목이 길어요']; }, /규칙 검사 문제/);
@@ -1918,13 +1928,13 @@ await tt('⑤ 트렌드 칸: 규칙표 문구로 만들어도 뉴스 트렌드�
   const themes = pickCalendarThemes(week, [], rules);
   const trends = { colors: ['버건디', '네이비', '머스타드'], materials: ['코듀로이', '울', '벨벳'], patterns: ['체크', '헤링본', '도트'], fallback: false };
   const log = console.log; console.log = () => {};
-  const drafts = await planBanners({ ai: { name: 'x', json: async () => { throw new Error('quota'); } }, week, themes, trends, searchWord: '누빔', rules, fabrics: readJson('data/fabrics.json').items });
+  const drafts = await planBanners({ ai: { name: 'x', json: async () => { throw new Error('quota'); } }, week, themes, trends, searchWord: '누빔', rules, fabrics: readJson('data/demo-fabrics.json').items });
   console.log = log;
   const t5 = drafts.find((d) => d.slot === 'trend');
   assert.deepEqual(t5.fabricQuery.colors.slice(0, 3), ['버건디', '네이비', '머스타드']);
   assert.deepEqual(t5.fabricQuery.patterns, ['체크', '헤링본', '도트']);
-  const rel = relatedFabrics(readJson('data/fabrics.json').items, relatedQuery(t5));
-  const plainSeason = relatedFabrics(readJson('data/fabrics.json').items, relatedQuery(drafts.find((d) => d.slot === 'season')));
+  const rel = relatedFabrics(readJson('data/demo-fabrics.json').items, relatedQuery(t5));
+  const plainSeason = relatedFabrics(readJson('data/demo-fabrics.json').items, relatedQuery(drafts.find((d) => d.slot === 'season')));
   assert.ok(rel.length > 0);
   assert.notDeepEqual(rel.map((f) => f.id), plainSeason.map((f) => f.id)); // 계절 칸과 같은 목록이 아니다
 });
@@ -1979,7 +1989,7 @@ await tt('사진 분위기: 규칙표 문구 사진도 원단 무늬가 주인�
   const rules = loadRules();
   const themes = pickCalendarThemes(week, loadHolidays(week).items, rules);
   const log = console.log; console.log = () => {};
-  const drafts = await planBanners({ ai: { name: 'x', json: async () => { throw new Error('quota'); } }, week, themes, trends: { colors: [], materials: [], patterns: [], fallback: true }, searchWord: '누빔', rules, fabrics: readJson('data/fabrics.json').items });
+  const drafts = await planBanners({ ai: { name: 'x', json: async () => { throw new Error('quota'); } }, week, themes, trends: { colors: [], materials: [], patterns: [], fallback: true }, searchWord: '누빔', rules, fabrics: readJson('data/demo-fabrics.json').items });
   console.log = log;
   for (const d of drafts.filter((x) => !x.memorial)) {
     assert.ok(d.imagePrompt.includes(CATALOG_LOOK), d.slot);
@@ -2013,15 +2023,15 @@ await tt('남은 것 정리(12/13): 트렌드 소재·영어 문구 돌리기·�
   const rules = loadRules();
   const themes = pickCalendarThemes(week, loadHolidays(week).items, rules);
   const log = console.log; console.log = () => {};
-  const drafts = await planBanners({ ai: { name: 'x', json: async () => { throw new Error('quota'); } }, week, themes, trends: { colors: [], materials: [], patterns: [], fallback: true }, searchWord: '누빔', rules, fabrics: readJson('data/fabrics.json').items });
+  const drafts = await planBanners({ ai: { name: 'x', json: async () => { throw new Error('quota'); } }, week, themes, trends: { colors: [], materials: [], patterns: [], fallback: true }, searchWord: '누빔', rules, fabrics: readJson('data/demo-fabrics.json').items });
   const memTheme = { ...themes.holiday, memorial: true, showMore: false, theme: '현충일' };
-  const mem = await planBanners({ ai: { name: 'x', json: async () => { throw new Error('quota'); } }, week, themes: { ...themes, holiday: memTheme }, trends: { colors: [], materials: [], patterns: [], fallback: true }, searchWord: '누빔', rules, fabrics: readJson('data/fabrics.json').items });
+  const mem = await planBanners({ ai: { name: 'x', json: async () => { throw new Error('quota'); } }, week, themes: { ...themes, holiday: memTheme }, trends: { colors: [], materials: [], patterns: [], fallback: true }, searchWord: '누빔', rules, fabrics: readJson('data/demo-fabrics.json').items });
   console.log = log;
   assert.equal(drafts.filter((d) => /thread spools, small scissors, measuring tape/.test(d.imagePrompt)).length, 0);
   assert.ok(!mem.find((d) => d.slot === 'holiday').imagePrompt.includes(CATALOG_LOOK));
   assert.equal(mem.find((d) => d.slot === 'holiday').en, null);
   // 트렌드 '더보기' 앞 4개가 계절 칸과 같지 않다
-  const items = readJson('data/fabrics.json').items;
+  const items = readJson('data/demo-fabrics.json').items;
   const front = (slot) => relatedFabrics(items, relatedQuery(drafts.find((d) => d.slot === slot))).slice(0, 4).map((f) => f.id).join();
   assert.notEqual(front('trend'), front('season'));
 });
@@ -2151,7 +2161,7 @@ await tt('칸마다 근거 칸: 행사는 달력·행사표, 계절·아기는 �
       { slot: 'holiday', theme: '현충일', memorial: true, title: 'm' },
     ],
   };
-  const [h, s, d, baby, q, n, m] = bannerData(plan, week).map((x) => x.basis);
+  const [h, s, d, baby, q, n, m] = bannerData(plan, week, { fabrics: readJson('data/demo-fabrics.json') }).map((x) => x.basis);
   assert.equal(h.via, 'calendar');
   assert.equal(h.event, '크리스마스·연말');
   assert.equal(h.date, '2026-12-25');
@@ -2198,7 +2208,7 @@ await tt('트렌드 근거: 서울패션위크(사람이 본 단어)·올해의 
   assert.equal(down.via, 'runway');
   assert.equal(down.fallback, false);
   // 시장에 없는 단어(퍼플·벨벳·아가일)는 빠지고 있는 것만 남는다
-  const items = readJson('data/fabrics.json').items;
+  const items = readJson('data/demo-fabrics.json').items;
   const inStock = trendsInStock(merged, items, '2026-12-14');
   assert.ok(!inStock.colors.includes('퍼플') && inStock.colors.includes('레드'));
   assert.ok(!inStock.materials.includes('벨벳') && inStock.materials.includes('누빔'));
@@ -2206,7 +2216,7 @@ await tt('트렌드 근거: 서울패션위크(사람이 본 단어)·올해의 
 
 await tt('트렌드에 계절 기본값을 넣지 않는다: 빈 칸은 서울패션위크·시장 입고, 다 막혀도 시장 입고', async () => {
   const { summarizeTrends, marketTrend } = await import('./trend.mjs');
-  const items = readJson('data/fabrics.json').items;
+  const items = readJson('data/demo-fabrics.json').items;
   const season = { name: '겨울', colors: ['계절색'], materials: ['계절소재'], patterns: ['계절무늬'], thickness: '두꺼움' };
   const mk = marketTrend('2026-12-14', items);
   assert.ok(mk && mk.colors.length && mk.materials.length);
@@ -2260,7 +2270,7 @@ await tt('더보기 맞추기 방향: 구체적인 조건(보자기용 면)은 �
 
 await tt('트렌드 AI 답: 근거 없는 칸은 비워도 한 번에 통과하고(빈 칸은 시장 입고로), 셋 다 비우면 다시 묻는다', async () => {
   const { summarizeTrends, checkTrendWords } = await import('./trend.mjs');
-  const items = readJson('data/fabrics.json').items;
+  const items = readJson('data/demo-fabrics.json').items;
   const season = { name: '겨울', colors: ['계절색'], materials: ['계절소재'], patterns: ['계절무늬'] };
   let calls = 0;
   const ai = { search: async () => ({ text: '런웨이에 버건디와 네이비, 체크가 많았다', sources: [{ title: 's', url: 'https://x' }] }),
@@ -2305,7 +2315,7 @@ await tt('더보기: 가장 잘 맞는 30개까지, 맞은 조건이 많은 원�
 await tt('실제 원단표로 33회차 모든 칸: 에이전트와 웹사이트 더보기가 똑같다, 30개를 넘지 않는다', async () => {
   const R = await import('./recommend.mjs'); const P = await import('./plan.mjs'); const T = await import('./trend.mjs'); const S = await import('./search_rank.mjs');
   const C = await import('./calendar.mjs'); const L = await import('./lib.mjs');
-  const items = L.readJson('data/fabrics.json').items; const rules = C.loadRules();
+  const items = L.readJson('data/demo-fabrics.json').items; const rules = C.loadRules();
   const vm = createRequire(import.meta.url)('node:vm');
   const win = {};
   vm.runInNewContext(fsx.readFileSync(pathx.join('..', '웹사이트', 'js', 'banner-agent.js'), 'utf8'), { window: win, location: { href: 'http://x/', search: '' }, URL, URLSearchParams, console, setTimeout, clearTimeout, fetch: () => Promise.reject(new Error('no')) });
@@ -2589,7 +2599,7 @@ const fabricAi = (pick, seen = []) => ({ name: '흉내', model: 'x', json: async
     fabricQuery: { materials: x.memorial ? [] : [x.쓸수있는소재[0]], thickness: '', colors: [], patterns: [], uses: [], avoid: [] } })) });
 } });
 const planFabric = (ai, extra = {}) => planBanners({ ai, week: fabricWeek, themes: pickCalendarThemes(fabricWeek, loadHolidays(fabricWeek).items, rules), rules, searchWord: '누빔',
-  trends: { colors: ['네이비'], materials: ['울'], patterns: ['체크'], fallback: false, sources: [] }, fabrics: readJson('data/fabrics.json').items, photoFabrics: siteFabrics, ...extra });
+  trends: { colors: ['네이비'], materials: ['울'], patterns: ['체크'], fallback: false, sources: [] }, fabrics: readJson('data/demo-fabrics.json').items, photoFabrics: siteFabrics, ...extra });
 
 await tt('사진 원단 고르기: 칸마다 실제 원단 후보를 AI 에게 주고, AI 가 고른 원단을 배너에 적는다', async () => {
   const seen = [];
@@ -2606,14 +2616,16 @@ await tt('사진 원단 고르기: 칸마다 실제 원단 후보를 AI 에게 �
   assert.equal(new Set(d.map((b) => b.photoFabric.id)).size, 7);
 });
 
-await tt('사진 원단 고르기: 후보에 없는 원단이나 다른 칸과 같은 원단을 고르면 다시 묻고, 그래도 없는 원단이면 글로만 그린다', async () => {
+await tt('사진 원단 고르기: 후보에 없는 원단이나 다른 칸과 같은 원단을 고르면 다시 묻고, 그래도 없는 원단이면 코드가 실제 원단으로 바꾼다', async () => {
   const seen = [];
   const d = await planFabric(fabricAi((slot, ids, round) => (slot === 'baby' ? 'QL-000000' : slot === 'diy' && round === 1 ? 'QL-999999' : ids[0]), seen));
   assert.equal(seen.length, 2);
   assert.match(seen[1].prompt, /사진원단후보/);
   const by = Object.fromEntries(d.map((b) => [b.slot, b]));
   assert.ok(by.diy.photoFabric.id.startsWith('QL-') && by.diy.photoFabric.id !== 'QL-999999');
-  assert.equal(by.baby.photoFabric, undefined);
+  // 끝내 없는 원단이면 코드가 실제 원단 후보에서 고르고 사진 주문서도 그 원단으로 (2026-12-15: 글로만 그린 가상 원단 금지)
+  const baby = siteFabrics.find((x) => x.id === by.baby.photoFabric.id);
+  assert.ok(baby && by.baby.imagePrompt.includes(PF.fabricEn(baby)) && by.baby.designPrompts === undefined);
   assert.ok(!by.baby.ruleCopy && by.baby.title === '우리 아기 담요'); // 원단을 잘못 골랐다고 문구까지 버리지 않는다
 });
 
@@ -2659,7 +2671,7 @@ await tt('사진 원단 다시 만들기: 색만·일부만 고치면 같은 원
   const by = Object.fromEntries(d.map((b) => [b.slot, b]));
   assert.equal(by.diy.photoFabric.id, cur.diy);
   assert.equal(by.season.photoFabric.id, cur.season);
-  assert.equal(by.search.photoFabric, undefined); // 실제 원단 전에 만든 배너의 장면을 지키는 부탁 → 예전처럼 글로만
+  assert.ok(siteFabrics.some((x) => x.id === by.search.photoFabric.id)); // 실제 원단 전에 만든 배너의 장면을 지키는 부탁도 실제 원단으로 (2026-12-15)
   const pink = siteFabrics.find((x) => x.id === by.baby.photoFabric.id);
   assert.ok(pink.colors.includes('핑크'), pink.name);
   assert.ok(!slotLines(seen[0].prompt).holiday.사진원단후보.some((c) => c.startsWith(cur.trend)));
@@ -2815,14 +2827,17 @@ await tt('사진 원단 다시 만들기(검토 뒤 고침): "원단은 그대�
 });
 
 await tt('사진 원단 고르기(검토 뒤 고침): 다시 물은 답을 섞어도 두 칸이 같은 원단을 쓰지 않는다', async () => {
-  const common = (() => { const th = pickCalendarThemes(fabricWeek, loadHolidays(fabricWeek).items, rules); const c = (slot) => PF.photoCandidates(siteFabrics, { slot, theme: th[slot], season: seasonOf(fabricWeek), week: fabricWeek }).map((f) => f.id); return c('season').filter((id) => c('diy').includes(id)); })();
+  // 후보 12개는 원단 목록이 바뀌면 달라지니, 두 칸에 같이 나오는 원단이 있게 목록을 좁혀 시험한다 (2026-12-15)
+  const few = siteFabrics.filter((f) => f.materials.some((m) => ['플리스', '뽀글이'].includes(m))).slice(0, 6);
+  const pool = [...few, ...siteFabrics.filter((f) => !f.materials.some((m) => ['기모', '플리스', '누빔', '뽀글이', '울', '극세사'].includes(m)))];
+  const common = (() => { const th = pickCalendarThemes(fabricWeek, loadHolidays(fabricWeek).items, rules); const c = (slot) => PF.photoCandidates(pool, { slot, theme: th[slot], season: seasonOf(fabricWeek), week: fabricWeek }).map((f) => f.id); return c('season').filter((id) => c('diy').includes(id)); })();
   assert.ok(common.length >= 2, '두 칸에 모두 있는 후보');
   const [x, y] = common;
   const used = {};
   const seen = [];
   const pickOther = (slot, ids) => { used[slot] ??= ids.find((i) => !common.includes(i) && !Object.values(used).includes(i)); return used[slot]; };
   // 첫 답: 계절 x, DIY 는 없는 원단 / 둘째 답: 계절 y, DIY x → 섞으면 둘 다 x
-  const d = await planFabric(fabricAi((slot, ids, round) => (slot === 'season' ? (round === 1 ? x : y) : slot === 'diy' ? (round === 1 ? 'QL-000000' : x) : pickOther(slot, ids)), seen));
+  const d = await planFabric(fabricAi((slot, ids, round) => (slot === 'season' ? (round === 1 ? x : y) : slot === 'diy' ? (round === 1 ? 'QL-000000' : x) : pickOther(slot, ids)), seen), { photoFabrics: pool });
   assert.equal(seen.length, 2);
   const by = Object.fromEntries(d.map((b) => [b.slot, b.photoFabric?.id]));
   assert.notEqual(by.season, by.diy); assert.equal(new Set(Object.values(by)).size, 7);
@@ -3030,7 +3045,7 @@ t('중간 너비(961~1280px) 배너: 동그라미를 다 감추지 않고 사진
 
 t('사이트 설명: ⑦ 칸의 사진 속 원단이 새 원단이 아니면 그렇다고 적고, 검색 칸은 "가장 많이 찾은 단어"라고 하지 않는다', () => {
   const main = fsx.readFileSync(pathx.join('..', '웹사이트', 'js', 'main.js'), 'utf8');
-  assert.match(main, /slot === 'new' && !f\.isNew \? '[^']*새로 들어온 원단은 아니에요/);
+  assert.match(main, /slot === 'new' && !f\.isNew && !intro \? '[^']*새로 들어온 원단은 아니에요/);
   assert.ok(!/손님이 최근 가장 많이 찾은 단어/.test(main));
 });
 
@@ -3062,6 +3077,8 @@ await tt('작은 틀의 넓은 사진: 글 자리를 비워 둔 쪽이 아니라
 
 // ── 광고 가게 원단으로 배너 사진 그리기 (2026-12-15 사용자: "광고받은 가게의 원단이 배너에 사용되도록") ──
 const AP = await import('./ad_photo.mjs');
+const SF = await import('./site_fabrics.mjs');
+const SR = await import('./search_rank.mjs');
 const adOf = (storeId, slot, seat = 1) => ({ id: seat, storeId, seat, slot, storeName: storeId });
 const storeIdOf = (id) => siteFabrics.find((f) => f.id === id)?.storeId;
 const firstFree = () => { const used = new Set(); return (slot, ids) => { const id = ids.find((x) => !used.has(x)) ?? ids[0]; used.add(id); return id; }; };
@@ -3143,7 +3160,7 @@ await tt('광고 사진: 사진 속 원단은 웹사이트에서도 그 배너 �
       const lists = d.filter((b) => b.fabricQuery && b.slot !== 'search').map((b) => ({ slot: b.slot, photo: b.photoFabric?.id, ...related({ slot: b.slot, related: relatedQuery(b) }, [], b.photoFabric) }));
       const mine = lists.find((x) => x.slot === at.slot);
       assert.ok(mine && mine.ids.slice(0, mine.matched).includes(at.photoFabric.id), where);
-      const placed = KJAds.place(ads, lists.map((x) => ({ ...x, photo: x.ids.slice(0, x.matched).includes(x.photo) ? x.photo : null })), storeOf);
+      const placed = KJAds.place(ads, lists.map((x) => ({ ...x, made: d.find((b) => b.slot === x.slot).adStore ?? null, photo: x.ids.slice(0, x.matched).includes(x.photo) ? x.photo : null })), storeOf);
       assert.equal(placed.bySlot[at.slot]?.ids[0], at.photoFabric.id, where);
       seen += 1;
     }
@@ -3177,6 +3194,103 @@ await tt('광고 읽기: 이번 회차 광고만 쓰고, 못 읽거나 회차가
   assert.equal(log.length, 4);
   let calls = 0;
   assert.deepEqual(await run(async () => { calls += 1; if (calls === 1) throw new Error('잠깐 끊김'); return { ok: true, json: async () => ({ round: 1, ads }) }; }), ads); // 한 번은 다시 해 본다
+});
+
+// ── 무조건 실제 데이터 · 광고 6곳 · 에이전트 검수 (2026-12-15 사용자) ──
+t('실제 원단만: 배너가 쓰는 원단은 웹사이트 원단 500개이고, 자료를 못 읽으면 가상 원단으로 대신하지 않고 멈춘다', () => {
+  const { items } = SF.siteFabrics();
+  assert.equal(items.length, 500);
+  assert.ok(items.every((f) => /^QL-/.test(f.id) && !f.demo && Array.isArray(f.materials) && f.store));
+  assert.throws(() => SF.siteFabrics({ catalogFile: 'none.json' }), /가상 원단으로는 만들지 않아요/);
+  for (const f of ['plan', 'site', 'render', 'recommend']) assert.ok(!/(demo-)?fabrics\.json'\)\.?items|readJson\('data\/(demo-)?fabrics/.test(fsx.readFileSync(`scripts/${f}.mjs`, 'utf8')), f);
+});
+
+t('⑦ 칸: 입고 날짜가 없는 실제 원단이면 새로 들어왔다고 하지 않고, 철에 맞는 원단을 회차마다 바꿔 소개한다', () => {
+  const { items } = SF.siteFabrics();
+  const a = pickNewTheme('2026-12-17', items, seasonOf('2026-12-17')); const b = pickNewTheme('2026-12-20', items, seasonOf('2026-12-20'));
+  assert.equal(a.label, '이번에 소개하는 원단');
+  assert.ok(a.intro && a.fabrics.length && a.fabricIds.length >= 3 && a.fabricIds.every((id) => items.some((f) => f.id === id)));
+  assert.notDeepEqual(a.fabrics, b.fabrics);
+  const draft = { slot: 'new', eyebrow: '새로 들어왔어요', title: '누빔 원단', titleFont: 'sans', desc: ['누빔 원단을', '살펴보세요'], pointColor: '#24324A', imagePrompt: 'x', designPrompts: [], fabricQuery: { materials: ['누빔'] } };
+  assert.ok(checkDraft(draft, { theme: a, season: seasonOf('2026-12-17') }).errors.some((e) => /언제 들어온/.test(e)));
+  assert.deepEqual(checkDraft({ ...draft, eyebrow: '이번에 소개해요' }, { theme: a, season: seasonOf('2026-12-17') }).errors, []);
+});
+
+t('⑥ 칸: 시연용으로 지어낸 검색 수로는 많이 찾는 원단을 정하지 않고 계절 원단으로', () => {
+  assert.equal(SR.searchWordInfo('2026-12-17').from, 'season');
+});
+
+await tt('광고 6곳: 3일마다 모두 다른 배너로 옮겨 가고, 한 배너에 한 곳씩, 사진은 늘 그 가게의 실제 원단이다 (20회차)', async () => {
+  const quota = { name: 'x', json: async () => { throw new Error('quota'); } };
+  const six = siteFabrics.map((f, i) => (i % 6 ? f : { ...f, storeId: 'S06' })); // 지금 원단이 있는 가게는 5곳이라 시험용으로 여섯째 가게를 나눈다
+  const stores = ['S01', 'S02', 'S03', 'S04', 'S05', 'S06'];
+  let prev = {}; let recent = []; let placed = 0; let total = 0;
+  for (let r = 1; r <= 20; r++) {
+    const week = addDays('2026-12-14', r * 3);
+    const ads = stores.map((s, k) => adOf(s, AP.AD_SLOTS[(k + r) % 6], k + 1));
+    const themes = pickCalendarThemes(week, loadHolidays(week).items, rules);
+    const d = await planFabric(quota, { week, themes, ads, photoFabrics: six, recentFabrics: recent, previousAds: prev, fabrics: SF.siteFabrics().items });
+    const at = {};
+    for (const b of d) {
+      if (!b.memorial) assert.ok(b.photoFabric && PF.fabricRef(b.photoFabric.id), `${week} ${b.slot}`);
+      assert.deepEqual(b.errors, [], `${week} ${b.slot}`);
+      if (!b.adStore) continue;
+      assert.equal(six.find((f) => f.id === b.photoFabric.id).storeId, b.adStore);
+      assert.ok(!at[b.adStore] && b.slot !== 'search'); at[b.adStore] = b.slot;
+    }
+    for (const s of stores) if (at[s]) assert.notEqual(at[s], prev[s], `${week} ${s} 가 또 ${at[s]}`);
+    placed += Object.keys(at).length; total += themes.holiday.memorial ? 5 : 6;
+    prev = at; recent = [...d.map((b) => b.photoFabric?.id).filter(Boolean), ...recent].slice(0, 56);
+  }
+  assert.ok(placed >= total - 2, `${placed}/${total}`);
+});
+
+t('검수: AI 가 본 색·무늬를 실제 원단 자료와 코드가 맞춰 본다 (비슷한 색은 통과)', () => {
+  const f = (photoColors, patterns) => ({ photoColors, patterns });
+  assert.match(PF.seenMismatch(f(['블랙'], ['헤링본']), { colors: ['브라운'], pattern: '무지' }), /블랙 색인데 사진은 브라운/); // 통과시켰던 실수
+  assert.match(PF.seenMismatch(f(['화이트'], ['무지']), { colors: ['노랑'], pattern: '무지' }), /노랑/);
+  assert.equal(PF.seenMismatch(f(['아이보리'], ['무지']), { colors: ['베이지'], pattern: '무지' }), '');
+  assert.match(PF.seenMismatch(f(['레드'], ['체크']), { colors: ['레드'], pattern: '무지' }), /무늬인데/);
+  assert.match(PF.seenMismatch(f(['레드'], ['무지']), { colors: ['레드'], pattern: '체크' }), /무늬가 없는데/);
+  assert.equal(PF.seenMismatch(f(['레드'], ['체크']), { colors: ['레드', '블랙'], pattern: '체크' }), '');
+  assert.equal(PF.seenMismatch(f(['블랙'], ['헤링본']), undefined), '');
+});
+
+await tt('검수: AI 가 통과시켜도 적은 색이 원단과 다르면 다시 그리고, 이상한 글은 규칙표 문구로 바꾸며, 관리자가 부탁한 글은 사람에게 알린다', async () => {
+  const { reviewBanners } = await import('./review.mjs');
+  const f = siteFabrics.find((x) => x.photoColors.join() === '블랙');
+  const ans = (colors, copy = { ok: true, note: '' }) => JSON.stringify({ photos: [{ key: 'main', ok: true, problems: [], note: '좋아요', seen: { colors, pattern: '그 밖의 무늬' } }], copy });
+  const run = async (b, list) => { let redrawn = 0; await reviewBanners({ ai: { name: 'x', json: async () => list.shift() }, banners: [b], dir: '/x', readFile: () => Buffer.from('a'), writeFile: () => {}, redrawWide: async () => { redrawn++; return Buffer.from('b'); } }); return redrawn; };
+  const mk = (x = {}) => ({ slot: 'diy', label: 'DIY', eyebrow: 'e', title: '보나 벨루어', desc: ['a', 'b'], imagePrompt: 'bag.', image: 'images/diy.jpg', imageSource: 'cloudflare', photoFabric: { id: f.id, name: f.name }, fabricShown: ['main'], safeCopy: { eyebrow: '이번엔', title: '누빔 방석', desc: ['c', 'd'] }, ...x });
+  let b = mk();
+  assert.equal(await run(b, [ans(['브라운']), ans(['블랙'])]), 1);
+  assert.ok(b.image && b.review.photos.main.ok);
+  b = mk();
+  await run(b, [ans(['브라운']), ans(['브라운'])]);
+  assert.equal(b.image, undefined); // 끝내 다르면 사진을 빼고 실제 원단 사진을 보여 준다
+  b = mk();
+  await run(b, [ans(['블랙'], { ok: false, note: '없는 말이에요' })]);
+  assert.equal(b.title, '누빔 방석'); assert.ok(b.review.copy.fixed && !b.review.look);
+  b = mk({ redoNote: '제목을 바꿔 줘' });
+  await run(b, [ans(['블랙'], { ok: false, note: '없는 말이에요' })]);
+  assert.equal(b.title, '보나 벨루어'); assert.match(b.review.look[0], /없는 말/);
+});
+
+t('글과 원단: 사진 속 원단에 없는 소재·색, 혼방 원단에 순면이라고 쓰면 걸린다 (2026-12-15 실제 AI 시험에서 나온 실수)', () => {
+  const words = [...new Set(siteFabrics.flatMap((f) => f.materials))];
+  const of = (id) => siteFabrics.find((f) => f.id === id);
+  assert.match(PF.copyMismatch('클래식 누빔 쿠션 고급스러운 헤링본 누빔으로', of('QL-014043'), words)[0], /'누빔' 원단이 아니에요/);
+  assert.match(PF.copyMismatch('순면 포근 누빔 니트', of('QL-042002'), words)[0], /'순면' 같은 말은/);
+  assert.deepEqual(PF.copyMismatch('베이지 누빔 스트라이프', of('QL-039061'), words), []);
+  assert.deepEqual(PF.copyMismatch('레드 체크 순면 원단으로', of('QL-041868'), words), []);
+  assert.match(PF.copyMismatch('포근한 네이비 체크', of('QL-041868'), words)[0], /'네이비' 같은 말은/);
+});
+
+t('자료의 색과 견본 사진의 색이 다른 원단은 배너에 쓰지 않는다', () => {
+  const bad = PF.colorMismatch();
+  const all = SF.siteFabrics().items;
+  assert.ok(bad.length >= 20 && bad.every((id) => all.some((f) => f.id === id)));
+  assert.ok(!siteFabrics.some((f) => bad.includes(f.id)));
 });
 
 console.log(`\n${n}개 통과`);

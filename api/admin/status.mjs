@@ -24,6 +24,9 @@ export const pictureOf = (b, base) => {
 };
 const brief = (c, base) => c && ({ week: c.week, updatedAt: c.updatedAt, banners: (c.banners || []).map((b) => ({ slot: b.slot, label: b.label, title: b.title, en: b.en?.title || '', image: pictureOf(b, base) })) });
 
+/** 같은 회차의 자동 검사 결과만 붙인다 */
+export const withAuto = (p, auto) => (p && auto && auto.week === p.week ? { ...p, auto: { ok: Boolean(auto.ok), problems: (auto.problems || []).slice(0, 12), notes: (auto.notes || []).slice(0, 12) } } : p);
+
 /** 따로따로 실패해도 나머지는 보이게 */
 const safe = (p) => p.then((data) => ({ ok: true, data }), (err) => ({ ok: false, message: err.message }));
 
@@ -35,12 +38,13 @@ export async function visitors(days = 7, now = new Date()) {
 
 export async function bannerStatus(now = new Date()) {
   // 서로 기다릴 필요가 없는 것은 한꺼번에 읽는다. 하나씩 읽어서 관리자 화면이 늦게 떴다 (2026-12-15 점검)
-  const [live, preview, previous, gathered, recent] = await Promise.all([
+  const [live, preview, previous, gathered, recent, auto] = await Promise.all([
     readJson(`${SITE()}/current.json`).catch(() => null),
     readJson(`${PREVIEW()}/current.json`).catch(() => null),
     readJson(`${SITE()}/previous/current.json`).then((c) => brief(c, `${SITE()}/previous`)).catch(() => null),
     state.gather((p) => gh(p), { repo: REPO, now }),
     gh(`/repos/${REPO}/actions/workflows/banner-weekly.yml/runs?per_page=10`),
+    readJson(`${PREVIEW()}/auto.json`).catch(() => null), // 에이전트 자동 검사 결과: 사람이 꼭 볼 것만 (2026-12-15)
   ]);
   const { made, publishRuns } = gathered;
   const items = state.classify({ made, publishRuns, liveWeek: live?.week ?? null, now });
@@ -70,7 +74,7 @@ export async function bannerStatus(now = new Date()) {
     nextPeriod: state.nextPeriod(today),
     live: brief(live, SITE()),
     previous,
-    preview: preview ? { ...brief(preview, PREVIEW()), url: PREVIEW(), page: preview.page ? `${PREVIEW()}/${preview.page}` : null } : null,
+    preview: preview ? { ...withAuto(brief(preview, PREVIEW()), auto), url: PREVIEW(), page: preview.page ? `${PREVIEW()}/${preview.page}` : null } : null,
     siteUrl: SITE(),
     items: items.slice(0, 8),
     waiting: items.find((m) => m.state === 'waiting') || null,
