@@ -45,6 +45,8 @@
   // 웹사이트 원단(f01…) + 배너 에이전트 원단(F-0001…, 연결되면 더해짐)
   const byId = Object.fromEntries(FABRICS.map((f) => [f.id, { ...f, source: 'site' }]));
   let agentIds = [];
+  let dbIds = null;   // DB(Supabase products)에서 읽은 원단 번호. 읽히면 목록은 시연용 원단 대신 이것을 보여 준다 (2026-12-15)
+  let account = null; // 로그인한 사람 { role, liked, cart }. DB 원단의 찜·장바구니는 서버에 저장한다
   let reasons = {}; // 지금 보고 있는 배너의 원단별 추천 이유
 
   const state = {
@@ -67,10 +69,10 @@
   const note = $('#result-note');
 
   function matches(f) {
-    if (state.category !== 'all' && f.category !== state.category) return false;
+    if (state.category !== 'all' && !(f.categories ? f.categories.includes(state.category) : f.category === state.category)) return false;
     if (state.query) {
       const words = state.query.toLowerCase().split(/\s+/).filter(Boolean);
-      const hay = `${f.name} ${f.spec} ${f.shop} ${f.alt} ${(f.uses || []).join(' ')}`.toLowerCase();
+      const hay = `${f.name} ${f.spec} ${f.shop} ${f.alt} ${(f.uses || []).join(' ')} ${f.keywords || ''}`.toLowerCase();
       if (!words.every((w) => hay.includes(w))) return false;
     }
     if (state.thickness.size && !state.thickness.has(f.thickness)) return false;
@@ -103,7 +105,8 @@
       return state.sort === 'popular' ? list : [...list].sort(SORTS[state.sort]);
     }
     // 검색할 때는 배너 에이전트 원단까지 찾는다
-    const pool = state.query ? [...FABRICS.map((f) => byId[f.id]), ...agentIds.map((id) => byId[id])] : FABRICS.map((f) => byId[f.id]);
+    const site = (dbIds || FABRICS.map((f) => f.id)).map((id) => byId[id]);
+    const pool = state.query ? [...site, ...agentIds.map((id) => byId[id])] : site;
     return pool.filter(matches).sort(SORTS[state.sort]);
   }
 
@@ -727,7 +730,8 @@
   const cartCount = $('#cart-count');
   const cartBtn = $('#cart-btn');
   function updateCart() {
-    const total = [...cart.values()].reduce((a, b) => a + b, 0);
+    // 로그인한 손님은 서버 장바구니에 담긴 상품 수, 그 밖에는 이 화면에서 누른 횟수
+    const total = account ? Object.keys(account.cart).length : [...cart.values()].reduce((a, b) => a + b, 0);
     cartCount.hidden = total === 0;
     cartCount.textContent = total;
     cartBtn.setAttribute('aria-label', `장바구니, 담은 원단 ${total}개`);
@@ -736,6 +740,7 @@
     const like = e.target.closest('[data-like]');
     if (like) {
       const id = like.dataset.like;
+      if (byId[id].source === 'db') { likeDb(id, like); return; }
       liked.has(id) ? liked.delete(id) : liked.add(id);
       like.setAttribute('aria-pressed', String(liked.has(id)));
       toast(liked.has(id) ? `${byId[id].name}을(를) 찜했어요.` : '찜을 풀었어요.');
@@ -744,6 +749,7 @@
     const add = e.target.closest('[data-add]');
     if (add) {
       const id = add.dataset.add;
+      if (byId[id].source === 'db') { addDb(id, add); return; }
       cart.set(id, (cart.get(id) || 0) + 1);
       updateCart();
       toast(`${byId[id].name} ${byId[id].unit}을(를) 장바구니에 담았어요.`);
@@ -763,6 +769,71 @@
   });
 
   moreBtn.addEventListener('click', () => { state.expanded = !state.expanded; render(); });
+
+  /* ── DB 원단: 목록은 Supabase 에서 읽고, 찜·장바구니는 서버에 저장한다 (js/kj-fabrics.js) ─────────────────────────────── */
+  const DB = window.KJFabrics;
+  const canShop = () => {
+    if (!account) { toast('로그인하면 찜하고 장바구니에 담을 수 있어요. 위쪽 ‘로그인’을 눌러 주세요.'); return false; }
+    if (account.role !== 'customer') { toast('찜과 장바구니는 손님 계정으로 이용해 주세요.'); return false; }
+    return true;
+  };
+  async function likeDb(id, btn) {
+    if (!canShop() || btn.disabled) return;
+    const on = !liked.has(id);
+    btn.disabled = true;
+    try {
+      const r = await DB.setLike(window.KJ, id, on);
+      liked.clear();
+      for (const x of r.productIds || []) liked.add(x);
+      toast(on ? `${byId[id].name}을(를) 찜했어요.` : '찜을 풀었어요.');
+    } catch (err) {
+      toast(err.message || '찜을 저장하지 못했어요.');
+    }
+    btn.disabled = false;
+    btn.setAttribute('aria-pressed', String(liked.has(id)));
+  }
+  async function addDb(id, btn) {
+    if (!canShop() || btn.disabled) return;
+    const f = byId[id];
+    btn.disabled = true;
+    try {
+      account.cart = DB.cartMap(await DB.setCart(window.KJ, id, DB.nextQty(f, account.cart[id] || 0)));
+      updateCart();
+      toast(`${f.name} ${account.cart[id]}마를 장바구니에 담았어요.`);
+    } catch (err) {
+      toast(err.message || '장바구니에 담지 못했어요.');
+    }
+    btn.disabled = false;
+  }
+  function useDbFabrics(cards) {
+    for (const c of cards) byId[c.id] = c;
+    dbIds = cards.map((c) => c.id);
+    // 종류 칩의 숫자를 시연용 숫자에서 실제 개수로 바꾼다
+    for (const chip of $$('.chip', chipsEl)) {
+      const cat = chip.dataset.cat;
+      const n = cat === 'all' ? cards.length : cards.filter((c) => c.categories.includes(cat)).length;
+      $('.chip-count', chip).textContent = won(n);
+    }
+    render();
+  }
+  if (DB && window.KJ) {
+    DB.load(window.KJ)
+      .then((cards) => {
+        if (!cards) { console.info('[큰장이음] DB 원단을 읽지 못해 시연용 원단을 보여 줘요.'); return; }
+        useDbFabrics(cards);
+        console.info(`[큰장이음] DB 원단 ${cards.length}개를 읽었어요.`);
+      })
+      .catch((err) => console.warn('[큰장이음] DB 원단을 읽지 못해 시연용 원단을 보여 줘요.', err));
+    DB.account(window.KJ)
+      .then((a) => {
+        if (!a) return;
+        account = a;
+        for (const id of a.liked) liked.add(id);
+        updateCart();
+        render();
+      })
+      .catch((err) => console.warn('[큰장이음] 찜·장바구니를 읽지 못했어요.', err));
+  }
 
   render();
 })();
