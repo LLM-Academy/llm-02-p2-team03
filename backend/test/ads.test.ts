@@ -569,3 +569,82 @@ test('배치: 배너를 만들 때 정해 둔 광고 가게(made)가 있으면 �
   assert.equal(r.bySlot.diy, undefined);
   assert.deepEqual(Object.keys(KJAds.place([ad('S01', 2, 'season')], slots, storeOf).bySlot), ['season']); // 정해 둔 가게의 광고가 끝났으면 다른 가게가 쓸 수 있다
 });
+
+// ── 상인 화면의 권: 조건에 맞을 때마다 그림이 바뀐다 (2026-12-15 사용자) ──
+
+test('상인 화면: 페이지를 열어 둔 채로도 조건이 바뀔 때마다 권이 바뀐다 (기본 → 기쁨 → 기본 → 비상 → 기쁨 → 기본)', async () => {
+  const vm = await import('node:vm');
+  const { fakeDom, flush, textOf, findAll, button, click } = await import('./fake-dom.ts');
+  const { call, add, deps, applyPaid, store } = setup();
+  const { document } = fakeDom() as any;
+  const win: any = { setInterval: (f: any, ms: number) => { win.tick = f; win.every = ms; } };
+  vm.runInNewContext(readFileSync(new URL('../../웹사이트/js/kj-seller.js', import.meta.url), 'utf8'), { window: win, document });
+  let back: any;
+  document.hidden = false;
+  document.addEventListener = (type: string, f: any) => { if (type === 'visibilitychange') back = f; };
+  let asked = 0;
+  const kj = { api: async (url: string, body?: any) => {
+    asked++;
+    const r = await call(body ? 'POST' : 'GET', url, body, 'm05');
+    if (r.status >= 400) throw new Error(r.body.message);
+    return r.body;
+  } };
+  const host = document.createElement('div');
+  const at = (day: string) => { deps.now = new Date(day + 'T03:00:00Z'); };
+  const face = () => { const i = findAll(host, (e: any) => e.tagName === 'IMG' && !e.hidden); assert.equal(i.length, 1, '권은 하나만'); return i[0].attrs.src.replace('/images/kwon/', ''); };
+
+  await win.KJSeller.watchAd(kj, host);
+  assert.equal(face(), 'kwon.webp');
+  assert.ok(button(host, '바로 신청하기'));
+
+  click(button(host, '바로 신청하기'));
+  const form = findAll(host, (e: any) => e.tagName === 'FORM')[0];
+  await back(); await flush();
+  assert.equal(findAll(host, (e: any) => e.tagName === 'FORM')[0], form, '달라진 것이 없으면 적던 신청서를 건드리지 않는다');
+
+  await applyPaid('m05');
+  await back(); await flush();
+  assert.equal(face(), 'kwon-thanks.webp', '결제를 마치면');
+
+  const id = (await add('S05', '2026-12-20', '2027-01-19')).body.ad.id;
+  await back(); await flush();
+  assert.equal(face(), 'kwon.webp', '광고 시작 전');
+  assert.match(textOf(host), /곧 광고를 시작해요/);
+
+  at('2027-01-11');
+  await win.tick(); await flush();
+  assert.equal(face(), 'kwon.webp', '8일 남음');
+  assert.match(textOf(host), /8일 남았어요/);
+
+  deps.now = new Date('2027-01-11T15:00:00Z'); // 한국 1월 12일 0시
+  await win.tick(); await flush();
+  assert.equal(face(), 'kwon-alert.webp', '7일 남은 날이 되는 순간');
+
+  click(button(host, '연장 신청하기')); await flush();
+  assert.equal(face(), 'kwon-thanks.webp', '연장 신청하면');
+  await win.tick(); await flush();
+  assert.equal(face(), 'kwon-thanks.webp');
+
+  await call('POST', '/api/ads', { action: 'extend', id, endsOn: '2027-02-18' }, 'admin');
+  await back(); await flush();
+  assert.equal(face(), 'kwon.webp', '관리자가 연장하면');
+
+  at('2027-02-18');
+  await win.tick(); await flush();
+  assert.equal(face(), 'kwon-alert.webp', '끝나는 날');
+  assert.match(textOf(host), /오늘/);
+  at('2027-02-19');
+  await win.tick(); await flush();
+  assert.equal(face(), 'kwon.webp', '끝난 다음 날에는 다시 권한다');
+  assert.ok(button(host, '바로 신청하기'));
+
+  const n = asked;
+  document.hidden = true;
+  await win.tick(); await back();
+  assert.equal(asked, n, '안 보는 동안에는 묻지 않는다');
+  document.hidden = false;
+  store.list = async () => { throw new Error('끊김'); };
+  await win.tick(); await flush();
+  assert.equal(face(), 'kwon.webp', '못 읽으면 보이던 것을 그대로 둔다');
+  assert.ok(win.every >= 60000 && win.every <= 600000);
+});

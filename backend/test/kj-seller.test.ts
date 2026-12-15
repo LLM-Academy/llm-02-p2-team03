@@ -55,6 +55,7 @@ test('adNoticeText: 비상 안내에 가게 이름(가상 뗌)·남은 날·끝�
 });
 
 const img = (box: any) => findAll(box, (e) => e.tagName === 'IMG')[0].attrs.src;
+const alt = (box: any) => findAll(box, (e) => e.tagName === 'IMG')[0].attrs.alt;
 
 test('mountAdNotice: 비상 그림으로 연장할지 묻고, [연장 신청하기]는 ask-extend 를 보내고 고마워요로 바뀐다', async () => {
   const { S, document } = loadWithDom();
@@ -63,6 +64,7 @@ test('mountAdNotice: 비상 그림으로 연장할지 묻고, [연장 신청하�
   const box = S.mountAdNotice(host, NOTICE, (action: string, id: number) => { sent.push([action, id]); return Promise.resolve({ ok: true }); });
   assert.equal(host.children[0], box);
   assert.equal(img(box), '/images/kwon/kwon-alert.webp');
+  assert.equal(alt(box), '깜짝 놀라 뛰어오는 디자이너 권'); // 2026-12-15 사용자가 준 그림
   assert.ok(textOf(box).includes('광고 연장하시겠어요?'));
   assert.ok(button(box, '이번엔 괜찮아요'));
   click(button(box, '연장 신청하기'));
@@ -70,6 +72,7 @@ test('mountAdNotice: 비상 그림으로 연장할지 묻고, [연장 신청하�
   assert.deepEqual(sent, [['ask-extend', 7]]);
   assert.ok(textOf(box).includes('고마워요'));
   assert.equal(img(box), '/images/kwon/kwon-thanks.webp');
+  assert.equal(alt(box), '두 팔을 들고 기뻐하는 디자이너 권');
   assert.equal(button(box, '연장 신청하기'), undefined);
 });
 
@@ -107,8 +110,14 @@ test('mountAdStatus: 광고 중이면 만료까지 며칠 남았는지, 시작 �
   assert.doesNotMatch(textOf(soon), /남았어요/);
 });
 
-test('start: 가게가 있는 상인이면 /api/ads?view=merchant 를 읽어 알림을 띄운다', () => {
-  assert.match(read('js/kj-seller.js'), /mode === 'live'[\s\S]{0,200}\/api\/ads\?view=merchant/);
+test('start: 가게가 있는 상인이면 광고 상태를 지켜보며 알림을 띄운다', () => {
+  assert.match(read('js/kj-seller.js'), /mode === 'live'[\s\S]{0,400}KJSeller\.watchAd\(kj, /);
+});
+
+test('권의 세 그림은 크기가 같다 (2026-12-15 사용자: 캐릭터 크기 통일)', () => {
+  const size = (n: string) => { const b = readFileSync(new URL('images/kwon/' + n, root)); assert.equal(b.toString('latin1', 12, 16), 'VP8X', n); return [b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1]; };
+  assert.deepEqual(size('kwon-alert.webp'), size('kwon.webp'));
+  assert.deepEqual(size('kwon-thanks.webp'), size('kwon.webp'));
 });
 
 // ── 광고 권하기 (2026-12-15 사용자: 상인이 로그인하면 디자이너 권이 광고를 해 보라고 권하는 문구) ──

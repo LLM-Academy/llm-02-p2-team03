@@ -112,6 +112,11 @@
       <p class="hero-counter"><span id="hero-index">1</span><span class="sep"> / </span><span id="hero-total">3</span><button class="hero-pause" type="button" id="hero-pause" aria-label="배너 자동 넘김 멈춤"><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg></button></p>
     </section>
 
+    <!-- 배너를 이렇게 고른 이유 (2026-12-15 사용자 요청): 지금 보이는 배너의 근거. main.js syncWhy 가 채운다 -->
+    <section class="banner-why" id="banner-why" aria-label="이 배너를 추천한 이유" hidden>
+      <div class="container"><div class="more-basis" id="banner-why-box"></div></div>
+    </section>
+
     <!-- 원단 목록: 첫 화면에서는 감춰 두고(2026-12-15 사용자 요청), 배너 '원단 더보기'·검색을 눌렀을 때와 종류 페이지에서만 보인다 -->
     <section class="trending" id="fabrics" aria-labelledby="trending-title" hidden>
       <div class="container">

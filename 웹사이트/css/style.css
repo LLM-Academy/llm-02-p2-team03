@@ -1605,3 +1605,11 @@ body:has(.main-nav.is-open) #kj-quote-fab { display: none; } /* 펼친 메뉴를
   .hero .hero-ad-card .swatch-list button { width: 38px; height: 38px; }
   .hero-ad-kwon img { height: 140px; }
 }
+
+/* ── 배너 바로 아래 '이 배너는 이렇게 골랐어요' 칸 (2026-12-15 사용자 요청, main.js syncWhy) ─────────────────────────────── */
+html.is-page .banner-why { display: none; }
+.banner-why { padding: 36px 0 12px; }
+.banner-why .more-basis { margin: 0; }
+@media (max-width: 760px) {
+  .banner-why { padding: 22px 0 4px; }
+}

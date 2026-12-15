@@ -4,7 +4,7 @@
  *   2) 로그인 전이면 예시는 그대로 두고 로그인 안내를 보여 줘요.
  *   3) 위쪽 '사장님 화면' 글 옆에 가게 이름과 로그아웃을 넣어요.
  *   4) 주소가 /seller/#quote 이면 '견적·주문' 칸을 바로 열어요.
- *   5) 우리 가게가 광고 중이면 맨 위에서 디자이너 권이 만료까지 며칠 남았는지 알려 줘요. 일주일 안에 끝나면 비상등을 켜고 연장할지 물어요 (2026-12-15 사용자).
+ *   5) 우리 가게가 광고 중이면 맨 위에서 디자이너 권이 만료까지 며칠 남았는지 알려 줘요. 일주일 안에 끝나면 깜짝 놀라 뛰어와서 연장할지 물어요 (2026-12-15 사용자).
  *      [연장 신청하기]를 누르면 "고마워요"로 바뀌고 관리자 화면에 '연장 신청 있음'으로 보여요.
  *   6) 광고가 없는 가게에는 권이 광고를 권해요. [바로 신청하기]로 가게 이름·전화번호를 적고 결제하면 관리자 화면 '광고 신청서'에 접수돼요. [다음에 볼게요]를 누르면 7일 쉬어요.
  *   7) 상인으로 로그인했으면 '내 상품' 칸에 내 가게의 DB 상품을 보여 줘요 (품절 처리·숨기기는 서버에 저장돼요).
@@ -306,14 +306,14 @@
       more: function () { more.replaceChildren.apply(more, arguments); },
       thanks: function (t) {
         kwon.setAttribute('src', KWON_THANKS);
-        kwon.setAttribute('alt', '고마워하며 웃는 디자이너 권');
+        kwon.setAttribute('alt', '두 팔을 들고 기뻐하는 디자이너 권');
         bubble.style.boxShadow = 'none';
         this.say(t);
         more.replaceChildren();
       },
       alert: function () {
         kwon.setAttribute('src', KWON_ALERT);
-        kwon.setAttribute('alt', '비상등을 켜고 놀란 디자이너 권');
+        kwon.setAttribute('alt', '깜짝 놀라 뛰어오는 디자이너 권');
         bubble.style.boxShadow = '0 0 0 2px #d8432f';
         var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         if (kwon.animate && !calm) kwon.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(-4deg)' }, { transform: 'rotate(4deg)' }, { transform: 'rotate(0)' }], { duration: 260, iterations: 5 }); // 처음에 잠깐만 흔들려요
@@ -338,7 +338,7 @@
   }
   var warn = function (t) { return line(t, 'margin:8px 0 0;font-size:14px;font-weight:600;color:#a02a1c'); };
 
-  // 끝나기 7일 안: 권이 비상등을 켜고 연장할지 물어요. send(action, id) 는 서버에 'ask-extend' 나 'dismiss' 를 보내는 약속(Promise)
+  // 끝나기 7일 안: 권이 깜짝 놀라 뛰어와서 연장할지 물어요. send(action, id) 는 서버에 'ask-extend' 나 'dismiss' 를 보내는 약속(Promise)
   KJSeller.mountAdNotice = function (host, n, send, onDismiss) {
     var k = kwonBox(host, 'kj-ad-notice', '광고 끝 알림');
     if (n.asked) { k.thanks(KJSeller.adNoticeText(n)); return k.box; }
@@ -372,9 +372,26 @@
     wrap.insertBefore(host, wrap.firstChild);
     return host;
   }
-  function showAd(kj, d) {
-    var host = topHost();
-    if (!host) return;
+  // 조건이 바뀔 때마다 권이 바뀌게 (2026-12-15 사용자): 처음 열 때, 이 화면으로 돌아올 때, 열어 둔 동안 5분마다 서버에 물어봐요.
+  // 달라진 것이 없으면 그대로 둬요 (적던 신청서나 감춘 안내를 건드리지 않게). 못 읽으면 보이던 것을 그대로 둬요
+  var AD_CHECK = 5 * 60000;
+  KJSeller.watchAd = function (kj, host) {
+    var shown = '';
+    function check() {
+      if (document.hidden) return Promise.resolve();
+      return kj.api('/api/ads?view=merchant').then(function (d) {
+        var now = d ? JSON.stringify([d.hasAd, d.ad, d.request, d.notice]) : shown;
+        if (now === shown) return;
+        shown = now;
+        host.replaceChildren();
+        showAd(kj, d, host);
+      }).catch(function () {});
+    }
+    document.addEventListener('visibilitychange', check);
+    window.setInterval(check, AD_CHECK);
+    return check();
+  };
+  function showAd(kj, d, host) {
     var status = function () { KJSeller.mountAdStatus(host, d.storeName, d.ad); };
     if (d.notice) KJSeller.mountAdNotice(host, d.notice, function (action, id) { return kj.api('/api/ads', { action: action, id: id }); }, d.ad ? status : null);
     else if (d.ad) status();
@@ -568,7 +585,8 @@
         showMine(kj);
         mountStorePhoto(kj, u);
         // 광고 중이면 만료까지 남은 날, 끝나기 7일 전부터 비상 알림(서버가 골라 줘요), 광고가 없으면 권하는 말. 못 읽으면 조용히 넘어가요
-        kj.api('/api/ads?view=merchant').then(function (d) { if (d) showAd(kj, d); }).catch(function () {});
+        var adHost = topHost();
+        if (adHost) KJSeller.watchAd(kj, adHost);
       } else showNote(view, mode);
       showAccount(u);
     }).catch(function () { tell('login'); /* 예시 그대로 */ });
