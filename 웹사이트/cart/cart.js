@@ -30,6 +30,15 @@
   var WAITING = '결제를 기다리고 있어요';
   var QUOTE_WAITING = '결제를 기다리고 있어요. 견적 도우미의 지난 대화에서 결제할 수 있어요';
   var CANCEL_ASK = '결제를 기다리는 주문을 취소할까요?';
+  // 빈 화면에 보여 줄 원단 (2026-12-15 사용자 요청): 가게마다 [먼저, 그것이 품절이거나 숨겨졌을 때]. 사진에 스티커가 없고 다섯 장의 색이 어울리는 것으로 골랐어요
+  var PICKS = [
+    ['QL-041868', 'QL-059885'], // 한올상회: 레드 체크 면, 블루 줄무늬 면
+    ['QL-059103', 'QL-060419'], // 모시결: 베이지 줄무늬 린넨, 아이보리 린넨
+    ['QL-057642', 'QL-042466'], // 새벽직물: 딥그린 캔버스, 하늘색 줄무늬 데님
+    ['QL-060880', 'QL-051409'], // 달빛커튼원단: 네이비 조젯, 브라운 이중직
+    ['QL-055604', 'QL-048651'], // 포근원단: 꽃무늬 벨루어, 베이지 니트
+  ];
+  var MIN_PICKS = 3;
 
   // ── 순수 함수 (브라우저 없이 시험할 수 있어요) ──────────────────
 
@@ -132,6 +141,14 @@
     return n === null ? '담아 둔 원단을 여기에 모아 둬요' : n ? '원단을 ' + n + '가지 담으셨네요. 양이 헷갈리면 제가 계산해 드릴게요' : '아직 담은 원단이 없네요. 뭘 만들지 알려 주시면 제가 골라 드릴게요';
   }
 
+  // 가게마다 살 수 있는 첫 원단 하나씩. rows 는 공개 읽기 결과(숨긴 상품은 없음)
+  function pickPerStore(groups, rows) {
+    return groups.map(function (ids) {
+      for (var i = 0; i < ids.length; i++) for (var j = 0; j < rows.length; j++) if (rows[j].id === ids[i] && rows[j].inStock) return rows[j];
+      return null;
+    }).filter(Boolean);
+  }
+
   // 원단 500개(QL- 번호)는 첫 화면에 사진과 상세 창이 있어요
   function isCatalog(id) { return /^QL-\d{1,12}$/.test(String(id)); }
 
@@ -160,6 +177,8 @@
   var orderRows = [];       // orderHistory 결과
   var ordersLoaded = false;
   var productNames = {};    // 주문 줄에 이름이 없을 때 공개 읽기로 채운 이름
+  var picks = [];           // 빈 화면에 보여 줄 원단 (빈 탭을 처음 볼 때 한 번만 읽어요)
+  var picksAsked = false;
   var tab = 'cart';
 
   function $(id) { return document.getElementById(id); }
@@ -351,6 +370,28 @@
     $('cart-count').textContent = (n.cart || 0) + '가지';
     $('page-title').textContent = TITLES[tab];
     $('kwon-say').textContent = kwonSay(tab, n[tab]);
+    renderPicks(n[tab] === 0);
+  }
+
+  // 보고 있는 탭이 비었을 때만 추천 원단을 보여요. 못 읽으면 조용히 감춰요
+  function renderPicks(empty) {
+    if (empty && !picksAsked && !merchant) { picksAsked = true; loadPicks(); }
+    $('picks').hidden = !empty || picks.length < MIN_PICKS;
+  }
+
+  async function loadPicks() {
+    try {
+      picks = pickPerStore(PICKS, await readProducts([].concat.apply([], PICKS)));
+      await ensureStores(picks.map(function (p) { return p.storeId; }));
+    } catch (e) { return; }
+    $('picks-list').replaceChildren.apply($('picks-list'), picks.map(function (p) {
+      return h('li', null, h('a', { href: '/#fabric-' + p.id },
+        h('span', { class: 'c-pick-pic' }, h('img', { src: '/images/fabrics/' + p.id + '.jpg', alt: '', loading: 'lazy', width: '400', height: '400' })),
+        h('span', { class: 'sub' }, storeNames[p.storeId] || ''),
+        h('strong', null, p.name),
+        h('span', { class: 'c-pick-price num' }, '1마 ' + formatWon(p.pricePerMa))));
+    }));
+    renderHead();
   }
 
   // ── 탭 ─────────────────────────────────────────────────────
@@ -581,7 +622,7 @@
   }
 
   window.KJCart = {
-    kwonSay: kwonSay, stepQty: stepQty, canPay: canPay, parseAdd: parseAdd, safeImg: safeImg, orderHistory: orderHistory,
+    kwonSay: kwonSay, pickPerStore: pickPerStore, stepQty: stepQty, canPay: canPay, parseAdd: parseAdd, safeImg: safeImg, orderHistory: orderHistory,
     formatWon: formatWon, formatQty: formatQty,
     hooks: hooks,
     getView: function () { return view; },
