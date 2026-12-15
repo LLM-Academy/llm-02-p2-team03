@@ -167,6 +167,7 @@ GitHub Actions 가 3일마다 배너를 만들고, 사람이 승인하면 Cloudf
 | `js/banner-agent.js` | 배너 에이전트의 current.json·fabrics.json 을 읽어 슬라이드·원단 카드로 바꾼다 |
 | `js/main.js` | 첫 화면 배너, 원단 목록(catalog.json), 종류·상세 필터, 가게, 정렬, 검색, 자세히 보기, 찜·장바구니(로그인한 손님은 서버에 저장), 배너 광고 |
 | `js/kj-ads.js` | 오늘 광고 읽기(`/api/ads`)와 어느 배너에 붙일지 (`place`) |
+| `js/kj-menu.js` | 위쪽 메뉴: 펼쳐지는 종류 목록(TYPES)과 페이지 주소. `/?cat=knit&type=fleece`(종류), `/?store=S05`(가게), `/?q=린넨`(검색), `/?page=stores`, `/?page=works`. 원단이 없는 종류는 저절로 빠진다 (2026-12-15) |
 | `js/kj-search.js` | 검색말 바꾸기 표, 이름 맞는 원단 먼저, 가격 거르기 칸 |
 | `404.html` | 없는 주소로 왔을 때 화면 |
 | `js/works.js`, `data/works.json` | 손님 작품 칸 (예시 작품 6개)과 작품 창, 디자이너 권 댓글 |

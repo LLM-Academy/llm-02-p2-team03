@@ -8,7 +8,8 @@
   const won = (n) => n.toLocaleString('ko-KR');
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const PAGE = 4; // 시안처럼 처음에는 한 줄(4개)만 보여 준다
+  const NOW = window.KJMenu.now; // 지금 페이지 (종류·가게·검색·상점·작품), 첫 화면이면 page 가 빈 글자
+  const PAGE = NOW.page ? 24 : 4; // 시안처럼 처음에는 한 줄(4개)만 보여 준다
   const STEP = 24; // '원단 더 보기'를 누를 때마다 더 보여 줄 개수
 
   /* ── 알림 ─────────────────────────────── */
@@ -70,6 +71,7 @@
     fiber: new Set(),   // 소재 (원단 자료의 fibers)
     pattern: new Set(), // 무늬 묶음 (patternGroups)
     use: new Set(),     // 용도 묶음 (useGroups)
+    type: '',           // 종류 안의 작은 종류 (펼침 메뉴, kj-menu.js TYPES)
     store: '',          // 가게 하나만 볼 때 그 가게 id
     limit: PAGE,        // 지금 몇 개까지 보여 주는지
     adIds: new Set(),   // 배너 광고 가게의 원단 (더보기 맨 앞, '광고' 표시, 2026-12-15)
@@ -120,7 +122,7 @@
   const basisBox = $('#more-basis');
 
   function matches(f) {
-    if (state.category !== 'all' && f.category !== state.category) return false;
+    if (state.category !== 'all' && !window.KJMenu.matches(f, state.category, state.type)) return false;
     if (state.store && f.storeId !== state.store) return false;
     if (state.query && !window.KJSearch.matches(f, state.query)) return false; // '검정·흰색' 같은 평소 말도 (kj-search.js)
     if (state.thickness.size && !state.thickness.has(f.thickness)) return false;
@@ -235,7 +237,10 @@
   function syncListTitle() {
     if (!listTitle) return;
     const m = state.ids && /^‘(.+)’ 배너/.exec(state.idsLabel || '');
-    listTitle.textContent = m ? `‘${m[1]}’ 배너와 어울리는 원단` : listTitleDefault;
+    const typed = state.type ? window.KJMenu.typeLabel(state.category, state.type) : '';
+    const page = !NOW.page ? '' : typed ? `${typed} 원단` : state.category !== 'all' ? `${catLabel()} 원단` : state.store ? `${(storeById[state.store] || {}).name || '가게'} 원단` : state.query ? `‘${state.query}’ 찾은 원단` : '';
+    listTitle.textContent = m ? `‘${m[1]}’ 배너와 어울리는 원단` : page || listTitleDefault;
+    if (NOW.page === 'fabrics') document.title = `${listTitle.textContent} · 큰장이음`;
   }
 
   /**
@@ -273,13 +278,14 @@
 
     const rest = list.length - shown.length;
     moreBtn.hidden = list.length <= PAGE;
-    moreBtn.textContent = rest > 0 ? `원단 더 보기 (${Math.min(STEP, rest)}개 · 남은 원단 ${won(rest)}개)` : '처음 4개만 보기';
+    moreBtn.textContent = rest > 0 ? `원단 더 보기 (${Math.min(STEP, rest)}개 · 남은 원단 ${won(rest)}개)` : `처음 ${PAGE}개만 보기`;
 
     // 고른 조건 꼬리표: 하나씩 × 로 빼거나 모두 지우기
     const tags = [];
     if (state.idsLabel) tags.push(['ids', '', state.idsLabel]);
     if (state.store) tags.push(['store', '', `${(storeById[state.store] || {}).name || ''} 가게`]);
     if (state.category !== 'all') tags.push(['cat', '', catLabel()]);
+    if (state.type) tags.push(['type', '', window.KJMenu.typeLabel(state.category, state.type)]);
     if (state.query) tags.push(['query', '', `‘${state.query}’ 검색`]);
     SPEC_KEYS.forEach((k) => state[k].forEach((v) => tags.push([k, v, tagText(k, v)])));
     note.hidden = tags.length === 0;
@@ -289,6 +295,7 @@
         + '<button class="rn-reset" type="button" data-reset>모두 지우기</button>'
       : '';
     syncFilterBar();
+    renderTypeChips();
     // 트렌드 배너 '더보기': 맨 위에 트렌드 근거
     basisBox.hidden = !state.basis;
     basisBox.innerHTML = state.basis ? basisHTML(state.basis) : '';
@@ -443,14 +450,16 @@
     if (k === 'ids') clearIds();
     else if (k === 'store') { state.store = ''; storeSelect.value = ''; }
     else if (k === 'query') { state.query = ''; searchInput.value = ''; }
+    else if (k === 'type') state.type = '';
     else if (k !== 'cat') state[k].delete(t.dataset.value);
     state.limit = PAGE;
     if (k === 'cat') setCategory('all'); else render();
     ($('.rn-tag', note) || $('.fb-btn', fbRow)).focus();
   });
 
-  function setCategory(cat) {
+  function setCategory(cat, type = '') {
     state.category = cat;
+    state.type = type;
     $$('.main-nav [data-cat]').forEach((a) => {
       const on = a.dataset.cat === cat;
       a.classList.toggle('is-current', on);
@@ -460,14 +469,22 @@
   }
   function clearIds() { state.ids = null; state.idsLabel = ''; state.byShop = false; state.basis = null; state.adIds = new Set(); state.adStore = ''; reasons = {}; }
 
-  // 주 메뉴의 원단 종류 링크
-  $$('.main-nav [data-cat]').forEach((a) => a.addEventListener('click', () => {
-    clearIds();
-    state.limit = PAGE;
-    setCategory(a.dataset.cat);
-    closeMenu();
-  }));
-  $$('.main-nav a:not([data-cat])').forEach((a) => a.addEventListener('click', closeMenu));
+  // 주 메뉴는 누르면 새 페이지로 간다 (2026-12-15 사용자 요청, js/kj-menu.js). 지금 페이지 표시만
+  window.KJMenu.wire(mainNav, $('#mega'));
+  $$('.main-nav > [data-page]').forEach((a) => {
+    if (a.dataset.page !== NOW.page) return;
+    a.classList.add('is-current'); a.setAttribute('aria-current', 'page');
+  });
+  if (NOW.page) $('.logo').setAttribute('href', '/');
+  /** 종류 페이지: 제목 아래 작은 종류 단추 (휴대폰에서도 바로 고르게) */
+  function renderTypeChips() {
+    const box = $('#type-chips');
+    const col = NOW.cat && state.category === NOW.cat && !state.ids ? window.KJMenu.columns(catalog).find((c) => c.id === NOW.cat) : null;
+    box.hidden = !col;
+    box.innerHTML = col ? [{ id: '', label: '전체', count: col.count }, ...col.types].map((t) => `<a href="${window.KJMenu.href(col.id, t.id)}"${t.id === state.type ? ' aria-current="page"' : ''}>${esc(t.label)} <span>${won(t.count)}</span></a>`).join('') : '';
+    const on = $('[aria-current]', box);
+    if (on) box.scrollLeft = on.offsetLeft - box.offsetLeft - 16; // 휴대폰: 고른 종류가 보이게
+  }
 
   /* ── 정렬 ─────────────────────────────── */
   $('#sort').addEventListener('change', (e) => { state.sort = e.target.value; render(); });
@@ -505,6 +522,7 @@
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-store]');
     if (!b) return;
+    if (NOW.page === 'stores' || NOW.page === 'works') { location.href = `/?store=${encodeURIComponent(b.dataset.store)}`; return; } // 원단 목록이 없는 페이지
     if (dlg.open) dlg.close();
     state.query = ''; searchInput.value = '';
     showStore(b.dataset.store);
@@ -706,6 +724,11 @@
   const searchInput = $('#search-input');
   $('#search-form').addEventListener('submit', (e) => {
     e.preventDefault();
+    if (NOW.page === 'stores' || NOW.page === 'works') {
+      const q = searchInput.value.trim();
+      if (q) location.href = `/?q=${encodeURIComponent(q)}`;
+      return;
+    }
     state.query = searchInput.value.trim();
     clearIds();
     state.limit = STEP;
@@ -1807,6 +1830,14 @@
     toast,
   };
 
+  // 종류·가게·검색 페이지로 열렸으면 그 조건으로 시작
+  if (NOW.page) {
+    const h1 = { stores: '#stores-title', works: '#works-title' }[NOW.page] || '#trending-title';
+    $(h1).setAttribute('role', 'heading'); $(h1).setAttribute('aria-level', '1'); // 배너의 큰 제목이 감춰지므로
+    if (NOW.page !== 'fabrics') document.title = `${$(h1).textContent} · 큰장이음`;
+    if (NOW.query) { state.query = NOW.query; searchInput.value = NOW.query; }
+    if (NOW.cat) setCategory(NOW.cat, NOW.type);
+  }
   render();
   catalogReady.then(async (data) => {
     basisFill = await basisFillReady;
@@ -1820,6 +1851,7 @@
     useCatalog(data);
     catalogState = 'ready';
     adsNow = await adsReady; // 오늘 광고 (못 읽으면 광고 없이)
+    if (NOW.store && storeById[NOW.store]) state.store = NOW.store;
     renderFilterBar();
     drawCatalog();
     siteReady();
@@ -1833,6 +1865,9 @@
     for (const f of data.fabrics) byId[f.id] = catalogCard(f);
     catalogIds = data.fabrics.map((f) => f.id);
     CATS = data.categories;
+    const open = $$('.mega-col.is-unfold').map((x) => x.dataset.col);
+    $('#mega').innerHTML = window.KJMenu.panelHTML(window.KJMenu.columns(data));
+    $$('.mega-col').forEach((x) => { if (open.includes(x.dataset.col)) { x.classList.add('is-unfold'); $('.mega-toggle', x).setAttribute('aria-expanded', 'true'); } });
   }
   function drawCatalog() {
     // 배너가 먼저 왔으면 관련 원단·견본을 원단 500개에서 다시 고르고 배너를 다시 그린다
