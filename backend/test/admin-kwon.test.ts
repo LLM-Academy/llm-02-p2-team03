@@ -42,8 +42,90 @@ test('상태를 못 읽었으면 할 일이 없다고 말하지 않는다', () =
 
 test('관리자 화면: 권이 맨 위에 있고 그림 파일이 모두 있다', () => {
   const html = readFileSync(new URL('admin/index.html', root), 'utf8');
-  assert.match(html, /<main id="app" hidden>\s*<section class="kwon" id="kwon"/);
+  assert.match(html, /<main id="app" hidden>\s*<section class="stage" id="kwon"/);
   assert.match(html, /<script src="\/js\/kj-admin-kwon\.js"><\/script>/);
   for (const m of ['basic', 'alert', 'thanks']) assert.ok(existsSync(new URL('.' + K.FACES[m].src, root)), m);
   assert.match(html, /main\[hidden\]/, '로그인 화면 아래에 빈 관리자 칸이 비치지 않게');
+});
+
+// ── 다시 만들기·승인이 도는 동안 그 칸 안에서 뛰고, 끝나면 기뻐한다 (2026-12-15 사용자) ──
+const T = 1_000_000;
+const MIN = 60_000;
+const made = (runId: number, decision: any = null) => ({ runId, week: '2026-12-17', decision });
+const bs = (o: any = {}) => ({ waiting: null, making: null, items: [], runs: [], ...o });
+const none = { redo: null, approve: null };
+
+test('다시 만들기: 누르면 바로 뛰고, 새 배너가 나와야 기뻐한다 (아직 옛 배너만 보이면 계속 뛴다)', () => {
+  const before = bs({ waiting: made(2), items: [made(2), made(1)] });
+  let j: any = { ...none, redo: K.start('redo', before, T) };
+  assert.deepEqual([K.show('redo', j.redo).mood, K.show('redo', j.redo).busy], ['run', true]);
+  j = K.step(j, before, T + 5000);
+  assert.equal(j.redo.phase, 'run', '깃허브에 아직 안 뜬 동안');
+  j = K.step(j, bs({ waiting: made(1), items: [made(2, { action: 'reject', id: 9, status: 'completed', conclusion: 'success' }), made(1)] }), T + 10_000);
+  assert.equal(j.redo.phase, 'run', '앞서 만든 배너가 다시 보여도 새 배너가 아니다');
+  j = K.step(j, bs({ making: { id: 3 } }), T + 20_000);
+  assert.equal(j.redo.phase, 'run');
+  j = K.step(j, bs({ waiting: made(3), items: [made(3), made(2), made(1)], runs: [{ id: 3, status: 'completed', conclusion: 'success' }] }), T + 2 * MIN);
+  assert.equal(j.redo.phase, 'done');
+  assert.deepEqual([K.show('redo', j.redo).mood, K.show('redo', j.redo).busy], ['thanks', false]);
+  assert.equal(j.approve, null);
+});
+
+test('다시 만들기가 실패하면 기뻐하지 않고, 10분 동안 소식이 없으면 멈춘다 (만드는 중이면 오래 걸려도 계속)', () => {
+  const start = { ...none, redo: K.start('redo', bs(), T) };
+  const making = K.step(start, bs({ making: { id: 3 } }), T + MIN);
+  const failed = K.step(making, bs({ runs: [{ id: 3, status: 'completed', conclusion: 'failure' }] }), T + 2 * MIN);
+  assert.equal(failed.redo.phase, 'fail');
+  assert.notEqual(K.show('redo', failed.redo).mood, 'thanks');
+  assert.equal(K.step(start, bs(), T + 11 * MIN).redo.phase, 'late');
+  assert.equal(K.show('redo', { phase: 'late' }).busy, false);
+  assert.equal(K.step(making, bs({ making: { id: 3 } }), T + 30 * MIN).redo.phase, 'run');
+});
+
+test('누르지 않았어도 만드는 중이면 뛰고, 자동 실행이 쉬고 끝나면 조용히 사라진다', () => {
+  const b = { waiting: made(2), items: [made(2)] };
+  const j = K.step(none, bs({ ...b, making: { id: 5 } }), T);
+  assert.equal(j.redo.phase, 'run');
+  assert.equal(K.step(j, bs({ ...b, runs: [{ id: 5, status: 'completed', conclusion: 'success' }] }), T + MIN).redo, null);
+  assert.equal(K.step(j, bs({ waiting: made(5), items: [made(5), made(2)] }), T + MIN).redo.phase, 'done');
+});
+
+test('승인: 사이트에 다 올라가야 기뻐하고, 앞서 실패한 승인 기록 때문에 바로 실패로 보이지 않는다', () => {
+  const old = { action: 'approve', id: 7, status: 'completed', conclusion: 'failure' };
+  const before = bs({ waiting: made(2, old), items: [made(2, old)] });
+  let j: any = { ...none, approve: K.start('approve', before, T, 2) };
+  j = K.step(j, before, T + 5000);
+  assert.equal(j.approve.phase, 'run');
+  const now = (d: any) => bs({ items: [made(2, { action: 'approve', id: 8, ...d })] });
+  j = K.step(j, now({ status: 'in_progress', conclusion: null }), T + 20_000);
+  assert.equal(j.approve.phase, 'run');
+  assert.equal(K.step(j, now({ status: 'completed', conclusion: 'success' }), T + MIN).approve.phase, 'done');
+  const f = K.step(j, now({ status: 'completed', conclusion: 'failure' }), T + MIN).approve;
+  assert.equal(f.phase, 'fail');
+  assert.match(K.show('approve', f).text, /사이트는 그대로/);
+  assert.equal(K.step(none, now({ status: 'queued', conclusion: null }), T).approve.phase, 'run', '화면을 새로 열어도 이어서 뛴다');
+});
+
+test('다 된 뒤: 새로 만든 배너를 승인하면 확인해 달라는 말이, 다음 새 배너가 오면 올렸다는 말이 사라진다', () => {
+  const redo = { ...K.start('redo', bs(), T), phase: 'done' }, approve = { ...K.start('approve', bs(), T, 2), phase: 'done' };
+  const j = K.step({ redo, approve }, bs({ items: [made(3)] }), T);
+  assert.equal(j.redo, null);
+  assert.equal(j.approve.phase, 'done');
+  assert.equal(K.step({ redo, approve }, bs({ waiting: made(4), items: [made(4)] }), T).approve, null);
+});
+
+test('상태를 못 읽으면 하던 대로, 아무 일도 없으면 권이 없다', () => {
+  const j = { ...none, redo: K.start('redo', null, T) };
+  assert.equal(K.step(j, null, T + MIN), j);
+  assert.equal(K.show('redo', null), null);
+  assert.deepEqual(K.step(none, bs({ waiting: made(1), items: [made(1)] }), T), none);
+});
+
+test('관리자 화면: 뛰는 권은 두 칸 안에만 있고 칸 밖으로 나가지 않는다', () => {
+  const html = readFileSync(new URL('admin/index.html', root), 'utf8');
+  assert.match(html, /data-track="redo"/);
+  assert.match(html, /data-track="approve"/);
+  assert.match(html, /\.track\{[^}]*overflow:hidden/);
+  assert.match(html, /prefers-reduced-motion/);
+  assert.ok(existsSync(new URL('.' + K.FACES.run.src, root)));
 });

@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
 /* 큰장이음 관리자 (2026-12-14): 배너 승인·거절, 방문자 수, 배너 만들기 상태. 디자인은 상인 화면과 같은 크림·적갈색 */
-:root{--bg:#fff;--bg2:#f4f3f0;--ink:#1d1b19;--sub:#6f685f;--line:#e7e3dd;--acc:#b4552c;--accbg:#f6e7de;--ok:#2f6b47;--okbg:#e6f1ea;--bad:#b8321c;--badbg:#fbe9e4;--warn:#8a5a00;--warnbg:#fbf0d9;--dark:#1d1e20}
+:root{--bg:#fff;--bg2:#f4f3f0;--ink:#1d1b19;--sub:#6f685f;--line:#e7e3dd;--acc:#b4552c;--accbg:#f6e7de;--ok:#2f6b47;--okbg:#e6f1ea;--bad:#b8321c;--badbg:#fbe9e4;--warn:#8a5a00;--warnbg:#fbf0d9;--dark:#1d1e20;--navy:#22304d;--mat:#e6ecf5;--matline:#d3ddec;--tape:#f1c84f;--tapeink:#3b2d0a;--pad:clamp(16px,2vw,40px)}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 body{background:var(--bg2);color:var(--ink);font:15px/1.6 "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;word-break:keep-all}
@@ -19,34 +19,59 @@ h1,.card h2{font-family:"Nanum Myeongjo",AppleMyungjo,Batang,serif}
 a{color:var(--acc)}
 /* 위쪽: 사이트·상인 화면과 같은 흰 바탕 + 가운데 로고 + 메뉴 줄 (2026-12-15 사용자) */
 .shead{background:#fff}
-.tb{max-width:1320px;margin:0 auto;padding:0 max(16px,3vw);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;min-height:68px;gap:16px}
+.tb{padding:0 var(--pad);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;min-height:68px;gap:16px}
 .tnote{margin:0;font-size:12px;color:var(--sub)}.tnote strong{color:#3a3632}
 .logo{display:inline-flex}.logo img{display:block;height:34px;width:auto}
 .acct{justify-self:end;display:flex;align-items:center;gap:16px;font-size:13px}
 .acct a{color:#3a3632;text-decoration:none}.acct a:hover{color:var(--acc)}
 .acct button{background:#fff;border:1px solid var(--line);color:#3a3632;border-radius:999px;padding:6px 14px;font:inherit;cursor:pointer}.acct button:hover{border-color:var(--acc);color:var(--acc)}
 .gnb{background:rgba(255,255,255,.96);backdrop-filter:saturate(1.4) blur(8px);border-top:1px solid var(--line);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
-.gnb div{max-width:1320px;margin:0 auto;padding:0 max(16px,3vw);display:flex;justify-content:center;gap:clamp(18px,3vw,40px);font-size:14px;font-weight:500}
+.gnb div{padding:0 var(--pad);display:flex;justify-content:center;gap:clamp(18px,3vw,40px);font-size:14px;font-weight:500}
 .gnb a{flex:none;padding:15px 0;color:#3a3632;text-decoration:none}.gnb a:hover{color:var(--acc)}
 .gnb i{margin-left:5px;padding:1px 7px;border-radius:999px;background:var(--acc);color:#fff;font-size:12px;font-style:normal;font-weight:700}
 .gnb i[hidden]{display:none}
 .card{scroll-margin-top:68px}
 @media (max-width:599px){.tb{grid-template-columns:auto 1fr;min-height:56px}.tnote{display:none}.logo img{height:28px}.gnb div{justify-content:flex-start;overflow-x:auto}}
-main{max-width:1180px;margin:0 auto;padding:24px max(16px,4vw) 60px;display:grid;gap:20px}
+/* 화면을 끝까지 쓴다 (2026-12-15 사용자: 빈칸이 너무 많아) */
+main{padding:0 var(--pad) 48px;display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
 main[hidden]{display:none}
-/* 디자이너 권: 지금 할 일을 말해 준다 (2026-12-15 사용자, 상인 화면 말풍선과 같은 모양) */
-.kwon{display:flex;align-items:flex-end;gap:18px}
-.kwon img{flex:none;width:clamp(84px,12vw,124px);height:auto}
-.kwon .bubble{position:relative;flex:1;max-width:760px;margin-bottom:10px;padding:16px 18px;border-radius:16px;background:var(--accbg)}
-.kwon .bubble::before{content:"";position:absolute;left:-11px;bottom:30px;border:8px solid transparent;border-left:0;border-right:12px solid var(--accbg)}
-.kwon b{display:block;font-size:18px;line-height:1.5}.kwon p{margin:6px 0 0}
-.kwon .go{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.kwon .go:empty{display:none}
-.kwon .go a{padding:9px 16px;border-radius:999px;background:var(--acc);color:#fff;font-size:14px;font-weight:700;text-decoration:none}
+/* 맨 위: 재단판 위에 선 디자이너 권 + 줄자 달력 (2026-12-15 사용자: 관리자 화면에 권, 디자인 제안) */
+.stage{position:relative;margin:0 calc(-1*var(--pad));background:linear-gradient(var(--matline) 1px,transparent 1px) 0 -1px/28px 28px var(--mat)}
+.stage::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,var(--matline) 1px,transparent 1px) -1px 0/28px 28px;pointer-events:none}
+.stage .mat{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:end;gap:clamp(14px,2vw,32px);padding:26px var(--pad) 0}
+.stage .mat>img{height:clamp(130px,13vw,212px);width:auto;margin-bottom:-7px;position:relative;z-index:1}
+.stage .bubble{position:relative;align-self:center;padding:18px 22px;border-radius:16px;background:#fff;color:var(--navy);margin-bottom:22px}
+.stage .bubble::before{content:"";position:absolute;left:-11px;bottom:34px;border:8px solid transparent;border-left:0;border-right:12px solid #fff}
+.stage b{display:block;font-size:clamp(18px,1.5vw,23px);line-height:1.45}.stage p{margin:6px 0 0;color:#46526b}
+.stage .go{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.stage .go:empty{display:none}
+.stage .go a{padding:10px 18px;border-radius:999px;background:var(--navy);color:#fff;font-size:14px;font-weight:700;text-decoration:none}.stage .go a:hover{background:#33456b}
+/* 꼬리표 세 개: 오늘 방문자 · 광고 자리 · 광고 신청 */
+.facts{display:grid;grid-template-columns:repeat(3,minmax(108px,10vw));gap:12px;margin-bottom:22px;align-self:center}
+.facts a{position:relative;padding:30px 14px 14px;background:#fff;border-radius:10px;color:var(--navy);text-align:center;text-decoration:none}
+.facts a::before{content:"";position:absolute;top:10px;left:50%;width:11px;height:11px;margin-left:-6px;border-radius:50%;background:var(--mat);box-shadow:inset 0 0 0 1px #b9c6dc}
+.facts a:hover{box-shadow:0 0 0 2px var(--navy)}
+.facts strong{display:block;font-size:clamp(22px,2vw,32px);line-height:1.2;font-variant-numeric:tabular-nums}.facts strong small{font-size:14px;font-weight:700;margin-left:2px}
+.facts span{font-size:13px;color:#46526b}
+/* 줄자 달력: 하루가 한 칸, 3일마다 새 배너 */
+.tape{position:relative;display:grid;grid-template-columns:repeat(9,minmax(0,1fr));background:var(--tape);color:var(--tapeink);border-top:2px solid #d8ab30;min-height:66px}
+.tape:empty{display:none}
+.tape .d{position:relative;padding:16px 0 0 9px;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;background:repeating-linear-gradient(90deg,#9b7a25 0 1px,transparent 1px 10%) 0 0/100% 8px no-repeat}
+.tape .d::before{content:"";position:absolute;left:0;top:0;width:2px;height:22px;background:var(--tapeink)}
+.tape .d.start::before{height:100%}
+.tape .d.start{font-size:16px;font-weight:800}
+.tape .d small{position:absolute;left:9px;bottom:8px;font-size:13px;font-weight:700}
+.tape .d.today{color:#fff;background-color:var(--acc)}
+.tape .d.today::after{content:"오늘";margin-left:6px;padding:1px 8px;border-radius:999px;background:#fff;color:var(--acc);font-size:12px;font-weight:800}
+@media (max-width:1700px){.tape .more{display:none}}
+@media (max-width:1100px){.stage .mat{grid-template-columns:auto minmax(0,1fr)}.facts{grid-column:1/-1;grid-row:1;grid-template-columns:repeat(3,minmax(0,1fr));margin:0}.facts a{padding:24px 10px 10px}.facts a::before{top:7px}}
+@media (max-width:700px){.stage .mat{padding-top:16px}.stage .mat>img{height:118px}.stage .bubble{padding:14px 16px}.tape .more{display:none}.tape .d{font-size:12px;padding-left:5px}.tape .d.start{font-size:12px}.tape .d small{left:5px;font-size:11px}.tape .d.today::after{display:block;width:max-content;margin:2px 0 0;padding:0 5px;font-size:10px}.tape .d.start.today::after{display:none}}
 .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px 24px}
 .card h2{margin:0 0 4px;font-size:20px;font-weight:800}
-.card .lead{margin:0 0 16px;color:var(--sub);font-size:14px}
+.card .lead{margin:0 0 14px;max-width:110ch;color:var(--sub);font-size:14px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
 @media (max-width:900px){.grid2{grid-template-columns:1fr}}
+.logs{display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
+@media (min-width:1200px){.logs{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}}
 .btn{border:0;border-radius:10px;padding:12px 22px;font:inherit;font-weight:700;font-size:15px;cursor:pointer}
 .btn:disabled{opacity:.5;cursor:default}
 .btn.ok{background:var(--ok);color:#fff}.btn.no{background:#fff;color:var(--bad);border:1px solid #e3b4a8}
@@ -169,14 +194,14 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
 .adform select,.adform input{border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;font-size:14px;color:var(--ink);background:#fff}
 @media (max-width:900px){.adform{grid-template-columns:1fr 1fr}.adform .wide,.adform button{grid-column:1/-1}}
 .adtable td{vertical-align:top}
-.adtable .seat{font-weight:800;font-variant-numeric:tabular-nums}
+.adtable .seat-no{font-weight:800;font-variant-numeric:tabular-nums}
 .adtable .slotnow b{display:block}.adtable .slotnow small,.adtable .sub{font-size:12px;color:var(--sub)}
 .adtable .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .adtable .acts .btn{padding:7px 12px;font-size:13px}
 .adedit{display:flex;gap:6px;align-items:center;margin-top:6px;justify-content:flex-end}
 .adedit[hidden]{display:none}
 .adedit input{border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit;font-size:13px}
-@media (max-width:700px){.adtable thead{display:none}.adtable tr{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;padding:10px 0;border-bottom:1px solid var(--line)}.adtable td{border:0;padding:2px 0}.adtable td.seat{grid-row:span 6}.adtable .acts,.adedit{justify-content:flex-start}}
+@media (max-width:700px){.adtable thead{display:none}.adtable tr{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;padding:10px 0;border-bottom:1px solid var(--line)}.adtable td{border:0;padding:2px 0}.adtable td.seat-no{grid-row:span 3}.adtable .acts,.adedit{justify-content:flex-start}}
 .adreq{margin:0 0 16px;padding:14px 16px;border:1px solid #e6b9a3;border-radius:12px;background:#fdf3ee}
 .adreq.none{border-color:var(--line);background:var(--bg2)}
 .adreq input[type=date]{border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit;font-size:13px;background:#fff}
@@ -185,6 +210,68 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
 .adreq a{color:inherit;font-weight:700;white-space:nowrap}
 .adhow{margin:12px 0 0;padding:12px 14px;border-radius:10px;background:var(--bg2);font-size:13px;color:var(--sub)}
 .adhow b{color:var(--ink)}
+
+/* ── 배너 비교: 왼쪽에 칸들, 오른쪽에 따라다니는 [다시 만들기]·[승인] 칸과 지금 사이트 배너 (2026-12-15) ── */
+.rail,#decide{display:contents}
+.nowbox{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:14px}.nowbox h3{margin:0 0 8px;font-size:15px}
+.nowbox .titles{margin-bottom:0}.nowbox .titles li{font-size:13px}
+.slotcard.fill{display:none}
+.sline{border-radius:10px;background:var(--bg2);padding:12px 16px;margin-bottom:12px}
+.w{display:inline-block;margin-right:6px;padding:1px 8px;border-radius:999px;background:var(--bg2);color:#3a3632;font-weight:700}.w.new{background:var(--okbg);color:var(--ok)}
+.big{font-size:12px;font-weight:700;white-space:nowrap}
+@media (min-width:1200px){
+.desk{display:grid;grid-template-columns:minmax(0,1fr) clamp(290px,17vw,340px);gap:20px;align-items:start}
+.rail{display:block;position:sticky;top:64px}#decide{display:block}
+.rail .cmp-actions{position:static;border:0;padding:0}.rail .cmp-actions.two{grid-template-columns:1fr}
+}
+@media (min-width:1500px){
+.slots{grid-template-columns:1fr 1fr;gap:12px;border:0;border-radius:0;overflow:visible;margin:0}
+.slots .cmphead{display:none}
+.slotcard{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.slotcard .cmprow{grid-template-columns:minmax(0,1fr) 16px minmax(0,1fr);gap:8px}
+.slotcard .name{grid-column:1/-1;display:flex;align-items:center;gap:14px}.slotcard .name b{margin:0 auto 0 0;font-size:15px}
+.slotcard .wish{padding:0 12px 12px}
+.slotcard.fill{display:flex;align-items:flex-end;gap:18px;padding:22px 24px 0;background:var(--mat);border-color:var(--matline);color:var(--navy)}
+.fill img{height:210px;width:auto;align-self:flex-end}.fill div{align-self:center;padding-bottom:22px}.fill b{font-size:17px}.fill p{margin:6px 0 12px;font-size:14px;color:#46526b}
+.fill a{display:inline-block;padding:10px 18px;border-radius:999px;background:var(--navy);color:#fff;font-size:14px;font-weight:700;text-decoration:none}
+}
+/* 일이 도는 동안 권이 그 칸 안에서만 왔다 갔다 뛰고, 끝나면 기뻐한다 (2026-12-15 사용자) */
+.actbox.working>p:not(.tsay){display:none}
+.track{position:relative;overflow:hidden;height:118px;border-radius:10px;background:linear-gradient(90deg,var(--matline) 1px,transparent 1px) 0 0/28px 100% var(--mat);--r:84px}
+.track[hidden]{display:none}
+.track::after{content:"";position:absolute;inset:auto 0 0;height:12px;background:repeating-linear-gradient(90deg,var(--tapeink) 0 1.5px,transparent 1.5px 14px) 0 0/100% 6px no-repeat var(--tape)}
+.track .lane{position:absolute;left:0;bottom:9px;width:calc(100% - var(--r));animation:lane 5s linear infinite}
+.track .turn{width:var(--r);animation:turn 5s linear infinite}
+.track img{display:block;height:102px;width:auto;animation:hop .34s ease-in-out infinite alternate;transform-origin:50% 100%}
+.track.still{display:grid;place-items:end center;padding-bottom:9px}
+.track.still img{height:100px;animation:none}
+.track.still.happy img{animation:joy .5s cubic-bezier(.3,0,.4,1) 5 alternate}
+.actbox .tsay{flex:none;color:var(--ink);font-size:14px;font-weight:700}.actbox .tsay:empty{display:none}
+@keyframes lane{0%,100%{transform:translateX(0)}50%{transform:translateX(100%)}}
+@keyframes turn{0%,49.9%{transform:scaleX(1)}50%,100%{transform:scaleX(-1)}}
+@keyframes hop{from{transform:translateY(0) rotate(-2deg)}to{transform:translateY(-7px) rotate(3deg)}}
+@keyframes joy{from{transform:translateY(0)}to{transform:translateY(-8px)}}
+@media (prefers-reduced-motion:reduce){.track .lane,.track .turn,.track img,.track.still.happy img{animation:none}.track .lane{left:calc(50% - var(--r)/2)}}
+/* ── 광고 자리 6칸: 그 가게 원단 견본 한 조각씩 (2026-12-15) ── */
+.seats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;margin:14px 0 0}
+.seat{display:flex;flex-direction:column;border-radius:12px;background:#fff;box-shadow:0 0 0 1px var(--line);overflow:hidden}
+.seat .cloth{position:relative;height:104px;background:var(--bg2) 25% 62%/230%;-webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/18px 100%;mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/18px 100%}
+.seat .cloth .no{position:absolute;left:10px;top:10px;padding:2px 10px;border-radius:999px;background:#fff;color:var(--ink);font-size:13px;font-weight:800}
+.seat .in{flex:1;display:flex;flex-direction:column;gap:6px;padding:10px 14px 14px;font-size:13px}
+.seat .in>b{font-size:16px}.seat .sub{font-size:12px;color:var(--sub)}
+.seat .days{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 8px;font-size:14px;font-weight:700}.seat .days.soon{color:var(--bad)}
+.seat .bar{height:6px;border-radius:999px;background:var(--bg2);overflow:hidden}.seat .bar i{display:block;height:100%;background:var(--navy)}.seat .soon+.bar i{background:var(--bad)}
+.seat .slotnow b{display:block;font-size:13px}.seat .slotnow small{font-size:12px;color:var(--sub)}
+.seat .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:6px}.seat .acts .btn{flex:1 1 auto;padding:8px;font-size:13px;white-space:nowrap}
+.seat .adedit{justify-content:flex-start;flex-wrap:wrap}
+.seat.open{align-items:center;justify-content:center;gap:4px;min-height:150px;padding:20px 14px;background:none;box-shadow:none;border:2px dashed #cfc8be;color:var(--sub);text-align:center;font-size:13px}.seat.open strong{font-size:15px;color:#3a3632}
+.adtop{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}.adtop .adreq{margin:0}
+.adnew{border:1px solid var(--line);border-radius:12px;padding:14px 16px}.adnew h3{margin:0 0 10px;font-size:15px}.adnew .adform{margin:0}.adnew .adform select,.adnew .adform input{height:44px}
+#adMsg:empty{display:none}
+details.adhow summary{cursor:pointer;font-weight:700;color:var(--ink)}details.adhow p{margin:8px 0 0;max-width:110ch}
+@media (min-width:1200px){.adtop{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}.adtop .adreq{height:100%}.adnew .adform{grid-template-columns:repeat(3,minmax(0,1fr))}.adnew .adform .wide{grid-column:span 2}}
+@media (max-width:1350px){.seats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:700px){.seats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.seat .in{padding:8px 10px 12px}}
 </style>
 </head>
 <body>
@@ -206,21 +293,33 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
 </section>
 
 <main id="app" hidden>
-  <section class="kwon" id="kwon" aria-label="디자이너 권이 알려 주는 할 일">
-    <img src="/images/kwon/kwon.webp" alt="디자이너 권">
-    <div class="bubble"><div role="status"><b>안녕하세요, 관리자님!</b><p>할 일이 있는지 보고 올게요.</p></div><div class="go"></div></div>
+  <section class="stage" id="kwon" aria-label="디자이너 권이 알려 주는 할 일">
+    <div class="mat">
+      <img src="/images/kwon/kwon.webp" alt="디자이너 권" width="377" height="480">
+      <div class="bubble"><div role="status"><b>안녕하세요, 관리자님!</b><p>할 일이 있는지 보고 올게요.</p></div><div class="go"></div></div>
+      <div class="facts" id="facts"></div>
+    </div>
+    <div class="tape" id="tape"></div>
   </section>
   <section class="card" aria-labelledby="h-wait" id="wait-card">
     <h2 id="h-wait">배너 승인·고치기</h2>
-    <p class="lead">새 배너는 3일마다 자동으로 만들어 미리보기에만 올려요. 사이트 배너는 관리자가 여기서 [승인]을 눌러야만 바뀌어요. 마음에 안 드는 칸은 골라서 부탁 글을 적고 그 칸만 바로 다시 만들 수 있어요.</p>
-    <div id="pending"></div>
+    <p class="lead">칸마다 왼쪽은 지금 사이트, 오른쪽은 새 배너예요. 마음에 들면 승인하고, 아니면 그 칸만 골라 다시 만드세요. 승인하기 전에는 사이트가 바뀌지 않아요.</p>
+    <div class="desk">
+      <div id="pending"></div>
+      <aside class="rail" aria-label="승인과 지금 배너">
+        <div id="decide"></div>
+        <div class="nowbox"><h3>지금 사이트 배너</h3><div id="now"></div></div>
+      </aside>
+    </div>
   </section>
 
   <!-- 광고 가게 (2026-12-15): 넣으면 첫 화면을 새로 열 때 바로 보인다 (api/ads.mjs, 미리보기는 serve.mjs) -->
   <section class="card" aria-labelledby="h-ads" id="ads-card">
     <h2 id="h-ads">광고 가게</h2>
-    <p class="lead">상인이 상인 화면에서 신청하고 결제하면 아래 '들어온 광고 신청'에 나와요. [승인하기]를 누르면 광고가 들어가고, 상인 화면에서 디자이너 권이 승인 소식을 알려 드려요. 신청 없이 직접 넣을 때는 가게를 고르고 [광고 넣기]를 누르세요. 광고 기간은 한 달이에요. 시작하는 날을 고르면 끝나는 날이 저절로 채워져요. 광고를 넣으면 손님이 첫 화면을 새로 열 때 바로 보여요. 끝나는 날이 지나거나 [광고 끝내기]를 누르면 배너·가게 칸·디자이너 권 댓글에서 모두 바로 빠져요.</p>
+    <p class="lead">광고 자리는 6개이고, 한 번에 한 달이에요. 신청을 승인하면 첫 화면에 바로 나오고, 상인 화면에서 디자이너 권이 승인 소식을 알려 드려요.</p>
+    <div class="adtop">
     <div id="adRequests"></div>
+    <div class="adnew"><h3>신청 없이 직접 넣기</h3>
     <form class="adform" id="adForm" novalidate>
       <label>가게 <select name="storeId" required><option value="">불러오는 중…</option></select></label>
       <label>시작하는 날 <input type="date" name="startsOn" required></label>
@@ -228,34 +327,29 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
       <label class="wide">메모 (관리자만 봐요) <input name="note" maxlength="200" placeholder="예: 12월 광고비 받음"></label>
       <button class="btn ok" type="submit">광고 넣기</button>
     </form>
+    </div>
+    </div>
     <p class="msg" id="adMsg" role="status"></p>
     <div id="adList"></div>
-    <div class="adhow">
-      <b>어디에 보이나요?</b> 광고 자리는 6개예요. 가게마다 배너 ①②③④⑤⑦ 가운데 한 칸에 실제 원단과 디자이너 권 말풍선으로 나오고, 3일마다 다른 칸으로 옮겨 가요.
-      다음 회차부터는 그 칸의 배너 사진도 그 가게 원단으로 그려요.
-      그 칸 주제에 맞는 원단이 없으면 맞는 다른 칸으로, 어디에도 없으면 '가게 둘러보기' 맨 앞에 나와요. ⑥ 많이 찾는 원단 칸에는 광고를 넣지 않아요.
-      손님 작품에 그 가게 원단이 쓰였으면 디자이너 권이 댓글을 달아요. 끝나기 7일 전에는 상인 화면에 한 달 더 연장할지 묻는 안내가 떠요. 사장님이 [연장 신청하기]를 누르면 아래 표의 상태에 '연장 신청 있음'이 보여요.
-    </div>
+    <details class="adhow"><summary>광고는 어디에, 언제까지 보이나요?</summary>
+      <p>가게마다 배너 ①②③④⑤⑦ 가운데 한 칸에 실제 원단과 디자이너 권 말풍선으로 나오고, 3일마다 다른 칸으로 옮겨 가요. 다음 회차부터는 그 칸의 배너 사진도 그 가게 원단으로 그려요. ⑥ 많이 찾는 원단 칸에는 광고를 넣지 않아요.</p>
+      <p>그 칸 주제에 맞는 원단이 없으면 맞는 다른 칸으로, 어디에도 없으면 '가게 둘러보기' 맨 앞에 나와요. 손님 작품에 그 가게 원단이 쓰였으면 디자이너 권이 댓글을 달아요.</p>
+      <p>끝나는 날이 지나거나 [광고 끝내기]를 누르면 모두 바로 빠져요. 끝나기 7일 전에는 상인 화면에 연장할지 묻고, 사장님이 [연장 신청하기]를 누르면 그 자리에 '연장 신청 있음'이 보여요.</p>
+    </details>
   </section>
 
-  <div class="grid2">
+  <div class="logs">
     <section class="card" aria-labelledby="h-visit" id="visit-card">
       <h2 id="h-visit">방문자</h2>
       <p class="lead">사이트 첫 화면을 연 사람 수 (한국 시간 하루 기준)</p>
       <div id="visits"></div>
     </section>
-    <section class="card" aria-labelledby="h-now">
-      <h2 id="h-now">지금 사이트 배너</h2>
-      <p class="lead">3일마다 새 회차. 새벽 5시부터 자동으로 만들어요.</p>
-      <div id="now"></div>
+    <section class="card" aria-labelledby="h-runs" id="runs-card">
+      <h2 id="h-runs">배너 만들기 기록</h2>
+      <p class="lead">최근 자동 실행과 승인·거절 기록</p>
+      <div id="runs"></div>
     </section>
   </div>
-
-  <section class="card" aria-labelledby="h-runs" id="runs-card">
-    <h2 id="h-runs">배너 만들기 기록</h2>
-    <p class="lead">최근 자동 실행과 승인·거절 기록</p>
-    <div id="runs"></div>
-  </section>
   <section class="card" aria-labelledby="h-flow">
     <h2 id="h-flow">에이전트는 이렇게 움직여요</h2>
     <p class="lead">3일마다 새 배너를 혼자 만들고 검사까지 해요. 사이트에 올리는 건 관리자가 [승인]했을 때만이에요. 아래 칸 색이 가장 최근 실행이 어디까지 왔는지 보여 줘요.</p>
@@ -332,15 +426,17 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
       const l = left.data && left.data.banners.find((x) => x.slot === slot);
       const r = right && right.data && right.data.banners.find((x) => x.slot === slot);
       const name = SLOT[slot] || (r || l || {}).label || slot;
-      const view = (x, side, cls) => `<div class="view"><small>${x ? esc(x.title) : '&nbsp;'}</small>${x ? frame(slot, side.mode, cls) : '<div class="site empty"><span class="none">없음</span></div>'}</div>`;
+      const view = (x, side, cls) => `<div class="view"><small><span class="w ${cls}">${cls ? '새 배너' : '지금'}</span>${x ? esc(x.title) : ''}</small>${x ? frame(slot, side.mode, cls) : '<div class="site empty"><span class="none">없음</span></div>'}</div>`;
       return `<div class="slotcard" data-slot="${esc(slot)}">
         <div class="cmprow">
-          <div class="name"><b>${esc(name)}</b><label><input type="checkbox" data-pick="${esc(slot)}"> 다시 만들기</label></div>
-          ${view(l, left)}<div class="arrow">→</div>${right ? view(r, right, 'new') : `<div class="view"><small>&nbsp;</small><div class="site empty"><span class="none">${emptyText}</span></div></div>`}
+          <div class="name"><b>${esc(name)}</b><label><input type="checkbox" data-pick="${esc(slot)}"> 다시 만들기</label>${r ? `<a class="big" href="/?slot=${encodeURIComponent(slot)}&amp;banner=preview" target="_blank" rel="noopener">크게 보기 ↗</a>` : ''}</div>
+          ${view(l, left)}<div class="arrow">→</div>${right ? view(r, right, 'new') : `<div class="view"><small><span class="w new">새 배너</span></small><div class="site empty"><span class="none">${emptyText}</span></div></div>`}
         </div>
         <div class="wish"><textarea data-note="${esc(slot)}" maxlength="200" placeholder="어떻게 바뀌면 좋을지 적어 주세요 (예: 더 밝은 색으로, 아기 이불 사진으로, 제목을 더 짧게). 비워도 돼요"></textarea></div>
       </div>`;
-    }).join('')}</div>`;
+    }).join('')}${slots.length % 2 ? `<div class="slotcard fill"><img src="/images/kwon/kwon.webp" alt="" width="377" height="480"><div>${right
+      ? '<b>새 배너를 사이트에 넣어 볼까요?</b><p>손님이 볼 모습 그대로 첫 화면 전체를 미리 볼 수 있어요.</p><a href="/?banner=preview" target="_blank" rel="noopener">사이트 전체 미리 보기 ↗</a>'
+      : '<b>새 배너를 기다리고 있어요</b><p>새 배너가 만들어지면 칸마다 오른쪽에 나와요. 그때 비교해 보고 승인하세요.</p>'}</div></div>` : ''}</div>`;
   }
   const redoBtn = (runId) => `<button class="btn no" data-redo="1"${runId ? ` data-run="${runId}"` : ''} disabled>고른 칸 다시 만들기 (0칸)</button>`;
   const ORDER = ['holiday', 'season', 'diy', 'baby', 'trend', 'search', 'new'];
@@ -361,13 +457,15 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
     return `${canAct ? '' : '<p class="msg err" role="alert">승인·다시 만들기에 쓰는 깃허브 열쇠(BANNER_ADMIN_TOKEN)가 Vercel 에 아직 없어요. 지금 눌러도 사이트에 올라가지 않아요. 배포자에게 넣어 달라고 해 주세요.</p>'}<div class="cmp-actions two">
       <div class="actbox">
         <h3>고른 칸 다시 만들기</h3>
-        <p>위 표에서 [다시 만들기]를 체크한 칸만 새로 만들어요. 부탁 글을 적으면 반영해요. 나머지 칸은 그대로예요.</p>
+        <p>배너 비교에서 [다시 만들기]를 체크한 칸만 새로 만들어요. 부탁 글을 적으면 반영해요. 나머지 칸은 그대로예요.</p>
+        <div class="track" data-track="redo" hidden></div><p class="tsay" role="status"></p>
         <div class="row">${canRedo ? redoBtn(w ? w.runId : null) : '<button class="btn no" disabled>고른 칸 다시 만들기</button><span class="approve-why">만드는 중에는 못 해요</span>'}</div>
       </div>
       <div class="actbox ok">
         <h3>승인하기</h3>
         <p>${w ? `승인하면 사이트 배너가 오른쪽 <b>${md(w.week)} 회차</b> 배너로 바뀌어요. 누르기 전엔 사이트는 그대로예요.` : esc(why)}</p>
-        <div class="row">${w ? `<button class="btn ok" data-run="${w.runId}" data-act="approve">승인 (사이트 배너 바꾸기)</button><a class="note" href="/?banner=preview" target="_blank" rel="noopener">새 배너로 웹사이트 전체 보기 ↗</a>` : '<button class="btn ok" disabled>승인 (사이트 배너 바꾸기)</button>'}</div>
+        <div class="track" data-track="approve" hidden></div><p class="tsay" role="status"></p>
+        <div class="row">${w ? `<button class="btn ok" data-run="${w.runId}" data-act="approve">승인 (사이트 배너 바꾸기)</button><a class="note" href="/?banner=preview" target="_blank" rel="noopener">새 배너로 사이트 전체 보기 ↗</a>` : '<button class="btn ok" disabled>승인 (사이트 배너 바꾸기)</button>'}</div>
       </div>
       <p class="msg ${said[0]}" id="decideMsg" role="status">${esc(said[1])}</p>
     </div>`;
@@ -380,7 +478,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
     const w = b.waiting;
     const p = w && b.preview && b.preview.week === w.week ? b.preview : null;
     let head, why = '';
-    if (w) head = `<span class="tag warn">승인 기다림</span> <b>${md(w.week)} 회차</b> <span class="note">· 만든 시각 ${esc(kst(w.createdAt))} · <a href="${esc(w.url)}" target="_blank" rel="noopener">실행 #${esc(w.number)}</a> · 왼쪽(지금)과 오른쪽(승인할 배너)을 비교해 보고 아래에서 승인하거나 고칠 칸을 다시 만들어요</span>`;
+    if (w) head = `<span class="tag warn">승인 기다림</span> <b>${md(w.week)} 회차</b> <span class="note">· 만든 시각 ${esc(kst(w.createdAt))} · <a href="${esc(w.url)}" target="_blank" rel="noopener">실행 #${esc(w.number)}</a></span>`;
     else {
       const exp = (b.items || []).find((m) => m.state === 'expired');
       const makeBtn = (label) => `<button class="btn plain" data-make="1">${label}</button>`;
@@ -399,9 +497,9 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
       ? '<br><span class="tag ok">자동 검사 통과</span> 실제 원단·사진·글·광고 가게를 에이전트가 모두 확인했어요. 따로 볼 것이 없어요.'
       : `<br><span class="tag bad">이것만 봐 주세요</span> ${a.problems.map((x) => esc(x)).join('<br>')}`;
     head += checked;
-    $('#pending').innerHTML = `<div class="empty" style="text-align:left">${head}</div>
-      ${table ? `<p class="note" style="margin:14px 0 0">칸마다 실제 웹사이트 첫 화면이에요. 고칠 칸은 [다시 만들기]를 체크하고 부탁 글을 적어 주세요.</p>${table}` : ''}
-      ${actionBoxes(p ? w : null, w && !p ? '새 배너 미리보기를 불러오지 못했어요' : why, Boolean(table) && !b.making)}`;
+    $('#pending').innerHTML = `<div class="sline">${head}</div>${table}`;
+    $('#decide').innerHTML = `${actionBoxes(p ? w : null, w && !p ? '새 배너 미리보기를 불러오지 못했어요' : why, Boolean(table) && !b.making)}`;
+    drawJobs();
     fitFrames();
   }
 
@@ -559,12 +657,55 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
 
   // 디자이너 권이 할 일을 말해 준다 (규칙은 js/kj-admin-kwon.js). now 를 주면 그 말부터 (승인한 바로 뒤)
   const kwonKnows = { banner: undefined, requests: undefined, extend: [] }; // undefined = 아직 읽는 중, null = 못 읽음
+  let kwonHold = 0; // 방금 한 일을 축하하는 말은 20초 동안 그대로 둔다
   function drawKwon(now) {
-    if (!now && (kwonKnows.banner === undefined || kwonKnows.requests === undefined)) return;
+    if (now) { kwonHold = Date.now() + 20_000; setTimeout(drawKwon, 20_100); }
+    else if (Date.now() < kwonHold || kwonKnows.banner === undefined || kwonKnows.requests === undefined) return;
     const t = now || KJAdminKwon.say(kwonKnows), face = KJAdminKwon.FACES[t.mood], img = $('#kwon img');
     if (img.getAttribute('src') !== face.src) { img.src = face.src; img.alt = face.alt; }
-    $('#kwon b').textContent = t.title; $('#kwon p').textContent = t.text;
+    $('#kwon .bubble b').textContent = t.title; $('#kwon .bubble p').textContent = t.text;
     $('#kwon .go').innerHTML = (t.links || []).map((l) => `<a href="${l.href}">${esc(l.label)}</a>`).join('');
+  }
+  // 도는 일: [고른 칸 다시 만들기]·[승인] 칸 안에서 권이 뛰고, 정말 끝나면 기뻐한다 (규칙은 js/kj-admin-kwon.js 의 start·step·show)
+  let jobs = { redo: null, approve: null };
+  function drawJobs() {
+    for (const box of ['redo', 'approve']) {
+      const el = $(`[data-track="${box}"]`);
+      if (!el) continue;
+      const t = KJAdminKwon.show(box, jobs[box]), key = t ? t.mood : '';
+      el.closest('.actbox').classList.toggle('working', Boolean(t));
+      el.hidden = !t;
+      el.nextElementSibling.textContent = t ? t.text : '';
+      if ((el.dataset.mood || '') === key) continue; // 뛰던 자리에서 처음으로 튀지 않게
+      el.dataset.mood = key;
+      el.className = `track${t && !t.busy ? ' still' : ''}${key === 'thanks' ? ' happy' : ''}`;
+      const img = t ? `<img src="${KJAdminKwon.FACES[t.mood].src}" alt="${KJAdminKwon.FACES[t.mood].alt}">` : '';
+      el.innerHTML = t && t.busy ? `<div class="lane"><div class="turn">${img}</div></div>` : img;
+    }
+  }
+  function setJob(box, job) { jobs = { ...jobs, [box]: job }; drawJobs(); }
+  function stepJobs(b) {
+    const was = jobs.approve;
+    jobs = KJAdminKwon.step(jobs, b, Date.now());
+    drawJobs();
+    if (was && was.phase === 'run' && jobs.approve && jobs.approve.phase === 'done') drawKwon({ mood: 'thanks', title: '새 배너를 사이트에 올렸어요!', text: '이제 손님 화면에도 새 배너가 보여요.' });
+  }
+  // 꼬리표 세 개: 못 읽은 숫자는 지어내지 않고 '-' 로 둔다
+  const facts = { visitors: null, seats: null };
+  function drawFacts() {
+    const n = (v, unit) => v === null || v === undefined ? '-' : `${Number(v).toLocaleString('ko-KR')}<small>${unit}</small>`;
+    const req = kwonKnows.requests ? kwonKnows.requests.length : null;
+    $('#facts').innerHTML = `<a href="#visit-card"><strong>${n(facts.visitors, '명')}</strong><span>오늘 방문자</span></a><a href="#ads-card"><strong>${n(facts.seats, ' / 6')}</strong><span>광고 중인 자리</span></a><a href="#ads-card"><strong>${n(req, '건')}</strong><span>기다리는 신청</span></a>`;
+  }
+  // 줄자 달력: 이번 회차 첫날부터 9일 (3일마다 새 배너)
+  function drawTape(b) {
+    const day = (n) => new Date(Date.parse(b.period + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+    const first = (d) => b.waiting && b.waiting.week === d ? ['승인 기다림', ' · 새 배너가 나왔어요'] : b.making ? ['만드는 중', ''] : b.live && b.live.week === d ? ['지금 배너', ' · 사이트에 나오는 중'] : ['배너 없음', ''];
+    const word = (d, i) => i === 0 ? first(d) : i === 3 ? ['다음 배너', ' · 새벽 5시부터 만들어요'] : ['그다음 배너', ''];
+    $('#tape').innerHTML = Array.from({ length: 9 }, (_, i) => {
+      const d = day(i), w = i % 3 === 0 ? word(d, i) : null;
+      return `<div class="d${w ? ' start' : ''}${d === b.today ? ' today' : ''}">${w ? md(d) : `${Number(d.slice(8))}일`}${w ? `<small>${w[0]}<span class="more">${w[1]}</span></small>` : ''}</div>`;
+    }).join('');
   }
 
   let lastKey = null;
@@ -573,7 +714,11 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
       const s = await api('/api/admin/status');
       showApp();
       kwonKnows.banner = s.banner.ok ? s.banner.data : null;
+      stepJobs(kwonKnows.banner);
       drawKwon();
+      if (s.banner.ok) drawTape(s.banner.data);
+      facts.visitors = s.visits.ok ? s.visits.data[s.visits.data.length - 1].visitors : null;
+      drawFacts();
       bannerVersion = ((s.banner.data || s.banner.sites || {}).live || {}).updatedAt || '';
       if (!document.querySelector('[data-ad-box]:not([hidden])')) loadAds(); // 끝 날을 고르는 중이면 그대로
       if (canAct !== (s.canAct !== false)) { canAct = s.canAct !== false; lastKey = null; } // 열쇠 상태가 바뀌면 승인 칸을 다시 그림
@@ -606,6 +751,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
     if (!confirm('지금 배너를 새로 만들까요? 20~30분 걸리고, 다 되면 여기서 승인할 수 있어요.')) return;
     b.disabled = true;
     say('', '보내는 중…');
+    setJob('redo', KJAdminKwon.start('make', kwonKnows.banner, Date.now()));
     try {
       const r = await api('/api/admin/make', { method: 'POST', body: '{}' });
       say('good', r.message);
@@ -613,7 +759,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
       document.querySelectorAll('input[data-pick]').forEach((x) => { x.checked = false; });
       document.querySelectorAll('textarea[data-note]').forEach((x) => { x.value = ''; });
       watchSoon();
-    } catch (err) { say('err', err.message); b.disabled = false; }
+    } catch (err) { say('err', err.message); setJob('redo', null); b.disabled = false; }
   });
 
   // 칸 고르기: 고른 칸은 부탁 글 칸이 열리고, 버튼에 칸 수가 뜬다
@@ -624,6 +770,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
     const n = document.querySelectorAll('input[data-pick]:checked').length;
     const r = document.querySelector('button[data-redo]');
     if (r) { r.disabled = n === 0; r.textContent = `고른 칸 다시 만들기 (${n}칸)`; }
+    if (jobs.redo && jobs.redo.phase !== 'run') setJob('redo', null); // 다음 칸을 고르기 시작하면 앞 결과는 치운다
     if (c.checked) c.closest('.slotcard').querySelector('textarea')?.focus();
   });
   // [고른 칸 다시 만들기]: 고른 칸만 부탁 글대로 새로, 나머지 칸은 그대로 (승인 기다리는 배너는 거절로 닫힘)
@@ -636,6 +783,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
     if (!confirm(`${names} — ${picked.length}칸을 다시 만들까요? 나머지 칸은 그대로예요.${b.dataset.run ? '\n승인 기다리는 배너는 거절로 닫히고, 사이트 배너는 다시 만든 것이 나올 때까지 그대로예요.' : ''}`)) return;
     b.disabled = true;
     say('', '보내는 중…');
+    setJob('redo', KJAdminKwon.start('redo', kwonKnows.banner, Date.now()));
     try {
       const r = await api('/api/admin/redo', { method: 'POST', body: JSON.stringify({ slots: picked, runId: b.dataset.run ? Number(b.dataset.run) : undefined }) });
       say('good', r.message);
@@ -643,7 +791,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
       document.querySelectorAll('input[data-pick]').forEach((x) => { x.checked = false; });
       document.querySelectorAll('textarea[data-note]').forEach((x) => { x.value = ''; });
       watchSoon();
-    } catch (err) { say('err', err.message); b.disabled = false; }
+    } catch (err) { say('err', err.message); setJob('redo', null); b.disabled = false; }
   });
 
   document.addEventListener('click', async (e) => {
@@ -653,12 +801,12 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
     if (!confirm(approve ? '이 배너를 사이트에 올릴까요?' : '이 배너를 거절할까요? 오늘은 다시 만들지 않고, 다음 날 새벽에 새로 만들어요.')) return;
     document.querySelectorAll('button[data-act]').forEach((x) => { x.disabled = true; });
     say('', '보내는 중…');
+    if (approve) setJob('approve', KJAdminKwon.start('approve', kwonKnows.banner, Date.now(), Number(b.dataset.run)));
     try {
       const r = await api('/api/admin/decide', { method: 'POST', body: JSON.stringify({ runId: Number(b.dataset.run), action: b.dataset.act }) });
       say('good', r.message);
-      if (approve) drawKwon({ mood: 'thanks', title: '새 배너를 승인했어요!', text: '지금 사이트에 올리고 있어요. 다 올라가면 손님 화면에 새 배너가 보여요.' });
       watchSoon();
-    } catch (err) { say('err', err.message); document.querySelectorAll('button[data-act]').forEach((x) => { x.disabled = false; }); }
+    } catch (err) { say('err', err.message); if (approve) setJob('approve', null); document.querySelectorAll('button[data-act]').forEach((x) => { x.disabled = false; }); }
   });
 
   /* ── 광고 가게 (2026-12-15) ── */
@@ -674,7 +822,14 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
     const onSite = new Set(((cat && cat.stores) || []).map((x) => x.id));
     const kwon = {};
     for (const w of (works && works.works) || []) for (const id of Object.keys(w.kwon || {})) kwon[id] = (kwon[id] || 0) + 1;
-    adExtra = { onSite, kwon, hasCat: Boolean(cat) };
+    const cloth = {}; // 자리 카드에 쓸 그 가게 원단 사진
+    for (const x of (cat && cat.stores) || []) {
+      // 무늬가 있는 원단이 견본으로 알아보기 쉽다. 없으면 가게 대표 원단
+      const f = (cat.fabrics || []).find((y) => y.storeId === x.id && y.image && !(y.patternGroups || []).includes('무지'));
+      const pic = f ? f.image : x.cover && x.cover[0];
+      if (pic) cloth[x.id] = '/' + String(pic).replace(/^\//, '');
+    }
+    adExtra = { onSite, kwon, cloth, hasCat: Boolean(cat) };
     return adExtra;
   }
   /* 광고가 지금 실제로 나오는 곳: 안 보이게 연 첫 화면(?slot= 이라 방문자로 안 셈)에 물어본다 → 손님이 보는 화면과 늘 같다 (2026-12-15) */
@@ -740,20 +895,27 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
       drawKwon();
       const now = d.ads.filter((a) => a.active || a.upcoming);
       const past = d.ads.filter((a) => !a.active && !a.upcoming);
-      const row = (a) => {
-        const state = a.active ? `<span class="tag ok">광고 중</span> <span class="sub">${a.daysLeft === 0 ? '오늘 끝나요' : `${a.daysLeft}일 남음`}</span>`
-          : a.upcoming ? `<span class="tag gray">시작 전</span>` : `<span class="tag gray">${a.ended && a.endsOn >= d.today ? '끝냄' : '끝남'}</span>`;
-        const asked = a.extendAsked && (a.active || a.upcoming) ? ' <span class="tag warn">연장 신청 있음</span>' : '';
-        const where = a.active ? adWhere(adPlacesNow[a.id]) : a.upcoming ? `<small>${mdw(a.startsOn)}부터</small>` : '';
-        const n = ex.kwon[a.storeId] || 0;
-        const acts = a.active || a.upcoming ? `<div class="acts"><button class="btn plain" type="button" data-ad-edit="${a.id}">끝 날 바꾸기</button><button class="btn no" type="button" data-ad-end="${a.id}" data-name="${esc(a.storeName)}">광고 끝내기</button></div>
-          <div class="adedit" data-ad-box="${a.id}" hidden><input type="date" min="${esc(addDay(a.endsOn, 1))}" value="${esc(KJAds.monthEnd(addDay(a.endsOn, 1)))}" aria-label="새 끝나는 날"><button class="btn ok" type="button" data-ad-extend="${a.id}">바꾸기</button></div>` : '';
-        return `<tr><td class="seat">${a.seat}</td><td><b>${esc(a.storeName)}</b>${a.note ? `<br><span class="sub">${esc(a.note)}</span>` : ''}</td>
-          <td>${mdw(a.startsOn)} ~ ${mdw(a.endsOn)}</td><td class="slotnow" data-ad-where="${a.active ? a.id : ''}">${where}</td><td>${state}${asked}</td>
-          <td class="sub">${a.active ? (n ? `예시 작품 ${n}개에 권 댓글` : '권 댓글 달 작품 없음') : ''}</td><td>${acts}</td></tr>`;
+      const row = (a) => `<tr><td class="seat-no">${a.seat}</td><td><b>${esc(a.storeName)}</b>${a.note ? `<br><span class="sub">${esc(a.note)}</span>` : ''}</td><td>${mdw(a.startsOn)} ~ ${mdw(a.endsOn)}</td><td><span class="tag gray">${a.ended && a.endsOn >= d.today ? '끝냄' : '끝남'}</span></td></tr>`;
+      // 자리 한 칸 = 그 가게 원단 견본 한 조각
+      const seat = (a) => {
+        const n = ex.kwon[a.storeId] || 0, all = Math.max(1, (Date.parse(a.endsOn) - Date.parse(a.startsOn)) / 86400000);
+        const pic = ex.cloth[a.storeId];
+        return `<article class="seat"><div class="cloth"${pic ? ` style="background-image:url('${esc(pic)}')"` : ''}><span class="no">${a.seat}번 자리</span></div><div class="in">
+          <b>${esc(a.storeName)}</b>
+          <div class="days${a.active && a.daysLeft <= 7 ? ' soon' : ''}"><span>${a.active ? (a.daysLeft === 0 ? '오늘 끝나요' : `${a.daysLeft}일 남음`) : '시작 전'}</span>${a.extendAsked ? '<span class="tag warn">연장 신청 있음</span>' : ''}</div>
+          <div class="bar"><i style="width:${a.active ? Math.min(100, Math.round(a.daysLeft / all * 100)) : 0}%"></i></div>
+          <span class="sub">${mdw(a.startsOn)} ~ ${mdw(a.endsOn)}</span>
+          <div class="slotnow" data-ad-where="${a.active ? a.id : ''}">${a.active ? adWhere(adPlacesNow[a.id]) : `<small>${mdw(a.startsOn)}부터 나와요</small>`}</div>
+          ${n && a.active ? `<span class="sub">예시 작품 ${n}개에 권 댓글</span>` : ''}${a.note ? `<span class="sub">메모: ${esc(a.note)}</span>` : ''}
+          <div class="acts"><button class="btn plain" type="button" data-ad-edit="${a.id}">끝 날 바꾸기</button><button class="btn no" type="button" data-ad-end="${a.id}" data-name="${esc(a.storeName)}">광고 끝내기</button></div>
+          <div class="adedit" data-ad-box="${a.id}" hidden><input type="date" min="${esc(addDay(a.endsOn, 1))}" value="${esc(KJAds.monthEnd(addDay(a.endsOn, 1)))}" aria-label="새 끝나는 날"><button class="btn ok" type="button" data-ad-extend="${a.id}">바꾸기</button></div>
+        </div></article>`;
       };
-      const head = '<thead><tr><th>자리</th><th>가게</th><th>기간</th><th>배너</th><th>상태</th><th>작품 게시판</th><th></th></tr></thead>';
-      box.innerHTML = (now.length ? `<table class="adtable">${head}<tbody>${now.map(row).join('')}</tbody></table>` : '<div class="empty">지금 광고 중이거나 시작할 광고가 없어요. 위에서 넣어 주세요.</div>')
+      const open = [1, 2, 3, 4, 5, 6].filter((n) => !now.some((a) => a.seat === n));
+      facts.seats = d.ads.filter((a) => a.active).length;
+      drawFacts();
+      const head = '<thead><tr><th>자리</th><th>가게</th><th>기간</th><th>상태</th></tr></thead>';
+      box.innerHTML = `<div class="seats">${now.slice().sort((a, b) => a.seat - b.seat).map(seat).join('')}${open.map((n) => `<div class="seat open"><strong>${n}번 자리</strong>비어 있어요</div>`).join('')}</div>`
         + (past.length ? `<details><summary>지난 광고 ${past.length}개</summary><table class="adtable">${head}<tbody>${past.map(row).join('')}</tbody></table></details>` : '');
       const on = d.ads.filter((a) => a.active);
       const drawn = ++adDrawn;
