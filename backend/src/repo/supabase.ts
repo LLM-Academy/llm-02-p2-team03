@@ -1,8 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { Order, OrderItem, Payment, PrepStatus, ProductRow } from '../types.ts';
+import type { Order, OrderItem, Payment, PrepStatus, ProductRow, StoreInfo } from '../types.ts';
 import type { QuoteRequest, Status } from '../quote/transitions.ts';
 import type { Session } from '../agent/session.ts';
-import { DuplicateQuoteForSession, PendingCartOrderExists, SessionConflict, type Repo } from './repo.ts';
+import { DuplicateQuoteForSession, PendingCartOrderExists, SessionConflict, StoreInfoNotReady, type Repo } from './repo.ts';
 
 type DbRow = Record<string, unknown>;
 
@@ -34,6 +34,27 @@ export function fromRow(r: DbRow): ProductRow {
   }
   if (out.uses === undefined) out.uses = [];
   return out as unknown as ProductRow;
+}
+
+// ───────── 가게 정보 ─────────
+
+const str = (v: unknown): string => (typeof v === 'string' ? v : '');
+const strs = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+
+/** DB 줄 → StoreInfo. info 칸이 없거나 비어 있으면 빈 값으로 채운다 */
+export function storeFromRow(r: DbRow): StoreInfo {
+  const i = (r.info && typeof r.info === 'object' && !Array.isArray(r.info) ? r.info : {}) as DbRow;
+  return {
+    name: str(r.name), intro: str(r.intro), zone: str(i.zone), floor: str(i.floor), ho: str(i.ho),
+    open: str(i.open), close: str(i.close), days: strs(i.days), closedEtc: str(i.closedEtc), tel: str(i.tel),
+    items: strs(i.items), ways: strs(i.ways),
+  };
+}
+
+/** StoreInfo → DB 줄. 이름·소개는 제 칸으로, 나머지는 info 한 덩어리로 */
+export function storeToRow(s: StoreInfo): DbRow {
+  const { name, intro, ...info } = s;
+  return { name, intro, info };
 }
 
 // ───────── 견적 요청 ─────────
@@ -206,6 +227,18 @@ export function supabaseRepo(sb: SupabaseClient): Repo {
   };
 
   return {
+    async getStore(id) {
+      const { data, error } = await sb.from('stores').select('*').eq('id', id).maybeSingle();
+      if (error) fail('가게 정보 읽기 실패', error);
+      return data ? storeFromRow(data as DbRow) : undefined;
+    },
+    async saveStore(id, info) {
+      const { data, error } = await sb.from('stores').update(storeToRow(info)).eq('id', id).select('*').maybeSingle();
+      // PGRST204: 그런 칸이 없다, 42703: Postgres의 같은 뜻
+      if (error && (error.code === 'PGRST204' || error.code === '42703')) throw new StoreInfoNotReady();
+      if (error) fail('가게 정보 저장 실패', error);
+      return data ? storeFromRow(data as DbRow) : undefined;
+    },
     async listProducts(o = {}) {
       let q = sb.from('products').select('*');
       if (!o.includeHidden) q = q.eq('status', 'visible');

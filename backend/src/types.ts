@@ -27,6 +27,12 @@ export interface ProductRow extends Product {
   thumbPath?: string; videoPath?: string; isDemo: boolean; createdAt: string;
 }
 
+/** 가게 정보(상인 센터 '가게 정보' 칸). name·intro는 stores 표의 칸, 나머지는 info 칸(jsonb, db/011). 빈 칸은 ''나 [] */
+export interface StoreInfo {
+  name: string; intro: string; zone: string; floor: string; ho: string; open: string; close: string;
+  days: string[]; closedEtc: string; tel: string; items: string[]; ways: string[];
+}
+
 // ───────── 주문·결제 (설계 5.3) ─────────
 
 /** 주문 줄 상태. pending은 결제 전(설계에 없음, 상인 화면에 결제 전 줄이 뜨지 않게 더했다) */
