@@ -68,10 +68,11 @@
   };
   const SPEC_KEYS = ['thickness', 'width', 'price', 'stretch', 'fiber', 'pattern', 'use'];
   const liked = new Set();
-  const cart = new Map();
+  const cart = new Map(); // 원단 목록을 못 읽었을 때의 예전 시연 원단만 (브라우저 안)
 
-  /* ── 원단 실제데이터 500개 (data/catalog.json): 가상 가게 5곳 × 100개 (2026-12-14) ─────────
-     사양·색·가격은 SWATCHON 공개 자료, 가게 이름·위치는 가상. 만드는 법은 tools/build-catalog.py */
+  /* ── 원단 500개 (data/catalog.json, 2026-12-15 부터 데이터베이스 기준) ─────────
+     데이터베이스(products 표)에 있는 원단·가게를 그대로 써서, 첫 화면 담기·찜이 같은 번호로 서버에 저장된다.
+     이름·가격·폭·최소 주문은 데이터베이스 값, 색·무늬·용도와 사진은 SWATCHON 공개 자료. 만드는 법은 tools/build-catalog.py --db */
   let catalog = { categories: CATEGORIES, stores: [], facets: {}, palette: {} };
   let catalogState = 'loading'; // loading | ready | failed (failed 면 예전 시연 원단 9개)
   let catalogIds = [];
@@ -181,7 +182,7 @@
     const action = f.soldOut
       ? '<button class="quick-add" type="button" disabled>품절</button>'
       : isCat
-        ? `<button class="quick-add" type="button" data-open="${esc(f.id)}">색 고르고 담기</button>`
+        ? `<button class="quick-add" type="button" data-open="${esc(f.id)}">수량 고르고 담기</button>`
         : f.price != null
         ? `<button class="quick-add" type="button" data-add="${esc(f.id)}">장바구니 담기</button>`
         : `<button class="quick-add" type="button" data-ask="${esc(f.id)}">상인에게 문의하기</button>`;
@@ -505,7 +506,6 @@
   }
   function syncPick() {
     const f = byId[pick.id];
-    $('#fd-color-name').textContent = `#${pick.color + 1} ${f.colors[pick.color]}`;
     $('#fd-qty').textContent = `${pick.qty}마`;
     $('#fd-total').textContent = `${won(f.price * pick.qty)}원`;
     const like = $('[data-fd-like]', dlgInner);
@@ -597,7 +597,7 @@
     if (!f || f.source !== 'catalog') return;
     const wasOpen = dlg.open;
     const st = storeById[f.storeId] || {};
-    pick = { id, color: 0, qty: 1 };
+    pick = { id, qty: Math.max(f.minMa || 1, f.sellUnitMa || 1) };
     dlgInner.innerHTML = `
       <button class="fd-close" type="button" data-close aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       <div class="fd-media">
@@ -609,12 +609,13 @@
         <h2 class="fd-name" id="fd-name">${esc(f.name)}</h2>
         <p class="fd-en">${esc(f.nameEn)}</p>
         <p class="fd-price"><strong>${won(f.price)}원</strong><small>/ 1마 (약 90cm)</small></p>
-        <fieldset class="fd-colors">
-          <legend>색 고르기 <span id="fd-color-name"></span> <span class="fd-color-total">전체 ${f.colors.length}색</span></legend>
+        <div class="fd-colors" role="group" aria-labelledby="fd-colors-title">
+          <p class="fd-colors-title" id="fd-colors-title">이 원단의 색 <span class="fd-color-total">전체 ${f.colors.length}색</span></p>
           <div class="fd-color-list">
-            ${f.colors.map((c, i) => `<label class="fd-color" title="#${i + 1} ${esc(c)}"><input type="radio" name="fd-color" value="${i}"${i === 0 ? ' checked' : ''}><span class="fd-chip" style="background:${esc(hexOf(c))}"></span><span class="sr-only">#${i + 1} ${esc(c)}</span></label>`).join('')}
+            ${f.colors.map((c, i) => `<span class="fd-color" title="#${i + 1} ${esc(c)}"><span class="fd-chip" style="background:${esc(hexOf(c))}"></span><span class="sr-only">#${i + 1} ${esc(c)}</span></span>`).join('')}
           </div>
-        </fieldset>
+          <p class="fd-colors-note">장바구니에는 색이 따로 저장되지 않아요.</p>
+        </div>
         <div class="fd-buy">
           <div class="fd-stepper" role="group" aria-label="수량 (마)">
             <button type="button" data-qty="-1" aria-label="1마 빼기">−</button>
@@ -651,26 +652,25 @@
     const sim = e.target.closest('[data-open]');
     if (sim) { openFabric(sim.dataset.open); return; }
     const q = e.target.closest('[data-qty]');
-    if (q) { pick.qty = Math.min(99, Math.max(1, pick.qty + Number(q.dataset.qty))); syncPick(); return; }
-    const f = pick && byId[pick.id];
-    if (!f) return;
-    if (e.target.closest('[data-fd-like]')) {
-      liked.has(f.id) ? liked.delete(f.id) : liked.add(f.id);
-      const card = $(`[data-like="${CSS.escape(f.id)}"]`, grid);
-      if (card) card.setAttribute('aria-pressed', String(liked.has(f.id)));
+    if (q) {
+      const g = byId[pick.id];
+      const step = g.sellUnitMa || 1;
+      const min = Math.max(g.minMa || 1, step);
+      pick.qty = Math.min(99, Math.max(min, Math.round((pick.qty + Number(q.dataset.qty) * step) * 100) / 100));
       syncPick();
       return;
     }
-    if (e.target.closest('[data-fd-add]')) {
-      const key = `${f.id}#${pick.color}`;
-      cart.set(key, (cart.get(key) || 0) + pick.qty);
-      updateCart();
-      toast(`${f.name} (#${pick.color + 1} ${f.colors[pick.color]}) ${pick.qty}마를 장바구니에 담았어요.`);
-      dlg.close();
+    const f = pick && byId[pick.id];
+    if (!f) return;
+    if (e.target.closest('[data-fd-like]')) { toggleLike(f.id); return; }
+    const addBtn = e.target.closest('[data-fd-add]');
+    if (addBtn) {
+      addBtn.disabled = true;
+      addToCart(f.id, pick.qty).then((ok) => {
+        addBtn.disabled = false;
+        if (ok && dlg.open) dlg.close();
+      });
     }
-  });
-  dlg.addEventListener('change', (e) => {
-    if (e.target.name === 'fd-color') { pick.color = Number(e.target.value); syncPick(); }
   });
 
   /* ── 검색 ─────────────────────────────── */
@@ -1175,7 +1175,13 @@
       const rel = relatedFromCatalog(rq === b.related ? b : { ...b, related: rq }, seasonFill);
       if (!rel) continue;
       const has = Boolean(src);
-      const basis = { ...(src || {}), missing: !has, slot: b.slot, label: b.label || '', title: b.title || '', chosen: rq, total: rel.ids.length, matched: rel.matched };
+      // 근거 문장·이유에는 실제로 목록에 있는 소재만 (예: 목록에 펠트가 없으면 '펠트를 골랐어요'라고 쓰지 않는다, 2026-12-15)
+      const relTexts = rel.ids.map((id) => byId[id]).filter(Boolean)
+        .map((f) => [f.name, f.kind, f.blend, ...(f.patterns || []), ...(f.finishes || []), ...(f.features || []), ...(f.fibers || [])].join(' '));
+      const inList = (m) => relTexts.some((t) => String(m).split(/\s+/).every((part) => t.includes(part)));
+      const present = (rq.materials || []).filter(inList);
+      const chosen = { ...rq, materials: present.length ? present : rq.materials || [], patterns: (rq.patterns || []).filter((x) => /무지/.test(x) || inList(x)) };
+      const basis = { ...(src || {}), missing: !has, slot: b.slot, label: b.label || '', title: b.title || '', chosen, total: rel.ids.length, matched: rel.matched };
       s.more = rel.ids.length ? { ...s.more, ids: rel.ids, reasons: rel.why, basis, catalog: true } : null;
       s.swatches = rel.ids.slice(0, 4).map((id) => byId[id]).filter(Boolean);
       s.swatchLabel = '이 배너와 관련된 원단';
@@ -1501,11 +1507,96 @@
     document.addEventListener('visibilitychange', () => { if (!document.hidden && agentVersion) checkForNewBanners(); });
   }
 
+  /* ── 서버 장바구니·찜 (2026-12-15) ─────────────────────────────
+     로그인한 손님이면 담기·찜을 /api/shop 에 저장한다 (마이페이지 장바구니·찜과 같은 목록).
+     로그인 도구(window.KJ)는 kj-nav.js 가 나중에 불러오므로 생길 때까지 기다린다. */
+  const SHOP = '/api/shop';
+  let shopUser = null; // 로그인한 손님 (손님 계정일 때만)
+  const serverCart = new Map(); // 원단 번호 → 담은 마
+  const kjReady = new Promise((resolve) => {
+    let tries = 0;
+    const tick = () => {
+      if (window.KJ && window.KJ.ready) resolve(window.KJ);
+      else if (tries++ < 100) setTimeout(tick, 100);
+      else resolve(null);
+    };
+    tick();
+  });
+  const shopCall = async (path, body, method) => (await kjReady).api(SHOP + path, body, method);
+  function applyCartView(v) {
+    serverCart.clear();
+    for (const it of (v && v.items) || []) serverCart.set(it.product.id, it.qtyMa);
+    updateCart();
+  }
+  function reflectLike(id) {
+    for (const b of document.querySelectorAll(`[data-like="${CSS.escape(id)}"]`)) b.setAttribute('aria-pressed', String(liked.has(id)));
+    if (dlg.open && pick && pick.id === id) syncPick();
+  }
+  function applyLikes(v) {
+    const before = new Set(liked);
+    liked.clear();
+    for (const id of (v && v.productIds) || []) liked.add(id);
+    for (const id of new Set([...before, ...liked])) reflectLike(id);
+  }
+  /** 담기·찜 전에: 로그인한 손님인지. 아니면 안내하고 null */
+  async function needShopper() {
+    const kj = await kjReady;
+    if (!kj) { toast('로그인 기능을 불러오지 못했어요. 잠시 뒤 다시 해 주세요.'); return null; }
+    const u = await kj.user().catch(() => null);
+    if (!u) {
+      toast('로그인하면 담고 찜할 수 있어요. 로그인 화면으로 갈게요.');
+      setTimeout(() => kj.requireLogin(true), 1200);
+      return null;
+    }
+    if (u.role !== 'customer') { toast('손님 계정으로 로그인해야 담고 찜할 수 있어요.'); return null; }
+    shopUser = u;
+    return u;
+  }
+  async function toggleLike(id) {
+    if (!(await needShopper())) return;
+    const on = !liked.has(id);
+    on ? liked.add(id) : liked.delete(id);
+    reflectLike(id);
+    try {
+      applyLikes(await shopCall(`/likes/${encodeURIComponent(id)}`, undefined, on ? 'PUT' : 'DELETE'));
+      toast(on ? `${byId[id].name}을(를) 찜했어요. 마이페이지 찜 목록에 있어요.` : '찜을 풀었어요.');
+    } catch (err) {
+      on ? liked.delete(id) : liked.add(id);
+      reflectLike(id);
+      toast(err.message || '찜하지 못했어요. 잠시 뒤 다시 해 주세요.');
+    }
+  }
+  /** 담기: 서버 장바구니는 '몇 마'를 정하는 방식이라, 이미 담은 만큼에 더한다 */
+  async function addToCart(id, qty) {
+    if (!(await needShopper())) return false;
+    const f = byId[id];
+    const next = Math.round(((serverCart.get(id) || 0) + qty) * 100) / 100;
+    try {
+      applyCartView(await shopCall(`/cart/${encodeURIComponent(id)}`, { qtyMa: next }, 'PUT'));
+      toast(`${f.name} ${qty}마를 장바구니에 담았어요${next !== qty ? ` (모두 ${next}마)` : ''}.`);
+      return true;
+    } catch (err) {
+      toast(err.message || '장바구니에 담지 못했어요. 잠시 뒤 다시 해 주세요.');
+      return false;
+    }
+  }
+  // 들어올 때 로그인한 손님이면 서버의 장바구니 수와 찜을 불러온다
+  (async () => {
+    const kj = await kjReady;
+    if (!kj) return;
+    const u = await kj.user().catch(() => null);
+    if (!u || u.role !== 'customer') return;
+    shopUser = u;
+    try { applyCartView(await shopCall('/cart')); } catch { /* 장바구니 수는 담을 때 다시 맞춘다 */ }
+    try { applyLikes(await shopCall('/likes')); } catch { /* 찜 표시는 누를 때 다시 맞춘다 */ }
+  })();
+
   /* ── 찜 · 장바구니 · 문의 ─────────────────────────────── */
   const cartCount = $('#cart-count');
   const cartBtn = $('#cart-btn');
   function updateCart() {
-    const total = [...cart.values()].reduce((a, b) => a + b, 0);
+    // 로그인한 손님은 서버 장바구니의 원단 수, 아니면 브라우저 안 예전 시연 원단 수
+    const total = shopUser ? serverCart.size : [...cart.values()].reduce((a, b) => a + b, 0);
     cartCount.hidden = total === 0;
     cartCount.textContent = total;
     cartBtn.setAttribute('aria-label', `장바구니, 담은 원단 ${total}개`);
@@ -1514,6 +1605,7 @@
     const like = e.target.closest('[data-like]');
     if (like) {
       const id = like.dataset.like;
+      if (byId[id] && byId[id].source === 'catalog') { toggleLike(id); return; }
       liked.has(id) ? liked.delete(id) : liked.add(id);
       like.setAttribute('aria-pressed', String(liked.has(id)));
       toast(liked.has(id) ? `${byId[id].name}을(를) 찜했어요.` : '찜을 풀었어요.');

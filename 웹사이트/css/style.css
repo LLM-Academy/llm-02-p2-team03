@@ -701,6 +701,9 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .fd-price small { margin-left: 4px; font-size: 13px; color: var(--muted); }
 .fd-colors { margin: 18px 0 0; padding: 0; border: 0; }
 .fd-colors legend { padding: 0; font-size: 13px; font-weight: 700; }
+.fd-colors-title { margin: 0; font-size: 13px; font-weight: 700; }
+.fd-colors-note { margin: 8px 0 0; font-size: 12.5px; color: var(--muted); }
+.fd-colors .fd-color { cursor: default; }
 .fd-colors legend span { margin-left: 6px; font-weight: 600; color: var(--accent-dark); }
 .fd-colors .fd-color-total { color: var(--muted); font-weight: 500; }
 .fd-color-list { display: flex; flex-wrap: wrap; gap: 6px; max-height: 148px; overflow: auto; margin-top: 10px; padding: 2px; }

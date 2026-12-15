@@ -11,11 +11,19 @@
   git archive research "원단 실제데이터/원단_목록.csv" "원단 실제데이터/원단_컬러.csv" "원단 실제데이터/images" | tar -x -C <임시 폴더>
   python 웹사이트/tools/build-catalog.py "<임시 폴더>/원단 실제데이터" 웹사이트
 
+데이터베이스 기준 (2026-12-15 부터 이 방식을 쓴다):
+  데이터베이스(Supabase products 표)에 들어 있는 원단(QL-로 시작하는 것)과 가게(stores 표)를 그대로 쓴다.
+  가게·이름·가격·폭·최소 주문은 데이터베이스 값, 색·무늬·용도 같은 사양과 사진은 원단 실제데이터 원본에서 찾는다.
+  첫 화면 장바구니·찜이 데이터베이스 상품 번호로 저장되기 때문에, 사이트와 데이터베이스가 같은 원단이어야 한다.
+  python 웹사이트/tools/build-catalog.py "<원단 실제데이터 폴더(원단_목록.csv, 원단_컬러*.csv, images/)>" 웹사이트 --db
+  (데이터베이스는 웹사이트/js/kj-config.js 의 공개 열쇠로 읽기만 한다)
+
 필요: Python 3.10+, pandas, Pillow
 """
 import json
 import re
 import sys
+import urllib.request
 from datetime import date
 from pathlib import Path
 
@@ -24,6 +32,7 @@ from PIL import Image
 
 SRC = Path(sys.argv[1])
 OUT = Path(sys.argv[2])
+DB_MODE = '--db' in sys.argv[3:]
 PER_STORE = 100
 IMG_SIZE = 400
 
@@ -331,11 +340,46 @@ def store_scores(r):
     return s
 
 
+def read_db():
+    """데이터베이스의 보이는 원단(QL-)과 가게. 공개 열쇠로 읽기만 한다"""
+    conf = (OUT / 'js' / 'kj-config.js').read_text(encoding='utf-8')
+    url = re.search(r"supabaseUrl:\s*'([^']+)'", conf).group(1).rstrip('/')
+    key = re.search(r"supabaseKey:\s*'([^']+)'", conf).group(1)
+
+    def get(path):
+        req = urllib.request.Request(f'{url}/rest/v1/{path}', headers={'apikey': key, 'Authorization': f'Bearer {key}'})
+        with urllib.request.urlopen(req, timeout=60) as res:
+            return json.loads(res.read().decode('utf-8'))
+
+    products = [r for r in get('products?select=*&status=eq.visible&limit=5000') if str(r['id']).startswith('QL-')]
+    stores = get('stores?select=*&order=id')
+    return products, stores
+
+
+def db_stores(stores, products):
+    """데이터베이스 가게를 사이트 가게 칸 모양으로. 위치는 데이터베이스에 없어 '서문시장'만 쓴다"""
+    used = {r['store_id'] for r in products}
+    return [{'id': s['id'], 'name': s['name'], 'place': '서문시장', 'specialty': s.get('intro') or '',
+             'intro': ''} for s in stores if s['id'] in used]
+
+
 def main():
+    db_rows = {}
+    if DB_MODE:
+        db_products, db_store_rows = read_db()
+        db_rows = {r['id']: r for r in db_products}
+        STORES[:] = db_stores(db_store_rows, db_products)
     df = pd.read_csv(SRC / '원단_목록.csv', encoding='utf-8-sig')
-    colors = pd.read_csv(SRC / '원단_컬러.csv', encoding='utf-8-sig')
+    color_files = sorted(SRC.glob('원단_컬러*.csv'))
+    colors = pd.concat([pd.read_csv(f, encoding='utf-8-sig', usecols=['원단코드', '컬러번호', '컬러명', 'HEX', '상품유형'])
+                        for f in color_files])
     colors = colors[colors['상품유형'] == 'actual_color']  # 가짜 줄(맞춤 염색·립 짝 등)은 뺀다
-    assert len(df) == 500, len(df)
+    if DB_MODE:
+        df = df[df['원단코드'].isin(db_rows)]
+        colors = colors[colors['원단코드'].isin(db_rows)]
+        assert len(df) == len(db_rows), (len(df), len(db_rows))
+    else:
+        assert len(df) == 500, len(df)
 
     rows = []
     leftovers = set()
@@ -369,24 +413,33 @@ def main():
     if leftovers:
         print('번역 못 한 낱말:', sorted(leftovers))
 
-    # ── 가게 5곳에 100개씩: 가장 잘 맞는 짝부터 채운다 ──
-    pairs = []
-    for i, r in enumerate(rows):
-        for sid, sc in store_scores(r).items():
-            pairs.append((sc, i, sid))
-    pairs.sort(key=lambda x: (-x[0], x[1], x[2]))
-    room = {s['id']: PER_STORE for s in STORES}
-    owner = {}
-    for sc, i, sid in pairs:
-        if i in owner or room[sid] == 0:
-            continue
-        owner[i] = sid
-        room[sid] -= 1
-    assert len(owner) == 500 and all(v == 0 for v in room.values()), room
+    if DB_MODE:
+        # ── 데이터베이스 가게 그대로 ──
+        owner = {i: db_rows[r['code']]['store_id'] for i, r in enumerate(rows)}
+    else:
+        # ── 가게 5곳에 100개씩: 가장 잘 맞는 짝부터 채운다 ──
+        pairs = []
+        for i, r in enumerate(rows):
+            for sid, sc in store_scores(r).items():
+                pairs.append((sc, i, sid))
+        pairs.sort(key=lambda x: (-x[0], x[1], x[2]))
+        room = {s['id']: PER_STORE for s in STORES}
+        owner = {}
+        for sc, i, sid in pairs:
+            if i in owner or room[sid] == 0:
+                continue
+            owner[i] = sid
+            room[sid] -= 1
+        assert len(owner) == 500 and all(v == 0 for v in room.values()), room
 
     # ── 사진 줄이기 ──
     img_dir = OUT / 'images' / 'fabrics'
     img_dir.mkdir(parents=True, exist_ok=True)
+    if DB_MODE:
+        keep = {f"{r['code']}.jpg" for r in rows}
+        for old in img_dir.glob('*.jpg'):
+            if old.name not in keep:
+                old.unlink()
     for r in rows:
         src = SRC / 'images' / f"{r['code']}.jpg"
         dst = img_dir / f"{r['code']}.jpg"
@@ -425,6 +478,12 @@ def main():
         type_ko = TYPE_KO.get(r['typeEn'], r['typeEn'])
         n_colors = len(r['colors']) or r['colorCount']
         name = r['nameKo'] + (f' {n_colors}색' if n_colors > 1 else '')
+        db = db_rows.get(r['code'])
+        if db:
+            # 장바구니·주문에 나오는 이름·가격과 같게 데이터베이스 값을 쓴다
+            name = db['name']
+            r['price'] = int(float(db['price_per_ma']))
+            width_cm = int(float(db['width_cm'])) if db.get('width_cm') else width_cm
         first_colors = ', '.join(dict.fromkeys(c for c in r['colors'][:3] if c))
         fabrics.append({
             'id': r['code'],
@@ -456,14 +515,16 @@ def main():
             'image': f"images/fabrics/{r['code']}.jpg",
             'alt': f"{type_ko} 원단 사진" + (f" ({first_colors} 등)" if first_colors else ''),
             'sourceUrl': r['url'],
+            **({'dbColor': db.get('color') or '', 'minMa': float(db['min_ma']), 'sellUnitMa': float(db['sell_unit_ma'])} if db else {}),
         })
 
     # 추천순: 가게를 번갈아 가며 (한 가게 원단만 몰려 보이지 않게)
     by_store = {s['id']: [f for f in fabrics if f['storeId'] == s['id']] for s in STORES}
     order = []
-    for k in range(PER_STORE):
+    for k in range(max(len(v) for v in by_store.values())):
         for s in STORES:
-            order.append(by_store[s['id']][k])
+            if k < len(by_store[s['id']]):
+                order.append(by_store[s['id']][k])
     for rank, f in enumerate(order):
         f['rank'] = rank
 
@@ -481,13 +542,25 @@ def main():
     stores = []
     for s in STORES:
         fs = by_store[s['id']]
-        stores.append({**s, 'count': len(fs), 'minPrice': min(f['price'] for f in fs),
+        intro = s['intro']
+        if DB_MODE and not intro:
+            kinds = {}
+            for f in fs:
+                k = f['kind'].split(' · ')[-1]
+                kinds[k] = kinds.get(k, 0) + 1
+            top = [k for k, _ in sorted(kinds.items(), key=lambda x: -x[1])[:4]]
+            intro = '·'.join(top) + ' 등' if top else ''
+        stores.append({**s, 'intro': intro, 'count': len(fs), 'minPrice': min(f['price'] for f in fs),
                        'cover': [f['image'] for f in fs[:4]]})
 
     out = {
-        'about': ('원단 실제데이터 500개(SWATCHON 공개 카탈로그에서 무작위로 뽑음, 2026-12-11 수집)를 '
-                  '가상 가게 5곳에 100개씩 나눈 시연용 자료. 원단 사양·색·가격(야드당 최저가 = 1마 가격으로 표시)은 실제 값, '
-                  '가게 이름·위치는 가상.'),
+        'about': (('데이터베이스(Supabase products 표)에 들어 있는 원단 %d개와 가게를 그대로 쓴 자료. '
+                   '가게·이름·가격·폭·최소 주문은 데이터베이스 값(장바구니·주문과 같음), 색·무늬·용도 같은 사양과 사진은 '
+                   '원단 실제데이터(SWATCHON 공개 카탈로그, 2026-12-11 수집). 가게는 시연용 가상 가게.') % len(order)
+                  if DB_MODE else
+                  ('원단 실제데이터 500개(SWATCHON 공개 카탈로그에서 무작위로 뽑음, 2026-12-11 수집)를 '
+                   '가상 가게 5곳에 100개씩 나눈 시연용 자료. 원단 사양·색·가격(야드당 최저가 = 1마 가격으로 표시)은 실제 값, '
+                   '가게 이름·위치는 가상.')),
         'source': 'SWATCHON (https://www.swatchon.com/fabric)',
         'builtAt': date.today().isoformat(),
         'categories': cats,
