@@ -990,3 +990,24 @@ test('productView: 상품 한 줄을 상품 보기 창의 값으로 바꾸고 �
   assert.equal(bare.soldOut, true);
   assert.deepEqual(plain(bare.facts), []);
 });
+
+test('손님: 대화를 다시 열면 서버가 준 추천 카드를 그리고, 이미 고른 원단은 표시해 둔다', async () => {
+  const card = { type: 'recommend', conditions: { use: '아기 옷' }, items: [{ productId: 'P001', name: '리넨 내추럴', matched: ['용도: 아기 옷'] }, { productId: 'P002', name: '면 아사', matched: [] }] };
+  const kj = {
+    ready: true, requireLogin: async () => ({ id: 'u1' }), onChange: () => () => {},
+    api: async (path: string) => {
+      if (path === '/api/quote/sessions') return [{ id: UUID, title: '아기 옷', updatedAt: 'x' }];
+      if (path === '/api/quote/sessions/' + UUID) return { id: UUID, title: 't', messages: [{ role: 'user', text: '아기 옷이요' }, { role: 'assistant', text: '추천해 드려요' }], cards: [card], selectedProductIds: ['P002'] };
+      throw new Error('예상 못한 호출 ' + path);
+    },
+  };
+  const p = boot('customer', kj, '?s=' + UUID);
+  await flush();
+  const log = p.$('log');
+  const texts = log.children.map(textOf);
+  assert.ok(texts.some((t: string) => t.includes('추천 원단') && t.includes('리넨 내추럴') && t.includes('면 아사')), '추천 카드가 다시 보인다');
+  const boxes = findAll(log, e => e.tagName === 'INPUT' && e.attrs && e.attrs.type === 'checkbox');
+  // 잠금(disabled)은 가짜 화면이 흉내 내지 못해서 브라우저에서 확인해요
+  assert.deepEqual(boxes.map((b: any) => [b.attrs.value, !!b.checked]), [['P001', false], ['P002', true]]);
+  assert.equal(p.$('text').disabled, false, '대화는 이어 쓸 수 있다');
+});

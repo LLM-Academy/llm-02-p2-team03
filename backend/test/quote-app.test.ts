@@ -320,7 +320,7 @@ test('GET /sessions/:id의 messages에는 도구 블록이 없다', async () => 
   await call('POST', '/chat', 'c1', { sessionId, text: '아기 원피스 만들고 싶어요' });
   const r = await call('GET', '/sessions/' + sessionId, 'c1');
   assert.equal(r.status, 200);
-  assert.deepEqual(Object.keys(r.json).sort(), ['id', 'messages', 'title']);
+  assert.deepEqual(Object.keys(r.json).sort(), ['cards', 'id', 'messages', 'title']);
   assert.equal(r.json.title, '아기 원피스');
   // 도구 호출과 결과만 있던 메시지는 빠지고, 글만 남는다
   assert.deepEqual(r.json.messages, [{ role: 'user', text: '아기 원피스 만들고 싶어요' }, { role: 'assistant', text: '네' }]);
@@ -634,3 +634,27 @@ test('GET /sessions/:id는 한 메시지의 글 블록을 줄바꿈으로 잇는
   assert.deepEqual((await call('GET', '/sessions/' + id, 'c1')).json.messages, [{ role: 'assistant', text: '첫 줄\n둘째 줄' }]);
 });
 
+
+test('GET /sessions/:id는 추천 카드를 다시 만들어 주고, 고른 원단을 알려 준다 (대화를 다시 열어도 카드가 사라지지 않게)', async () => {
+  const { call } = setup();
+  const sessionId = sid();
+  const chat = await call('POST', '/chat', 'c1', { sessionId, text: '아기 원피스 만들고 싶어요' });
+  const shown = chat.json.cards.find((c: any) => c.type === 'recommend');
+  assert.ok(shown, '대화 중에 추천 카드가 나왔다');
+  let r = await call('GET', '/sessions/' + sessionId, 'c1');
+  assert.deepEqual(r.json.cards, [shown], '다시 열어도 같은 추천 카드');
+  assert.equal(r.json.selectedProductIds, undefined);
+  const id = shown.items[0].productId;
+  assert.equal((await call('POST', '/select', 'c1', { sessionId, productIds: [id] })).status, 200);
+  r = await call('GET', '/sessions/' + sessionId, 'c1');
+  assert.deepEqual(r.json.selectedProductIds, [id]);
+  assert.deepEqual(r.json.cards.map((c: any) => c.type), ['recommend']);
+});
+
+test('GET /sessions/:id: 추천을 받은 적 없는 대화와 견적을 보낸 대화에는 카드가 없다', async () => {
+  const { call } = setup();
+  const q = await request(call);
+  const done = await call('GET', '/sessions/' + q.sessionId, 'c1');
+  assert.equal(done.json.cards, undefined);
+  assert.equal(done.json.selectedProductIds, undefined);
+});

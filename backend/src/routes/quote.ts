@@ -317,7 +317,19 @@ export function createQuoteApp(deps: Deps): App {
       const id = parse(sessionId, params.id);
       const s = await loadSession(id, user);
       if (!s) throw new HttpError(404, SESSION_NOT_FOUND);
-      return { id: s.id, title: s.title, ...(s.quoteRequestId ? { quoteRequestId: s.quoteRequestId } : {}), messages: messagesForView(s.messages) };
+      const base = { id: s.id, title: s.title, ...(s.quoteRequestId ? { quoteRequestId: s.quoteRequestId } : {}), messages: messagesForView(s.messages) };
+      // 견적을 보낸 대화는 읽기만 하고, 화면이 견적 요청을 따로 읽어 보여 준다
+      if (s.quoteRequestId) return base;
+      // 대화 기록에는 글만 남아서, 다시 열면 추천·견적 카드가 사라진다. 저장해 둔 조건·고른 원단·크기로 카드를 다시 만든다.
+      // (저장하지 않는다. 원단이 그 사이 바뀌었으면 지금 기준으로 보인다)
+      const cards: Card[] = [];
+      const products = await productStore();
+      if (s.conditions) recommend({ session: structuredClone(s), products, rules, cards, searches: [] }, s.conditions);
+      const picked = s.selectedProductIds.filter(id => products.get(id));
+      if (s.confirmedInputs && picked.length > 0) {
+        try { cards.push(quoteCard(s.confirmedInputs, picked, products)); } catch { /* 계산할 수 없으면 추천 카드만 보인다 */ }
+      }
+      return { ...base, ...(cards.length ? { cards } : {}), ...(picked.length ? { selectedProductIds: picked } : {}) };
     },
   }, { public: ['GET /health'] });
 }

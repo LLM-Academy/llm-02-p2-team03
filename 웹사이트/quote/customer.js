@@ -205,8 +205,9 @@
 
   // ── 카드 ──────────────────────────────────────────────────
 
-  function renderCard(card) {
-    if (card.type === 'recommend') return recommendCard(card);
+  // picked: 대화를 다시 열 때 이미 골라 둔 원단 번호(추천 카드에 표시하고 잠가요)
+  function renderCard(card, picked) {
+    if (card.type === 'recommend') return recommendCard(card, picked);
     if (card.type === 'confirm') return confirmCard(card.inputs);
     if (card.type === 'form') return formCard(card.inputs, card.missing || []);
     if (card.type === 'unsupported') {
@@ -216,7 +217,7 @@
     if (card.type === 'quote') return quoteCard(card);
   }
 
-  function recommendCard(card) {
+  function recommendCard(card, picked) {
     var c = card.conditions || {};
     var chips = [c.use && '용도: ' + c.use, c.materials && c.materials.length && '소재: ' + c.materials.join(', '),
       c.thickness && c.thickness.length && '두께: ' + c.thickness.join(', '), c.colors && c.colors.length && '색: ' + c.colors.join(', ')].filter(Boolean);
@@ -258,6 +259,9 @@
       }),
       h('div', { class: 'fine' }, '최대 3개까지 고를 수 있어요. 금액은 크기를 확인한 뒤에 보여 드려요.'),
       h('div', { class: 'btns' }, btn)));
+    // 다시 연 대화: 이미 고른 원단은 표시하고, 고른 직후처럼 카드를 잠가요(바꾸려면 말로 해요).
+    var had = checks.filter(function (x, n) { return (picked || []).indexOf(card.items[n].productId) >= 0; });
+    if (had.length) { had.forEach(function (x) { x.checked = true; }); selectedCount = had.length; lockCard(el); }
   }
 
   // 선택 요청이 실패했을 때 카드를 다시 쓸 수 있게 되돌려요.
@@ -584,6 +588,8 @@
         user(m.text);
       } else bot(m.text);
     });
+    // 대화 기록에는 글만 있어서, 추천·견적 카드는 서버가 지금 상태로 다시 만들어 준 것을 그려요.
+    if (!Q.isLocked(s)) (s.cards || []).forEach(function (c) { renderCard(c, s.selectedProductIds); });
     if (Q.isLocked(s)) {
       lockConversation(READ_ONLY);
       try {
