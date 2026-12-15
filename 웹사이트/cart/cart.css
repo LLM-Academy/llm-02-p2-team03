@@ -13,6 +13,8 @@
 .c-thumb { width: 64px; height: 64px; border-radius: 8px; object-fit: cover; background: var(--accent-soft); }
 .c-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .c-name { font-size: 15px; }
+.c-color { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: 13.5px; }
+.c-color-link { color: var(--accent); text-decoration: underline; padding: 4px 0; }
 .c-problem { color: var(--bad); font-weight: 700; font-size: 13px; }
 .c-side { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
 .c-step { display: inline-flex; align-items: center; gap: 4px; }

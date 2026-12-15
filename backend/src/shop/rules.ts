@@ -37,19 +37,19 @@ export function orderFromQuote(q: QuoteRequest, ids: { order: string; item: stri
 export { lineAmount };
 
 /**
- * 장바구니로 결제 대기 주문을 만든다(줄마다 지금 상품의 가게·이름·단가, 결제 전이라 prepStatus는 pending).
+ * 장바구니로 결제 대기 주문을 만든다(고른 색은 표에 칸이 없어 이름 뒤에 붙인다. 줄마다 지금 상품의 가게·이름·단가, 결제 전이라 prepStatus는 pending).
  * 줄 순서는 lines 순서 그대로다. 검사(숨김·품절·수량·금액 범위)는 앱이 먼저 한다.
  * 줄이 없거나, 줄 번호 수가 줄 수와 다르거나, 줄 금액이 양의 정수가 아니면 잘못 부른 것이라 던진다.
  */
-export function orderFromCart(a: { user: User; lines: { product: ProductRow; qtyMa: number }[]; ids: { order: string; items: string[] }; now: Date }): Order {
+export function orderFromCart(a: { user: User; lines: { product: ProductRow; qtyMa: number; color?: string }[]; ids: { order: string; items: string[] }; now: Date }): Order {
   const { user, lines, ids, now } = a;
   if (lines.length === 0) throw new Error('장바구니가 비어 있어요');
   if (ids.items.length !== lines.length) throw new Error('주문 줄 번호 수가 줄 수와 달라요');
-  const items: Order['items'] = lines.map(({ product: p, qtyMa }, i) => {
+  const items: Order['items'] = lines.map(({ product: p, qtyMa, color }, i) => {
     const amount = lineAmount(qtyMa, p.pricePerMa);
     if (!positiveInt(amount)) throw new Error(`줄 금액이 양의 정수가 아니에요: ${p.id} ${amount}`);
     return {
-      id: ids.items[i], orderId: ids.order, productId: p.id, storeId: p.storeId, productName: p.name,
+      id: ids.items[i], orderId: ids.order, productId: p.id, storeId: p.storeId, productName: color ? `${p.name} (색: ${color})` : p.name,
       qtyMa, pricePerMa: p.pricePerMa, amount, prepStatus: 'pending',
     };
   });
