@@ -88,8 +88,8 @@
     var fab = document.createElement('a');
     fab.setAttribute('id', 'kj-quote-fab');
     fab.setAttribute('href', QUOTE);
-    fab.setAttribute('aria-label', '디자이너 권에게 물어보기 (원단 견적 도우미 열기)');
-    // 디자이너 권(큰장이음 캐릭터) 얼굴 + "권에게 물어보기" (2026-12-15 사용자가 받아들인 설계)
+    fab.setAttribute('aria-label', '디자이너 권에게 견적 도와줘 (원단 견적 도우미 열기)');
+    // 디자이너 권(큰장이음 캐릭터) 얼굴 + "권에게 견적 도와줘" (2026-12-15 사용자 요청)
     var face = document.createElement('img');
     face.setAttribute('src', '/images/kwon/kwon-face.webp');
     face.setAttribute('alt', '');
@@ -97,7 +97,7 @@
     face.setAttribute('height', '34');
     fab.appendChild(face);
     var label = document.createElement('span');
-    label.textContent = '권에게 물어보기';
+    label.textContent = '권에게 견적 도와줘';
     fab.appendChild(label);
     document.body.appendChild(fab);
   }
