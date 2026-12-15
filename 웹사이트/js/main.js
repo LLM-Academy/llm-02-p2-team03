@@ -824,6 +824,8 @@
     const img = (u, cls = '', pos = '') => u ? `<img${cls ? ` class="${cls}"` : ''} src="${esc(u)}" alt=""${pos ? ` style="object-position:${esc(pos)}"` : ''}${lazy}>` : '';
     const mobile = main ? img(main, 'sh-mobile') : `<div class="sh-mobile is-pattern" data-pattern="${esc(PATTERNS[s.slot] || 'quilt')}" style="--pt:${esc(s.pointColor || '#6b4a33')}"></div>`;
     const fab = (s.swatches || []).map((f) => f.name);
+    // 순위표 2·3위: 사진을 한 가지 원단으로 그린 회차에는 AI 사진 대신 그 이름의 실제 원단 사진 (이름과 사진이 어긋나지 않게, 2026-12-15)
+    const real = (i, u) => (s.photoId && s.swatches[i] && s.swatches[i].image) || u;
     let stage = '';
     switch (s.look) {
       case 'sh-poster': // 행사: 사진 전체 + 액자 테두리 + 가운데 아래 제목
@@ -842,7 +844,7 @@
         stage = `<div class="sh-mast"><b>THE FABRIC ISSUE</b><span>큰장이음 · 서문시장 원단</span></div><div class="sh-photo">${img(main)}</div>`;
         break;
       case 'sh-rank': // 많이 찾는: 1·2·3위 꼬리표
-        stage = `<ol class="sh-ranks">${[main, b, c].map((u, i) => `<li class="r${i + 1}"><div class="sh-ph">${img(u, '', ['50% 50%', '20% 50%', '80% 50%'][i])}</div><b>${i + 1}</b><span>${esc(fab[i] || '')}</span></li>`).join('')}</ol>`;
+        stage = `<ol class="sh-ranks">${[main, real(1, b), real(2, c)].map((u, i) => `<li class="r${i + 1}"><div class="sh-ph">${img(u, '', ['50% 50%', '20% 50%', '80% 50%'][i])}</div><b>${i + 1}</b><span>${esc(fab[i] || '')}</span></li>`).join('')}</ol>`;
         break;
       case 'sh-tag': // 새 원단: 크라프트 종이 + 액자 사진 + NEW 도장
         stage = `<div class="sh-kraft"></div><div class="sh-box">${img(main)}</div><div class="sh-stamp" lang="en"><span>NEW<br>ARRIVAL</span></div>`;
@@ -1247,9 +1249,10 @@
       const chosen = { ...rq, materials: present.length ? present : rq.materials || [], patterns: (rq.patterns || []).filter((x) => /무지/.test(x) || inList(x)) };
       const basis = { ...(src || {}), missing: !has, slot: b.slot, label: b.label || '', title: b.title || '', chosen, total: rel.ids.length, matched: rel.matched };
       // 사진 속 실제 원단 (2026-12-15): 지금 사이트에 있는 원단일 때만 맨 앞에
-      s.photoId = b.photoFabric && byId[b.photoFabric.id] && byId[b.photoFabric.id].source === 'catalog' ? b.photoFabric.id : null;
+      const made = window.BannerAgent.photoFabricId(b);
+      s.photoId = made && byId[made] && byId[made].source === 'catalog' ? made : null;
       const first = window.BannerAgent.photoFirst(rel.ids, rel.matched, s.photoId);
-      if (s.photoId) { basis.photo = s.photoId; rel.why[s.photoId] = rel.why[s.photoId] || '이 배너 사진을 만든 원단'; }
+      if (s.photoId) { basis.photo = s.photoId; basis.photoExtra = first.extra; rel.why[s.photoId] = rel.why[s.photoId] || '이 배너 사진을 만든 원단'; }
       s.more = first.ids.length ? { ...s.more, ids: first.ids, reasons: rel.why, basis, photoExtra: first.extra, catalog: true } : null;
       s.swatches = first.ids.slice(0, 4).map((id) => byId[id]).filter(Boolean);
       s.swatchLabel = s.photoId ? '사진 속 원단 · 관련 원단' : '이 배너와 관련된 원단';
@@ -1487,6 +1490,7 @@
     const pick = b.matched === 0 && what
       ? `서문시장 가게 5곳의 원단 500가지에는 ${what} 원단이 없어서, 같은 철에 많이 쓰는 비슷한 원단 <strong>${total}개</strong>를 모았어요.`
       : `이 배너는 ${what ? `${what}${eulReul(what)} 기준으로 ` : ''}서문시장 가게 5곳의 원단 500가지 중 <strong>${total}개</strong>를 모았어요.${b.matched < b.total ? ' 맞는 원단이 적어서 비슷한 원단도 함께 넣었어요.' : ''} 원단마다 ‘추천 이유’에 맞은 조건을 적어 두었어요.`;
+    const plus = b.photoExtra ? ' 여기에 사진 속 원단 1개를 더 놓았어요.' : '';
     const srcs = (b.sources || []).filter((x) => x && /^https?:\/\//.test(x.url || ''));
     return `
       <div class="mb-text">
@@ -1499,7 +1503,7 @@
       </div>
       <div class="mb-side">
         ${parts.chips || ''}
-        <p class="mb-pick">${pick}</p>
+        <p class="mb-pick">${pick}${plus}</p>
         ${srcs.length ? `<details class="mb-sources"><summary>출처 ${srcs.length}개 보기</summary><ul>${srcs.map((x) => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.title || x.url)}</a></li>`).join('')}</ul></details>` : ''}
       </div>`;
   }

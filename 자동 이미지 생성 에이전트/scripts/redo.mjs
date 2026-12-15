@@ -75,8 +75,12 @@ export const wantsWords = (note) => /제목|문구|글씨|글을|글 |글도|내
 const NOTE_COLORS = [[/초록|녹색|그린/, '그린'], [/빨간|빨강|레드/, '레드'], [/파란|파랑|블루/, '블루'], [/하늘색/, '하늘색'], [/남색|네이비/, '네이비'], [/노란|노랑|옐로/, '노랑'], [/분홍|핑크/, '핑크'],
   [/보라|퍼플/, '퍼플'], [/검은|검정|블랙/, '블랙'], [/흰|하얀|화이트/, '화이트'], [/회색|그레이/, '그레이'], [/갈색|밤색|브라운/, '브라운'], [/베이지/, '베이지'], [/아이보리|크림/, '아이보리'], [/와인|버건디/, '와인'], [/주황|오렌지/, '오렌지'], [/연두/, '연두'], [/민트|청록/, '청록']];
 const NOTE_PATTERNS = [[/체크|격자/, '체크'], [/꽃|플라워|플로럴/, '플라워'], [/줄무늬|스트라이프/, '스트라이프'], [/도트|물방울|땡땡이|점무늬/, '도트'], [/헤링본/, '헤링본'], [/무지|민무늬/, '무지']];
+/** 원단을 지키라는 말은 뺀 부탁 글: '원단은 그대로 두고', '같은 원단으로', '무늬는 바꾸지 말고' */
+const withoutKeep = (note) => String(note ?? '')
+  .replace(/(같은|지금|기존|이전|원래|현재|이)\s*(원단|소재|무늬|패턴)\S*(\s*(그대로|유지)\S*)?/g, ' ')
+  .replace(/(원단|소재|무늬|패턴)(은|는|을|를|이|가|도)?\s*(그대로|유지|지켜|지키|놔두|바꾸지|건드리지|말고)\S*/g, ' ');
 /** 사진 속 원단 자체를 바꿔 달라는 부탁 */
-export const wantsFabric = (note) => /원단|소재|무늬|패턴|체크|스트라이프|도트/.test(String(note ?? ''));
+export const wantsFabric = (note) => /원단|소재|무늬|패턴|(체크|격자|스트라이프|도트|헤링본)\s*(으로|로)/.test(withoutKeep(note));
 
 /**
  * 다시 만들 칸의 사진 원단: keep = 지금 원단 그대로(id, 실제 원단 전에 만든 배너면 null → 예전처럼 글로만),
@@ -89,8 +93,9 @@ export function fabricPlan(slots, all = []) {
   for (const [slot, note] of Object.entries(slots)) {
     if (noteMode(note) !== 'new' && !wantsFabric(note)) { out.keep[slot] = now[slot] ?? null; continue; }
     if (now[slot]) out.exclude.push(now[slot]);
-    if (wantsFabric(note)) out.want[slot] = { colors: pick(NOTE_COLORS, note), patterns: pick(NOTE_PATTERNS, note) };
+    if (wantsFabric(note)) out.want[slot] = { colors: pick(NOTE_COLORS, withoutKeep(note)), patterns: pick(NOTE_PATTERNS, withoutKeep(note)) };
   }
+  out.exclude.push(...Object.values(out.keep).filter(Boolean)); // 지키는 칸의 원단은 같이 다시 만드는 다른 칸이 쓰지 않게
   return out;
 }
 
@@ -110,11 +115,12 @@ export function describeNotes(slots, old = [], scenes = {}) {
     const mode = noteMode(note);
     const s = scenes?.[slot];
     if (mode === 'edit') {
+      const swap = wantsFabric(note); // 원단 자체를 바꿔 달라는 부탁이면 물건·장소만 지킨다
       const words = b && !wantsWords(note) ? ` 제목·소개 글은 지난 배너 그대로: 제목 '${b.title}', 소개 '${(b.desc ?? []).join(' / ')}'.` : '';
       const scene = s?.image
-        ? `${s.hero ? ` 고치기 전 사진의 주인공(AI 가 사진을 직접 보고 읽음): ${s.hero}.` : ''} 지난 큰 사진 주문서: "${shortPrompt(s.image)}"${s.design?.length ? ` / 지난 웹사이트 사진 주문서: ${s.design.map((x) => `"${shortPrompt(x, 300)}"`).join(' / ')}` : ''}. 이 주문서들을 바탕으로, 주인공 물건(예: 가방·쿠션)과 원단·장소·빛·구도는 그대로 두고 부탁한 곳만 바꿔 imagePrompt 와 designPrompts 를 다시 써요.`
+        ? `${s.hero ? ` 고치기 전 사진의 주인공(AI 가 사진을 직접 보고 읽음): ${s.hero}.` : ''} 지난 큰 사진 주문서: "${shortPrompt(s.image)}"${s.design?.length ? ` / 지난 웹사이트 사진 주문서: ${s.design.map((x) => `"${shortPrompt(x, 300)}"`).join(' / ')}` : ''}. 이 주문서들을 바탕으로, 주인공 물건(예: 가방·쿠션)${swap ? '과 장소·빛·구도는 그대로 두고 원단은 새로 고른 것으로' : '과 원단·장소·빛·구도는 그대로 두고 부탁한 곳만'} 바꿔 imagePrompt 와 designPrompts 를 다시 써요.`
         : ' 지난 사진 주문서를 몰라요. 부탁 글에 나온 물건(예: 가방끈이면 가방)이 사진의 주인공으로 크게 보이게 쓰고, 그 물건에서 부탁한 곳만 바꿔요.';
-      return `- ${slot}: 관리자가 사진 일부만 고쳐 달라고 했어요 (관리자 부탁: "${note}").${words}${scene} 주인공 물건을 빼거나 원단만 놓인 장면·다른 물건으로 바꾸면 안 돼요(예: '가방끈을 초록색으로' → 같은 가방에 끈만 초록색, 끈만 따로 그리면 안 됨). 원단 자체는 시장에서 파는 진짜 상품이라 원단 색은 그대로, 끈·손잡이·소품·배경은 바꿔도 돼요. 이 칸은 '지난 회차와 다른 장면' 규칙을 따르지 않아요.`;
+      return `- ${slot}: 관리자가 사진 일부만 고쳐 달라고 했어요 (관리자 부탁: "${note}").${words}${scene} 주인공 물건을 빼거나 원단만 놓인 장면·다른 물건으로 바꾸면 안 돼요(예: '가방끈을 초록색으로' → 같은 가방에 끈만 초록색, 끈만 따로 그리면 안 됨). ${swap ? "원단은 이 칸의 '사진원단후보' 중 부탁에 맞는 다른 원단으로 바꿔요." : '원단 자체는 시장에서 파는 진짜 상품이라 원단 색은 그대로, 끈·손잡이·소품·배경은 바꿔도 돼요.'} 이 칸은 '지난 회차와 다른 장면' 규칙을 따르지 않아요.`;
     }
     // 색만 바꿔 달라는 부탁: 원단·제목은 그대로, 색만 (2026-12-14 시뮬레이션: '색을 바꿔'에 원단까지 바뀌던 문제)
     if (mode === 'color' && b) return `- ${slot}: 관리자가 색만 바꿔 달라고 했어요 (관리자 부탁: "${note}"). 원단·주제·제목·소개 글은 지난 배너 그대로: theme '${b.theme ?? b.related?.materials?.join('·') ?? b.title}', 제목 '${b.title}', 소개 '${(b.desc ?? []).join(' / ')}'. 사진 속 원단도 같은 원단·같은 색(진짜 상품이라 원단 색은 못 바꿔요). 바꾸는 것: pointColor 는 지난 색 ${b.pointColor ?? '?'} 과 확실히 다른 색 계열로, imagePrompt 는 같은 원단을 두고 배경·소품·빛의 색을 새 pointColor 에 맞춰 새로.${s?.image ? ` 지난 큰 사진 주문서: "${shortPrompt(s.image)}" — 주인공 물건·원단·구도는 그대로 두고 색만.` : ''}`;

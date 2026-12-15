@@ -244,6 +244,17 @@ window.BannerAgent = (() => {
     return { ids: [photoId, ...ids.filter((id) => id !== photoId)], extra: !ids.slice(0, matched).includes(photoId) };
   }
 
+  /**
+   * '사진 속 원단'이라고 써도 되는 원단 번호. 배너에 남은 사진이 모두 그 원단을 보고 그린 것일 때만
+   * (배치마다 보이는 사진이 달라서, 하나라도 다르면 쓰지 않는다: 실제와 다른 말을 하지 않게)
+   */
+  function photoFabricId(b) {
+    const p = b && b.photoFabric;
+    if (!p || !p.id || !Array.isArray(p.shown)) return null;
+    const keys = [...(b.image ? ['main'] : []), ...Object.entries(b.photos || {}).filter(([, v]) => v).map(([k]) => `photo-${k}`)];
+    return keys.length && keys.every((k) => p.shown.includes(k)) ? p.id : null;
+  }
+
   function toSlide(b, base, cards, items, week) {
     // 새 모양(related) 이 있으면 관련 원단(잘 맞는 30개까지), 옛 모양(recommendations) 이면 그 목록
     const rel = relatedOf(b, items, week);
@@ -370,5 +381,5 @@ window.BannerAgent = (() => {
     };
   }
 
-  return { load, relatedNow, swatchBackground, relatedOf, photoFirst }; // relatedOf: 배너 에이전트 시험이 같은 규칙인지 비교할 때 씀
+  return { load, relatedNow, swatchBackground, relatedOf, photoFirst, photoFabricId }; // relatedOf: 배너 에이전트 시험이 같은 규칙인지 비교할 때 씀
 })();

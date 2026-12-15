@@ -200,7 +200,7 @@ const PLAN_SYSTEM = `너는 대구 서문시장 원단 가게들을 잇는 온�
 - 사진 분위기(2026-12-14부터, 잘 꾸민 원단 쇼핑몰 배너 참고): 원단의 무늬와 결이 사진의 주인공이다. 원단을 그냥 쌓아 두기보다 식탁보·침구·쿠션·가방·소품처럼 실제로 쓰인 모습으로 집 안 장면(식탁, 침대, 창가, 나무 테이블)에 연출하고, 무늬가 크게 또렷이 보이게 가까이 찍는다. 빛은 부드러운 창가 자연광과 은은한 그림자, 색은 차분하고 따뜻하게, 소품은 위에 적은 대로 2~4개만 두어 깔끔하게. 고급 원단 쇼핑몰 카탈로그·리빙 잡지 같은 느낌을 영어로 적는다 (예: "styled like a premium fabric shop catalog photo, the fabric print and texture as the hero, soft natural window light, warm muted tones, clean uncluttered styling"). imagePrompt 와 designPrompts 모두 이렇게.
 - designPrompts 는 웹사이트 배너 디자인 틀에 들어갈 사진들이다. 칸마다 준 '웹사이트사진자리'의 수만큼, 그 순서대로 영어 한 문단씩 쓴다. 자리 크기(세로로 긴·정사각형·가로로 긴)에 어울리게 장면·빛·구도를 네가 정하고, 그 칸의 원단과 만든 물건이 잘 보이게. 큰 사진(imagePrompt)과도, 서로끼리도 다른 장면으로.
 - '지난 회차 사진'이 주어지면, imagePrompt 와 designPrompts 의 장소·빛·구도·소품 배치를 같은 칸의 지난 사진과 겹치지 않게 새로 정한다. 그 안에서 그 칸 주제에 가장 잘 어울리는 장면을 고른다.
-- 사진 속 원단은 실제로 파는 원단이다(2026-12-15부터). 칸에 '사진원단후보'가 있으면 그중 이 배너의 주제·분위기에 가장 잘 어울리는 하나를 골라 photoFabric 에 그 id(QL-숫자)를 적는다. 칸끼리 서로 다른 원단으로.
+- 사진 속 원단은 실제로 파는 원단이다(2026-12-15부터). 칸에 '사진원단후보'가 있으면 그중 이 배너의 주제·분위기에 가장 잘 어울리는 하나를 골라 photoFabric 에 그 id(QL-숫자)를 적는다. 칸끼리 서로 다른 원단으로. 비슷하게 어울리는 원단이 여럿이면 일곱 칸에 여러 가게의 원단이 고루 나오게 고른다.
   imagePrompt 와 designPrompts 의 주인공 물건은 모두 이 원단으로 만든 완성품(가방·옷·쿠션·소품 등, 그 원단의 두께·쓰임으로 실제 만들 만한 것)으로 쓰고, 맨 앞에 이 원단의 색·무늬·소재를 후보에 적힌 그대로 영어로 적는다. 다른 무늬나 색의 원단을 주인공으로 쓰지 않는다. 코드가 그림 AI 에게 이 원단의 실제 사진을 같이 보여 준다. pointColor 도 이 원단 색과 어울리게.
   '사진원단후보'가 없는 칸은 photoFabric 을 빈 글자로 둔다.
 - 말투는 친근한 해요체.`;
@@ -423,7 +423,7 @@ export async function planBanners({ ai, week, themes, trends, searchWord, search
   const photoById = new Map(photoFabrics.map((f) => [f.id, f]));
   const candidates = Object.fromEntries(SLOTS.map(({ slot }) => {
     if (redoFabric && slot in redoFabric.keep) return [slot, [photoById.get(redoFabric.keep[slot])].filter(Boolean)];
-    return [slot, photoCandidates(photoFabrics, { theme: slotThemes[slot], season, week, recent: recentFabrics, exclude: redoFabric?.exclude ?? [], want: redoFabric?.want?.[slot] ?? null, avoid: slot === 'baby' ? BABY_AVOID : [] })];
+    return [slot, photoCandidates(photoFabrics, { theme: slotThemes[slot], season, week, recent: recentFabrics, slot, exclude: redoFabric?.exclude ?? [], want: redoFabric?.want?.[slot] ?? null, avoid: slot === 'baby' ? BABY_AVOID : [] })];
   }));
   /** 코드가 고를 때: 칸마다 후보 맨 앞부터, 다른 칸이 안 쓴 원단 */
   const pickFree = (slot, used) => candidates[slot].find((f) => !used.has(f.id)) ?? candidates[slot][0] ?? null;
@@ -468,11 +468,18 @@ export async function planBanners({ ai, week, themes, trends, searchWord, search
       prompt: `${prompt}\n\n[지난 답의 문제]\n${problems.join('\n')}\n문제가 있는 칸을 고쳐 ${SLOTS.length}칸 모두 다시 써 주세요.`,
     }); } catch { retry = null; }
     const second = retry ? check(retry.banners) : {};
-    chosen = Object.fromEntries(SLOTS.map(({ slot }) => {
-      const [a, b] = [first[slot], second[slot]];
-      if (!b || (!a.errors.length && (!a.fabricErrors.length || b.errors.length))) return [slot, a]; // 원단만 잘못 고른 칸은, 다시 쓴 글이 규칙에 걸리면 처음 글을 쓴다
-      return [slot, b];
-    }));
+    // 칸마다 처음 답·다시 쓴 답 중 하나: 규칙에 걸린 글 < 없는 원단 < 칸끼리 같은 원단을 피하고, 나머지는 처음 답을 그대로 쓴다
+    const options = SLOTS.map(({ slot }) => [first[slot], second[slot]].filter(Boolean));
+    let least = Infinity;
+    for (let m = 0; m < 2 ** SLOTS.length; m++) {
+      const set = options.map((o, i) => o[(m >> i) & 1]);
+      if (set.some((b) => !b)) continue;
+      const ids = set.filter((b) => candidates[b.slot].some((f) => f.id === b.photoFabric)).map((b) => b.photoFabric);
+      const wrong = set.filter((b) => candidates[b.slot].length).length - ids.length;
+      const changed = set.filter((b, i) => b !== options[i][0]).length;
+      const cost = set.filter((b) => b.errors.length).length * 1000 + wrong * 100 + (ids.length - new Set(ids).size) * 10 + changed;
+      if (cost < least) { least = cost; chosen = Object.fromEntries(set.map((b) => [b.slot, b])); }
+    }
   }
   // 처음 답과 다시 쓴 답을 섞으면 칸끼리 제목이 다시 겹칠 수 있어 한 번 더 본다 (2026-12-11 점검)
   const mixedDup = sameTitleErrors(SLOTS.map(({ slot }) => chosen[slot]).filter(Boolean));
