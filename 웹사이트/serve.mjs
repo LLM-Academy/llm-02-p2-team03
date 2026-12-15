@@ -14,6 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { handleAds } from '../api/_ads.mjs';
+import { tossPay } from '../api/_ads_pay.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 // 에이전트 폴더: 지금 이름 '자동 이미지 생성 에이전트' (예전 이름 '배너에이전트'도 남아 있으면 그쪽, 2026-12-13 고침: 예전 이름만 찾아서 배너를 못 읽던 것)
@@ -64,7 +65,7 @@ const fileAds = {
     if (!r) throw new Error('없음');
     Object.assign(r, patch); this.write(d); return r;
   },
-  async requests() { return this.read().requests || []; }, // 광고 신청서
+  async requests() { return this.read().requests || []; }, // 광고 신청
   async insertRequest(row) {
     const d = this.read(); d.requests ||= [];
     const r = { id: d.requests.length + 1, done_at: null, created_at: new Date().toISOString(), ...row };
@@ -95,7 +96,7 @@ async function previewWho(input) {
 async function serveAds(req, res) {
   const chunks = [];
   for await (const c of req) chunks.push(c);
-  const out = await handleAds({ method: req.method, url: req.url, body: Buffer.concat(chunks).toString('utf8'), headers: req.headers }, { store: fileAds, who: previewWho });
+  const out = await handleAds({ method: req.method, url: req.url, body: Buffer.concat(chunks).toString('utf8'), headers: req.headers }, { store: fileAds, who: previewWho, toss: tossPay() });
   res.writeHead(out.status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
   res.end(JSON.stringify(out.body));
 }

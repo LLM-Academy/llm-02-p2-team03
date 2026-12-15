@@ -5,10 +5,12 @@
 //     → 첫 화면 배너·가게 칸·디자이너 권 댓글이 자동으로 사라진다.
 //   - 상인 알림: 광고 중이고 종료일까지 0~7일 남았고 '이번엔 괜찮아요'를 누르지 않았으면.
 //   - 상인 보기의 ad: 지금 광고(없으면 가장 먼저 시작할 광고)와 남은 날 → 디자이너 권이 '만료까지 며칠'을 말한다.
-//   - 광고 신청서: 광고가 없는 상인이 가게 이름·전화번호를 보낸다(apply). 기다리는 신청서는 가게마다 하나.
+//   - 광고 신청: 광고가 없는 상인이 가게 이름·전화번호를 보내고(apply) 토스로 결제한다(pay-confirm). 기다리는 신청은 가게마다 하나.
+//     결제가 끝난 신청만 관리자 화면에 접수된다. 금액은 서버(AD_PRICE)가 정하고 브라우저가 보낸 값은 맞는지만 본다.
 //     관리자가 [처리 완료]를 누르거나 그 가게 광고를 넣으면 끝난다. 전화번호는 관리자 보기에만 나간다.
 //   - 상인 보기의 hasAd: 광고 중이거나 시작 전인 광고가 있나 (없는 가게에만 디자이너 권이 광고를 권한다).
 // 저장소(deps.store)와 로그인 확인(deps.who)은 부르는 쪽이 준다: 배포는 Supabase store_ads 표, 미리보기는 내 컴퓨터 파일.
+import { randomUUID } from 'node:crypto';
 import state from './_banner_state.cjs';
 
 export const AD_SLOTS = ['holiday', 'season', 'diy', 'baby', 'trend', 'new']; // ⑥ search 는 광고 없음
@@ -16,9 +18,12 @@ export const SEATS = AD_SLOTS.length;
 const CYCLE_ANCHOR = '2026-12-14'; // _banner_state.cjs · 배너 에이전트와 같은 회차
 const CYCLE_DAYS = 3;
 const NOTICE_DAYS = 7;
+// 한 달 광고비. research 가지 BM/배너 단가.md 의 첫 유료 가격(첫 화면 배너 1장, 1개월, 3만 원, 부가세 별도). 값을 바꿀 때는 여기만 고친다
+export const AD_PRICE = { supply: 30000, vat: 3000, total: 33000 };
 const NO_TABLE = '광고 저장 표(store_ads)가 아직 데이터베이스에 없어요. backend/db/008_store_ads.sql 을 먼저 적용해 주세요.';
 
-const NO_REQUEST_TABLE = '신청서 저장 표(store_ad_requests)가 아직 데이터베이스에 없어요. backend/db/010_ad_requests.sql 을 먼저 적용해 주세요.';
+const NO_REQUEST_TABLE = '신청 저장 표(store_ad_requests)가 아직 데이터베이스에 없거나 예전 것이에요. backend/db/010_ad_requests.sql 을 먼저 적용해 주세요.';
+const NOT_READY = '지금은 광고 결제를 열지 못했어요. 돈은 빠져나가지 않았어요. 잠시 뒤 다시 눌러 주세요';
 
 /** 전화번호: 숫자 9~11자리(0으로 시작) → 줄표를 넣어 돌려준다, 아니면 null */
 export function cleanPhone(v) {
@@ -109,9 +114,9 @@ export async function handleAds(input, deps) {
         const v = views(Object.fromEntries(stores.map((s) => [s.id, s.name])), today, round);
         let requests = [], requestsNote = '';
         try {
-          requests = (await deps.store.requests()).filter((r) => !r.done_at)
-            .map((r) => ({ id: r.id, storeId: r.store_id, storeName: v.name(r.store_id), typedName: r.store_name, phone: r.phone, createdAt: r.created_at }));
-        } catch (e) { requestsNote = e && e.code === 'no-table' ? NO_REQUEST_TABLE : '신청서를 읽지 못했어요. 잠시 뒤 새로고침해 주세요.'; } // 광고 목록은 그대로 보인다
+          requests = (await deps.store.requests()).filter((r) => !r.done_at && r.paid_at)
+            .map((r) => ({ id: r.id, storeId: r.store_id, storeName: v.name(r.store_id), typedName: r.store_name, phone: r.phone, amount: r.amount, paidAt: r.paid_at }));
+        } catch (e) { requestsNote = e && e.code === 'no-table' ? NO_REQUEST_TABLE : '신청을 읽지 못했어요. 잠시 뒤 새로고침해 주세요.'; } // 광고 목록은 그대로 보인다
         return ok({ today, round, stores, requests, requestsNote, ads: ads.map(v.admin).sort(adminOrder) });
       }
       if (view === 'merchant') {
@@ -126,8 +131,8 @@ export async function handleAds(input, deps) {
         const hasAd = Boolean(live);
         const ad = live ? { startsOn: live.starts_on, endsOn: live.ends_on, active: isActive(live, today), daysLeft: dayNum(live.ends_on) - dayNum(today), asked: Boolean(live.extend_asked_at) } : null;
         let request = null;
-        if (!live) { try { const r = (await deps.store.requests()).find((x) => x.store_id === who.storeId && !x.done_at); if (r) request = { createdAt: r.created_at }; } catch { /* 못 읽으면 신청 전처럼 */ } }
-        return ok({ today, storeId: who.storeId, storeName: v.name(who.storeId), hasAd, ad, request, notice: a ? { id: a.x.id, storeName: v.name(a.x.store_id), endsOn: a.x.ends_on, daysLeft: a.left, asked: Boolean(a.x.extend_asked_at) } : null });
+        if (!live) { try { const r = (await deps.store.requests()).find((x) => x.store_id === who.storeId && !x.done_at && x.paid_at); if (r) request = { paidAt: r.paid_at }; } catch { /* 못 읽으면 신청 전처럼 */ } }
+        return ok({ today, storeId: who.storeId, storeName: v.name(who.storeId), hasAd, ad, request, price: AD_PRICE, notice: a ? { id: a.x.id, storeName: v.name(a.x.store_id), endsOn: a.x.ends_on, daysLeft: a.left, asked: Boolean(a.x.extend_asked_at) } : null });
       }
       return fail(400, '모르는 보기예요');
     }
@@ -153,7 +158,7 @@ export async function handleAds(input, deps) {
         const seat = pickSeat(ads, startsOn, endsOn);
         if (!seat) return fail(409, '그 기간에는 광고 자리 6개가 모두 찼어요. 다른 기간을 골라 주세요');
         const row = await deps.store.insert({ store_id: storeId, seat, starts_on: startsOn, ends_on: endsOn, note });
-        try { for (const r of await deps.store.requests()) if (r.store_id === storeId && !r.done_at) await deps.store.updateRequest(r.id, { done_at: now.toISOString() }); } catch { /* 광고는 이미 들어갔다. 신청서는 [처리 완료]로 지울 수 있다 */ }
+        try { for (const r of await deps.store.requests()) if (r.store_id === storeId && !r.done_at) await deps.store.updateRequest(r.id, { done_at: now.toISOString() }); } catch { /* 광고는 이미 들어갔다. 신청은 [처리 완료]로 지울 수 있다 */ }
         return ok({ ad: v.admin(row) }, 201);
       }
       const ad = find();
@@ -175,7 +180,7 @@ export async function handleAds(input, deps) {
     if (action === 'request-done') {
       if (!isAdmin) return fail(403, '관리자 계정으로 로그인해 주세요', 'auth');
       const r = (await deps.store.requests()).find((x) => String(x.id) === String(body.id));
-      if (!r) return fail(404, '그 신청서를 찾지 못했어요');
+      if (!r) return fail(404, '그 신청을 찾지 못했어요');
       if (!r.done_at) await deps.store.updateRequest(r.id, { done_at: now.toISOString() });
       return ok({ ok: true });
     }
@@ -187,12 +192,37 @@ export async function handleAds(input, deps) {
       if (!storeName || storeName.length > 60) return fail(400, '가게 이름을 적어 주세요 (60자까지)');
       if (!phone) return fail(400, '전화번호를 다시 확인해 주세요 (예: 010-1234-5678)');
       if (ads.some((a) => a.store_id === who.storeId && isLive(a, today))) return fail(409, '이미 광고 중이거나 곧 시작할 광고가 있어요');
+      if (!deps.toss) return fail(503, NOT_READY);
+      const orderId = `ad-${randomUUID()}`;
       try {
-        const open = (await deps.store.requests()).find((x) => x.store_id === who.storeId && !x.done_at);
-        if (open) await deps.store.updateRequest(open.id, { store_name: storeName, phone }); // 다시 보내면 새로 적은 것으로
-        else await deps.store.insertRequest({ store_id: who.storeId, store_name: storeName, phone });
-      } catch (e) { return fail(503, '지금은 신청서를 받지 못했어요. 상인 고객센터 053-000-0000 (시연용)으로 알려 주세요'); }
-      return ok({ ok: true }, 201);
+        const waiting = (await deps.store.requests()).filter((x) => !x.done_at);
+        const open = waiting.find((x) => x.store_id === who.storeId);
+        if (open && open.paid_at) return fail(409, '이미 결제하신 광고 신청이 있어요. 관리자가 곧 확인할게요');
+        // 자리가 없는데 돈부터 받지 않게: 앞으로 한 달 빈 자리 - 이미 결제하고 기다리는 가게
+        const until = state.addDays(today, 30);
+        let free = 0;
+        for (let k = 1; k <= SEATS; k++) if (!ads.some((a) => a.seat === k && overlaps(a, today, until))) free++;
+        if (free <= waiting.filter((x) => x.paid_at).length) return fail(409, '지금은 광고 자리 6개가 모두 찼어요. 자리가 나면 다시 신청해 주세요');
+        const row = { store_name: storeName, phone, order_id: orderId, amount: AD_PRICE.total };
+        if (open) await deps.store.updateRequest(open.id, row); // 결제하지 않고 다시 보내면 새로 적은 것으로
+        else await deps.store.insertRequest({ store_id: who.storeId, ...row });
+      } catch { return fail(503, NOT_READY); }
+      return ok({ orderId, amount: AD_PRICE.total, orderName: '큰장이음 첫 화면 광고 1개월' }, 201);
+    }
+
+    if (action === 'pay-confirm') {
+      if (!isMerchant) return fail(403, '상인 계정으로 로그인해 주세요', 'auth');
+      const { paymentKey, orderId, amount } = body;
+      if (typeof paymentKey !== 'string' || !paymentKey || paymentKey.length > 200 || typeof orderId !== 'string' || !orderId) return fail(400, '결제 정보가 올바르지 않아요');
+      if (!deps.toss) return fail(503, NOT_READY);
+      const r = (await deps.store.requests()).find((x) => x.order_id === orderId && x.store_id === who.storeId);
+      if (!r) return fail(404, '그 광고 신청을 찾지 못했어요. 상인 화면에서 다시 신청해 주세요');
+      if (r.paid_at) return ok({ ok: true }); // 새로고침
+      if (amount !== r.amount) return fail(400, '결제 금액이 맞지 않아요');
+      const t = await deps.toss.confirm({ paymentKey, orderId, amount });
+      if (!t.ok) return t.down ? fail(502, '결제 서버에 연결하지 못했어요') : fail(402, '결제가 승인되지 않았어요. 상인 화면에서 다시 신청해 주세요');
+      await deps.store.updateRequest(r.id, { paid_at: now.toISOString(), payment_key: paymentKey });
+      return ok({ ok: true });
     }
 
     if (action === 'ask-extend' || action === 'dismiss') {

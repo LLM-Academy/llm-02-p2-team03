@@ -2,6 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 // @ts-expect-error 타입 선언이 없는 .mjs
+import { tossPay } from '../../api/_ads_pay.mjs';
+// @ts-expect-error 타입 선언이 없는 .mjs
 import { handleAds, roundOf, slotFor, AD_SLOTS, cleanPhone } from '../../api/_ads.mjs';
 
 const STORES = ['S01', 'S02', 'S03', 'S04', 'S05', 'S06', 'S07'].map((id) => ({ id, name: `가게${id}` }));
@@ -34,11 +36,18 @@ const WHO: Record<string, any> = { admin: { role: 'admin' }, cust: { role: 'cust
 const NOW = new Date('2026-12-15T03:00:00Z'); // 한국 2026-12-15 낮 12시
 function setup(now = NOW) {
   const store = memStore();
-  const deps = { store, now, who: async (input: any) => WHO[String(input.headers.authorization || '').replace('Bearer ', '')] || null };
+  const paid: any[] = [];
+  const toss = { answer: { ok: true } as any, confirm: async (a: any) => { paid.push(a); return toss.answer; } };
+  const deps: any = { store, now, toss, who: async (input: any) => WHO[String(input.headers.authorization || '').replace('Bearer ', '')] || null };
   const call = (method: string, url: string, body?: any, token?: string) =>
     handleAds({ method, url, body: body === undefined ? undefined : JSON.stringify(body), headers: token ? { authorization: `Bearer ${token}` } : {} }, deps);
   const add = (storeId: string, startsOn: string, endsOn: string) => call('POST', '/api/ads', { action: 'add', storeId, startsOn, endsOn }, 'admin');
-  return { store, call, add };
+  /** 신청 → 결제까지 */
+  const applyPaid = async (token: string, phone = '010-1234-5678', storeName = '가게') => {
+    const o = (await call('POST', '/api/ads', { action: 'apply', storeName, phone }, token)).body;
+    return call('POST', '/api/ads', { action: 'pay-confirm', paymentKey: 'pk', orderId: o.orderId, amount: o.amount }, token);
+  };
+  return { store, call, add, deps, toss, paid, applyPaid };
 }
 
 test('회차와 자리: 2026-12-14 부터 3일마다, 자리 k 는 (k-1+회차) 번째 배너', () => {
@@ -190,20 +199,32 @@ test('전화번호: 줄표를 넣어 맞추고, 이상한 것은 받지 않는�
   for (const bad of ['', '010-12', '12345678901', '010-1234-567a', '<b>01012345678</b>', null, '010123456789']) assert.equal(cleanPhone(bad), null, String(bad));
 });
 
-test('신청서: 상인이 보내면 관리자 목록에 접수되고, 공개·상인 보기에는 전화번호가 안 나간다', async () => {
-  const { store, call } = setup();
+test('광고 신청: 결제가 끝나야 관리자 목록에 접수되고, 공개·상인 보기에는 전화번호가 안 나간다', async () => {
+  const { store, call, paid } = setup();
   const r = await call('POST', '/api/ads', { action: 'apply', storeName: '  가게   오 ', phone: '01012345678', storeId: 'S01' }, 'm05');
   assert.equal(r.status, 201);
   assert.deepEqual([store.reqs[0].store_id, store.reqs[0].store_name, store.reqs[0].phone], ['S05', '가게 오', '010-1234-5678'], '가게 번호는 로그인한 가게로');
+  assert.match(r.body.orderId, /^ad-[0-9a-f-]{36}$/);
+  assert.equal(r.body.amount, 33000);
+  assert.deepEqual((await call('GET', '/api/ads?view=admin', undefined, 'admin')).body.requests, [], '결제 전에는 관리자에게 안 보인다');
+  assert.equal((await call('GET', '/api/ads?view=merchant', undefined, 'm05')).body.request, null);
+  const pay = (body: any, token = 'm05') => call('POST', '/api/ads', { action: 'pay-confirm', paymentKey: 'pk1', orderId: r.body.orderId, amount: 33000, ...body }, token);
+  assert.equal((await pay({ amount: 100 })).status, 400);
+  assert.equal((await pay({}, 'm01')).status, 404, '남의 가게 신청은 결제 확인을 못 한다');
+  assert.equal((await pay({}, 'cust')).status, 403);
+  assert.equal(paid.length, 0);
+  assert.equal((await pay({})).status, 200);
+  assert.equal((await pay({})).status, 200, '새로고침해도 그대로');
+  assert.deepEqual(paid, [{ paymentKey: 'pk1', orderId: r.body.orderId, amount: 33000 }], '토스 승인은 한 번만');
   const adm = await call('GET', '/api/ads?view=admin', undefined, 'admin');
-  assert.deepEqual(adm.body.requests, [{ id: 1, storeId: 'S05', storeName: '가게S05', typedName: '가게 오', phone: '010-1234-5678', createdAt: '2026-12-15T03:00:00Z' }]);
+  assert.deepEqual(adm.body.requests, [{ id: 1, storeId: 'S05', storeName: '가게S05', typedName: '가게 오', phone: '010-1234-5678', amount: 33000, paidAt: '2026-12-15T03:00:00.000Z' }]);
   const mer = await call('GET', '/api/ads?view=merchant', undefined, 'm05');
-  assert.deepEqual(mer.body.request, { createdAt: '2026-12-15T03:00:00Z' });
+  assert.deepEqual(mer.body.request, { paidAt: '2026-12-15T03:00:00.000Z' });
   assert.doesNotMatch(JSON.stringify([mer.body, (await call('GET', '/api/ads')).body]), /1234/);
   assert.equal((await call('GET', '/api/ads?view=merchant', undefined, 'm01')).body.request, null);
 });
 
-test('신청서: 다시 보내면 한 건을 고치고, 손님·로그인 안 한 사람·틀린 값·광고 중인 가게는 받지 않는다', async () => {
+test('광고 신청: 결제 전에 다시 보내면 한 건을 고치고, 손님·로그인 안 한 사람·틀린 값·광고 중인 가게는 받지 않는다', async () => {
   const { store, call, add } = setup();
   const apply = (body: any, token?: string) => call('POST', '/api/ads', { action: 'apply', ...body }, token);
   const good = { storeName: '가게', phone: '010-1234-5678' };
@@ -219,11 +240,11 @@ test('신청서: 다시 보내면 한 건을 고치고, 손님·로그인 안 �
   assert.equal(store.reqs.length, 1);
 });
 
-test('신청서: [처리 완료]를 누르거나 그 가게 광고를 넣으면 목록에서 빠진다', async () => {
-  const { store, call, add } = setup();
-  const good = { action: 'apply', storeName: '가게', phone: '010-1234-5678' };
-  await call('POST', '/api/ads', good, 'm05');
-  await call('POST', '/api/ads', good, 'm01');
+test('광고 신청: [처리 완료]를 누르거나 그 가게 광고를 넣으면 목록에서 빠진다', async () => {
+  const { store, call, add, applyPaid } = setup();
+  await applyPaid('m05');
+  await applyPaid('m01');
+  assert.equal((await call('GET', '/api/ads?view=admin', undefined, 'admin')).body.requests.length, 2);
   assert.equal((await call('POST', '/api/ads', { action: 'request-done', id: 1 }, 'm05')).status, 403);
   assert.equal((await call('POST', '/api/ads', { action: 'request-done', id: 9 }, 'admin')).status, 404);
   assert.equal((await call('POST', '/api/ads', { action: 'request-done', id: 1 }, 'admin')).status, 200);
@@ -232,7 +253,7 @@ test('신청서: [처리 완료]를 누르거나 그 가게 광고를 넣으면 
   assert.deepEqual((await call('GET', '/api/ads?view=admin', undefined, 'admin')).body.requests, []);
 });
 
-test('신청서 표(010)가 아직 없어도 광고 목록·상인 보기는 그대로, 신청은 안내와 함께 503', async () => {
+test('신청 표(010)가 아직 없어도 광고 목록·상인 보기는 그대로, 신청은 안내와 함께 503', async () => {
   const { store, call, add } = setup();
   await add('S05', '2026-12-15', '2027-01-14');
   store.requests = async () => { throw Object.assign(new Error('없음'), { code: 'no-table' }); };
@@ -243,8 +264,42 @@ test('신청서 표(010)가 아직 없어도 광고 목록·상인 보기는 그
   assert.equal((await call('GET', '/api/ads?view=merchant', undefined, 'm01')).status, 200);
   const r = await call('POST', '/api/ads', { action: 'apply', storeName: '가게', phone: '010-1234-5678' }, 'm01');
   assert.equal(r.status, 503);
-  assert.match(r.body.message, /고객센터/);
+  assert.match(r.body.message, /돈은 빠져나가지 않았어요/);
+  assert.doesNotMatch(r.body.message, /고객센터/);
   assert.equal((await add('S02', '2026-12-15', '2027-01-14')).status, 201);
+});
+
+test('광고 결제: 승인이 안 되면 접수되지 않고, 열쇠가 없거나 자리가 다 찼거나 이미 결제했으면 결제 전에 막는다', async () => {
+  const s = setup();
+  s.toss.answer = { ok: false, code: 'REJECT_CARD_PAYMENT', down: false };
+  assert.equal((await s.applyPaid('m05')).status, 402);
+  s.toss.answer = { ok: false, code: 'NETWORK', down: true };
+  assert.equal((await s.applyPaid('m05')).status, 502);
+  assert.deepEqual((await s.call('GET', '/api/ads?view=admin', undefined, 'admin')).body.requests, []);
+  s.toss.answer = { ok: true };
+  assert.equal((await s.applyPaid('m05')).status, 200);
+  const apply = (t: string) => s.call('POST', '/api/ads', { action: 'apply', storeName: '가게', phone: '010-1234-5678' }, t);
+  assert.equal((await apply('m05')).status, 409);
+  for (const id of ['S02', 'S03', 'S04', 'S06', 'S07']) await s.add(id, '2026-12-15', '2027-01-14');
+  assert.match((await apply('m01')).body.message, /자리 6개가 모두/, '남은 한 자리는 결제하고 기다리는 가게 것');
+  const n = setup(); n.deps.toss = null;
+  assert.equal((await n.call('POST', '/api/ads', { action: 'apply', storeName: '가게', phone: '010-1234-5678' }, 'm05')).status, 503);
+});
+
+test('토스 확인: 시험 열쇠만, 이미 승인된 결제는 같은 주문·금액일 때만 받아들인다', async () => {
+  assert.equal(tossPay({ env: {} }), null);
+  assert.equal(tossPay({ env: { TOSS_SECRET_KEY: 'live_sk_x' } }), null);
+  const res = (status: number, body: any) => ({ ok: status < 300, status, json: async () => body });
+  const run = async (...answers: any[]) => { const calls: any[] = []; const r = await tossPay({ env: { TOSS_SECRET_KEY: 'test_sk_x' }, fetch: async (u: string, i: any) => { calls.push([u, i]); const a = answers.shift(); if (a instanceof Error) throw a; return a; } }).confirm({ paymentKey: 'pk', orderId: 'ad-1', amount: 33000 }); return { r, calls }; };
+  const ok = await run(res(200, {}));
+  assert.deepEqual(ok.r, { ok: true });
+  assert.equal(ok.calls[0][1].headers['Idempotency-Key'], 'ad-ad-1');
+  const dup = res(400, { code: 'ALREADY_PROCESSED_PAYMENT' });
+  assert.equal((await run(dup, res(200, { orderId: 'ad-1', totalAmount: 33000, status: 'DONE' }))).r.ok, true);
+  assert.equal((await run(dup, res(200, { orderId: 'ad-2', totalAmount: 33000, status: 'DONE' }))).r.ok, false);
+  assert.equal((await run(dup, res(200, { orderId: 'ad-1', totalAmount: 33000, status: 'CANCELED' }))).r.ok, false);
+  assert.equal((await run(new Error('x'))).r.down, true);
+  assert.equal((await run(res(403, { code: 'REJECT_CARD_PAYMENT' }))).r.down, false);
 });
 
 test('상인 보기: 광고 만료까지 남은 날, 시작 전 광고, 광고가 없으면 없음', async () => {

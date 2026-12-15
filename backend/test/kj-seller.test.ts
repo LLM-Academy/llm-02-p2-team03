@@ -112,13 +112,14 @@ test('start: 가게가 있는 상인이면 /api/ads?view=merchant 를 읽어 알
 });
 
 // ── 광고 권하기 (2026-12-15 사용자: 상인이 로그인하면 디자이너 권이 광고를 해 보라고 권하는 문구) ──
+const PRICE = { supply: 30000, vat: 3000, total: 33000 };
 const submit = (box: any) => findAll(box, (e) => e.tagName === 'FORM')[0].listeners.submit[0]({ preventDefault() {} });
 const inputs = (box: any) => findAll(box, (e) => e.tagName === 'INPUT');
 
-test('mountAdInvite: 권이 말풍선으로 광고를 권하고 [신청서 작성하기]를 보여 준다', () => {
+test('mountAdInvite: 권이 말풍선으로 광고를 권하고 [바로 신청하기]를 보여 준다', () => {
   const { S, document } = loadWithDom();
   const host = document.createElement('div');
-  const box = S.mountAdInvite(host, { storeName: '포근원단', request: null }, () => Promise.resolve(), () => {});
+  const box = S.mountAdInvite(host, { storeName: '포근원단', request: null, price: PRICE }, () => Promise.resolve(), () => {});
   assert.equal(host.children[0], box);
   assert.equal(img(box), '/images/kwon/kwon.webp');
   const t = textOf(box);
@@ -126,18 +127,18 @@ test('mountAdInvite: 권이 말풍선으로 광고를 권하고 [신청서 작�
   assert.ok(t.includes('한 달 동안'), t);
   assert.doesNotMatch(t, /배너/, '맞는 배너가 없는 가게는 가게 둘러보기 맨 앞에 나와서, 배너라고 약속하지 않아요');
   assert.ok(t.includes('1주일 전'), t);
-  assert.ok(button(box, '신청서 작성하기'));
+  assert.ok(button(box, '바로 신청하기'));
   assert.doesNotMatch(t, /매출|보장|무료|[0-9,]+ ?원(?!단)/, '효과·가격을 지어내지 않아요');
 });
 
-test('광고 신청서: 가게 이름·전화번호를 확인하고 보낸 뒤 고마워요, 두 번 눌러도 한 번만', async () => {
+test('광고 신청: 가게 이름·전화번호를 확인하고 결제창을 연다, 두 번 눌러도 한 번만', async () => {
   const { S, document } = loadWithDom();
   const sent: any[] = [];
-  const box = S.mountAdInvite(document.createElement('div'), { storeName: '포근원단 (가상)', request: null }, (v: any) => { sent.push({ ...v }); return Promise.resolve({ ok: true }); }, () => {});
-  click(button(box, '신청서 작성하기'));
+  const box = S.mountAdInvite(document.createElement('div'), { storeName: '포근원단 (가상)', request: null, price: PRICE }, (v: any) => { sent.push({ ...v }); return Promise.resolve({ ok: true }); }, () => {});
+  click(button(box, '바로 신청하기'));
   const [name, tel] = inputs(box);
   assert.equal(name.value, '포근원단', '로그인한 가게 이름을 미리 적어 둬요');
-  assert.ok(button(box, '신청서 완료'));
+  assert.ok(button(box, '결제하기'));
   tel.value = '010-12';
   submit(box);
   await flush();
@@ -152,22 +153,21 @@ test('광고 신청서: 가게 이름·전화번호를 확인하고 보낸 뒤 �
   submit(box);
   await flush();
   assert.deepEqual(sent, [{ storeName: '포근원단 2호점', phone: '010-1234-5678' }]);
-  assert.ok(textOf(box).includes('고마워요'));
-  assert.equal(img(box), '/images/kwon/kwon-thanks.webp');
-  assert.equal(inputs(box).length, 0);
+  assert.ok(textOf(box).includes('33,000원'));
+  assert.ok(!textOf(box).includes('고마워요'), '고마워요는 결제를 마치고 돌아온 뒤에');
 });
 
-test('광고 신청서: 보내지 못하면 적은 것은 남기고 까닭을 알려 준다, 이미 보낸 가게는 고마워요만', async () => {
+test('광고 신청: 결제하지 못하면 적은 것은 남기고 까닭을 알려 준다, 이미 결제한 가게는 고마워요만', async () => {
   const { S, document } = loadWithDom();
-  const box = S.mountAdInvite(document.createElement('div'), { storeName: '포근원단', request: null }, () => Promise.reject(new Error('지금은 신청서를 받지 못했어요')), () => {});
-  click(button(box, '신청서 작성하기'));
+  const box = S.mountAdInvite(document.createElement('div'), { storeName: '포근원단', request: null, price: PRICE }, () => Promise.reject(new Error('결제를 취소했어요')), () => {});
+  click(button(box, '바로 신청하기'));
   inputs(box)[1].value = '0531234567';
   submit(box);
   await flush();
-  assert.ok(textOf(box).includes('지금은 신청서를 받지 못했어요'));
+  assert.ok(textOf(box).includes('결제를 취소했어요'));
   assert.equal(inputs(box)[1].value, '0531234567');
-  assert.equal(button(box, '신청서 완료').disabled, false);
-  const done = S.mountAdInvite(document.createElement('div'), { storeName: '포근원단', request: { createdAt: 'x' } }, () => Promise.resolve(), () => {});
+  assert.equal(button(box, '결제하기').disabled, false);
+  const done = S.mountAdInvite(document.createElement('div'), { storeName: '포근원단', request: { paidAt: 'x' } }, () => Promise.resolve(), () => {});
   assert.ok(textOf(done).includes('고마워요'));
   assert.equal(findAll(done, (e) => e.tagName === 'BUTTON').length, 0);
 });
@@ -175,7 +175,7 @@ test('광고 신청서: 보내지 못하면 적은 것은 남기고 까닭을 �
 test('mountAdInvite: [다음에 볼게요]를 누르면 감추고 알려 준다', () => {
   const { S, document } = loadWithDom();
   let later = 0;
-  const box = S.mountAdInvite(document.createElement('div'), { storeName: '', request: null }, () => Promise.resolve(), () => { later++; });
+  const box = S.mountAdInvite(document.createElement('div'), { storeName: '', request: null, price: PRICE }, () => Promise.resolve(), () => { later++; });
   click(button(box, '다음에 볼게요'));
   assert.equal(box.hidden, true);
   assert.equal(box.style.display, 'none');

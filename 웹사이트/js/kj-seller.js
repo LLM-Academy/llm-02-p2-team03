@@ -6,7 +6,7 @@
  *   4) 주소가 /seller/#quote 이면 '견적·주문' 칸을 바로 열어요.
  *   5) 우리 가게가 광고 중이면 맨 위에서 디자이너 권이 만료까지 며칠 남았는지 알려 줘요. 일주일 안에 끝나면 비상등을 켜고 연장할지 물어요 (2026-12-15 사용자).
  *      [연장 신청하기]를 누르면 "고마워요"로 바뀌고 관리자 화면에 '연장 신청 있음'으로 보여요.
- *   6) 광고가 없는 가게에는 권이 광고를 권해요. [신청서 작성하기]로 가게 이름·전화번호를 보내면 관리자 화면 '광고 신청서'에 접수돼요. [다음에 볼게요]를 누르면 7일 쉬어요.
+ *   6) 광고가 없는 가게에는 권이 광고를 권해요. [바로 신청하기]로 가게 이름·전화번호를 적고 결제하면 관리자 화면 '광고 신청서'에 접수돼요. [다음에 볼게요]를 누르면 7일 쉬어요.
  *   7) 상인으로 로그인했으면 '내 상품' 칸에 내 가게의 DB 상품을 보여 줘요 (품절 처리·숨기기는 서버에 저장돼요).
  *   8) 상인으로 로그인했으면 '상품 등록'에서 등록한 원단을 DB에 저장해요 (대표 사진은 thumbs 저장소에 올려요).
  *   9) 영상은 브라우저에서 줄여서(앞 30초, 세로 480 이하) videos 저장소에 올려요. 줄이지 못하면 영상 없이 저장해요.
@@ -280,9 +280,10 @@
     if (!a.active) return { title: '곧 광고를 시작해요!', text: '사장님, ' + bare(storeName) + ' ' + KJSeller.adLeftText(a) };
     return { title: KJSeller.adLeftText(a), text: '사장님, ' + bare(storeName) + ' 원단은 제가 첫 화면에서 열심히 소개하고 있어요. 광고는 ' + dateText(a.endsOn) + '까지예요.' };
   };
-  var THANKS = { title: '고마워요, 사장님!', text: '신청서를 잘 받았어요. 적어 주신 번호로 관리자가 곧 연락드릴게요.' };
+  var THANKS = { title: '고마워요, 사장님!', text: '결제와 광고 신청이 끝났어요. 관리자가 확인하고 광고를 시작할게요.' };
+  var won = function (n) { return Number(n).toLocaleString('ko-KR') + '원'; };
 
-  // ── 권과 말풍선 (권하기·신청서·만료 안내·비상·고마워요가 같이 써요) ──
+  // ── 권과 말풍선 (권하기·신청하기·만료 안내·비상·고마워요가 같이 써요) ──
   var KWON = '/images/kwon/kwon.webp', KWON_ALERT = '/images/kwon/kwon-alert.webp', KWON_THANKS = '/images/kwon/kwon-thanks.webp';
   function kwonBox(host, cls, label) {
     var box = el('section', { 'class': cls, 'aria-label': label });
@@ -391,18 +392,19 @@
   KJSeller.inviteLater = function (storeId, storage, now) {
     try { storage.setItem(inviteKey(storeId), String(now + INVITE_REST)); } catch (e) { /* 저장을 못 하면 다음에 또 보여요 */ }
   };
-  // 권이 광고를 권하고 [신청서 작성하기] → 가게 이름·전화번호 → [신청서 완료] → "고마워요".
-  // d = { storeName, request }, send({ storeName, phone }) 는 서버에 신청서를 보내는 약속(Promise)
+  // 권이 광고를 권하고 [바로 신청하기] → 가게 이름·전화번호 → [결제하기] → 토스 결제창 → /pay/success.html.
+  // 결제를 마치고 돌아오면 d.request 가 있어서 "고마워요". d = { storeName, request, price },
+  // send({ storeName, phone }) 는 신청을 적고 결제창을 여는 약속(Promise). 결제창을 닫으면 실패로 끝나요
   KJSeller.mountAdInvite = function (host, d, send, onLater) {
     var k = kwonBox(host, 'kj-ad-invite', '디자이너 권의 광고 안내');
     function thanks() { k.thanks(THANKS); }
-    if (d.request) { thanks(); return k.box; } // 이미 보낸 신청서를 관리자가 보고 있어요
+    if (d.request) { thanks(); return k.box; } // 결제까지 마친 신청을 관리자가 보고 있어요
     function invite() {
       k.say({
         title: '사장님, 좋은 원단은 손님 눈에 띄어야죠. 저랑 광고 한번 해 보세요!',
         text: '한 달 동안 큰장이음 첫 화면에서 제가 사장님 가게를 소개해 드려요. 끝나기 1주일 전에는 연장하실지 미리 여쭤볼게요.'
       });
-      k.more(row(pill('신청서 작성하기', true, form), pill('다음에 볼게요', false, function () { k.hide(); onLater(); })));
+      k.more(row(pill('바로 신청하기', true, form), pill('다음에 볼게요', false, function () { k.hide(); onLater(); })));
     }
     function field(label, attrs) {
       var l = el('label'), i = el('input', attrs);
@@ -412,12 +414,15 @@
       return { label: l, input: i };
     }
     function form() {
-      k.say({ title: '광고 신청서', text: '두 칸만 적어 주시면 관리자가 전화로 자세히 알려 드려요.' });
+      k.say({ title: '광고 신청하기', text: '두 칸을 적고 결제하시면 바로 접수돼요.' });
       var name = field('가게 이름', { type: 'text', name: 'storeName', maxlength: '60', autocomplete: 'organization', required: '' });
       var tel = field('사장님 전화번호', { type: 'tel', name: 'phone', maxlength: '20', autocomplete: 'tel', inputmode: 'tel', placeholder: '예: 010-1234-5678', required: '' });
       name.input.value = bare(d.storeName);
-      var msg = el('div', { role: 'alert' }), done = pill('신청서 완료', 'submit'), f = el('form', { novalidate: '' });
-      f.append(name.label, tel.label, line('전화번호는 광고 상담에만 쓰고 관리자만 볼 수 있어요.', 'margin:8px 0 0;font-size:13px;color:#6b5a4f'), msg, row(done, pill('취소', false, invite)));
+      var msg = el('div', { role: 'alert' }), done = pill('결제하기', 'submit'), f = el('form', { novalidate: '' });
+      var p = d.price, small = 'margin:4px 0 0;font-size:13px;color:#6b5a4f';
+      f.append(name.label, tel.label, line('전화번호는 광고 안내에만 쓰고 관리자만 볼 수 있어요.', small),
+        line('한 달 광고비 ' + won(p.total), 'margin:14px 0 0;font-size:17px;font-weight:700'),
+        line('광고비 ' + won(p.supply) + ' + 부가세 ' + won(p.vat) + ' · 지금은 시험 결제라 실제 돈은 빠져나가지 않아요.', small), msg, row(done, pill('취소', false, invite)));
       f.addEventListener('submit', function (e) {
         e.preventDefault();
         if (done.disabled) return;
@@ -426,9 +431,9 @@
         if (bad) { msg.replaceChildren(warn(bad[1])); bad[0].input.focus(); return; }
         done.disabled = true;
         msg.replaceChildren();
-        Promise.resolve().then(function () { return send(v); }).then(thanks, function (err) {
+        Promise.resolve().then(function () { return send(v); }).then(null, function (err) { // 되면 결제 확인 화면으로 넘어가요
           done.disabled = false;
-          msg.replaceChildren(warn((err && err.message) || '보내지 못했어요. 잠시 뒤 다시 눌러 주세요.'));
+          msg.replaceChildren(warn((err && err.message) || '결제창을 열지 못했어요. 잠시 뒤 다시 눌러 주세요.'));
         });
       });
       k.more(f);
@@ -439,11 +444,24 @@
   };
   // 서버(api/_ads.mjs cleanPhone)가 다시 확인해요. 여기서는 숫자 9~11자리인지만
   KJSeller.phoneOk = function (v) { return /^[\d\s().-]+$/.test(v) && /^0\d{8,10}$/.test(String(v).replace(/\D/g, '')); };
+  // 신청을 서버에 적고(아직 관리자에게 안 보여요) 토스 결제창을 열어요. 금액·주문 번호는 서버가 준 값만 써요
+  async function payAd(kj, v) {
+    var key = String((window.KJ_CONFIG || {}).tossClientKey || '');
+    if (!window.KJToss || key.indexOf('test_') !== 0) throw new Error('결제 설정이 아직 없어요');
+    var u = await kj.user();
+    var o = await kj.api('/api/ads', { action: 'apply', storeName: v.storeName, phone: v.phone });
+    try {
+      return await window.KJToss.open({ key: key, customerKey: u.id, amount: o.amount, orderId: o.orderId, orderName: o.orderName });
+    } catch (e) {
+      if (e && (e.code === 'USER_CANCEL' || e.code === 'PAY_PROCESS_CANCELED')) throw new Error('결제를 취소했어요. 다시 하시려면 [결제하기]를 눌러 주세요.');
+      throw e;
+    }
+  }
   function showAdInvite(kj, d, host) {
     var storage = null;
     try { storage = window.localStorage; } catch (e) { /* 막혀 있으면 없이 */ }
     if (!d.request && !KJSeller.shouldInvite(d, storage, Date.now())) return;
-    KJSeller.mountAdInvite(host, d, function (v) { return kj.api('/api/ads', { action: 'apply', storeName: v.storeName, phone: v.phone }); },
+    KJSeller.mountAdInvite(host, d, function (v) { return payAd(kj, v); },
       function () { KJSeller.inviteLater(d.storeId, storage, Date.now()); });
   }
 
