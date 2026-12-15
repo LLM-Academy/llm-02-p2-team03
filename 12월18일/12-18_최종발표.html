@@ -339,19 +339,20 @@
   .cz .card { background: #fff; border: 1px solid var(--line); overflow: hidden; }
   .cz h2 { font-size: 16pt; margin-bottom: 0.12in; }
   .cz .src { margin-top: auto; padding-top: 6px; }
-  .cz .fn { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+  .cz .fn { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
   .cz .fn div { height: 0.4in; border-radius: 8px; background: var(--gray-bar); display: flex; align-items: center; justify-content: space-between; padding: 0 12px; font-size: 10pt; color: var(--sub); white-space: nowrap; }
   .cz .fn div b { font-size: 14pt; color: var(--ink); }
   .cz .fn div.end { background: var(--brown); color: #E9DCE3; }
   .cz .fn div.end b { color: #fff; }
-  .cz .ag { display: flex; justify-content: center; gap: 0.3in; margin-top: 0.22in; }
+  .cz .ag { display: flex; justify-content: flex-start; align-items: center; gap: 0.16in; margin-top: 0.2in; }
+  .cz .ag .ar { font-size: 9pt; color: var(--sub); text-align: center; line-height: 1.3; font-weight: 700; }
   .cz .ag > div { display: flex; flex-direction: column; align-items: center; font-size: 10pt; color: var(--sub); gap: 4px; }
   .cz .ring { --p: 50; --c: var(--navy); width: 0.9in; height: 0.9in; border-radius: 50%; background: conic-gradient(var(--c) 0 calc(var(--p) * 1%), var(--gray-bar) 0 100%); display: flex; align-items: center; justify-content: center; }
   .cz .ring b { width: 0.64in; height: 0.64in; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center; font-size: 15pt; font-weight: 800; color: var(--c); }
-  .cz .tag { display: inline-block; margin-top: 0.14in; align-self: center; background: var(--section); border-radius: 999px; padding: 5px 14px; font-size: 10.5pt; font-weight: 700; color: var(--brown); }
+  .cz .tag { display: inline-block; margin-top: 0.14in; align-self: flex-start; background: var(--section); border-radius: 999px; padding: 5px 14px; font-size: 10.5pt; font-weight: 700; color: var(--brown); }
   .cz .ppw { display: grid; grid-template-columns: 1fr 1.2in; gap: 0.12in; flex: 1; min-height: 0; align-items: stretch; }
   .cz .prow { display: flex; flex-direction: column; justify-content: space-around; }
-  .cz .r { display: grid; grid-template-columns: 0.42in 1.25in 1fr; align-items: center; gap: 10px; }
+  .cz .r { display: grid; grid-template-columns: 0.42in 1.75in 1fr; align-items: center; gap: 10px; }
   .cz .r .ic { width: 0.42in; height: 0.42in; border-radius: 50%; background: var(--brown-soft); display: flex; align-items: center; justify-content: center; }
   .cz .r .ic svg { width: 0.24in; height: 0.24in; }
   .cz .r .nm { font-size: 12.5pt; font-weight: 700; line-height: 1.2; }
@@ -455,13 +456,13 @@
   .jz .j-ag { border-radius: 8px; padding: 9px 12px; font-size: 11.5pt; font-weight: 700; color: #fff; text-align: center; }
   .jz .j-ag.m { background: var(--navy); } .jz .j-ag.c { background: var(--brown); }
   .jz .j-bars { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 9px; position: relative; }
-  .jz .j-b { display: grid; grid-template-columns: 1.5in 1fr; align-items: center; gap: 10px; }
+  .jz .j-b { display: grid; grid-template-columns: 2in 1fr; align-items: center; gap: 10px; }
   .jz .j-b .nm { font-size: 11.5pt; font-weight: 700; line-height: 1.2; }
   .jz .j-b .nm small { display: block; font-size: 9pt; font-weight: 400; color: var(--sub); }
   .jz .j-b .tr { height: 0.36in; background: var(--bg); border-radius: 6px; position: relative; }
   .jz .j-b .f { height: 100%; border-radius: 6px; background: var(--brown); display: flex; align-items: center; justify-content: flex-end; padding-right: 10px; color: #fff; font-weight: 800; font-size: 13pt; }
   .jz .j-b.lo .nm { color: var(--sub); } .jz .j-b.lo .f { background: var(--gray-bar); color: var(--sub); }
-  .jz .j-cut { display: grid; grid-template-columns: 1.5in 1fr; gap: 10px; align-items: center; font-size: 9.5pt; font-weight: 700; color: var(--brown); }
+  .jz .j-cut { display: grid; grid-template-columns: 2in 1fr; gap: 10px; align-items: center; font-size: 9.5pt; font-weight: 700; color: var(--brown); }
   .jz .j-cut i { display: block; border-top: 2px dashed var(--brown-mid); }
   .jz .j-note { font-size: 10pt; color: var(--sub); text-align: center; margin-top: 0.08in; }
 
@@ -677,6 +678,24 @@
   .rz-leg { margin-top: 0.08in; font-size: 9.5pt; color: var(--ink); line-height: 1.5; }
   .rz-leg b { display: inline-flex; width: 15px; height: 15px; border-radius: 50%; background: #D9622B; color: #fff; font-size: 8pt; align-items: center; justify-content: center; margin: 0 3px 0 8px; vertical-align: 1px; }
   .rz-leg span.lt { font-weight: 800; color: var(--sub); }
+
+
+  /* 한계와 개선안 짝 — .hz 안에서만 */
+  .hz { flex: 1; display: grid; grid-template-columns: 1fr 3.4in; gap: 0.22in; min-height: 0; }
+  .hz .card { background: #fff; border: 1px solid var(--line); overflow: hidden; }
+  .hz h2 { font-size: 15pt; margin-bottom: 0.08in; }
+  .hz .h-tb { flex: 1; display: grid; grid-template-columns: 1fr 0.26in 1fr; grid-template-rows: auto repeat(7, 1fr); row-gap: 5px; min-height: 0; }
+  .hz .h-hd { font-size: 9.5pt; font-weight: 800; letter-spacing: 1px; color: var(--sub); padding: 0 0 2px 4px; }
+  .hz .h-l, .hz .h-r { border-radius: 8px; padding: 2px 12px; display: flex; flex-direction: column; justify-content: center; font-size: 11.5pt; font-weight: 800; line-height: 1.22; }
+  .hz .h-l { background: var(--bg); color: var(--ink); }
+  .hz .h-r { background: var(--navy-soft); color: var(--navy); }
+  .hz small { font-size: 8.8pt; font-weight: 400; color: var(--sub); }
+  .hz .h-a { display: flex; align-items: center; justify-content: center; color: #B8ADA9; font-size: 9pt; }
+  .hz .h-why { background: var(--bg); border-radius: 8px; padding: 8px 12px; font-size: 11pt; font-weight: 800; }
+  .hz .h-sc { margin-top: 0.12in; display: grid; grid-template-columns: 0.5in 1fr; gap: 8px; align-items: start; }
+  .hz .h-sc b { background: var(--navy); color: #fff; border-radius: 999px; text-align: center; font-size: 10.5pt; padding: 3px 0; }
+  .hz .h-sc div { font-size: 11pt; line-height: 1.45; }
+  .hz .h-sc i { font-style: normal; color: var(--navy); font-weight: 800; margin: 0 4px; }
 
   /* 문제정의: 수요 · 공백 · 공급 */
   .gapflow { display: grid; grid-template-columns: 1fr 1.7in 1fr; gap: 10px; margin-bottom: 0.12in; }
@@ -906,38 +925,39 @@
 
 <!-- 4. 고객 VOC -->
 <div class="slide">
-  <div class="top"><div><div class="kicker">03 · 고객 페인포인트</div><h1>손님은 찾지 못하고, 값을 모르고, 가도 못 산다</h1></div><div class="meta">블로그 · 인스타그램 · 원단 앱 리뷰</div></div>
+  <div class="top"><div><div class="kicker">03 · 고객 페인포인트</div><h1>손님은 찾지 못하고, 값을 모르고, 가도 못 산다</h1></div><div class="meta">원단 앱 리뷰 · 서문시장 원단 블로그 3년치 · 인스타그램</div></div>
   <div class="cz">
     <div class="card">
-      <div class="ck">HOW WE ANALYZED</div><h2>VOC 6,287건을 팀원과 AI가 함께</h2>
+      <div class="ck">HOW WE ANALYZED</div><h2>실제 고객 목소리를 사람과 AI가 함께</h2>
       <div class="fn">
-        <div style="width:100%"><span>모은 글</span><b>6,287</b></div>
-        <div style="width:78%"><span>광고·중복 제외</span><b>3,600</b></div>
-        <div style="width:58%"><span>원단·시장 관련</span><b>1,821</b></div>
-        <div class="end" style="width:42%"><span>불만·질문·요청</span><b>808</b></div>
+        <div style="width:100%"><span>모은 글 · 앱 리뷰 · 블로그 · 인스타 댓글</span><b>6,287</b></div>
+        <div style="width:80%"><span>실제 고객 목소리 · 홍보·협찬 제외</span><b>3,600</b></div>
+        <div class="end" style="width:60%"><span>불만 · 질문 · 요청</span><b>808</b></div>
       </div>
       <div class="ag">
-        <div><div class="ring" style="--p:95"><b>95%</b></div>팀원 간 일치</div>
-        <div><div class="ring" style="--p:87;--c:var(--brown)"><b>87%</b></div>AI ↔ 팀원 일치</div>
+        <div><div class="ring" style="--p:66;--c:#9AA1A9"><b>66%</b></div>처음 일치</div>
+        <div class="ar">기준표<br>7번 수정<br>▶</div>
+        <div><div class="ring" style="--p:95"><b>95%</b></div>팀원끼리</div>
+        <div><div class="ring" style="--p:87;--c:var(--brown)"><b>87%</b></div>AI ↔ 팀원</div>
       </div>
-      <div class="tag">팀원 4명 + AI · 기준 7번 수정</div>
+      <div class="tag">팀원 4명이 같은 20건을 따로 판정 → 갈린 건으로 기준표 수정</div>
       <div class="src">팀 수집 VOC · 막대 길이는 단계 표시용</div>
     </div>
     <div class="card">
-      <div class="ck">TOP 4 PAIN POINTS</div><h2>고객 페인포인트 Top 4</h2>
+      <div class="ck">PAIN POINTS ON THE JOURNEY</div><h2>808건을 고객 여정으로 나누니, 세 지점</h2>
       <div class="ppw">
         <div class="prow">
           <div class="r off"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#9AA1A9" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M10 10l4 4M14 10l-4 4"/></svg></div><div class="nm">앱 오류<small>원단 쇼핑 앱이 멈춤</small></div><div class="bw"><i style="width:100%"></i><b>273</b><span class="x">다른 앱 · 제외</span></div></div>
-          <div class="r"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#3E1B2C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg></div><div class="nm">헛걸음<small>가게 찾기 · 정보 틀림</small></div><div class="bw"><i style="width:34%"></i><b>94</b></div></div>
-          <div class="r"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#3E1B2C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l3 11 3-8 2 0 2 8 3-11"/><path d="M3 11h18M3 14h18"/></svg></div><div class="nm">가격 모름<small>미리 알 수 없음</small></div><div class="bw"><i style="width:52%"></i><b>143</b></div></div>
-          <div class="r"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#3E1B2C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg></div><div class="nm">가도 못 삼<small>품절 · 소량 불가</small></div><div class="bw"><i style="width:27%"></i><b>74</b></div></div>
+          <div class="r"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#3E1B2C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg></div><div class="nm">① 가게를 못 찾음<small>"평일에 두 번 갔는데 두 번 다 문이 닫혀 있었다"</small></div><div class="bw"><i style="width:34%"></i><b>94</b></div></div>
+          <div class="r"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#3E1B2C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l3 11 3-8 2 0 2 8 3-11"/><path d="M3 11h18M3 14h18"/></svg></div><div class="nm">② 가격을 모름<small>"얼마예요?"</small></div><div class="bw"><i style="width:52%"></i><b>143</b></div></div>
+          <div class="r"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#3E1B2C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg></div><div class="nm">③ 소량은 못 삼<small>겨우 찾아가도 · 품절</small></div><div class="bw"><i style="width:27%"></i><b>74</b></div></div>
         </div>
-        <div class="brk"><div class="line"></div><div class="say">"가 봐야<br>안다"</div></div>
+        <div class="brk"><div class="line"></div><div class="say">정보가<br>끊겼다</div></div>
       </div>
       <div class="src">팀 수집 VOC · voc분석/페인포인트_분석.md</div>
     </div>
   </div>
-  <div class="core" style="text-align:center;font-size:15pt">가기 전에 <b>온라인에서 원단·양·금액</b>을 확인할 수 있으면 풀린다</div>
+  <div class="core" style="text-align:center;font-size:15pt">원단이 없어서가 아니라, <b>고객과 가게 사이에 정보가 끊겨서</b> 생긴 문제</div>
   <div class="pg">5</div>
 </div>
 
@@ -1026,14 +1046,14 @@
     <div class="card">
       <div class="ck">SCORING</div><h2>점수로 고른 MVP</h2>
       <div class="j-bars">
-        <div class="j-b"><div class="nm">① 상품 등록</div><div class="tr"><div class="f" style="width:77.8%">35</div></div></div>
-        <div class="j-b"><div class="nm">② 주문과 견적 도우미</div><div class="tr"><div class="f" style="width:75.6%">34</div></div></div>
-        <div class="j-b"><div class="nm">③ 자동 배너 생성</div><div class="tr"><div class="f" style="width:60%">27</div></div></div>
+        <div class="j-b"><div class="nm">① 상품 등록<small>상인 페인 · 에이전트 적합 5점</small></div><div class="tr"><div class="f" style="width:77.8%">35</div></div></div>
+        <div class="j-b"><div class="nm">② 주문과 견적 도우미<small>고객 페인 5점 · 데이터 2점</small></div><div class="tr"><div class="f" style="width:75.6%">34</div></div></div>
+        <div class="j-b"><div class="nm">③ 자동 배너 생성<small>팀만으로 5점 · 고객 VOC 1점</small></div><div class="tr"><div class="f" style="width:60%">27</div></div></div>
         <div class="j-cut"><span>MVP ▲ · 개선안 ▼</span><i></i></div>
-        <div class="j-b lo"><div class="nm">택배<small>추후 구현</small></div><div class="tr"><div class="f" style="width:48.9%">22</div></div></div>
-        <div class="j-b lo"><div class="nm">추천<small>개선안으로</small></div><div class="tr"><div class="f" style="width:46.7%">21</div></div></div>
+        <div class="j-b lo"><div class="nm">택배<small>상인회 · 택배사 협조 필요</small></div><div class="tr"><div class="f" style="width:48.9%">22</div></div></div>
+        <div class="j-b lo"><div class="nm">추천<small>MVP에서 뺌</small></div><div class="tr"><div class="f" style="width:46.7%">21</div></div></div>
       </div>
-      <div class="j-note">9개 기준 × 1~5점 = 45점 만점 · AI 채점 초안을 팀원 개별 채점과 비교해 확정</div>
+      <div class="j-note" style="color:var(--brown);font-weight:700">1·2위는 1점 차 → 등록과 견적이 짝, 배너는 그 흐름의 입구</div><div class="j-note" style="margin-top:2px">9개 기준 × 1~5점 = 45점 만점 · AI 채점 초안 · 영상 등록 · 테스트 결제는 채점 뒤 추가</div>
     </div>
   </div>
   <div class="core" style="text-align:center;font-size:15pt">원칙: <b>AI는 숫자를 지어내지 않고</b>, AI가 만든 것은 <b>사람이 확인한 뒤</b> 내보낸다</div>
@@ -1083,7 +1103,7 @@
 
 <!-- 9. BM 캔버스 -->
 <div class="slide">
-  <div class="top"><div><div class="kicker">08 · 비즈니스 모델</div><h1>상인과 손님 사이를 잇는 양면 중개</h1></div><div class="meta">BM 캔버스 · 수익원·비용은 가설 (금액 미정)</div></div>
+  <div class="top"><div><div class="kicker">08 · 비즈니스 모델</div><h1>상인과 손님 사이를 잇는 양면 중개</h1></div><div class="meta">BM 캔버스 · 수익원은 가설 (금액 미정) · 비용은 12/14 추정</div></div>
   <div class="bz">
     <div class="b-k" style="grid-column:1/3;grid-row:1/3"><div class="b-t">핵심 파트너</div><div class="b-c"><span>서문시장 상인회</span><span>PG사</span><span>AI API</span><span class="d">택배사 (확장)</span></div></div>
     <div class="b-k" style="grid-column:3/5;grid-row:1"><div class="b-t">핵심 활동</div><div class="b-c"><span>상인 온보딩</span><span>AI 결과 확인</span><span>고객 유입</span></div></div>
@@ -1092,15 +1112,15 @@
       <div class="who">상인에게</div><div class="b-c"><span>찍고 말하면 등록</span><span>온라인 새 손님</span></div>
       <div class="who" style="margin-top:12px">손님에게</div><div class="b-c"><span>필요한 양·금액</span><span>소량 가능 여부</span><span>헛걸음 없음</span><span>트렌드 원단 배너</span></div></div>
     <div class="b-k" style="grid-column:7/9;grid-row:1"><div class="b-t">고객 관계</div><div class="b-c"><span>상인: 확인만</span><span>손님: 챗봇 셀프</span></div></div>
-    <div class="b-k" style="grid-column:7/9;grid-row:2"><div class="b-t">채널</div><div class="b-c"><span>설치 없는 웹</span><span>3일마다 배너</span></div></div>
+    <div class="b-k" style="grid-column:7/9;grid-row:2"><div class="b-t">채널</div><div class="b-c"><span>설치 없는 웹</span><span>시즌별 자동 배너</span></div></div>
     <div class="b-k cs" style="grid-column:9/11;grid-row:1/3"><div class="b-t">고객 세그먼트</div>
       <div class="b-seg"><i style="background:var(--navy)">박</i><div><b>상인 (공급)</b><small>서문시장 섬유 상인<br>혼자 가게를 봄</small></div></div>
       <div class="b-seg"><i style="background:var(--brown)">수</i><div><b>손님 (수요)</b><small>20~30대 DIY 고객<br>아기 옷·소품·커튼</small></div></div></div>
-    <div class="b-k" style="grid-column:1/5;grid-row:3"><div class="b-t">비용 구조</div><div class="b-c"><span>AI API</span><span>호스팅</span><span>PG 수수료</span><span>온보딩 인력</span><span>마케팅</span></div></div>
-    <div class="b-k rev" style="grid-column:5/11;grid-row:3"><div class="b-t">수익원 (가설) · 단계적으로</div>
+    <div class="b-k" style="grid-column:1/6;grid-row:3"><div class="b-t">비용 구조 · 월 운영비 약 10만~24만 원 <span style="font-weight:400;letter-spacing:0;color:var(--sub)">(견적 3,000건 · 등록 500건 가정)</span></div><div class="b-c"><span>호스팅 월 약 6.5만 원 (고정)</span><span>AI API 견적 1건 7~109원</span><span>PG 카드 3.4%</span><span>PG 가입 22만 원 (1회)</span><span class="d">온보딩 · 마케팅 미정</span></div></div>
+    <div class="b-k rev" style="grid-column:6/11;grid-row:3"><div class="b-t">수익원 (가설) · 단계적으로</div>
       <div class="b-rv"><div><b>① 지원사업 연계</b>상인 부담 없이 시작</div><em>▶</em><div><b>② 중개 수수료</b>거래가 쌓인 뒤</div><em>▶</em><div><b>③ 상인 구독</b>효과 본 상인 선택</div><em>+</em><div class="d"><b style="color:var(--sub)">배너 광고</b>확장</div></div></div>
   </div>
-  <div class="src" style="margin-top:6px">상인 지불 의향은 아직 근거 없음 · 12/17 검증에서 확인 · 출처: BM/BM_캔버스.md</div>
+  <div class="src" style="margin-top:6px">중개 수수료율 하한선 = PG 수수료(부가세 포함 약 3.74%) · 상인 지불 의향은 12/17 검증에서 확인 · 출처: BM/BM_캔버스.md · API 비용.md (12/14 조사)</div>
   <div class="pg">10</div>
 </div>
 
@@ -1246,31 +1266,20 @@
 <!-- 16. 한계와 확장 -->
 <div class="slide">
   <div class="top"><div><div class="kicker">14 · 한계와 다음 단계</div><h1>서문시장에서 검증하고, 넓혀 간다</h1></div><div class="meta">팀 AXA</div></div>
-  <div class="cols">
+  <div class="hz">
     <div class="card">
-      <div class="ck">LIMITS</div><h2>솔직한 한계</h2>
-      <div class="pp">
-        <div><b>시연용 가상 데이터</b><br><small>상품·단가·최소 판매 단위·트렌드는 가상 값으로 표시</small></div>
-        <div><b>상인 인터뷰 1명</b><br><small>커튼 상인 1명 의견 · 원단 상인 인터뷰 필요</small></div>
-        <div><b>가격 표시 규칙 확인</b><br><small>한 페이지엔 그 상인 가격만 (12/11 결정) · 비노출 원칙에 충분한지 멘토 확인</small></div>
-        <div><b>수령 방법 없음</b><br><small>흐름은 결제까지 · 수령·배송은 범위 밖</small></div>
-      </div>
-    </div>
-    <div class="card">
-      <div class="ck">NEXT</div><h2>개선안</h2>
-      <div class="pp">
-        <div class="hot"><b>택배 · 공실 택배 허브</b><br><small>상인회·택배사 협조 필요 (22점, 추후 구현)</small></div>
-        <div class="hot"><b>AI 설치 미리보기 · 색상 바꿔 보기</b><br><small>커튼 상인이 먼저 제안한 기능</small></div>
-        <div><b>상인용 트렌드 · 자주 나가는 품목</b><br><small>검색·문의 기록이 쌓인 뒤 (21점)</small></div>
-        <div><b>실제 결제 · 알림톡</b><br><small>지금은 테스트 결제 · 카카오 알림톡 검토</small></div>
-      </div>
+      <div class="ck">LIMITS → NEXT</div><h2>솔직한 한계와 개선안</h2>
+      <div class="h-tb"><div class="h-hd">한계</div><div></div><div class="h-hd">개선안</div><div class="h-l">실사용 검증을 하지 못함<small>상인 · DIY 고객이 써 보기 전 · 아직 가설</small></div><div class="h-a">▶</div><div class="h-r">상인 3~5명 시범 운영</div><div class="h-l">서문시장 상인의 실제 데이터가 아님<small>공개 원단 카탈로그 500개(영문) · 가게는 가상</small></div><div class="h-a">▶</div><div class="h-r">상인 직접 등록으로 쌓기<small>카탈로그는 기준 데이터로 · 한글화</small></div><div class="h-l">AI가 잘못 알아들을 수 있음<small>소재 · 폭 · 가격, 시장 용어 · 사투리</small></div><div class="h-a">▶</div><div class="h-r">상인 확인 단계 · 시장 용어 사전</div><div class="h-l">정보가 금방 낡을 수 있음<small>재고 · 가격을 안 고치면 헛걸음</small></div><div class="h-a">▶</div><div class="h-r">버튼 한 번으로 품절 전환<small>오래된 상품은 "확인 필요" 표시</small></div><div class="h-l">견적은 대략적인 값<small>버려지는 양 · 무늬 맞춤 · 가공비</small></div><div class="h-a">▶</div><div class="h-r">범위로 보여 주고 상인이 확정<small>"약 ○○원 ~ ○○원"</small></div><div class="h-l">상인 디지털 격차<small>처음 쓰는 고령 상인에게는 여전히 장벽</small></div><div class="h-a">▶</div><div class="h-r">1분 따라하기 영상 · 대리 등록<small>상인회 · 청년 매니저가 첫 등록 함께</small></div><div class="h-l">이용이 늘면 AI 비용 증가<small>월 약 10만~128만 원 (견적 모델에 따라)</small></div><div class="h-a">▶</div><div class="h-r">견적 모델은 싼 급 · 지시문 캐싱<small>수수료율은 PG 3.4%보다 높게</small></div></div>
     </div>
     <div class="card">
       <div class="ck">SCALE</div><h2>확장 전략</h2>
-      <div class="todo" style="flex:1">다른 섬유시장 · 전문시장으로 넓히는 계획<br><small>근거 자료 조사 후 채움</small></div>
-      <div class="core" style="font-size:12.5pt;margin-top:0.12in"><span class="k">ONE LINE</span>상인은 <b>찍고 말하면</b> 올라가고, 손님은 <b>만들고 싶은 것을 챗봇에 전하면</b> 필요한 양으로 견적을 받는다.</div>
+      <div class="h-why">한계 · 2030 DIY만 겨냥해 타겟이 좁음</div>
+      <div class="h-sc"><b>사람</b><div>2030 DIY<i>→</i>인테리어 소상공인 · 공방 · 학교 · 단체 주문 · 디자이너</div></div>
+      <div class="h-sc"><b>지역</b><div>서문시장에서 검증<i>→</i>동대문 · 광장시장처럼 원단 시장이 있는 전통시장</div></div>
+      <div class="core" style="font-size:11.5pt;margin-top:auto"><span class="k">ONE LINE</span>상인은 <b>찍고 말하면</b> 올라가고, 손님은 <b>만들고 싶은 것을 챗봇에 전하면</b> 필요한 양으로 견적을 받는다.</div>
     </div>
   </div>
+  <div class="src" style="margin-top:6px">출처: 해결책/한계점과_개선점.md · BM/API 비용.md</div>
   <div class="pg">16</div>
 </div>
 
