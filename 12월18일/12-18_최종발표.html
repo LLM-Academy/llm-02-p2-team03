@@ -697,6 +697,45 @@
   .hz .h-sc div { font-size: 11pt; line-height: 1.45; }
   .hz .h-sc i { font-style: normal; color: var(--navy); font-weight: 800; margin: 0 4px; }
 
+
+  /* 배경 4단 흐름 (섬유 도시 → 30년 하락 → 서문시장마저 → 새 수요) — .vz 덮어쓰기 */
+  .vz.v4 { grid-template-columns: 1fr 0.2in 1.08fr 0.2in 1fr 0.2in 1fr; gap: 0.06in; }
+  .vz.v4 .card { padding: 0.16in 0.18in 0.12in; }
+  .vz.v4 h2 { font-size: 13.5pt; line-height: 1.25; }
+  .vz.v4 .ck b { display: inline-flex; width: 16px; height: 16px; border-radius: 50%; background: var(--brown); color: #fff; font-size: 8.5pt; align-items: center; justify-content: center; margin-right: 5px; letter-spacing: 0; }
+  .vz .v-ar { display: flex; align-items: center; justify-content: center; color: var(--brown-mid); font-size: 13pt; }
+  .vz.v4 .bg .pct { font-size: 17pt; margin-bottom: 20px; }
+  .vz.v4 .bg .b { width: 0.3in; }
+  .vz.v4 .bg .nm { font-size: 10pt; }
+  .vz.v4 .waffle { width: 2.1in; gap: 7px; margin-top: 0.06in; }
+  .vz.v4 .big2 { font-size: 21pt; }
+  .vz.v4 .cap2 { margin: 0.06in 0 0.08in; }
+  .vz.v4 .drop2 { margin-top: 0.04in; font-size: 10.5pt; }
+  .vz.v4 .drop2 em { font-size: 15pt; }
+  .vz.v4 .hbar { grid-template-columns: 0.45in 1fr 0.5in; font-size: 9pt; }
+  .vz.v4 .hbar b { font-size: 10pt; }
+  .vz .v-sub { font-size: 9pt; color: var(--sub); margin-top: 0.12in; }
+  .vz .v-note { margin-top: 0.1in; background: var(--bg); border-radius: 8px; padding: 6px 10px; font-size: 9.5pt; line-height: 1.4; }
+  .vz.v4 .demand { height: 1.05in; margin-top: 0.06in; }
+  .vz.v4 .demand .col div { width: 0.5in; }
+  .vz.v4 .dlab span { width: 0.5in; }
+  .vz.v4 .donut { margin-top: 0.1in; }
+  .vz.v4 .donut .ring { width: 0.7in; height: 0.7in; }
+  .vz.v4 .donut .ring b { width: 0.48in; height: 0.48in; font-size: 11.5pt; }
+  .vz.v4 .bub { font-size: 10pt; margin-top: 0.1in; padding: 7px 10px; }
+
+  .vz .dv { display: flex; justify-content: center; gap: 0.35in; height: 1.5in; margin-top: 0.22in; position: relative; }
+  .vz .dv::before { content: ""; position: absolute; left: 8%; right: 8%; top: 50%; border-top: 1.5px solid #CFC7C4; }
+  .vz .dv-c { width: 0.6in; height: 50%; display: flex; flex-direction: column; align-items: center; font-size: 9.5pt; color: var(--sub); }
+  .vz .dv-c.up { justify-content: flex-end; }
+  .vz .dv-c.dn { margin-top: auto; justify-content: flex-start; }
+  .vz .dv-c i { display: block; width: 100%; flex: none; }
+  .vz .dv-c.up i { background: var(--brown); border-radius: 6px 6px 0 0; height: 45% !important; }
+  .vz .dv-c.dn i { background: var(--gray-bar); border-radius: 0 0 6px 6px; height: 28% !important; }
+  .vz .dv-c b { font-size: 16pt; font-weight: 800; color: var(--brown); line-height: 1.2; }
+  .vz .dv-c.dn b { font-size: 12pt; color: var(--sub); }
+  .vz .dv-c b small { display: block; text-align: center; font-size: 9pt; font-weight: 700; color: var(--sub); }
+  .vz .v-pt { margin-top: 0.12in; font-size: 10pt; line-height: 1.45; border-left: 3px solid var(--navy); padding-left: 8px; }
   /* 문제정의: 수요 · 공백 · 공급 */
   .gapflow { display: grid; grid-template-columns: 1fr 1.7in 1fr; gap: 10px; margin-bottom: 0.12in; }
   .gside { border-radius: 12px; padding: 0.13in 0.2in; background: var(--section); font-size: 11pt; line-height: 1.45; }
@@ -839,10 +878,18 @@
 
 <!-- 2. 배경 -->
 <div class="slide">
-  <div class="top"><div><div class="kicker">01 · 배경</div><h1>섬유의 도시, 그 이름을 잃고 있다</h1></div><div class="meta">그때와 지금 · 서문시장 · 새 손님</div></div>
-  <div class="vz">
+  <div class="top"><div><div class="kicker">01 · 배경</div><h1>섬유의 도시, 그 이름을 잃고 있다</h1></div><div class="meta">섬유 도시 → 30년 하락 → 서문시장마저 → 새 수요층</div></div>
+  <div class="vz v4">
     <div class="card">
-      <div class="ck">THEN → NOW</div><h2>대구 섬유, 30년 사이</h2>
+      <div class="ck"><b>1</b>TEXTILE CITY</div><h2>섬유의 도시 대구,<br>그 중심 서문시장</h2>
+      <div class="cap2" style="font-size:15pt;font-weight:800;color:var(--brown);margin-top:auto">대구 최대 섬유시장</div>
+      <div class="waffle"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i></div>
+      <div class="big2">10곳 중 7곳<small>대구 실·원단·부자재 가게가 서문시장에</small></div>
+      <div class="src">소진공 상가정보 2026.9, 팀 분석</div>
+    </div>
+    <div class="v-ar">▶</div>
+    <div class="card">
+      <div class="ck"><b>2</b>BUT</div><h2>하지만 대구 섬유는<br>30년 사이 무너졌다</h2>
       <div class="lg"><span><i style="background:var(--gray-bar)"></i>1990</span><span><i style="background:var(--brown)"></i>2021</span></div>
       <div class="bars">
         <div class="bg"><div class="pct">−89%</div><div class="pair"><div class="b old"><span>14.4만 명</span></div><div class="b new" style="height:10.6%"><span>1.5만 명</span></div></div><div class="nm">종사자</div></div>
@@ -851,31 +898,31 @@
       </div>
       <div class="src">1990년 = 100 기준 · 대구일보 2026.5</div>
     </div>
+    <div class="v-ar">▶</div>
     <div class="card">
-      <div class="ck">SEOMUN MARKET</div><h2>그 중심, 서문시장</h2>
-      <div class="trio"><span>남대문</span><span>동대문</span><span class="me">서문시장</span></div>
-      <div class="cap2">1980년대 초 국내 3대 시장</div>
-      <div class="waffle"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i></div>
-      <div class="big2">10곳 중 7곳<small>대구 실·원단·부자재 가게가 서문시장에</small></div>
-      <div class="drop2"><span>서문시장 섬유 점포</span><em>−11%</em></div>
-      <div class="hbar"><span>2021</span><div class="f" style="width:100%"></div><b>570</b></div>
-      <div class="hbar now"><span>2026</span><div class="f" style="width:88.9%"></div><b>507</b></div>
-      <div class="src">매일신문 1999 · 소진공 상가정보 2026.9, 팀 분석</div>
+      <div class="ck"><b>3</b>EVEN SEOMUN</div><h2>최대 시장마저<br>점포도 매출도 줄었다</h2>
+      <div class="drop2" style="margin-top:0.1in"><span>서문시장 섬유 점포</span><em>−11%</em></div>
+      <div class="hbar"><span>2021</span><div class="f" style="width:100%"></div><b>570곳</b></div>
+      <div class="hbar now"><span>2026</span><div class="f" style="width:88.9%"></div><b>507곳</b></div>
+      <div class="drop2" style="margin-top:0.18in"><span>대구 원단·실 소매 매출</span><em>−22억</em></div>
+      <div class="hbar"><span>2021</span><div class="f" style="width:100%"></div><b>295억</b></div>
+      <div class="hbar now"><span>2024</span><div class="f" style="width:92.7%"></div><b>273억</b></div>
+      <div class="v-note">같은 기간 <b>대구 소매업 전체는 +4%</b> → 원단 가게만 줄었다</div>
+      <div class="src">점포: 소진공 2026.9 · 매출: 통계청 서비스업조사(대구 전체, 서문시장만의 통계 없음)</div>
     </div>
+    <div class="v-ar">▶</div>
     <div class="card">
-      <div class="ck">NEW DEMAND</div><h2>그런데, 수요는 늘고 있다</h2>
-      <div style="font-size:10.5pt;color:var(--sub)">뜨개 카페 이용 건수</div>
-      <div class="demand">
-        <div class="col"><b>100</b><div style="height:42%"></div></div>
-        <div class="col up"><b>×2</b><div style="height:86%"></div></div>
+      <div class="ck"><b>4</b>NEW DEMAND</div><h2>그런데 조사하던 중,<br>새 수요층이 보였다</h2>
+      <div class="v-sub">동대문종합시장 상권 유동인구 · 전년 대비</div>
+      <div class="dv">
+        <div class="dv-c up"><b>+1.8%<small>20~30대</small></b><i></i></div>
+        <div class="dv-c dn"><i></i><b>−1.1%<small>전체</small></b></div>
       </div>
-      <div class="dlab"><span>2023</span><span>2024</span></div>
-      <div class="donut"><div class="ring"><b>60%</b></div><div class="t2">이용자 중<br><b class="br">20~30대</b></div></div>
-      <div class="bub">"아이 물건을 직접 만들려는 <b>부모 손님이 확실히 늘었다</b>"<small>서문시장 원단점 상인 · 매일신문 2026.8</small></div>
-      <div class="src">신한카드 2024년 1~10월, 전년 대비 +105%</div>
+      <div class="bub">"아이 물건을 직접 만들려는 <b>부모 손님이 확실히 늘었다</b>" · SNS 숏폼 보고 찾아옴<small>서문시장 원단점 상인 · 매일신문 2026.8</small></div>
+      <div class="src">서울시 상권분석서비스 2026 2분기 (쿠키뉴스 2026.11)</div>
     </div>
   </div>
-  <div class="ask">손님은 늘고 있는데, <b>왜 서문시장 섬유 가게는 줄어들고 있을까?</b></div>
+  <div class="ask">젊은 손님은 늘고 있는데, <b>왜 서문시장 섬유 가게에는 닿지 못할까?</b></div>
   <div class="pg">3</div>
 </div>
 
