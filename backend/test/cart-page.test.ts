@@ -662,6 +662,31 @@ test('결제하기: 결제창을 닫거나 오류가 나면 그 문구를 보이
   assert.equal(p.$('cart-pay').disabled, false);
 });
 
+test('결제하기: 결제창을 닫으면 방금 만든 결제 대기 주문을 취소한다 (주문 내역에 "결제를 기다리고 있어요"로 남지 않게)', async () => {
+  const s = shop({ cart: { P001: 2 } });
+  const p = boot(s.kj);
+  await flush();
+  p.win.KJ_CONFIG = { tossClientKey: 'test_ck_abc' };
+  tossStub(p, { fail: Object.assign(new Error('사용자가 결제를 취소했어요'), { code: 'USER_CANCEL' }) });
+  await press(p.$('cart-pay'));
+  assert.deepEqual(posts(s.calls), [
+    { path: '/api/shop/orders', body: {} },
+    { path: '/api/shop/orders/OCART2345678/cancel', body: {} },
+  ]);
+  assert.equal(p.$('cart-alert').textContent, '사용자가 결제를 취소했어요', '취소 문구는 그대로 보인다');
+});
+
+test('결제하기: 주문 취소가 거절돼도(승인이 진행 중) 결제창 문구를 그대로 보이고 단추는 다시 켜진다', async () => {
+  const s = shop({ cart: { P001: 2 }, fail: (c: Call) => (/\/cancel$/.test(c.path) ? { status: 409, message: '결제 대기 주문이 아니에요' } : null) });
+  const p = boot(s.kj);
+  await flush();
+  p.win.KJ_CONFIG = { tossClientKey: 'test_ck_abc' };
+  tossStub(p, { fail: Object.assign(new Error('사용자가 결제를 취소했어요'), { code: 'USER_CANCEL' }) });
+  await press(p.$('cart-pay'));
+  assert.equal(p.$('cart-alert').textContent, '사용자가 결제를 취소했어요');
+  assert.equal(p.$('cart-pay').disabled, false);
+});
+
 test('결제하기: 토스 열쇠가 비었거나 시험 열쇠가 아니면 안내만 하고 주문을 만들지 않는다', async () => {
   for (const [key, msg] of [['', '결제 설정이 필요해요'], ['live_ck_abc', '시험용 결제 열쇠만 쓸 수 있어요']]) {
     const s = shop({ cart: { P001: 2 } });

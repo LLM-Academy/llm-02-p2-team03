@@ -34026,6 +34026,11 @@ var FAIL_TEXT = {
   invalid_input: "\uD06C\uAE30\uC640 \uAC1C\uC218\uB97C \uB2E4\uC2DC \uD655\uC778\uD574 \uC8FC\uC138\uC694."
 };
 var fail = (reason) => ({ ok: false, reason, message: `\uC544\uC9C1 \uACC4\uC0B0\uD560 \uC218 \uC5C6\uC5B4\uC694. ${FAIL_TEXT[reason]}` });
+var WIDTH_TOLERANCE_CM = 3;
+function tableWidthFor(tableWidths, fabricWidthCm) {
+  const fits = tableWidths.filter((w) => fabricWidthCm >= w - WIDTH_TOLERANCE_CM);
+  return fits.length ? Math.max(...fits) : void 0;
+}
 var intIn = (v, max) => typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= max;
 function calcRequirement(inputs, fabricWidthCm, rules) {
   if (inputs.type === "direct") {
@@ -34037,14 +34042,17 @@ function calcRequirement(inputs, fabricWidthCm, rules) {
     const rule2 = rules.clothes[inputs.item];
     if (!rule2) return fail("unsupported_item");
     if (!intIn(inputs.count, MAX_COUNT) || !intIn(inputs.size, MAX_LENGTH_CM)) return fail("invalid_input");
-    const perItem = rule2.table[String(inputs.size)]?.[String(fabricWidthCm)];
+    const row = rule2.table[String(inputs.size)];
+    const tableWidth = row ? tableWidthFor(Object.keys(row).map(Number), fabricWidthCm) : void 0;
+    const perItem = tableWidth === void 0 ? void 0 : row[String(tableWidth)];
     if (perItem === void 0) return fail("unsupported_size");
     const needCm2 = perItem * inputs.count;
+    const widthText = tableWidth === fabricWidthCm ? `${fabricWidthCm}cm` : `${fabricWidthCm}cm(\uD45C\uC758 ${tableWidth}cm \uD3ED \uAE30\uC900)`;
     return {
       ok: true,
       needCm: needCm2,
       source: rule2.source,
-      steps: [`\uC0AC\uC774\uC988 ${inputs.size}, \uC6D0\uB2E8 \uD3ED ${fabricWidthCm}cm \u2192 \uD55C \uBC8C\uC5D0 ${perItem}cm`, `${inputs.count}\uBC8C \u2192 \uD544\uC694\uD55C \uAE38\uC774 ${needCm2}cm`]
+      steps: [`\uC0AC\uC774\uC988 ${inputs.size}, \uC6D0\uB2E8 \uD3ED ${widthText} \u2192 \uD55C \uBC8C\uC5D0 ${perItem}cm`, `${inputs.count}\uBC8C \u2192 \uD544\uC694\uD55C \uAE38\uC774 ${needCm2}cm`]
     };
   }
   if (inputs.type === "flat") {
@@ -34087,18 +34095,30 @@ function calcRequirement(inputs, fabricWidthCm, rules) {
 
 // src/calc/quote.ts
 var CM_PER_MA = 90;
+var CUT_ALLOWANCE_PCT = 5;
+var NO_SHRINK = ["\uD3F4\uB9AC\uC5D0\uC2A4\uD130", "\uD3F4\uB9AC\uC5D0\uC2A4\uD14C\uB974", "\uB098\uC77C\uB860", "\uC544\uD06C\uB9B4", "\uD3F4\uB9AC\uC5D0\uD2F8\uB80C", "\uD3F4\uB9AC\uD504\uB85C\uD544\uB80C", "\uD3F4\uB9AC\uC6B0\uB808\uD0C4", "\uC2A4\uD310\uB371\uC2A4", "TPU", "PVC", "EVA"];
+var HIGH_SHRINK = ["\uB808\uC774\uC628", "\uB9AC\uC624\uC140", "\uBE44\uC2A4\uCF54\uC2A4", "\uBAA8\uB2EC", "\uD150\uC140", "\uC778\uACAC", "\uD050\uD504\uB77C"];
+var noWaterWash = (wash) => wash !== void 0 && (wash.trim() === "\uB4DC\uB77C\uC774" || wash.includes("\uB4DC\uB77C\uC774\uD074\uB9AC\uB2DD\uB9CC") || wash.includes("\uBB3C\uC138\uD0C1 \uAE08\uC9C0"));
+function allowanceOf(product) {
+  const cutPct = CUT_ALLOWANCE_PCT;
+  const material = product.material;
+  const shrinkPct = noWaterWash(product.wash) || NO_SHRINK.includes(material) ? 0 : HIGH_SHRINK.includes(material) ? 10 : 5;
+  const note = shrinkPct > 0 ? `\uC7AC\uB2E8 \uC5EC\uC720 ${cutPct}% + \uC138\uD0C1 \uC218\uCD95 ${shrinkPct}%: ${material}` : `\uC7AC\uB2E8 \uC5EC\uC720 ${cutPct}%, \uC138\uD0C1 \uC218\uCD95 \uC5C6\uC74C: ${noWaterWash(product.wash) ? "\uBB3C\uC138\uD0C1\uD558\uC9C0 \uC54A\uB294 \uC6D0\uB2E8" : material}`;
+  return { cutPct, shrinkPct, totalPct: cutPct + shrinkPct, note };
+}
 function calcQuote(needCm, product, opts = {}) {
   if (!Number.isInteger(needCm) || needCm < 1) throw new RangeError(`\uD544\uC694\uD55C \uAE38\uC774\uB294 \uC591\uC758 \uC815\uC218 cm\uC5EC\uC57C \uD574\uC694: ${needCm}`);
   const direct = opts.direct === true;
-  const num = direct ? needCm * 10 : needCm * 11;
-  const perMa = CM_PER_MA * 10;
+  const allowance = allowanceOf(product);
+  const num = needCm * (direct ? 100 : 100 + allowance.totalPct);
+  const perMa = CM_PER_MA * 100;
   const units = Math.ceil(num / (perMa * product.sellUnitMa));
   const rounded = units * product.sellUnitMa;
   const belowMin = rounded < product.minMa;
   const buyMa = Math.max(rounded, product.minMa);
   const needMa = Math.round(num * 100 / perMa) / 100;
   const leftoverMa = Math.round((buyMa * perMa - num) * 10 / perMa) / 10;
-  const steps = direct ? ["\uC9C1\uC811 \uC785\uB825\uD55C \uC591\uC774\uC5D0\uC694. \uC5EC\uC720\uBD84\uC740 \uD3EC\uD568\uB418\uC9C0 \uC54A\uC558\uC5B4\uC694", `1\uB9C8 = 90cm \uAE30\uC900 ${needMa}\uB9C8`] : [`\uC5EC\uC720\uBD84 10% \uD3EC\uD568 ${num / 10}cm`, `1\uB9C8 = 90cm \uAE30\uC900 ${needMa}\uB9C8`];
+  const steps = direct ? ["\uC9C1\uC811 \uC785\uB825\uD55C \uC591\uC774\uC5D0\uC694. \uC5EC\uC720\uBD84\uC740 \uD3EC\uD568\uB418\uC9C0 \uC54A\uC558\uC5B4\uC694", `1\uB9C8 = 90cm \uAE30\uC900 ${needMa}\uB9C8`] : [`\uC5EC\uC720\uBD84 ${allowance.totalPct}% \uD3EC\uD568 ${num / 100}cm (${allowance.note})`, `1\uB9C8 = 90cm \uAE30\uC900 ${needMa}\uB9C8`];
   steps.push(`${product.sellUnitMa}\uB9C8 \uB2E8\uC704 \uC62C\uB9BC ${rounded}\uB9C8`);
   if (belowMin) steps.push(`\uCD5C\uC18C \uD310\uB9E4 \uB2E8\uC704 ${product.minMa}\uB9C8 \u2192 ${buyMa}\uB9C8`);
   return { needCm, needMa, buyMa, belowMin, leftoverMa, amount: lineAmount(buyMa, product.pricePerMa), direct, steps };
@@ -34746,7 +34766,19 @@ function createQuoteApp(deps) {
       const id = parse3(sessionId, params.id);
       const s = await loadSession(id, user);
       if (!s) throw new HttpError(404, SESSION_NOT_FOUND);
-      return { id: s.id, title: s.title, ...s.quoteRequestId ? { quoteRequestId: s.quoteRequestId } : {}, messages: messagesForView(s.messages) };
+      const base = { id: s.id, title: s.title, ...s.quoteRequestId ? { quoteRequestId: s.quoteRequestId } : {}, messages: messagesForView(s.messages) };
+      if (s.quoteRequestId) return base;
+      const cards = [];
+      const products = await productStore();
+      if (s.conditions) recommend({ session: structuredClone(s), products, rules, cards, searches: [] }, s.conditions);
+      const picked = s.selectedProductIds.filter((id2) => products.get(id2));
+      if (s.confirmedInputs && picked.length > 0) {
+        try {
+          cards.push(quoteCard(s.confirmedInputs, picked, products));
+        } catch {
+        }
+      }
+      return { ...base, ...cards.length ? { cards } : {}, ...picked.length ? { selectedProductIds: picked } : {} };
     }
   }, { public: ["GET /health"] });
 }
@@ -43194,7 +43226,7 @@ if (shouldShowDeprecationWarning()) console.warn("\u26A0\uFE0F  Node.js 20 and b
 var rules_default = {
   clothes: {
     "\uC544\uAE30 \uC6D0\uD53C\uC2A4": {
-      table: { "80": { "110": 100, "150": 80 }, "90": { "110": 110, "150": 90 }, "100": { "110": 140, "150": 100 } },
+      table: { "80": { "110": 100, "132": 100, "150": 80 }, "90": { "110": 110, "132": 110, "150": 90 }, "100": { "110": 140, "132": 120, "150": 100 } },
       source: "Twig + Tale Children's Fable Dress \uC6D0\uB2E8 \uD544\uC694\uB7C9 \uD45C (\uD574\uC678 \uD328\uD134 1\uC885 \uAE30\uC900)"
     }
   },
@@ -43264,6 +43296,7 @@ var COLUMNS = {
   inStock: "in_stock",
   status: "status",
   thumbPath: "thumb_path",
+  videoPath: "video_path",
   isDemo: "is_demo",
   createdAt: "created_at"
 };
@@ -43521,6 +43554,11 @@ function supabaseRepo(sb) {
     async thumbUploadUrl(path) {
       const { data, error: error62 } = await sb.storage.from("thumbs").createSignedUploadUrl(path);
       if (error62) fail2("\uC378\uB124\uC77C \uC62C\uB9AC\uAE30 \uC8FC\uC18C \uB9CC\uB4E4\uAE30 \uC2E4\uD328", error62);
+      return { uploadUrl: data.signedUrl, token: data.token };
+    },
+    async videoUploadUrl(path) {
+      const { data, error: error62 } = await sb.storage.from("videos").createSignedUploadUrl(path);
+      if (error62) fail2("\uC601\uC0C1 \uC62C\uB9AC\uAE30 \uC8FC\uC18C \uB9CC\uB4E4\uAE30 \uC2E4\uD328", error62);
       return { uploadUrl: data.signedUrl, token: data.token };
     },
     async insertQuote(q) {

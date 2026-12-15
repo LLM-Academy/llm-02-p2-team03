@@ -33873,7 +33873,7 @@ function nodeHandler(app, prefix) {
 var rules_default = {
   clothes: {
     "\uC544\uAE30 \uC6D0\uD53C\uC2A4": {
-      table: { "80": { "110": 100, "150": 80 }, "90": { "110": 110, "150": 90 }, "100": { "110": 140, "150": 100 } },
+      table: { "80": { "110": 100, "132": 100, "150": 80 }, "90": { "110": 110, "132": 110, "150": 90 }, "100": { "110": 140, "132": 120, "150": 100 } },
       source: "Twig + Tale Children's Fable Dress \uC6D0\uB2E8 \uD544\uC694\uB7C9 \uD45C (\uD574\uC678 \uD328\uD134 1\uC885 \uAE30\uC900)"
     }
   },
@@ -33920,6 +33920,7 @@ function loadRules() {
 var text = external_exports.string().max(100);
 var SOURCES = ["\uB9D0", "\uC601\uC0C1", "\uCD94\uC815", "\uC9C1\uC811 \uD655\uC778"];
 function fields(storeId) {
+  const own2 = storeId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return productSchema.omit({ id: true, storeId: true }).extend({
     pattern: text.optional(),
     touch: text.optional(),
@@ -33932,7 +33933,9 @@ function fields(storeId) {
     fireproof: external_exports.boolean().optional(),
     tags: external_exports.array(text).max(10).optional(),
     sources: external_exports.record(external_exports.string(), external_exports.enum(SOURCES)).optional(),
-    thumbPath: external_exports.string().regex(new RegExp(`^${storeId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/[A-Za-z0-9-]+\\.(jpg|png|webp)$`)).optional(),
+    thumbPath: external_exports.string().regex(new RegExp(`^${own2}/[A-Za-z0-9-]+\\.(jpg|png|webp)$`)).optional(),
+    // 영상은 브라우저가 줄여서(30초·저화질) videos 통에 올린 것만 받는다. 내 가게 폴더의 것만.
+    videoPath: external_exports.string().regex(new RegExp(`^${own2}/[A-Za-z0-9-]+\\.(mp4|webm)$`)).optional(),
     inStock: external_exports.boolean().optional()
   });
 }
@@ -33955,6 +33958,12 @@ function createProductsApp(deps) {
       const { ext } = parse3(external_exports.object({ ext: external_exports.enum(["jpg", "png", "webp"]) }), c.req.body);
       const path = `${c.user.storeId}/${crypto.randomUUID()}.${ext}`;
       return { path, ...await repo.thumbUploadUrl(path) };
+    },
+    "POST /video-url": async (c) => {
+      needMerchant(c.user);
+      const { ext } = parse3(external_exports.object({ ext: external_exports.enum(["mp4", "webm"]) }), c.req.body);
+      const path = `${c.user.storeId}/${crypto.randomUUID()}.${ext}`;
+      return { path, ...await repo.videoUploadUrl(path) };
     },
     "PATCH /:id": async (c) => {
       needMerchant(c.user);
@@ -42440,6 +42449,7 @@ var COLUMNS = {
   inStock: "in_stock",
   status: "status",
   thumbPath: "thumb_path",
+  videoPath: "video_path",
   isDemo: "is_demo",
   createdAt: "created_at"
 };
@@ -42697,6 +42707,11 @@ function supabaseRepo(sb) {
     async thumbUploadUrl(path) {
       const { data, error: error62 } = await sb.storage.from("thumbs").createSignedUploadUrl(path);
       if (error62) fail("\uC378\uB124\uC77C \uC62C\uB9AC\uAE30 \uC8FC\uC18C \uB9CC\uB4E4\uAE30 \uC2E4\uD328", error62);
+      return { uploadUrl: data.signedUrl, token: data.token };
+    },
+    async videoUploadUrl(path) {
+      const { data, error: error62 } = await sb.storage.from("videos").createSignedUploadUrl(path);
+      if (error62) fail("\uC601\uC0C1 \uC62C\uB9AC\uAE30 \uC8FC\uC18C \uB9CC\uB4E4\uAE30 \uC2E4\uD328", error62);
       return { uploadUrl: data.signedUrl, token: data.token };
     },
     async insertQuote(q) {

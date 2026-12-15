@@ -24,7 +24,7 @@ export interface ProductRow extends Product {
   pattern?: string; touch?: string; sheer?: string; stretch?: string; blend?: string;
   fireproof?: boolean; wash?: string; yarn?: string; intro?: string; tags?: string[];
   sources?: Record<string, string>; inStock: boolean; status: 'visible' | 'hidden';
-  thumbPath?: string; isDemo: boolean; createdAt: string;
+  thumbPath?: string; videoPath?: string; isDemo: boolean; createdAt: string;
 }
 
 // ───────── 주문·결제 (설계 5.3) ─────────
