@@ -33,11 +33,12 @@ const API_ORIGIN = API_ARG === 'off' ? null : API_ARG.replace(/\/+$/, '');
 const NOT_FORWARDED = /^\/api\/(hit|cron)(\/|$)/;
 
 /* ── 광고 가게 /api/ads (2026-12-15) ──────────────────────────────
-   배포된 사이트에는 아직 /api/ads 와 store_ads 표가 없어서, 미리보기에서는 이 서버가 직접 답하고 내 컴퓨터 파일에 저장한다.
+   미리보기에서 넣고 고치는 광고는 실제 사이트를 건드리지 않게 이 서버가 직접 답하고 내 컴퓨터 파일에 저장한다.
+   파일에 광고가 하나도 없으면, 손님이 보는 '오늘 광고'(GET /api/ads)만 실제 사이트에서 읽어 온다 (그래야 미리보기가 실제와 같게 보인다).
    규칙은 배포와 같은 api/_ads.mjs. 관리자·상인 확인은 그 사람 로그인 토큰으로 Supabase 에서 자기 프로필(역할·가게)을 읽어서
    (공개 열쇠 + 본인 토큰: profiles 는 '자기 것 읽기'만 열려 있음).
    가게 사진(/api/ads?view=store-photos)은 저장소가 있어야 해서 늘 배포된 사이트로 넘긴다.
-   --ads=live        예전처럼 배포된 사이트로 넘김 (배포·008 적용 뒤)
+   --ads=live        관리자·상인 보기와 쓰기까지 모두 실제 사이트로 넘김 (실제 광고가 바뀌니 조심)
    --ads-file=<파일>  저장 파일 (기본: 임시 폴더/keunjang-preview/store-ads.json)
    --test-role=admin | merchant:S05   내 컴퓨터 시험용: 로그인 없이 그 역할로 본다 (/api/admin/status 도 빈 답). 다른 사람에게 열어 두지 말 것 */
 const ADS_LIVE = arg('ads') === 'live';
@@ -93,6 +94,8 @@ async function previewWho(input) {
   return row ? { role: row.role, storeId: row.store_id || null } : { role: 'customer', storeId: null };
 }
 async function serveAds(req, res) {
+  const today = req.method === 'GET' && !new URL(req.url, 'http://x').searchParams.get('view');
+  if (today && API_ORIGIN && !fileAds.read().rows.length) return forwardApi(req, res);
   const chunks = [];
   for await (const c of req) chunks.push(c);
   const out = await handleAds({ method: req.method, url: req.url, body: Buffer.concat(chunks).toString('utf8'), headers: req.headers }, { store: fileAds, who: previewWho });

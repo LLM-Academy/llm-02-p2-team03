@@ -160,7 +160,7 @@ GitHub Actions 가 3일마다 배너를 만들고, 사람이 승인하면 Cloudf
 - **가게 사진** (2026-12-15 사용자 요청): 가게 카드에는 사장님이 올린 사진, 없으면 기본 그림 `images/stores/<가게>.jpg`(없는 가게는 `default.jpg`). 기본 그림은 `tools/draw-store-photos.py` 가 그 가게의 실제 원단 사진을 선반에 입혀 그린다(AI 사진 아님).
   사장님은 상인 센터 '가게 정보'에서 [가게 사진 바꾸기]·[기본 그림으로 되돌리기]. 화면이 1200x750 JPG 로 줄여(촬영 위치 정보도 빠짐) Supabase 저장소 `thumbs` 통의 `stores/<가게 번호>.<올린 때>.jpg` 에 올린다. 표는 바꾸지 않는다.
   서버는 `api/ads.mjs` 의 `?view=store-photos` (규칙 `api/_store_photos.mjs`): 읽기는 누구나, 자리 받기와 지우기는 로그인한 상인의 자기 가게만.
-- **미리보기**: `serve.mjs` 가 `/api/ads` 는 넘기지 않고 내 컴퓨터 파일에 저장한다 (기본 `%TEMP%/keunjang-preview/store-ads.json`, `--ads-file=` 로 바꿈, `--ads=live` 면 실제 사이트로 넘김).
+- **미리보기**: `serve.mjs` 가 `/api/ads` 는 넘기지 않고 내 컴퓨터 파일에 저장한다 (기본 `%TEMP%/keunjang-preview/store-ads.json`, `--ads-file=` 로 바꿈, `--ads=live` 면 쓰기까지 실제 사이트로 넘김). 파일에 광고가 없으면 오늘 광고만 실제 사이트에서 읽어 와서, 미리보기도 실제와 같은 광고 가게를 보여 준다.
   관리자 화면은 실제 관리자 계정으로 로그인해서 쓴다. 로그인 없이 시험할 때만 `--test-role=admin` 또는 `--test-role=merchant:S05` (내 컴퓨터 시험용, 벌셀에는 없음).
 
 ## 파일
