@@ -347,3 +347,17 @@ test('관리자 화면: 시작하는 날을 고르면 끝나는 날이 한 달 �
   assert.match(html, /monthEnd\(addDay\(a\.endsOn, 1\)\)/);
   assert.doesNotMatch(html, /addDay\(d\.today, 29\)|addDay\(a\.endsOn, 30\)/);
 });
+
+test('배너 제목 아래에는 광고한 가게 원단만 나온다 (사진 속 원단이 다른 가게 것이면 그 가게 첫 원단)', () => {
+  const of = (id: string) => id.split('-')[0];
+  assert.equal(KJAds.mainFabric(['S05-a', 'S05-b'], 'S05-b', 'S05', of), 'S05-b');
+  assert.equal(KJAds.mainFabric(['S05-a', 'S05-b'], 'S01-z', 'S05', of), 'S05-a');
+  assert.equal(KJAds.mainFabric(['S05-a'], null, 'S05', of), 'S05-a');
+  assert.equal(KJAds.mainFabric([], null, 'S05', of), '');
+});
+
+test('권이 소개하는 말: 가게 이름 받침에 맞게 을/를', () => {
+  assert.equal(KJAds.withObject('포근원단'), '포근원단을');
+  assert.equal(KJAds.withObject('한올상회'), '한올상회를');
+  assert.equal(KJAds.withObject('ABC'), 'ABC을(를)');
+});

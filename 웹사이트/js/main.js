@@ -1025,6 +1025,12 @@
     if (heroAd) {
       heroAd.hidden = !ad;
       heroAdTag.hidden = !ad;
+      const shop = $('#hero-shop'); // 제목 아래: 가게 이름을 크게, 그 가게 원단 하나와 가격
+      const f = ad ? byId[window.KJAds.mainFabric(ad.ids, s.photoId, ad.storeId, (id) => (byId[id] || {}).storeId)] : null;
+      shop.hidden = !ad;
+      shop.innerHTML = !ad ? '' : `${f && f.image ? `<button class="hero-shop-pic" type="button" data-swatch="${esc(f.id)}" aria-label="${esc(f.name)} 보러 가기"><img src="${esc(f.image)}" alt="" width="64" height="64"></button>` : ''}
+        <div class="hero-shop-text"><p class="hero-shop-name"><strong>${esc(ad.short)}</strong><span class="ad-tag" title="${AD_TITLE}">광고</span></p>
+        ${f ? `<p class="hero-shop-fabric"><span>${esc(f.name)}</span>${f.price != null ? ` <b>${esc(f.unit)} ${won(f.price)}원</b>` : ''}</p>` : ''}</div>`;
       const bubble = $('#hero-ad-bubble');
       bubble.textContent = '';
       if (ad) { // 가게 이름은 줄이 바뀌어도 끊기지 않게 묶음
@@ -1034,10 +1040,9 @@
         if (at < 0) bubble.textContent = ad.bubble;
         else bubble.append(ad.bubble.slice(0, at), name, ad.bubble.slice(at + ad.short.length));
       }
-      // 광고 칸에서도 사진 속 원단이 맨 앞 (2026-12-15). 다른 가게 원단이면 광고 원단과 헷갈리지 않게 이름표에 따로 적는다
-      const inPhoto = ad && s.photoId ? byId[s.photoId] : null;
-      $('#hero-ad-label').textContent = !ad ? '' : inPhoto && inPhoto.storeId !== ad.storeId ? `${photoKind(s.photoKind).tag} · ${ad.store} 원단` : `실제 원단 · ${ad.store}`;
-      heroAdSwatches.innerHTML = ad ? [...(inPhoto ? [inPhoto] : []), ...ad.swatches.filter((f) => f !== inPhoto)].slice(0, 4).map((f) => swatchButton(f, s)).join('') : '';
+      // 광고 카드는 돈을 낸 가게 원단만 (2026-12-15 사용자: 광고한 가게에 더 이득이 되게). 사진 속 원단이 다른 가게 것이면 여기 넣지 않는다
+      $('#hero-ad-label').textContent = ad ? `실제 원단 · ${ad.store}` : '';
+      heroAdSwatches.innerHTML = ad ? [...new Set([f, ...ad.swatches])].filter(Boolean).slice(0, 4).map((x) => swatchButton(x, s)).join('') : '';
     }
 
     // 추천 원단 견본
@@ -1047,6 +1052,8 @@
 
     // 버튼: 배너에 추천 원단이 있으면 '원단 더보기', 기리는 날 배너는 버튼 없이
     $('.hero-actions').hidden = Boolean(s.memorial);
+    heroSecondary.textContent = ad ? `${ad.short} 원단 보기` : '가게 둘러보기'; // 광고 칸은 그 가게로 바로
+    heroSecondary.setAttribute('href', ad ? '#fabrics' : '#stores');
     if (s.more) {
       heroPrimary.innerHTML = '원단 더보기 <span aria-hidden="true">→</span>';
       heroPrimary.setAttribute('href', '#fabrics');
@@ -1165,6 +1172,13 @@
     e.preventDefault();
     openMore(slides[current]);
   });
+  heroSecondary.addEventListener('click', (e) => {
+    const ad = (slides[current] || {}).ad;
+    if (!ad) return; // 기본: #stores 로 이동
+    e.preventDefault();
+    showOnly(null, ''); // 앞에서 고른 조건을 비우고
+    showStore(ad.storeId);
+  });
   const onSwatch = (e) => {
     const btn = e.target.closest('[data-swatch]');
     if (!btn) return;
@@ -1180,6 +1194,7 @@
     flashCard(id);
   };
   heroSwatches.addEventListener('click', onSwatch);
+  $('#hero-shop').addEventListener('click', onSwatch);
   if (heroAdSwatches) heroAdSwatches.addEventListener('click', onSwatch); // 광고 견본도 같은 '원단 더보기'로
 
   /* ── 배너 관련 원단: 원단 실제데이터 500개에서 고른다 (2026-12-14 사용자 요청) ─────────────────────────────── */
@@ -1383,8 +1398,8 @@
       s.ad = {
         storeId: p.ad.storeId, store: p.ad.storeName, short, ids: p.ids,
         swatches: p.ids.map((id) => byId[id]).filter(Boolean),
-        // 문구 (2026-12-15 사용자, 표시광고법 실증 책임): 트렌드 칸만 '트렌드', 나머지는 '이 배너에 어울리는'
-        bubble: s.more.basis.slot === 'trend' ? `요즘 트렌드에 맞는 ${short} 원단이에요` : `이 배너에 어울리는 ${short} 원단이에요`,
+        // 권은 소개만 짧게, 주인공은 가게 (2026-12-15 사용자). 품질·인기를 주장하지 않는 말로 (표시광고법 실증 책임)
+        bubble: `${window.KJAds.withObject(short)} 소개해요`,
       };
     }
     adsFront = placed.front;
