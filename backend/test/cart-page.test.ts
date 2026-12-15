@@ -88,12 +88,12 @@ function shop(o: { cart?: Record<string, number>; likes?: string[]; role?: strin
   return { kj, calls, reads, cart, likes: () => likes, orders: () => orders };
 }
 
-function boot(kj: any, search = '', hash = '') {
+function boot(kj: any, search = '', hash = '', more: any = {}) {
   const { document, els } = fakeDom();
   const replaced: string[] = [];
   const location = { pathname: '/cart/', search, hash, href: '', origin: 'https://shop.test' };
   const history = { replaceState: (_a: unknown, _b: unknown, url: string) => { replaced.push(url); } };
-  const win: any = { KJ: kj, location };
+  const win: any = { KJ: kj, location, ...more };
   const ctx = vm.createContext({ window: win, document, location, history, console, setTimeout, clearTimeout, setInterval, clearInterval });
   vm.runInContext(COMMON, ctx);
   vm.runInContext(KJPAY, ctx);
@@ -954,4 +954,51 @@ test('주문 내역 탭: 탭을 열 때마다 다시 읽고, 장바구니 탭만
 test('cart/index.html: 주문 내역 탭과 패널이 있다', () => {
   assert.ok(CART_HTML.includes('id="tab-orders"') && CART_HTML.includes('id="panel-orders"'));
   assert.ok(CART_HTML.includes('id="orders-list"') && CART_HTML.includes('id="orders-empty"'));
+});
+
+// ── 고른 색 (js/kj-colors.js) ──────────────────────────────
+
+const COLORS = read('js/kj-colors.js');
+function memoryStorage() {
+  const m = new Map<string, string>();
+  return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, String(v)); }, removeItem: (k: string) => { m.delete(k); } };
+}
+function colorBook(localStorage: any = memoryStorage()) {
+  const ctx = vm.createContext({ window: {}, localStorage });
+  vm.runInContext(COLORS, ctx);
+  return (ctx as any).window.KJColors;
+}
+
+test('고른 색: 손님마다 따로 기억하고, 장바구니에 없는 원단의 색은 잊는다', () => {
+  const b = colorBook();
+  b.set('u1', 'P001', '네이비'); b.set('u1', 'P002', '레드'); b.set('u2', 'P001', '그린');
+  assert.equal(b.get('u1', 'P001'), '네이비');
+  assert.equal(b.get('u2', 'P001'), '그린');
+  b.keep('u1', ['P001']);
+  assert.deepEqual(plain(b.pick('u1', ['P001', 'P002'])), { P001: '네이비' });
+  b.set('u1', 'P001', '<b>x</b>');
+  assert.equal(b.get('u1', 'P001'), '네이비', '색 이름이 아닌 글은 받지 않는다');
+  assert.equal(b.get('', 'P001'), '');
+});
+
+test('고른 색: 저장을 막아 둔 브라우저나 깨진 저장값에서도 멈추지 않는다', () => {
+  const broken = colorBook({ getItem() { throw new Error('막힘'); }, setItem() { throw new Error('막힘'); } });
+  broken.set('u1', 'P001', '네이비');
+  assert.equal(broken.get('u1', 'P001'), '');
+  const junk = memoryStorage(); junk.setItem('kj-cart-colors:u1', '[1,');
+  assert.equal(colorBook(junk).get('u1', 'P001'), '');
+});
+
+test('장바구니: 고른 색을 보여 주고, 주문할 때 함께 보낸다. 안 고른 원단은 고르러 가는 링크', async () => {
+  const s = shop({ cart: { P001: 2, P002: 1 } });
+  const book = colorBook();
+  book.set('u1', 'P001', '네이비'); book.set('u1', 'P010', '레드');
+  const p = boot(s.kj, '', '', { KJColors: book, KJ_CONFIG: { tossClientKey: 'test_ck_abc' } });
+  await flush();
+  assert.match(textOf(lines(p)[0]), /색: 네이비/);
+  assert.doesNotMatch(textOf(lines(p)[1]), /색: /);
+  assert.equal(book.get('u1', 'P010'), '', '장바구니에서 빠진 원단의 색은 잊는다');
+  tossStub(p);
+  await press(p.$('cart-pay'));
+  assert.deepEqual(plain(posts(s.calls)[0].body), { colors: { P001: '네이비' } });
 });

@@ -88,3 +88,12 @@ test('금액 계산은 src/calc에 있다: rules의 lineAmount는 calc의 것을
   const calc = await import('../src/calc/amount.ts');
   assert.equal(calc.lineAmount, lineAmount);
 });
+
+test('orderFromCart: 고른 색이 있으면 주문 줄의 원단 이름에 붙고, 없으면 이름 그대로다', () => {
+  const line = (id: string, name: string) => ({ id, storeId: 'S01', name, pricePerMa: 1000 } as any);
+  const o = orderFromCart({
+    user: { id: 'c1' } as any, now: new Date('2026-12-15T00:00:00Z'), ids: { order: 'O1', items: ['I1', 'I2'] },
+    lines: [{ product: line('A', '면 거즈'), qtyMa: 2, color: '딥그린/화이트' }, { product: line('B', '린넨'), qtyMa: 1 }],
+  });
+  assert.deepEqual(o.items.map(i => i.productName), ['면 거즈 (색: 딥그린/화이트)', '린넨']);
+});
