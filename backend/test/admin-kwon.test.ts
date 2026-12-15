@@ -138,5 +138,5 @@ test('취소: 승인하기 싫으면 새 배너를 닫는다. 사이트는 그�
   assert.match(K.cancelText({ period: '2026-12-17', nextPeriod: '2026-12-20', live: { week: '2026-12-14' } }), /내일 새벽/, '사이트가 지난 회차면 내일 새벽에 새로 만든다');
   assert.match(K.cancelText(null), /다시 승인할 수 없어요/);
   const html = readFileSync(new URL('admin/index.html', root), 'utf8');
-  assert.match(html, /data-act="reject">취소/);
+  assert.match(html, /data-act="reject">모두 취소/);
 });
