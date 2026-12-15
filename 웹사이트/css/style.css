@@ -1354,6 +1354,26 @@ html.is-frame body{pointer-events:none}
 /* 근거 칸: 디자이너 권이 알려 드려요 + 광고 한 줄 */
 .mb-kicker { display: flex; align-items: center; gap: 8px; }
 .mb-kwon { flex: none; width: 36px; height: 36px; border-radius: 50%; object-fit: cover; }
+/* 사진 속 원단 (2026-12-15): 배너 사진을 만든 실제 원단. 카드 · 배너 견본 · 근거 칸 */
+.photo-tag {
+  display: inline-block; padding: 1px 7px; border-radius: 999px;
+  background: var(--ink); color: #fff;
+  font-size: 11px; font-weight: 700; line-height: 1.5; vertical-align: 1px; white-space: nowrap;
+}
+.badge.photo-tag { padding: 4px 10px; line-height: 1.4; cursor: help; }
+.mb-photo { display: flex; align-items: center; gap: 14px; margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: #fff; }
+.mb-photo img { flex: none; width: 72px; height: 72px; border-radius: 8px; object-fit: cover; }
+.mb-photo p { flex: 1; min-width: 0; margin: 0; font-size: 13px; line-height: 1.6; color: var(--ink-2); word-break: keep-all; }
+.mb-photo b { color: var(--ink); }
+.mb-photo small { display: block; font-size: 12px; color: var(--muted); }
+.mb-photo .btn { flex: none; }
+@media (max-width: 480px) {
+  .mb-photo { flex-wrap: wrap; }
+  .mb-photo .btn { width: 100%; }
+}
+.hero .swatch-list .is-photo { margin-right: 6px; }
+.hero .swatch-list .is-photo button { outline: 2px solid currentColor; outline-offset: 2px; }
+.hero .swatch-list .is-photo button:focus-visible { outline-width: 3px; }
 .mb-ad { margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: #fff; font-size: 13px; line-height: 1.6; color: var(--ink-2); }
 
 /* ══ 손님 작품 (2026-12-15): 지금은 예시 작품. 사진은 AI, 이름·하트·댓글은 가상 ══ */

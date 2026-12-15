@@ -2679,4 +2679,16 @@ await tt('사진 원단을 웹사이트로: 그 원단으로 그린 사진이 �
   fsx.rmSync(dir, { recursive: true, force: true });
 });
 
+t('웹사이트: 사진 속 원단을 더보기 맨 앞에. 조건에 맞은 원단이면 자리만 옮기고, 아니면 따로 얹어 개수·광고 묶음에는 넣지 않는다', () => {
+  const vm = createRequire(import.meta.url)('node:vm');
+  const win = {};
+  vm.runInNewContext(fsx.readFileSync(pathx.join('..', '웹사이트', 'js', 'banner-agent.js'), 'utf8'), { window: win, location: { href: 'http://x/', search: '' }, URL, URLSearchParams, console, setTimeout, clearTimeout, fetch: () => Promise.reject(new Error('x')) });
+  const f = (...a) => JSON.parse(JSON.stringify(win.BannerAgent.photoFirst(...a)));
+  assert.deepEqual(f(['a', 'b', 'c', 'd'], 3, 'c'), { ids: ['c', 'a', 'b', 'd'], extra: false });
+  assert.deepEqual(f(['a', 'b', 'c', 'd'], 2, 'd'), { ids: ['d', 'a', 'b', 'c'], extra: true }); // '비슷한 원단'으로 채운 것
+  assert.deepEqual(f(['a', 'b'], 2, 'z'), { ids: ['z', 'a', 'b'], extra: true });
+  assert.deepEqual(f([], 0, 'z'), { ids: ['z'], extra: true });
+  assert.deepEqual(f(['a', 'b'], 2, null), { ids: ['a', 'b'], extra: false });
+});
+
 console.log(`\n${n}개 통과`);

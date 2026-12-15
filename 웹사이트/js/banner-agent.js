@@ -5,7 +5,7 @@
  * current.json 모양 ('자동 이미지 생성 에이전트/scripts/site.mjs' 의 bannerData)
  *   { week, searchWord, page, updatedAt,
  *     banners: [{ slot, label, eyebrow, title, titleFont, en{kicker,title}, desc[], pointColor, textSide,
- *                 image | images{left,right}, photos, memorial, credits, aiLabel{text,title},
+ *                 image | images{left,right}, photos, photoFabric{id,name,store,shown[]} | null (사진 속 실제 원단), memorial, credits, aiLabel{text,title},
  *                 related{materials[], uses[], colors[], patterns[], avoid[], fill[], newOnly}, relatedIds[] }] }
  *   (예전 모양: related 대신 recommendations[], en 없음 → 그 목록과 기본 영어 제목을 쓴다)
  *
@@ -235,6 +235,15 @@ window.BannerAgent = (() => {
     return EN_TITLE[b.slot] || null;
   }
 
+  /**
+   * 사진 속 실제 원단을 더보기 맨 앞에 놓는다 (2026-12-15: 배너 사진을 사이트의 실제 원단으로 만듦).
+   * matched: 배너 조건에 맞은 원단 수(ids 앞쪽). extra: 조건에 맞아 들어온 원단이 아니라 따로 얹은 것 → 개수·광고 묶음에서는 뺀다
+   */
+  function photoFirst(ids, matched, photoId) {
+    if (!photoId) return { ids, extra: false };
+    return { ids: [photoId, ...ids.filter((id) => id !== photoId)], extra: !ids.slice(0, matched).includes(photoId) };
+  }
+
   function toSlide(b, base, cards, items, week) {
     // 새 모양(related) 이 있으면 관련 원단(잘 맞는 30개까지), 옛 모양(recommendations) 이면 그 목록
     const rel = relatedOf(b, items, week);
@@ -361,5 +370,5 @@ window.BannerAgent = (() => {
     };
   }
 
-  return { load, relatedNow, swatchBackground, relatedOf }; // relatedOf: 배너 에이전트 시험이 같은 규칙인지 비교할 때 씀
+  return { load, relatedNow, swatchBackground, relatedOf, photoFirst }; // relatedOf: 배너 에이전트 시험이 같은 규칙인지 비교할 때 씀
 })();
