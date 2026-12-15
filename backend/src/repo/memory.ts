@@ -50,6 +50,9 @@ export function memoryRepo(seed: { products?: ProductRow[] } = {}, now: () => Da
     async thumbUploadUrl(path) {
       return { uploadUrl: 'memory://' + path, token: 't' };
     },
+    async videoUploadUrl(path) {
+      return { uploadUrl: 'memory://videos/' + path, token: 't' };
+    },
     async insertQuote(q) {
       if (quotes.has(q.id)) throw new Error('이미 있는 견적 요청이에요: ' + q.id);
       for (const other of quotes.values()) if (other.sessionId === q.sessionId) throw new DuplicateQuoteForSession(q.sessionId);

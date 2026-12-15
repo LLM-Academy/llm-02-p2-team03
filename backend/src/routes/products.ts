@@ -7,13 +7,16 @@ const SOURCES = ['말', '영상', '추정', '직접 확인'] as const;
 
 /** 상품 칸. 숫자 규칙은 data.ts의 productSchema를 그대로 쓴다. id·storeId는 본문에서 받지 않는다(모르는 칸은 버려진다). */
 function fields(storeId: string) {
+  const own = storeId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return productSchema.omit({ id: true, storeId: true }).extend({
     pattern: text.optional(), touch: text.optional(), sheer: text.optional(), stretch: text.optional(),
     blend: text.optional(), wash: text.optional(), yarn: text.optional(), intro: text.optional(),
     fireproof: z.boolean().optional(),
     tags: z.array(text).max(10).optional(),
     sources: z.record(z.string(), z.enum(SOURCES)).optional(),
-    thumbPath: z.string().regex(new RegExp(`^${storeId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/[A-Za-z0-9-]+\\.(jpg|png|webp)$`)).optional(),
+    thumbPath: z.string().regex(new RegExp(`^${own}/[A-Za-z0-9-]+\\.(jpg|png|webp)$`)).optional(),
+    // 영상은 브라우저가 줄여서(30초·저화질) videos 통에 올린 것만 받는다. 내 가게 폴더의 것만.
+    videoPath: z.string().regex(new RegExp(`^${own}/[A-Za-z0-9-]+\\.(mp4|webm)$`)).optional(),
     inStock: z.boolean().optional(),
   });
 }
@@ -41,6 +44,13 @@ export function createProductsApp(deps: Deps): App {
       const { ext } = parse(z.object({ ext: z.enum(['jpg', 'png', 'webp']) }), c.req.body);
       const path = `${c.user.storeId}/${crypto.randomUUID()}.${ext}`;
       return { path, ...(await repo.thumbUploadUrl(path)) };
+    },
+
+    'POST /video-url': async c => {
+      needMerchant(c.user);
+      const { ext } = parse(z.object({ ext: z.enum(['mp4', 'webm']) }), c.req.body);
+      const path = `${c.user.storeId}/${crypto.randomUUID()}.${ext}`;
+      return { path, ...(await repo.videoUploadUrl(path)) };
     },
 
     'PATCH /:id': async c => {

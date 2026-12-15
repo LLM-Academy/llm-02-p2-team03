@@ -6,6 +6,9 @@
  *   4) 주소가 /seller/#quote 이면 '견적·주문' 칸을 바로 열어요.
  *   5) 우리 가게 광고가 일주일 안에 끝나면 맨 위에 디자이너 권 알림을 띄워요 (2026-12-15 사용자). [연장 문의하기]는 관리자 화면에 '연장 문의'로 보여요.
  *   6) 광고가 없는 가게에는 맨 위에서 디자이너 권이 광고를 해 보라고 권해요 (2026-12-15 사용자). [다음에 볼게요]를 누르면 7일 쉬어요.
+ *   7) 상인으로 로그인했으면 '내 상품' 칸에 내 가게의 DB 상품을 보여 줘요 (품절 처리·숨기기는 서버에 저장돼요).
+ *   8) 상인으로 로그인했으면 '상품 등록'에서 등록한 원단을 DB에 저장해요 (대표 사진은 thumbs 저장소에 올려요).
+ *   9) 영상은 브라우저에서 줄여서(앞 30초, 세로 480 이하) videos 저장소에 올려요. 줄이지 못하면 영상 없이 저장해요.
  */
 (function () {
   'use strict';
@@ -19,6 +22,195 @@
     if (!user) return 'login';
     return user.role === 'merchant' && user.storeId ? 'live' : 'other';
   };
+
+  // ── 내 상품 (DB) ─────────────────────────────────────────
+  // 서버의 상품 한 줄 → '내 상품' 카드가 쓰는 값. 숨김이 품절보다 먼저예요.
+  KJSeller.toMine = function (p, imgUrl, videoUrl) {
+    var t = Date.parse(p.createdAt);
+    return {
+      db: true, id: p.id, name: p.name, intro: p.intro, blend: p.blend, material: p.material,
+      widthCm: p.widthCm, sellUnitMa: p.sellUnitMa, pricePerMa: p.pricePerMa, inStock: p.inStock !== false,
+      status: p.status === 'hidden' ? 'hide' : p.inStock === false ? 'out' : 'sale',
+      created: isNaN(t) ? 0 : t, img: imgUrl || null, video: videoUrl || null,
+    };
+  };
+  function publicUrl(kj, bucket, path) {
+    try {
+      if (!path || !kj.sb || !kj.sb.storage) return null;
+      var r = kj.sb.storage.from(bucket).getPublicUrl(path);
+      return (r && r.data && r.data.publicUrl) || null;
+    } catch (e) { return null; }
+  }
+  function thumbUrl(kj, path) { return publicUrl(kj, 'thumbs', path); }
+  function videoUrl(kj, path) { return publicUrl(kj, 'videos', path); }
+  // 내 가게 상품 전부(숨긴 것 포함). 서버가 로그인한 상인의 가게 것만 돌려줘요.
+  KJSeller.loadMine = async function (kj) {
+    var list = await kj.api('/api/products/mine');
+    return (Array.isArray(list) ? list : []).map(function (p) { return KJSeller.toMine(p, thumbUrl(kj, p.thumbPath), videoUrl(kj, p.videoPath)); });
+  };
+  function apply(m, p) {
+    var next = KJSeller.toMine(p, m.img, m.video);
+    for (var k in next) m[k] = next[k];
+    return m;
+  }
+  KJSeller.setStock = async function (kj, m, inStock) {
+    return apply(m, await kj.api('/api/products/' + encodeURIComponent(m.id), { inStock: inStock }, 'PATCH'));
+  };
+  KJSeller.setHidden = async function (kj, m, hidden) {
+    return apply(m, await kj.api('/api/products/' + encodeURIComponent(m.id) + '/hide', { hidden: hidden }, 'POST'));
+  };
+  // ── 상품 등록 (DB) ───────────────────────────────────────
+  // 등록 화면의 출처 표시 → 서버가 받는 말
+  var SOURCE = { say: '말', see: '영상', ai: '추정', sug: '추정', def: '추정', edit: '직접 확인' };
+  var TEXT_KEYS = ['pattern', 'touch', 'sheer', 'stretch', 'blend', 'wash', 'yarn', 'intro'];
+  function cut(v) { return Array.from(String(v)).slice(0, 100).join(''); }
+  // 등록 화면의 상품 값 → { body: 서버에 보낼 값, missing: 서버에 꼭 있어야 하는데 빈 칸 이름 }
+  // 서버는 가격과 마 단위가 있어야 견적을 낼 수 있어서, '가격 문의'와 '롤 단위'는 저장하지 못해요.
+  KJSeller.toDraft = function (pr) {
+    var missing = [], body = {};
+    var unit = typeof pr.sellUnitMa === 'number' && pr.sellUnitMa > 0 && Number.isInteger(pr.sellUnitMa * 2) ? pr.sellUnitMa : null;
+    var price = Math.round(Number(pr.pricePerMa));
+    var uses = (Array.isArray(pr.uses) ? pr.uses : []).filter(Boolean);
+    body.name = cut(pr.name || '새 원단');
+    if (Number(pr.widthCm) > 0) body.widthCm = Math.round(Number(pr.widthCm)); else missing.push('폭');
+    if (unit) { body.sellUnitMa = unit; body.minMa = unit; } else missing.push('판매 단위(마)');
+    if (!pr.priceAsk && price > 0) body.pricePerMa = price; else missing.push('가격');
+    if (pr.material) body.material = cut(pr.material); else missing.push('원단 종류');
+    if (pr.thickness) body.thickness = pr.thickness; else missing.push('두께');
+    if (pr.color) body.color = cut(pr.color); else missing.push('색');
+    if (uses.length) body.uses = uses.map(cut); else missing.push('추천 용도');
+    TEXT_KEYS.forEach(function (k) { if (pr[k] != null && String(pr[k]).trim() !== '') body[k] = cut(String(pr[k]).trim()); });
+    if (typeof pr.fireproof === 'boolean') body.fireproof = pr.fireproof;
+    var tags = (Array.isArray(pr.tags) ? pr.tags : []).filter(Boolean).slice(0, 10).map(cut);
+    if (tags.length) body.tags = tags;
+    body.inStock = pr.inStock !== false;
+    var sources = {};
+    for (var k in (pr.sources || {})) if (SOURCE[pr.sources[k]]) sources[k] = SOURCE[pr.sources[k]];
+    if (Object.keys(sources).length) body.sources = sources;
+    return { body: body, missing: missing };
+  };
+  // 대표 사진(JPEG) 올리기. 실패하면 null(상품은 사진 없이 저장해요).
+  async function uploadThumb(kj, blob) {
+    try {
+      if (!blob || !kj.sb || !kj.sb.storage) return null;
+      var slot = await kj.api('/api/products/thumb-url', { ext: 'jpg' });
+      var r = await kj.sb.storage.from('thumbs').uploadToSignedUrl(slot.path, slot.token, blob, { contentType: 'image/jpeg' });
+      return r && r.error ? null : slot.path;
+    } catch (e) { return null; }
+  }
+  // 줄인 영상 올리기. video 는 { blob, ext }. 실패하면 null(상품은 영상 없이 저장해요).
+  async function uploadVideo(kj, video) {
+    try {
+      if (!video || !video.blob || !kj.sb || !kj.sb.storage) return null;
+      var slot = await kj.api('/api/products/video-url', { ext: video.ext });
+      var r = await kj.sb.storage.from('videos').uploadToSignedUrl(slot.path, slot.token, video.blob, { contentType: video.ext === 'mp4' ? 'video/mp4' : 'video/webm' });
+      return r && r.error ? null : slot.path;
+    } catch (e) { return null; }
+  }
+  // 등록: 사진과 (있으면) 줄인 영상을 올리고 상품을 저장한 뒤 '내 상품' 카드 값으로 돌려줘요. 빈 칸이 있으면 그 이름을 담아 던져요.
+  KJSeller.saveProduct = async function (kj, pr, thumbBlob, video) {
+    var d = KJSeller.toDraft(pr);
+    if (d.missing.length) throw new Error('이 칸을 채워야 저장할 수 있어요: ' + d.missing.join(', '));
+    var path = await uploadThumb(kj, thumbBlob);
+    if (path) d.body.thumbPath = path;
+    var vpath = await uploadVideo(kj, video);
+    if (vpath) d.body.videoPath = vpath;
+    var row = await kj.api('/api/products', d.body);
+    return KJSeller.toMine(row, thumbUrl(kj, row.thumbPath), videoUrl(kj, row.videoPath));
+  };
+
+  // ── 영상 줄이기 ──────────────────────────────────────────
+  var VIDEO = { maxSeconds: 30, maxHeight: 480, fps: 24, videoBps: 800000, audioBps: 64000 };
+  KJSeller.VIDEO = VIDEO;
+  // 줄인 크기: 세로 480 이하로 비율을 지키고, 짝수로 맞춰요(코덱이 홀수 크기를 못 받아요).
+  KJSeller.videoSize = function (w, h) {
+    var k = Math.min(1, VIDEO.maxHeight / Math.min(w, h));
+    var even = function (n) { return Math.max(2, Math.floor(n * k / 2) * 2); };
+    return { width: even(w), height: even(h) };
+  };
+  // 이 브라우저가 녹화할 수 있는 형식. mp4 를 먼저 골라요(아이폰에서도 재생돼요). 없으면 null.
+  KJSeller.videoFormat = function (isSupported) {
+    var list = [['video/mp4;codecs=avc1,mp4a.40.2', 'mp4'], ['video/mp4', 'mp4'], ['video/webm;codecs=vp9,opus', 'webm'], ['video/webm;codecs=vp8,opus', 'webm'], ['video/webm', 'webm']];
+    for (var i = 0; i < list.length; i++) if (isSupported(list[i][0])) return { mime: list[i][0], ext: list[i][1] };
+    return null;
+  };
+  // 영상 파일을 다시 녹화해서 줄여요: 화면 밖에서 재생하면서 작은 캔버스에 그리고, 그 캔버스와 소리를 낮은 화질로 녹화해요.
+  // 재생 속도 그대로라 영상 길이만큼(최대 30초) 걸려요. → { blob, ext, seconds, trimmed } | 못 줄이면 null.
+  // signal.cancelled 가 true 가 되면 멈추고 null.
+  KJSeller.compressVideo = function (file, signal) {
+    signal = signal || {};
+    return new Promise(function (resolve) {
+      var fmt = typeof MediaRecorder === 'function' ? KJSeller.videoFormat(function (m) { return MediaRecorder.isTypeSupported(m); }) : null;
+      if (!file || !fmt) { resolve(null); return; }
+      var url = URL.createObjectURL(file), v = document.createElement('video'), done = false, rec = null, timer = null, actx = null;
+      var finish = function (out) {
+        if (done) return; done = true;
+        clearInterval(timer);
+        try { v.pause(); } catch (e) { /* 이미 멈췄어요 */ }
+        try { if (actx) actx.close(); } catch (e) { /* 그대로 둬요 */ }
+        URL.revokeObjectURL(url);
+        resolve(out);
+      };
+      v.playsInline = true; v.preload = 'auto'; v.src = url;
+      v.addEventListener('error', function () { finish(null); });
+      v.addEventListener('loadedmetadata', function () {
+        try {
+          if (!v.videoWidth || !v.videoHeight) { finish(null); return; }
+          var size = KJSeller.videoSize(v.videoWidth, v.videoHeight);
+          var c = document.createElement('canvas'); c.width = size.width; c.height = size.height;
+          var g = c.getContext('2d');
+          var stream = c.captureStream(VIDEO.fps);
+          // 소리는 스피커로 내보내지 않고 녹화 쪽으로만 보내요. 소리를 못 잡으면 소리 없이 녹화해요.
+          try {
+            var AC = window.AudioContext || window.webkitAudioContext;
+            actx = new AC();
+            var dest = actx.createMediaStreamDestination();
+            actx.createMediaElementSource(v).connect(dest);
+            dest.stream.getAudioTracks().forEach(function (t) { stream.addTrack(t); });
+          } catch (e) { v.muted = true; }
+          var chunks = [];
+          rec = new MediaRecorder(stream, { mimeType: fmt.mime, videoBitsPerSecond: VIDEO.videoBps, audioBitsPerSecond: VIDEO.audioBps });
+          rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+          rec.onerror = function () { finish(null); };
+          rec.onstop = function () {
+            var blob = new Blob(chunks, { type: fmt.ext === 'mp4' ? 'video/mp4' : 'video/webm' });
+            var full = isFinite(v.duration) ? v.duration : 0;
+            finish(signal.cancelled || !blob.size ? null : { blob: blob, ext: fmt.ext, seconds: Math.min(full || VIDEO.maxSeconds, VIDEO.maxSeconds), trimmed: full > VIDEO.maxSeconds + 0.5 });
+          };
+          var stop = function () { if (rec && rec.state !== 'inactive') rec.stop(); };
+          v.addEventListener('ended', stop);
+          // 탭이 뒤에 있어도 돌도록 화면 갱신(rAF)이 아니라 시계로 그려요.
+          timer = setInterval(function () {
+            if (signal.cancelled) { stop(); return; }
+            g.drawImage(v, 0, 0, c.width, c.height);
+            if (v.currentTime >= VIDEO.maxSeconds) stop();
+          }, 1000 / VIDEO.fps);
+          rec.start(1000);
+          var p = v.play();
+          if (p && p.catch) p.catch(function () { v.muted = true; v.play().catch(function () { stop(); finish(null); }); });
+          // 재생이 멈춰 서도 끝없이 기다리지 않아요.
+          setTimeout(stop, (VIDEO.maxSeconds + 15) * 1000);
+        } catch (e) { finish(null); }
+      });
+    });
+  };
+  // 등록 화면이 쓰는 한 건짜리 작업: 분석을 시작할 때 startVideo, 저장할 때 videoReady 를 기다려요. 새로 시작하면 앞의 것은 멈춰요.
+  var job = null;
+  KJSeller.startVideo = function (file) {
+    if (job) job.signal.cancelled = true;
+    var signal = { cancelled: false };
+    job = { signal: signal, done: KJSeller.compressVideo(file, signal).catch(function () { return null; }) };
+  };
+  KJSeller.videoReady = function () { return job ? job.done : Promise.resolve(null); };
+  KJSeller.dropVideo = function () { if (job) job.signal.cancelled = true; job = null; };
+
+  KJSeller.dbOn = false; // '내 상품'이 DB 목록을 보여 주는 중인지 (seller/index.html 이 안내 글을 고를 때 봐요)
+  function showMine(kj) {
+    if (typeof window.kjMine !== 'function') return;
+    window.kjMine('loading');
+    KJSeller.loadMine(kj).then(function (list) { KJSeller.dbOn = true; window.kjMine(list); })
+      .catch(function () { window.kjMine('error'); });
+  }
 
   function el(tag, attrs, text) {
     var n = document.createElement(tag);
@@ -186,16 +378,19 @@
     openFromHash();
     window.addEventListener('hashchange', openFromHash);
     var kj = window.KJ;
-    if (!view || !kj || !kj.ready) return; // 설정 전이면 예시 그대로
+    var tell = function (mode) { if (typeof window.kjRole === 'function') window.kjRole(mode); }; // AI 분석·마이크는 상인일 때만 켜요 (seller/index.html)
+    if (!view || !kj || !kj.ready) { tell('login'); return; } // 설정 전이면 예시 그대로
     kj.user().then(function (u) {
       var mode = KJSeller.modeFor(u);
+      tell(mode);
       if (mode === 'live') {
         showLive(view);
+        showMine(kj);
         // 광고 중이면 끝나기 7일 전부터 연장 알림(서버가 골라 줘요), 광고가 없으면 권하는 말. 못 읽으면 조용히 넘어가요
         kj.api('/api/ads?view=merchant').then(function (d) { if (d && d.notice) showAdNotice(kj, d.notice); else showAdInvite(d); }).catch(function () {});
       } else showNote(view, mode);
       showAccount(u);
-    }).catch(function () { /* 예시 그대로 */ });
+    }).catch(function () { tell('login'); /* 예시 그대로 */ });
   }
 
   window.KJSeller = KJSeller;

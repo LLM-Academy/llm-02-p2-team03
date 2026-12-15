@@ -174,6 +174,28 @@ test('api: 401이면 requireLogin을 부른다', async () => {
   assert.equal(called, 1);
 });
 
+test('api: 401이면 브라우저에 남은 로그인 토큰부터 지운다 (안 지우면 로그인 화면과 끝없이 오간다)', async () => {
+  const storage = { 'sb-abc-auth-token': '{"access_token":"dead"}', 'kj-other': 'keep' };
+  const { KJ, location } = load({
+    config: FULL, supabase: fakeSupabase('dead'), storage,
+    fetch: async () => ({ ok: false, status: 401, json: async () => ({ error: '로그인이 필요해요' }) }),
+  });
+  await assert.rejects(() => KJ.api('/api/shop/x', {}), { message: '로그인이 필요해요' });
+  assert.deepEqual(Object.keys(storage), ['kj-other']);
+  assert.match(location.href, /^\/login\/\?next=/);
+});
+
+test('api: quiet이면 401이어도 로그인 화면으로 보내지 않고, 풀린 로그인만 지운다 (첫 화면)', async () => {
+  const storage = { 'sb-abc-auth-token': '{"access_token":"dead"}' };
+  const { KJ, location } = load({
+    config: FULL, supabase: fakeSupabase('dead'), storage,
+    fetch: async () => ({ ok: false, status: 401, json: async () => ({ error: '로그인이 필요해요' }) }),
+  });
+  const before = location.href;
+  await assert.rejects(() => KJ.api('/api/shop/cart', undefined, 'GET', { quiet: true }), (e: any) => e.status === 401);
+  assert.deepEqual([location.href, Object.keys(storage)], [before, []]);
+});
+
 test('api: 로그인 정보가 없으면 요청 없이 로그인으로 보낸다', async () => {
   const sb = fakeSupabase(null);
   const { KJ, location } = load({ config: FULL, supabase: sb });
@@ -274,22 +296,21 @@ test('requireLogin: 관리자가 손님 화면에 오면 관리자 화면으로 
   assert.equal(c.location.href, '');
 });
 
-test('signOut: 서버에 로그아웃을 알리고, 이 브라우저에 남은 로그인 토큰을 지운다', async () => {
+test('signOut: 이 브라우저의 로그인만 풀고(다른 기기는 그대로), 남은 로그인 토큰을 지운다', async () => {
   const calls: unknown[] = [];
   const fs = fakeSupabase('tok');
   fs.client.auth.signOut = async (o?: unknown) => { calls.push(o ?? 'global'); return {}; };
   const storage = { 'sb-abc-auth-token': '{}', 'sb-abc-auth-token-code-verifier': 'v', 'kj-other': 'keep' };
   const { KJ } = load({ config: FULL, supabase: fs, storage });
   await KJ.signOut();
-  assert.deepEqual(plain(calls), ['global', { scope: 'local' }]);
+  assert.deepEqual(plain(calls), [{ scope: 'local' }]);
   assert.deepEqual(Object.keys(storage), ['kj-other']);
 });
 
 test('signOut: 서버 로그아웃이 실패해도(네트워크 오류) 이 브라우저의 토큰은 지운다', async () => {
   for (const fail of ['throw', 'error'] as const) {
     const fs = fakeSupabase('tok');
-    fs.client.auth.signOut = async (o?: any) => {
-      if (o && o.scope === 'local') throw new Error('저장소 오류');
+    fs.client.auth.signOut = async () => {
       if (fail === 'throw') throw new Error('network');
       return { error: { message: 'network' } };
     };

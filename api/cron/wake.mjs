@@ -6,15 +6,19 @@ import { gh, REPO } from '../_github.mjs';
 
 export const config = { maxDuration: 30 };
 
-/** Vercel 예약만 부를 수 있게: CRON_SECRET 이 있으면 그것으로, 없으면 Vercel 예약의 이름표로 */
-export function fromCron(req) {
+/**
+ * Vercel 예약만 부를 수 있게: CRON_SECRET 이 있으면 그것으로만.
+ * 없으면 Vercel 예약의 이름표로 보는데, 이름표는 누구나 흉내 낼 수 있어서 예약 시각 앞뒤(한국 시간 아침 6~8시)에만 받는다.
+ * (무료 요금제 예약은 정한 시각에서 한 시간쯤 늦게 올 수 있다) Vercel 환경 변수에 CRON_SECRET 을 넣으면 Vercel 이 알아서 붙여 보낸다 (2026-12-15 점검)
+ */
+export function fromCron(req, now = new Date()) {
   const secret = (process.env.CRON_SECRET || '').trim();
   if (secret) return req.headers.authorization === `Bearer ${secret}`;
-  return /^vercel-cron\//.test(String(req.headers['user-agent'] || ''));
+  return [21, 22].includes(now.getUTCHours()) && /^vercel-cron\//.test(String(req.headers['user-agent'] || ''));
 }
 
-export default async function handler(req, res) {
-  if (!fromCron(req)) { res.status(401).json({ error: 'cron', message: 'Vercel 예약만 부를 수 있어요' }); return; }
+export default async function handler(req, res, now = new Date()) {
+  if (!fromCron(req, now instanceof Date ? now : new Date())) { res.status(401).json({ error: 'cron', message: 'Vercel 예약만 부를 수 있어요' }); return; }
   try {
     await gh(`/repos/${REPO}/actions/workflows/banner-weekly.yml/dispatches`, {
       method: 'POST',

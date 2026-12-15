@@ -28,12 +28,15 @@ const bodies = {
   back: z.object({ sessionId, productId, reason: z.enum(['below_min', 'rejected']), quoteId: z.string().max(20).optional() }),
   confirm: z.object({ sessionId, inputs: inputsSchema.optional() }),
   product: z.object({ sessionId, productId }),
+  // 손님이 본 카드의 양과 금액. 서버가 지금 계산한 것과 다르면 요청을 받지 않는다 (예전 화면은 안 보낼 수 있다)
+  request: z.object({ sessionId, productId, buyMa: z.number().positive().optional(), amount: z.number().int().nonnegative().optional() }),
   decision: z.object({ decision: z.enum(['accept', 'cancel']) }),
 };
 
 const SESSION_NOT_FOUND = '대화를 찾지 못했어요';
 const QUOTE_NOT_FOUND = '견적 요청을 찾지 못했어요';
 const ALREADY = '이미 처리된 요청이에요';
+export const QUOTE_CHANGED = '그 사이 사야 하는 양이나 금액이 바뀌었어요. 새 견적을 확인해 주세요';
 const TITLE_LENGTH = 20;
 
 const ID_RETRIES = 3;
@@ -47,7 +50,11 @@ export const newQuoteId = (): string => randomId('Q', 6);
  */
 function forMerchant(q: QuoteRequest): Omit<QuoteRequest, 'userId' | 'sessionId'> & { counterAmount?: number } {
   const { userId: _u, sessionId: _s, ...rest } = q;
-  return q.status === 'countered' ? { ...rest, counterAmount: counterDiff(q).newAmount } : rest;
+  return withCounter(rest, q);
+}
+/** 재제안 중이면 새 금액을 붙인다. 손님 화면도 이 숫자를 쓴다(AI 설명 글에 숫자가 빠져도 얼마인지 보인다) */
+function withCounter<T extends object>(out: T, q: QuoteRequest): T & { counterAmount?: number } {
+  return q.status === 'countered' ? { ...out, counterAmount: counterDiff(q).newAmount } : out;
 }
 
 /** 화면용 대화 기록: 글만 남기고 도구 블록만 있던 메시지는 뺀다 */
@@ -106,7 +113,7 @@ export function createQuoteApp(deps: Deps): App {
       if (r.isError) throw new HttpError(400, r.message);
       return { type: 'unsupported', message: r.message, supported: supportedItems(rules) };
     }
-    return { type: 'quote', view: buildQuoteView(r.items), steps: r.steps, source: r.source };
+    return { type: 'quote', view: buildQuoteView(r.items), steps: r.steps, source: r.source, ...(r.skipped.length ? { skipped: r.skipped } : {}) };
   };
 
   /** 요청한 손님이나 그 가게 상인만 본다. 아니면 없는 것과 같다(404) */
@@ -117,7 +124,7 @@ export function createQuoteApp(deps: Deps): App {
     if (user.role === 'merchant' && user.storeId && user.storeId === q.storeId) return q;
     throw new HttpError(404, QUOTE_NOT_FOUND);
   };
-  const view = (q: QuoteRequest, user: User) => (q.userId === user.id ? q : forMerchant(q));
+  const view = (q: QuoteRequest, user: User) => (q.userId === user.id ? withCounter(q, q) : forMerchant(q));
 
   /** 번호가 겹치면 새 번호로 다시 넣는다. 다른 이유의 실패는 그대로 던진다 */
   const insertWithNewId = async (make: (id: string) => QuoteRequest): Promise<QuoteRequest> => {
@@ -253,7 +260,7 @@ export function createQuoteApp(deps: Deps): App {
     },
 
     'POST /quotes': async ({ req, user }) => {
-      const b = parse(bodies.product, req.body);
+      const b = parse(bodies.request, req.body);
       const session = await loadSession(b.sessionId, user);
       writable(session);
       if (!session?.confirmedInputs) throw new HttpError(409, '크기를 확인한 뒤에 견적을 요청할 수 있어요');
@@ -261,6 +268,8 @@ export function createQuoteApp(deps: Deps): App {
       const r = quoteItems(session.confirmedInputs, [b.productId], await productStore(), rules);
       if (!r.ok) throw new HttpError(400, r.message);
       const { product, quote } = r.items[0];
+      // 크기를 고친 뒤 예전 카드에서 누르거나, 상인이 값을 바꾼 뒤에 누르면 화면의 숫자와 다르다. 모르는 사이에 다른 양을 요청하지 않게 막는다
+      if ((b.buyMa !== undefined && b.buyMa !== quote.buyMa) || (b.amount !== undefined && b.amount !== quote.amount)) throw new HttpError(409, QUOTE_CHANGED);
       const inputs = session.confirmedInputs;
       const now = deps.now();
       // 견적 요청을 먼저 넣고(대화 하나에 하나: 두 번째는 DuplicateQuoteForSession → 409) 세션을 읽기 전용으로 저장한다.
@@ -317,7 +326,19 @@ export function createQuoteApp(deps: Deps): App {
       const id = parse(sessionId, params.id);
       const s = await loadSession(id, user);
       if (!s) throw new HttpError(404, SESSION_NOT_FOUND);
-      return { id: s.id, title: s.title, ...(s.quoteRequestId ? { quoteRequestId: s.quoteRequestId } : {}), messages: messagesForView(s.messages) };
+      const base = { id: s.id, title: s.title, ...(s.quoteRequestId ? { quoteRequestId: s.quoteRequestId } : {}), messages: messagesForView(s.messages) };
+      // 견적을 보낸 대화는 읽기만 하고, 화면이 견적 요청을 따로 읽어 보여 준다
+      if (s.quoteRequestId) return base;
+      // 대화 기록에는 글만 남아서, 다시 열면 추천·견적 카드가 사라진다. 저장해 둔 조건·고른 원단·크기로 카드를 다시 만든다.
+      // (저장하지 않는다. 원단이 그 사이 바뀌었으면 지금 기준으로 보인다)
+      const cards: Card[] = [];
+      const products = await productStore();
+      if (s.conditions) recommend({ session: structuredClone(s), products, rules, cards, searches: [] }, s.conditions);
+      const picked = s.selectedProductIds.filter(id => products.get(id));
+      if (s.confirmedInputs && picked.length > 0) {
+        try { cards.push(quoteCard(s.confirmedInputs, picked, products)); } catch { /* 계산할 수 없으면 추천 카드만 보인다 */ }
+      }
+      return { ...base, ...(cards.length ? { cards } : {}), ...(picked.length ? { selectedProductIds: picked } : {}) };
     },
   }, { public: ['GET /health'] });
 }

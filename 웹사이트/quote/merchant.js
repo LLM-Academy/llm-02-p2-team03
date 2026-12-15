@@ -51,7 +51,7 @@
       h('h2', null, q.id + ' · ' + q.customerName, pill),
       h('div', { class: 'grid2' }, [
         ['원단', q.productName], ['만들 제품', q.itemText],
-        ['필요한 양', q.needMa + '마' + (q.direct ? ' (고객이 직접 입력한 양, 여유분 없음)' : ' (여유분 10% 포함)')],
+        ['필요한 양', q.needMa + '마' + (q.direct ? ' (고객이 직접 입력한 양, 여유분 없음)' : ' (여유분 포함)')],
         ['사야 하는 양', q.buyMa + '마'],
         ['최소 판매 단위', q.belowMin ? '미달이라 최소 단위로 맞췄어요' : '충족'],
         ['예상 금액', won(q.amount) + ' (1마 ' + won(q.pricePerMa) + ')'],

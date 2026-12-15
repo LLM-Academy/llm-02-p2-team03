@@ -25,6 +25,7 @@
   var TABS = ['cart', 'likes', 'orders'];
   var LINE_STATUS = { preparing: '준비 중', ready: '준비 완료', cancelled: '품절로 취소되어 환불됐어요' };
   var WAITING = '결제를 기다리고 있어요';
+  var QUOTE_WAITING = '결제를 기다리고 있어요. 견적 도우미의 지난 대화에서 결제할 수 있어요';
   var CANCEL_ASK = '결제를 기다리는 주문을 취소할까요?';
 
   // ── 순수 함수 (브라우저 없이 시험할 수 있어요) ──────────────────
@@ -96,22 +97,22 @@
     try { return d.toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' }); } catch (e) { return d.toISOString().slice(0, 10); }
   }
 
-  // 주문 내역에 보일 장바구니 주문. names 는 상품 번호 → 이름(주문 줄에 이름이 없을 때만 써요).
-  // 결제되지 않고 취소된 주문(줄이 모두 pending이고 환불도 없음)은 빼고, 결제 대기 주문은 가장 새것 하나만 남겨요. 새것이 위.
+  // 주문 내역에 보일 주문: 장바구니에서 결제한 것과 견적으로 결제한 것(2026-12-15 점검: 견적 주문이 안 보였어요). names 는 상품 번호 → 이름(주문 줄에 이름이 없을 때만 써요).
+  // 결제되지 않고 취소된 주문(줄이 모두 pending이고 환불도 없음)은 빼고, 장바구니의 결제 대기 주문은 가장 새것 하나만 남겨요. 새것이 위.
   function orderHistory(orders, names) {
     if (!Array.isArray(orders)) return [];
     names = names || {};
     var shown = orders.filter(function (o) {
-      if (!o || o.source !== 'cart' || !Array.isArray(o.items)) return false;
+      if (!o || !Array.isArray(o.items)) return false;
       if (o.status === 'cancelled') return Number(o.refundedAmount) > 0 || !o.items.every(function (i) { return i.prepStatus === 'pending'; });
       return o.status === 'paid' || o.status === 'pending_payment';
     }).sort(function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); });
     var out = [], waiting = false;
     shown.forEach(function (o) {
-      var pending = o.status === 'pending_payment';
-      if (pending) { if (waiting) return; waiting = true; }
+      var pending = o.status === 'pending_payment', quote = o.source === 'quote';
+      if (pending && !quote) { if (waiting) return; waiting = true; }
       out.push({
-        id: o.id, pending: pending, statusText: pending ? WAITING : '', dateText: dateText(o.createdAt),
+        id: o.id, quote: quote, pending: pending, statusText: pending ? (quote ? QUOTE_WAITING : WAITING) : '', dateText: dateText(o.createdAt),
         total: Number(o.totalAmount) || 0, refunded: Number(o.refundedAmount) || 0,
         lines: o.items.map(function (i) {
           return { name: i.productName || names[i.productId] || String(i.productId), qtyMa: i.qtyMa, amount: i.amount, statusText: LINE_STATUS[i.prepStatus] || '' };
@@ -279,7 +280,7 @@
   function orderCard(o) {
     return h('li', { class: 'o-card', 'data-order': o.id },
       h('div', { class: 'o-head' },
-        h('span', { class: 'sub' }, o.dateText),
+        h('span', { class: 'sub' }, o.dateText + (o.quote ? ' · 견적 주문' : '')),
         h('strong', { class: 'price num' }, '합계 ' + formatWon(o.total)),
         o.refunded > 0 ? h('span', { class: 'c-problem num' }, '환불 ' + formatWon(o.refunded)) : null),
       h('ul', { class: 'o-lines' }, o.lines.map(function (l) {
@@ -291,6 +292,7 @@
       })),
       o.pending ? h('div', { class: 'o-foot' },
         h('span', { class: 'sub' }, o.statusText),
+        o.quote ? h('a', { href: '/quote/' }, '견적 도우미 열기') : null,
         btn('주문 취소', 'cancel-order', o.id, function () { cancelOrder(o.id); }, { ghost: true })) : null);
   }
 
@@ -382,16 +384,23 @@
 
   // 결제하기: 서버가 지금 장바구니로 주문을 만들고(본문 없음), 그 주문의 금액·번호로 결제창을 열어요.
   // 장바구니에 문제가 생겼으면(409) 서버 문구를 보이고 장바구니를 다시 읽어요. 결제창을 닫아도 장바구니는 그대로예요.
+  // 결제창을 닫거나 결제창에서 오류가 나면 방금 만든 결제 대기 주문을 취소해요. 그대로 두면 주문 내역에
+  // "결제를 기다리고 있어요"로 남아요. 승인이 진행 중인 주문은 서버가 취소를 거절하니(409) 그때는 그대로 둬요.
   function payCart() {
     var chk = Q.tossKeyCheck((window.KJ_CONFIG || {}).tossClientKey);
     if (!chk.ok) { setAlert(chk.message); return Promise.resolve(); }
     return mutate(async function () {
       var order = await api(SHOP + '/orders', {}, 'POST');
       if (!order || typeof order.id !== 'string' || !Number.isSafeInteger(order.totalAmount) || order.totalAmount <= 0) throw new Error(ORDER_FAIL);
-      await window.KJToss.open({
-        key: chk.key, customerKey: me && me.id,
-        amount: order.totalAmount, orderId: order.id, orderName: window.KJToss.cartOrderName(order.items),
-      });
+      try {
+        await window.KJToss.open({
+          key: chk.key, customerKey: me && me.id,
+          amount: order.totalAmount, orderId: order.id, orderName: window.KJToss.cartOrderName(order.items),
+        });
+      } catch (e) {
+        try { await api(SHOP + '/orders/' + encodeURIComponent(order.id) + '/cancel', {}, 'POST'); } catch (e2) { /* 결제창 문구를 보여요 */ }
+        throw e;
+      }
     }, true);
   }
   hooks.onPay = payCart;
@@ -402,7 +411,7 @@
       var list = await api(SHOP + '/orders');
       var need = [];
       (Array.isArray(list) ? list : []).forEach(function (o) {
-        if (!o || o.source !== 'cart' || !Array.isArray(o.items)) return;
+        if (!o || !Array.isArray(o.items)) return;
         o.items.forEach(function (i) {
           var id = i && i.productId;
           if (!i.productName && typeof id === 'string' && ID_RE.test(id) && !(id in productNames) && need.indexOf(id) < 0) need.push(id);

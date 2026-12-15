@@ -4,7 +4,7 @@ import { TOOLS, recommend, type ToolContext } from '../src/agent/tools.ts';
 import { newSession } from '../src/agent/session.ts';
 import { createProductStore } from '../src/catalog/products.ts';
 import type { Inputs } from '../src/types.ts';
-import { products, rules } from './helpers.ts';
+import { P, products, rules } from './helpers.ts';
 
 const store = createProductStore(products);
 const confirmed90: Inputs = { type: 'clothes', item: '아기 원피스', size: 90, count: 1 };
@@ -138,6 +138,21 @@ test('find_fabrics는 searches에 단어를 넣고 recommend 직접 호출은 �
   const other = mkCtx();
   recommend(other, { use: '아기 옷' });
   assert.deepEqual(other.searches, []);
+});
+test('quote: 고른 원단 가운데 계산할 수 없는 것만 빼고 나머지는 보여 준다', () => {
+  const narrow = { ...P('P002'), id: 'P777', name: '폭 좁은 원단', widthCm: 60 };
+  const ctx = mkCtx(confirmed90);
+  ctx.products = createProductStore([...products, narrow]);
+  const r = JSON.parse(run('quote', { productIds: ['P001', 'P777'] }, ctx).content);
+  assert.deepEqual(r.rows.map((x: any) => x.productId), ['P001']);
+  assert.equal(r.skipped[0].productId, 'P777');
+  const card = ctx.cards[0] as any;
+  assert.equal(card.type, 'quote');
+  assert.deepEqual([card.skipped.length, card.skipped[0].name, card.view.mode], [1, '폭 좁은 원단', 'single']);
+  const none = mkCtx(confirmed90);
+  none.products = ctx.products;
+  run('quote', { productIds: ['P777'] }, none);
+  assert.equal((none.cards[0] as any).type, 'unsupported', '하나도 안 되면 예전처럼 안내');
 });
 test('searches에는 등록된 소재만 남기고 고객 문장 조각은 버린다', () => {
   const ctx = mkCtx();

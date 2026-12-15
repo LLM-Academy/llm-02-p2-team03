@@ -662,6 +662,31 @@ test('결제하기: 결제창을 닫거나 오류가 나면 그 문구를 보이
   assert.equal(p.$('cart-pay').disabled, false);
 });
 
+test('결제하기: 결제창을 닫으면 방금 만든 결제 대기 주문을 취소한다 (주문 내역에 "결제를 기다리고 있어요"로 남지 않게)', async () => {
+  const s = shop({ cart: { P001: 2 } });
+  const p = boot(s.kj);
+  await flush();
+  p.win.KJ_CONFIG = { tossClientKey: 'test_ck_abc' };
+  tossStub(p, { fail: Object.assign(new Error('사용자가 결제를 취소했어요'), { code: 'USER_CANCEL' }) });
+  await press(p.$('cart-pay'));
+  assert.deepEqual(posts(s.calls), [
+    { path: '/api/shop/orders', body: {} },
+    { path: '/api/shop/orders/OCART2345678/cancel', body: {} },
+  ]);
+  assert.equal(p.$('cart-alert').textContent, '사용자가 결제를 취소했어요', '취소 문구는 그대로 보인다');
+});
+
+test('결제하기: 주문 취소가 거절돼도(승인이 진행 중) 결제창 문구를 그대로 보이고 단추는 다시 켜진다', async () => {
+  const s = shop({ cart: { P001: 2 }, fail: (c: Call) => (/\/cancel$/.test(c.path) ? { status: 409, message: '결제 대기 주문이 아니에요' } : null) });
+  const p = boot(s.kj);
+  await flush();
+  p.win.KJ_CONFIG = { tossClientKey: 'test_ck_abc' };
+  tossStub(p, { fail: Object.assign(new Error('사용자가 결제를 취소했어요'), { code: 'USER_CANCEL' }) });
+  await press(p.$('cart-pay'));
+  assert.equal(p.$('cart-alert').textContent, '사용자가 결제를 취소했어요');
+  assert.equal(p.$('cart-pay').disabled, false);
+});
+
 test('결제하기: 토스 열쇠가 비었거나 시험 열쇠가 아니면 안내만 하고 주문을 만들지 않는다', async () => {
   for (const [key, msg] of [['', '결제 설정이 필요해요'], ['live_ck_abc', '시험용 결제 열쇠만 쓸 수 있어요']]) {
     const s = shop({ cart: { P001: 2 } });
@@ -813,11 +838,12 @@ const PEND_OLD = cartOrd('OPENDOLD0001', 'pending_payment', '2026-12-15T01:00:00
 const PEND_NEW = cartOrd('OPENDNEW0001', 'pending_payment', '2026-12-15T05:00:00.000Z', [item('I8', 'P002', 'pending', 3000, { productName: '새틴 아이보리' })]);
 const dateKo = (iso: string) => new Date(iso).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' });
 
-test('orderHistory: 장바구니 주문만, 결제 안 된 취소는 빼고, 결제 대기는 가장 새것 하나만, 새것이 위', () => {
+test('orderHistory: 장바구니·견적 주문 모두, 결제 안 된 취소는 빼고, 장바구니의 결제 대기는 가장 새것 하나만, 새것이 위', () => {
   const { orderHistory } = lib();
   const out = plain(orderHistory([READY, PAID, NEVER_PAID, ALL_REFUNDED, QUOTE, PEND_OLD, PEND_NEW], { P002: '새틴 아이보리' }));
-  assert.deepEqual(out.map((o: any) => o.id), ['OPENDNEW0001', 'OPAID0000001', 'OREFUND00001', 'OREADY000001']);
-  const [pend, paid, refunded, ready] = out;
+  assert.deepEqual(out.map((o: any) => o.id), ['OQUOTE000001', 'OPENDNEW0001', 'OPAID0000001', 'OREFUND00001', 'OREADY000001']);
+  const [quote, pend, paid, refunded, ready] = out;
+  assert.deepEqual([quote.quote, pend.quote], [true, false], '견적으로 결제한 주문도 보인다 (2026-12-15 점검)');
   assert.equal(pend.pending, true);
   assert.equal(pend.statusText, '결제를 기다리고 있어요');
   assert.equal(paid.pending, false);
@@ -832,6 +858,14 @@ test('orderHistory: 장바구니 주문만, 결제 안 된 취소는 빼고, 결
   assert.equal(paid.dateText, dateKo(PAID.createdAt));
   assert.deepEqual(plain(orderHistory([], {})), []);
   assert.deepEqual(plain(orderHistory(null, {})), []);
+});
+
+test('orderHistory: 결제를 기다리는 견적 주문은 모두 보이고, 어디서 결제하는지 알려 준다', () => {
+  const { orderHistory } = lib();
+  const Q1 = { ...PEND_OLD, id: 'OQPEND000001', source: 'quote' }, Q2 = { ...PEND_OLD, id: 'OQPEND000002', source: 'quote' };
+  const out = plain(orderHistory([Q1, Q2, PEND_NEW], {}));
+  assert.deepEqual(out.map((o: any) => o.id).sort(), ['OPENDNEW0001', 'OQPEND000001', 'OQPEND000002']);
+  assert.match(out.find((o: any) => o.id === 'OQPEND000001').statusText, /견적 도우미/);
 });
 
 test('orderHistory: 결제 전 줄(pending)만 있어도 환불 금액이 있는 취소 주문(늦게 승인돼 전액 취소됨)은 보인다', () => {
@@ -869,7 +903,7 @@ test('주문 내역 탭: #orders 로 열리고, 결제된 두 줄 주문은 날�
 });
 
 test('주문 내역 탭: 보일 주문이 없으면 "주문 내역이 없어요"', async () => {
-  const { p, cards } = await ordersTab({ orders: [NEVER_PAID, QUOTE] });
+  const { p, cards } = await ordersTab({ orders: [NEVER_PAID] });
   assert.equal(cards().length, 0);
   assert.equal(p.$('orders-empty').hidden, false);
   assert.equal(p.$('orders-empty').textContent, '주문 내역이 없어요');

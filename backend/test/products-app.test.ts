@@ -130,3 +130,24 @@ test('thumb-url은 가게 번호와 uuid로 경로를 만든다', async () => {
   assert.equal((await call('POST', '/thumb-url', 'm1', { ext: 'exe' })).status, 400);
   assert.equal((await call('POST', '/thumb-url', 'c1', { ext: 'png' })).status, 403);
 });
+
+test('video-url은 가게 번호와 uuid로 videos 통의 경로를 만든다 (mp4·webm만, 상인만)', async () => {
+  const { call } = setup();
+  const r = await call('POST', '/video-url', 'm1', { ext: 'mp4' });
+  assert.equal(r.status, 200);
+  const j = r.json as { path: string; uploadUrl: string; token: string };
+  assert.match(j.path, /^S01\/[0-9a-f-]{36}\.mp4$/);
+  assert.equal(j.uploadUrl, 'memory://videos/' + j.path);
+  assert.equal((await call('POST', '/video-url', 'm1', { ext: 'webm' })).status, 200);
+  assert.equal((await call('POST', '/video-url', 'm1', { ext: 'mov' })).status, 400);
+  assert.equal((await call('POST', '/video-url', 'c1', { ext: 'mp4' })).status, 403);
+});
+test('videoPath는 내 가게 폴더의 mp4·webm만 받고, 저장한 값을 돌려준다', async () => {
+  const { call } = setup();
+  const ok = await call('POST', '/', 'm1', { ...draft, videoPath: 'S01/abc-123.mp4' });
+  assert.equal(ok.status, 200);
+  assert.equal((ok.json as { videoPath: string }).videoPath, 'S01/abc-123.mp4');
+  assert.equal((await call('POST', '/', 'm1', { ...draft, videoPath: 'S02/abc.mp4' })).status, 400);
+  assert.equal((await call('POST', '/', 'm1', { ...draft, videoPath: 'S01/abc.mov' })).status, 400);
+  assert.equal((await call('POST', '/', 'm1', { ...draft, videoPath: 'S01/../x.mp4' })).status, 400);
+});
