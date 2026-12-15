@@ -379,7 +379,8 @@ details.ex{margin-top:12px;border-top:1px solid var(--line);padding-top:6px}deta
 .dock{position:sticky;bottom:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,260px);gap:12px;align-items:center;margin-top:12px;padding:10px 0;background:var(--card);z-index:2}
 .dock .reqbox{margin:0;font-size:13.5px}.dock .btn{margin:0}
 @media(max-width:1079px){.fgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:859px){.two,.chk{grid-template-columns:minmax(0,1fr);gap:18px}.chk-side{position:static}.chk-side .said{display:none}}
+@media(max-width:859px){.two{gap:20px}.cutline{grid-template-columns:repeat(2,minmax(0,1fr))}.chk{grid-template-columns:minmax(0,1fr);gap:18px}.chk-side{position:static}.chk-side .said{display:none}}
+@media(max-width:679px){.two{grid-template-columns:minmax(0,1fr);gap:18px}} /* 휴대폰만 위아래로 */
 @media(max-width:599px){#v-reg .body{padding:14px 14px 16px}ol.steps{padding:12px 14px 0;gap:4px}ol.steps li{flex-direction:column;gap:3px;font-size:12px;padding-bottom:7px}.cutline{grid-template-columns:repeat(2,minmax(0,1fr))}
  .fgrid{gap:8px}.fgrid .field2,.fgrid .field2.need{padding:9px 10px}.fgrid .mini.num{width:100%}.dock{grid-template-columns:minmax(0,1fr);gap:8px}.dock .reqbox{padding:8px 10px 8px 34px;font-size:12.5px}.dock .reqbox::before{left:8px;top:8px}details.ex .chips{grid-template-columns:minmax(0,1fr)}}
 
