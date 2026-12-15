@@ -1613,3 +1613,26 @@ html.is-page .banner-why { display: none; }
 @media (max-width: 760px) {
   .banner-why { padding: 22px 0 4px; }
 }
+
+/* ── 배너 밑 '요즘 트렌드' (2026-12-15 사용자 요청, js/kj-trends.js) ─────────────────────────────── */
+html.is-page .trend-pick { display: none; }
+.trend-pick { padding: 60px 0 64px; }
+.trend-title { margin: 0 0 32px; text-align: center; font-family: var(--serif); font-size: clamp(22px, 2.3vw, 30px); font-weight: 900; letter-spacing: -.03em; line-height: 1.35; }
+.trend-title span { display: block; margin-bottom: 4px; font-family: var(--sans); font-size: 13px; font-weight: 700; letter-spacing: .2em; color: var(--accent-dark); }
+.trend-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; margin: 0; padding: 0; list-style: none; }
+.trend-card { display: flex; flex-direction: column; gap: 6px; }
+.trend-photo { display: block; overflow: hidden; margin-bottom: 10px; border-radius: var(--radius); background: var(--bg-soft); }
+.trend-photo img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; transition: transform .5s; }
+.trend-card:hover img { transform: scale(1.04); }
+.trend-card strong { font-size: clamp(17px, 1.45vw, 21px); font-weight: 700; letter-spacing: -.03em; line-height: 1.4; }
+.trend-card:hover strong { color: var(--accent-dark); }
+.trend-desc { font-size: 15px; color: var(--muted); }
+.trend-en { font-size: 12.5px; color: var(--muted); letter-spacing: .02em; }
+.trend-source { margin: 26px 0 0; text-align: center; font-size: 12.5px; color: var(--muted); }
+.trend-source a { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 760px) {
+  .trend-pick { padding: 40px 0 44px; }
+  .trend-title { margin-bottom: 20px; }
+  .trend-grid { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 78%; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; margin-right: calc(var(--gutter) * -1); padding-right: var(--gutter); scrollbar-width: none; }
+  .trend-grid li { scroll-snap-align: start; }
+}

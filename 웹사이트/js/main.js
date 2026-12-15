@@ -72,6 +72,7 @@
     pattern: new Set(), // 무늬 묶음 (patternGroups)
     use: new Set(),     // 용도 묶음 (useGroups)
     type: '',           // 종류 안의 작은 종류 (펼침 메뉴, kj-menu.js TYPES)
+    trend: '',          // '요즘 트렌드' 카드 하나의 원단만 (kj-trends.js)
     open: false,        // 첫 화면에서 조건 없이 전체 목록을 열었는지
     store: '',          // 가게 하나만 볼 때 그 가게 id
     limit: PAGE,        // 지금 몇 개까지 보여 주는지
@@ -126,6 +127,7 @@
   function matches(f) {
     if (state.category !== 'all' && !window.KJMenu.matches(f, state.category, state.type)) return false;
     if (state.store && f.storeId !== state.store) return false;
+    if (state.trend && !window.KJTrends.get(state.trend).match(f)) return false;
     if (state.query && !window.KJSearch.matches(f, state.query)) return false; // '검정·흰색' 같은 평소 말도 (kj-search.js)
     if (state.thickness.size && !state.thickness.has(f.thickness)) return false;
     if (state.width.size) {
@@ -248,7 +250,7 @@
     if (!listTitle) return;
     const m = state.ids && /^‘(.+)’ 배너/.exec(state.idsLabel || '');
     const typed = state.type ? window.KJMenu.typeLabel(state.category, state.type) : '';
-    const page = !NOW.page ? '' : typed ? `${typed} 원단` : state.category !== 'all' ? `${catLabel()} 원단` : state.store ? `${(storeById[state.store] || {}).name || '가게'} 원단` : state.query ? `‘${state.query}’ 찾은 원단` : '';
+    const page = !NOW.page ? '' : state.trend ? window.KJTrends.get(state.trend).title : typed ? `${typed} 원단` : state.category !== 'all' ? `${catLabel()} 원단` : state.store ? `${(storeById[state.store] || {}).name || '가게'} 원단` : state.query ? `‘${state.query}’ 찾은 원단` : '';
     listTitle.textContent = m ? `‘${m[1]}’ 배너와 어울리는 원단` : page || listTitleDefault;
     if (NOW.page === 'fabrics') document.title = `${listTitle.textContent} · 큰장이음`;
   }
@@ -293,6 +295,7 @@
     // 고른 조건 꼬리표: 하나씩 × 로 빼거나 모두 지우기
     const tags = [];
     if (state.idsLabel) tags.push(['ids', '', state.idsLabel]);
+    if (state.trend) tags.push(['trend', '', window.KJTrends.get(state.trend).title]);
     if (state.store) tags.push(['store', '', `${(storeById[state.store] || {}).name || ''} 가게`]);
     if (state.category !== 'all') tags.push(['cat', '', catLabel()]);
     if (state.type) tags.push(['type', '', window.KJMenu.typeLabel(state.category, state.type)]);
@@ -464,6 +467,7 @@
     else if (k === 'store') { state.store = ''; storeSelect.value = ''; }
     else if (k === 'query') { state.query = ''; searchInput.value = ''; }
     else if (k === 'type') state.type = '';
+    else if (k === 'trend') state.trend = '';
     else if (k !== 'cat') state[k].delete(t.dataset.value);
     state.limit = PAGE;
     if (k === 'cat') setCategory('all'); else render();
@@ -480,7 +484,11 @@
     });
     render();
   }
-  function clearIds() { state.ids = null; state.idsLabel = ''; state.byShop = false; state.basis = null; state.adIds = new Set(); state.adStore = ''; reasons = {}; }
+  function clearIds() { state.ids = null; state.trend = ''; state.idsLabel = ''; state.byShop = false; state.basis = null; state.adIds = new Set(); state.adStore = ''; reasons = {}; }
+
+  // 배너 밑 '요즘 트렌드' (js/kj-trends.js)
+  $('#trend-grid').innerHTML = window.KJTrends.cardsHTML();
+  $('#trend-source').innerHTML = `<a href="${window.KJTrends.source.url}" target="_blank" rel="noopener">${esc(window.KJTrends.source.name)}</a>에서 본 흐름이에요. 사진은 AI로 만들었어요.`;
 
   // 주 메뉴는 누르면 새 페이지로 간다 (2026-12-15 사용자 요청, js/kj-menu.js). 지금 페이지 표시만
   window.KJMenu.wire(mainNav, $('#mega'));
@@ -828,6 +836,7 @@
     state.query = ''; searchInput.value = '';
     for (const g of FILTER_GROUPS) for (const k of g.keys || []) state[k].clear(); // 앞에서 고른 조건이 남으면 배너 원단 24개가 2개만 보였다 (2026-12-15 점검)
     if (openGroup) closeFilter();
+    state.trend = '';
     state.ids = ids; state.idsLabel = label; state.byShop = byShop; state.basis = basis;
     state.adIds = new Set(ad ? ad.ids : []); state.adStore = ad ? ad.store : '';
     reasons = why;
@@ -1979,6 +1988,7 @@
     $(h1).setAttribute('role', 'heading'); $(h1).setAttribute('aria-level', '1'); // 배너의 큰 제목이 감춰지므로
     if (NOW.page !== 'fabrics') document.title = `${$(h1).textContent} · 큰장이음`;
     if (NOW.query) { state.query = NOW.query; searchInput.value = NOW.query; }
+    if (NOW.trend) state.trend = NOW.trend;
     if (NOW.cat) setCategory(NOW.cat, NOW.type);
   }
   render();

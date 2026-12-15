@@ -155,7 +155,8 @@ GitHub Actions 가 3일마다 배너를 만들고, 사람이 승인하면 Cloudf
 - **손님 작품** (`#works`, `js/works.js`, `data/works.json`): 지금은 예시 작품 6개. 사진은 배너 에이전트가 AI로 만든 사진, 만든 사람·하트·댓글은 가상('예시'·'AI 사진' 표시). 쓴 원단을 누르면 원단 상세 창이 열린다.
   광고 중인 가게의 원단이 들어간 작품에만 디자이너 권 댓글이 보인다(가게마다 미리 써 둔 문구 `kwon`). 작품 올리기·하트·댓글 저장은 다음 단계("다음 단계에서 열어요").
 - **디자이너 권**: 팀 캐릭터(`images/kwon/`). 배너 광고, 근거 칸 머리("디자이너 권이 알려 드려요"), 작품 칸, 작품 댓글, 오른쪽 아래 "Mr.권에게 견적 도와줘"(견적 도우미 입구), 상인 알림.
-- **이 배너는 이렇게 골랐어요** (배너 바로 아래 `#banner-why`, 2026-12-15 사용자 요청): 지금 보이는 배너를 왜 추천했는지 적은 '근거 칸'. 배너가 넘어가면 같이 바뀌고, 이 칸에 마우스를 올리거나 배너를 지나 아래로 내려가면 배너가 멈춘다. '원단 더보기'를 누르면 같은 설명이 목록 맨 위로 간다. (이 자리에 잠깐 있던 '요즘 트렌드' 카드 3장은 뺐다)
+- **이 배너는 이렇게 골랐어요** (배너 바로 아래 `#banner-why`, 2026-12-15 사용자 요청): 지금 보이는 배너를 왜 추천했는지 적은 '근거 칸'. 배너가 넘어가면 같이 바뀌고, 이 칸에 마우스를 올리거나 배너를 지나 아래로 내려가면 배너가 멈춘다. '원단 더보기'를 누르면 같은 설명이 목록 맨 위로 간다.
+- **요즘 트렌드** (추천 이유 칸과 손님 작품 사이 `#trend-pick`, `js/kj-trends.js`, 2026-12-15 사용자 요청): 카드 3장. 누르면 `/?trend=quilt` 처럼 그 조건의 실제 원단만 모은 페이지. 근거는 2026 F/W 서울패션위크 흐름(`data/banner-basis.json` 의 `runwaySeen`), 사진은 배너 에이전트가 AI로 만든 것. **철이 바뀌면 이 목록을 손으로 고친다.**
 - **첫 화면 원단 목록은 감춰 둔다** (2026-12-15 사용자 요청): 배너 '원단 더보기'·가게·검색을 눌렀을 때와 종류·가게·검색·트렌드 페이지에서만 보인다 (`main.js` 의 `state.open`).
 - **가게 사진** (2026-12-15 사용자 요청): 가게 카드에는 사장님이 올린 사진, 없으면 기본 그림 `images/stores/<가게>.jpg`(없는 가게는 `default.jpg`). 기본 그림은 `tools/draw-store-photos.py` 가 그 가게의 실제 원단 사진을 선반에 입혀 그린다(AI 사진 아님).
   사장님은 상인 센터 '가게 정보'에서 [가게 사진 바꾸기]·[기본 그림으로 되돌리기]. 화면이 1200x750 JPG 로 줄여(촬영 위치 정보도 빠짐) Supabase 저장소 `thumbs` 통의 `stores/<가게 번호>.<올린 때>.jpg` 에 올린다. 표는 바꾸지 않는다.
@@ -176,6 +177,7 @@ GitHub Actions 가 3일마다 배너를 만들고, 사람이 승인하면 Cloudf
 | `js/banner-agent.js` | 배너 에이전트의 current.json·fabrics.json 을 읽어 슬라이드·원단 카드로 바꾼다. 사진 위·아래에 흰 띠가 같이 그려졌으면 잘라 낸다(`trimPhoto`) |
 | `js/main.js` | 첫 화면 배너, 원단 목록(catalog.json), 종류·상세 필터, 가게, 정렬, 검색, 자세히 보기, 찜·장바구니(로그인한 손님은 서버에 저장), 배너 광고 |
 | `js/kj-ads.js` | 오늘 광고 읽기(`/api/ads`)와 어느 배너에 붙일지 (`place`) |
+| `js/kj-trends.js` | 배너 밑 '요즘 트렌드' 카드와 원단 고르는 조건 |
 | `cart/` | 장바구니·찜·주문 내역 (2026-12-15 새 디자인, 큰 제목 옆 디자이너 권의 말은 `cart.js` 의 `kwonSay`. 빈 화면 아래 원단 다섯 개는 광고 중인 가게의 원단이고(`광고` 표시), 광고가 없으면 가게마다 하나씩이다. 가게별 후보는 `cart.js` 의 `PICKS`, 품절이거나 숨긴 원단은 다음 것으로 바뀐다) |
 | `js/kj-menu.js` | 위쪽 메뉴: 펼쳐지는 종류 목록(TYPES)과 페이지 주소. `/?cat=knit&type=fleece`(종류), `/?store=S05`(가게), `/?q=린넨`(검색), `/?page=stores`, `/?page=works`. 원단이 없는 종류는 저절로 빠진다 (2026-12-15) |
 | `js/kj-colors.js` | 장바구니에 담은 원단의 고른 색 (브라우저에 손님별로 저장) |
@@ -194,7 +196,7 @@ GitHub Actions 가 3일마다 배너를 만들고, 사람이 승인하면 Cloudf
 - Pixabay 무료 사진 (Pixabay 콘텐츠 라이선스): `hero-bolts`, `hero-swatches`, `fabric-check-red`, `fabric-minky-gray`, `fabric-denim`, `fabric-knit-mocha`, `fabric-satin-ivory`, `fabric-ribbon-set`, `fabric-herringbone`
 - 배너 에이전트가 AI로 만든 사진: `hero-holiday`, `fabric-quilt-cream`, `fabric-linen-natural`, `make-quilt-pouch`, `make-navy-tote`
 - 예시 작품 사진(2026-12-15): `make-quilt-pouch`, `make-navy-tote`, `banner-design/r-holiday-b`, `r-trend-a`, `r-season-a`, `r-baby-a` (모두 배너 에이전트가 AI로 만든 사진)
-- 가게 기본 그림(`images/stores/`): `tools/draw-store-photos.py` 로 그린 것
+- 트렌드 카드 사진(`images/trends/`): 배너 에이전트가 AI로 만든 사진을 4:3 으로 자른 것. 가게 기본 그림(`images/stores/`): `tools/draw-store-photos.py` 로 그린 것
 - 디자이너 권 (`images/kwon/`): 팀 캐릭터 그림 (발표 자료 `12월14일/img/디자이너권.png`, `디자이너권_빼꼼.png` 를 줄임)
 
 시안의 첫 화면 사진(서문시장 포목점 상인)은 원본 파일이 없어 원단 사진으로 대신했다.
