@@ -891,7 +891,8 @@ test('결제 실패 화면: 로그인돼 있으면 주소의 orderId를 서버 �
   };
   const p = payPageBoot('fail', '?code=PAY_PROCESS_CANCELED&message=x&orderId=OAB2C3D4E5F6', kj);
   await flush();
-  assert.deepEqual(calls, ['/api/shop/orders']);
+  // 장바구니 주문이면 결제 대기 주문을 취소한다(주문 내역에 "결제를 기다리고 있어요"로 남지 않게). 취소가 거절돼도 화면은 그대로
+  assert.deepEqual(calls, ['/api/shop/orders', '/api/shop/orders/OAB2C3D4E5F6/cancel']);
   assert.equal(p.$('backLink').attrs.href, '/cart/');
   assert.equal(p.$('backLink').textContent, '장바구니로 돌아가기');
   assert.ok(p.$('failHint').textContent.includes('장바구니'), p.$('failHint').textContent);
@@ -903,7 +904,7 @@ test('결제 실패 화면: 주문을 못 찾거나(목록에 없음·읽기 실
     ['?orderId=OAB2C3D4E5F6', { ready: true, user: async () => ({ id: 'u1' }), api: async () => { throw new Error('down'); } }],
     ['?orderId=OAB2C3D4E5F6', { ready: true, user: async () => null, api: async () => { throw new Error('부르면 안 돼요'); } }],
     ['?code=X', { ready: true, user: async () => ({ id: 'u1' }), api: async () => { throw new Error('부르면 안 돼요'); } }],
-    ['?orderId=OAB2C3D4E5F6', { ready: true, user: async () => ({ id: 'u1' }), api: async () => [{ id: 'OAB2C3D4E5F6', source: 'quote' }] }],
+    ['?orderId=OAB2C3D4E5F6', { ready: true, user: async () => ({ id: 'u1' }), api: async (path: string) => { if (path !== '/api/shop/orders') throw new Error('견적 주문은 취소하면 안 돼요'); return [{ id: 'OAB2C3D4E5F6', source: 'quote' }]; } }],
   ];
   for (const [search, kj] of cases) {
     const p = payPageBoot('fail', search, kj);

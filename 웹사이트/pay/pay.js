@@ -139,7 +139,12 @@
     if (KJ && KJ.ready && orderId && ORDER_ID.test(orderId)) {
       try { if (await KJ.user()) source = await sourceOf(KJ, orderId); } catch (e) { source = null; }
     }
-    if (setUnpaidBack(source)) $('failHint').textContent = '돈은 빠져나가지 않았어요. 장바구니에서 다시 결제할 수 있어요.';
+    if (!setUnpaidBack(source)) return;
+    $('failHint').textContent = '돈은 빠져나가지 않았어요. 장바구니에서 다시 결제할 수 있어요.';
+    // 장바구니 주문은 결제 대기 주문을 취소해요(그대로 두면 주문 내역에 "결제를 기다리고 있어요"로 남아요).
+    // 장바구니는 그대로라 다시 결제하면 새 주문이 생겨요. 승인이 진행 중이면 서버가 거절하고(409), 그때는 그대로 둬요.
+    // 견적 주문은 취소하지 않아요: 견적 화면에서 같은 주문으로 다시 결제해요.
+    try { await KJ.api('/api/shop/orders/' + encodeURIComponent(orderId) + '/cancel', {}); } catch (e) { /* 화면은 그대로 */ }
   }
 
   window.KJPay = { parsePayParams: parsePayParams, parseFailParams: parseFailParams };

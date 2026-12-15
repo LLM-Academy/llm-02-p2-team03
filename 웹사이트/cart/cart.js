@@ -382,16 +382,23 @@
 
   // 결제하기: 서버가 지금 장바구니로 주문을 만들고(본문 없음), 그 주문의 금액·번호로 결제창을 열어요.
   // 장바구니에 문제가 생겼으면(409) 서버 문구를 보이고 장바구니를 다시 읽어요. 결제창을 닫아도 장바구니는 그대로예요.
+  // 결제창을 닫거나 결제창에서 오류가 나면 방금 만든 결제 대기 주문을 취소해요. 그대로 두면 주문 내역에
+  // "결제를 기다리고 있어요"로 남아요. 승인이 진행 중인 주문은 서버가 취소를 거절하니(409) 그때는 그대로 둬요.
   function payCart() {
     var chk = Q.tossKeyCheck((window.KJ_CONFIG || {}).tossClientKey);
     if (!chk.ok) { setAlert(chk.message); return Promise.resolve(); }
     return mutate(async function () {
       var order = await api(SHOP + '/orders', {}, 'POST');
       if (!order || typeof order.id !== 'string' || !Number.isSafeInteger(order.totalAmount) || order.totalAmount <= 0) throw new Error(ORDER_FAIL);
-      await window.KJToss.open({
-        key: chk.key, customerKey: me && me.id,
-        amount: order.totalAmount, orderId: order.id, orderName: window.KJToss.cartOrderName(order.items),
-      });
+      try {
+        await window.KJToss.open({
+          key: chk.key, customerKey: me && me.id,
+          amount: order.totalAmount, orderId: order.id, orderName: window.KJToss.cartOrderName(order.items),
+        });
+      } catch (e) {
+        try { await api(SHOP + '/orders/' + encodeURIComponent(order.id) + '/cancel', {}, 'POST'); } catch (e2) { /* 결제창 문구를 보여요 */ }
+        throw e;
+      }
     }, true);
   }
   hooks.onPay = payCart;
