@@ -13,7 +13,7 @@ const COLUMNS: Record<keyof ProductRow, string> = {
   material: 'material', thickness: 'thickness', color: 'color', uses: 'uses',
   pattern: 'pattern', touch: 'touch', sheer: 'sheer', stretch: 'stretch', blend: 'blend',
   fireproof: 'fireproof', wash: 'wash', yarn: 'yarn', intro: 'intro', tags: 'tags',
-  sources: 'sources', inStock: 'in_stock', status: 'status', thumbPath: 'thumb_path',
+  sources: 'sources', inStock: 'in_stock', status: 'status', thumbPath: 'thumb_path', videoPath: 'video_path',
   isDemo: 'is_demo', createdAt: 'created_at',
 };
 const KEYS = Object.keys(COLUMNS) as (keyof ProductRow)[];
@@ -246,6 +246,11 @@ export function supabaseRepo(sb: SupabaseClient): Repo {
     async thumbUploadUrl(path) {
       const { data, error } = await sb.storage.from('thumbs').createSignedUploadUrl(path);
       if (error) fail('썸네일 올리기 주소 만들기 실패', error);
+      return { uploadUrl: data!.signedUrl, token: data!.token };
+    },
+    async videoUploadUrl(path) {
+      const { data, error } = await sb.storage.from('videos').createSignedUploadUrl(path);
+      if (error) fail('영상 올리기 주소 만들기 실패', error);
       return { uploadUrl: data!.signedUrl, token: data!.token };
     },
     async insertQuote(q) {

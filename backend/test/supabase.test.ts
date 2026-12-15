@@ -655,3 +655,13 @@ test('setLike: 찜은 충돌 시 아무것도 하지 않는 upsert(created_at �
   await assert.rejects(supabaseRepo(stubClient([{ data: null, error: { message: '망가짐' } }]).sb).setLike('U1', 'P001', true), /망가짐/);
   await assert.rejects(supabaseRepo(stubClient([{ data: null, error: { message: '망가짐' } }]).sb).setLike('U1', 'P001', false), /망가짐/);
 });
+
+test('videoUploadUrl: videos 통에서 서명 주소를 만들어 돌려준다', async () => {
+  const { sb, seen } = storageStub({ data: { signedUrl: 'https://x/v', token: 'tk', path: 'S01/a.mp4' }, error: null });
+  assert.deepEqual(await supabaseRepo(sb).videoUploadUrl('S01/a.mp4'), { uploadUrl: 'https://x/v', token: 'tk' });
+  assert.deepEqual(seen, ['videos', 'S01/a.mp4']);
+});
+test('toRow·fromRow: videoPath ↔ video_path', () => {
+  assert.equal(toRow({ videoPath: 'S01/a.mp4' }).video_path, 'S01/a.mp4');
+  assert.equal(fromRow({ id: 'P1', video_path: 'S01/a.mp4' }).videoPath, 'S01/a.mp4');
+});

@@ -43264,6 +43264,7 @@ var COLUMNS = {
   inStock: "in_stock",
   status: "status",
   thumbPath: "thumb_path",
+  videoPath: "video_path",
   isDemo: "is_demo",
   createdAt: "created_at"
 };
@@ -43521,6 +43522,11 @@ function supabaseRepo(sb) {
     async thumbUploadUrl(path) {
       const { data, error: error62 } = await sb.storage.from("thumbs").createSignedUploadUrl(path);
       if (error62) fail2("\uC378\uB124\uC77C \uC62C\uB9AC\uAE30 \uC8FC\uC18C \uB9CC\uB4E4\uAE30 \uC2E4\uD328", error62);
+      return { uploadUrl: data.signedUrl, token: data.token };
+    },
+    async videoUploadUrl(path) {
+      const { data, error: error62 } = await sb.storage.from("videos").createSignedUploadUrl(path);
+      if (error62) fail2("\uC601\uC0C1 \uC62C\uB9AC\uAE30 \uC8FC\uC18C \uB9CC\uB4E4\uAE30 \uC2E4\uD328", error62);
       return { uploadUrl: data.signedUrl, token: data.token };
     },
     async insertQuote(q) {

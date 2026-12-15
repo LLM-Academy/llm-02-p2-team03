@@ -143,3 +143,59 @@ test('saveProduct: 사진을 먼저 올리고 그 경로와 함께 상품을 저
 
   await assert.rejects(S.saveProduct(mk(false).kj, { ...PAGE_PRODUCT, color: null }, null), /색/);
 });
+
+test('videoSize: 세로·가로 중 짧은 쪽을 480 이하로 줄이고 짝수로 맞춘다. 작은 영상은 키우지 않는다', () => {
+  const S = load();
+  assert.deepEqual({ ...S.videoSize(1920, 1080) }, { width: 852, height: 480 });
+  assert.deepEqual({ ...S.videoSize(1080, 1920) }, { width: 480, height: 852 });
+  assert.deepEqual({ ...S.videoSize(320, 240) }, { width: 320, height: 240 });
+  assert.deepEqual({ ...S.videoSize(641, 361) }, { width: 640, height: 360 });
+});
+
+test('videoFormat: mp4를 먼저 고르고, 없으면 webm, 아무것도 안 되면 null', () => {
+  const S = load();
+  assert.equal(S.videoFormat(() => true).ext, 'mp4');
+  assert.deepEqual({ ...S.videoFormat((m: string) => m.startsWith('video/webm')) }, { mime: 'video/webm;codecs=vp9,opus', ext: 'webm' });
+  assert.equal(S.videoFormat(() => false), null);
+  assert.equal(S.VIDEO.maxSeconds, 30);
+});
+
+test('saveProduct: 줄인 영상이 있으면 videos 통에 올리고 그 경로를 같이 저장한다. 영상이 실패해도 상품은 저장한다', async () => {
+  const S = load();
+  const mk = (videoFails: boolean) => {
+    const calls: any[] = [];
+    const kj = {
+      api: async (path: string, body: any) => {
+        calls.push([path, JSON.parse(JSON.stringify(body))]);
+        if (path === '/api/products/video-url') return { path: 'S01/vid.' + body.ext, token: 'vt', uploadUrl: 'u' };
+        return { id: 'P019', ...body, status: 'visible' };
+      },
+      sb: { storage: { from: (b: string) => ({
+        uploadToSignedUrl: async (p: string, t: string, _blob: unknown, o: any) => { calls.push(['upload', b, p, t, o.contentType]); return videoFails ? { error: { message: 'x' } } : { error: null }; },
+        getPublicUrl: (p: string) => ({ data: { publicUrl: `https://x/${b}/${p}` } }),
+      }) } },
+    };
+    return { calls, kj };
+  };
+  const ok = mk(false);
+  const m = await S.saveProduct(ok.kj, PAGE_PRODUCT, null, { blob: { size: 9 }, ext: 'webm' });
+  assert.deepEqual(ok.calls.map(c => c[0]), ['/api/products/video-url', 'upload', '/api/products']);
+  assert.deepEqual(ok.calls[0][1], { ext: 'webm' });
+  assert.deepEqual(ok.calls[1], ['upload', 'videos', 'S01/vid.webm', 'vt', 'video/webm']);
+  assert.equal(ok.calls[2][1].videoPath, 'S01/vid.webm');
+  assert.equal(m.video, 'https://x/videos/S01/vid.webm');
+
+  const bad = mk(true);
+  const m2 = await S.saveProduct(bad.kj, PAGE_PRODUCT, null, { blob: { size: 9 }, ext: 'mp4' });
+  assert.equal(bad.calls[2][1].videoPath, undefined);
+  assert.equal(m2.video, null);
+});
+
+test('상인 센터: DB에 저장할 때는 가격 문의·롤 단위를 감추고 색·두께·용도를 필수로 받는다', () => {
+  const html = read('seller/index.html');
+  assert.match(html, /const dbMode=\(\)=>!!\(window\.KJSeller&&KJSeller\.dbOn\)&&!st\.ex;/);
+  assert.match(html, /dbMode\(\)&&x==='roll'/);
+  assert.match(html, /if\(!val\('color'\)\)m\.push\('색'\);if\(!val\('thickness'\)\)m\.push\('두께감'\)/);
+  assert.match(html, /KJSeller\.startVideo\(st\.file\)/);
+  assert.match(html, /await KJSeller\.videoReady\(\)/);
+});

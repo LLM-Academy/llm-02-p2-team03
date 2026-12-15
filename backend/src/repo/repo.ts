@@ -35,6 +35,8 @@ export interface Repo {
   updateProduct(id: string, storeId: string, patch: Partial<ProductRow>): Promise<ProductRow | undefined>;
   /** 썸네일 올리기용 서명 주소. path는 '<가게>/<이름>.<확장자>' */
   thumbUploadUrl(path: string): Promise<{ uploadUrl: string; token: string }>;
+  /** 상품 영상(videos 통) 올리기 주소. 통은 db/008이 만든다. */
+  videoUploadUrl(path: string): Promise<{ uploadUrl: string; token: string }>;
   /**
    * 같은 id가 이미 있으면 거절한다(DuplicateQuoteForSession이 아닌 오류).
    * 같은 sessionId의 견적 요청이 이미 있으면 DuplicateQuoteForSession으로 거절한다.
