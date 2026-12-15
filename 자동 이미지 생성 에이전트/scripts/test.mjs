@@ -2816,7 +2816,7 @@ await tt('배너 글 오타: AI 글의 오타는 다시 묻지 않고 바로 고
   const diy = d.find((b) => b.slot === 'diy');
   assert.deepEqual([diy.eyebrow, diy.title], ['이번 주 DIY와 함께', '도톰한 방석 만들기']);
   assert.equal(seen.length, 1);
-  assert.match(seen[0].system, /맞춤법/);
+  assert.match(seen[0].system, /맞춤법/); assert.match(seen[0].system, /지어낸/); // '포근한 보나 벨루어'처럼 없는 말도
 });
 
 await tt('배너 글 사실: 검색 칸에 "제일 많이 찾는·대세"라고 쓰면 다시 쓰게 하고, 그래도 쓰면 규칙표 문구로 바꾼다 (1위가 아닌 단어일 수 있음)', async () => {
