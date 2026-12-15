@@ -70,6 +70,29 @@ export const wantsNew = (note) => /새로|다른 장면|다른 사진|다른 구
 /** 글(제목·소개)이나 원단을 바꿔 달라는 부탁: 이때는 글도 새로 쓴다 */
 export const wantsWords = (note) => /제목|문구|글씨|글을|글 |글도|내용|소개|원단|소재|주제/.test(String(note ?? '').replace(/색깔|색상|색감/g, ''));
 
+// ── 사진 속 실제 원단 (2026-12-15): 다시 만들 때 원단을 지킬지, 바꿀지 ──
+const NOTE_COLORS = [[/초록|녹색|그린/, '그린'], [/빨간|빨강|레드/, '레드'], [/파란|파랑|블루/, '블루'], [/하늘색/, '하늘색'], [/남색|네이비/, '네이비'], [/노란|노랑|옐로/, '노랑'], [/분홍|핑크/, '핑크'],
+  [/보라|퍼플/, '퍼플'], [/검은|검정|블랙/, '블랙'], [/흰|하얀|화이트/, '화이트'], [/회색|그레이/, '그레이'], [/갈색|밤색|브라운/, '브라운'], [/베이지/, '베이지'], [/아이보리|크림/, '아이보리'], [/와인|버건디/, '와인'], [/주황|오렌지/, '오렌지'], [/연두/, '연두'], [/민트|청록/, '청록']];
+const NOTE_PATTERNS = [[/체크|격자/, '체크'], [/꽃|플라워|플로럴/, '플라워'], [/줄무늬|스트라이프/, '스트라이프'], [/도트|물방울|땡땡이|점무늬/, '도트'], [/헤링본/, '헤링본'], [/무지|민무늬/, '무지']];
+/** 사진 속 원단 자체를 바꿔 달라는 부탁 */
+export const wantsFabric = (note) => /원단|소재|무늬|패턴|체크|스트라이프|도트/.test(String(note ?? ''));
+
+/**
+ * 다시 만들 칸의 사진 원단: keep = 지금 원단 그대로(id, 실제 원단 전에 만든 배너면 null → 예전처럼 글로만),
+ * want = 부탁에 나온 색·무늬, exclude = 쓰지 않을 원단(그대로 두는 칸의 원단, 바꿔 달라는 지금 원단)
+ */
+export function fabricPlan(slots, all = []) {
+  const now = Object.fromEntries(all.map((b) => [b.slot, b.photoFabric?.id ?? null]));
+  const out = { keep: {}, want: {}, exclude: Object.entries(now).filter(([s, id]) => id && !(s in slots)).map(([, id]) => id) };
+  const pick = (table, note) => table.filter(([re]) => re.test(note)).map(([, w]) => w);
+  for (const [slot, note] of Object.entries(slots)) {
+    if (noteMode(note) !== 'new' && !wantsFabric(note)) { out.keep[slot] = now[slot] ?? null; continue; }
+    if (now[slot]) out.exclude.push(now[slot]);
+    if (wantsFabric(note)) out.want[slot] = { colors: pick(NOTE_COLORS, note), patterns: pick(NOTE_PATTERNS, note) };
+  }
+  return out;
+}
+
 /** 사진 주문서 한 줄로 (AI 에게 보여 줄 만큼만) */
 const shortPrompt = (s, max = 500) => { const t = String(s ?? '').trim(); return t.length > max ? `${t.slice(0, max)}…` : t; };
 

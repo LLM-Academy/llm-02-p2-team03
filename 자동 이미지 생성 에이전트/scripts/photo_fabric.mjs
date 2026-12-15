@@ -121,8 +121,9 @@ function shuffleKey(id, week) {
  * 그 칸 소재에 맞는 원단만 넣고, 맞는 원단이 ENOUGH 개보다 적으면 이번 계절 소재로 채운다.
  * 순서: 행사·트렌드 색·무늬 → 계절 색·무늬 → 무늬 있는 원단(어느 원단인지 알아보기 쉬움) → 두께
  * recent: 지난 회차들에 쓴 원단(맨 뒤로), exclude: 넣지 않을 원단, avoid: 피할 소재(아기 칸)
+ * want: 관리자가 다시 만들기에서 부탁한 색·무늬 { colors, patterns } → 맞는 원단을 소재보다 먼저
  */
-export function photoCandidates(fabrics, { slot, theme = {}, season = {}, week = '', recent = [], exclude = [], avoid = [], limit = CANDIDATES } = {}) {
+export function photoCandidates(fabrics, { theme = {}, season = {}, week = '', recent = [], exclude = [], avoid = [], want = null, limit = CANDIDATES } = {}) {
   if (theme.memorial) return []; // 기리는 날은 원단을 보여 주지 않는다
   const has = (list, words) => (words ?? []).some((w) => (list ?? []).some((v) => norm(v) === norm(w)));
   const pool = (fabrics ?? []).filter((f) => !exclude.includes(f.id) && !has(f.materials, avoid));
@@ -151,10 +152,36 @@ export function photoCandidates(fabrics, { slot, theme = {}, season = {}, week =
     }
   };
   const wanted = theme.fabrics?.length ? theme.fabrics : (season.materials ?? []);
+  if (want?.colors?.length || want?.patterns?.length) {
+    const asked = pool.filter((f) => (!want.colors?.length || has(f.colors, want.colors)) && (!want.patterns?.length || has(f.patterns, want.patterns)));
+    take(asked.filter((f) => has(f.materials, wanted)), wanted);
+    take(asked, []);
+    if (out.length) return out;
+  }
   take(pool.filter((f) => has(f.materials, wanted)), wanted);
   if (out.length < ENOUGH) take(pool.filter((f) => has(f.materials, season.materials)), season.materials ?? []);
   if (out.length < ENOUGH) take(pool, []);
   return out.sort((a, b) => score(b) - score(a) || 0);
+}
+
+/** 지난 회차들의 배너 사진에 쓴 원단 (history.json 의 photoFabrics). 같은 회차를 다시 만들 때는 그 회차를 뺀다 */
+export function recentPhotoFabrics(week, outDir = path.join(ROOT, 'out')) {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(outDir, 'history.json'), 'utf8')).filter((h) => h?.week !== week).flatMap((h) => h.photoFabrics ?? []);
+  } catch { return []; }
+}
+
+const COLOR_EN = {
+  베이지: 'beige', 화이트: 'white', 아이보리: 'ivory', 블랙: 'black', 블루: 'blue', 하늘색: 'sky blue', 브라운: 'brown', 그레이: 'gray', 네이비: 'navy', 연두: 'light green',
+  연핑크: 'pale pink', 카멜: 'camel', 딥그린: 'deep green', 그린: 'green', 라벤더: 'lavender', '더스티 핑크': 'dusty pink', 레드: 'red', 노랑: 'yellow', 실버: 'silver', 차콜: 'charcoal',
+  퍼플: 'purple', 오렌지: 'orange', 핑크: 'pink', 와인: 'wine', 청록: 'teal', 살구: 'apricot', 마젠타: 'magenta', 시안: 'cyan', 브릭: 'brick red', 투명: 'clear', 골드: 'gold',
+};
+/** 그림 AI 에게 쓸 영어 이름 (AI 없이 규칙표로 쓰는 날): 'red brushed cotton plaid twill fabric' */
+export function fabricEn(f) {
+  const color = f.photoColors.map((c) => COLOR_EN[c]).filter(Boolean).join(' and ');
+  const name = String(f.nameEn).toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/\b(yarn|piece|pigment|cation|space|dope) dye\b/g, ' ').replace(/\b(other|miscellaneous|conversational|solid|fabric)\b/g, ' ')
+    .replace(/checks\b/g, 'check').replace(/stripes\b/g, 'striped').replace(/[^a-z0-9' -]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return [color, name, 'fabric'].filter(Boolean).join(' ');
 }
 
 /** 제미나이에게 보여 줄 후보 한 줄 */

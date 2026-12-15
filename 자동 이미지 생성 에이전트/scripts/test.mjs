@@ -2505,4 +2505,103 @@ await tt('사진 원단: Pixabay 로 바뀌거나 조각 사진이 없으면 그
   fsx.rmSync(dir, { recursive: true, force: true });
 });
 
+// 제미나이 흉내: 칸마다 후보 맨 앞 원단을 고르고(또는 pick 으로 바꿔서) 규칙에 맞는 배너를 쓴다
+const fabricWeek = '2026-12-14';
+const slotLines = (prompt) => Object.fromEntries(prompt.split('\n').filter((l) => l.startsWith('{"slot"')).map((l) => { const x = JSON.parse(l); return [x.slot, x]; }));
+const fabricAi = (pick, seen = []) => ({ name: '흉내', model: 'x', json: async ({ prompt, system }) => {
+  seen.push({ prompt, system });
+  const lines = slotLines(prompt);
+  const words = { holiday: '설레는 연말', season: '포근한 겨울', diy: '방석 만들기', baby: '우리 아기 담요', trend: '올겨울 색감', search: '누빔 원단', new: '최근 원단' };
+  return JSON.stringify({ banners: Object.entries(lines).map(([slot, x], i) => ({ slot, theme: x.theme, eyebrow: '손으로 만드는 겨울', title: words[slot], titleFont: 'sans', desc: ['좋은 원단으로', '직접 만들어요'], pointColor: '#24324A',
+    imagePrompt: `a handmade item number ${i}, ${x.사진글자리}`, designPrompts: (x.웹사이트사진자리 ?? []).map((_, k) => `scene ${i}-${k}`),
+    photoFabric: pick(slot, (x.사진원단후보 ?? []).map((c) => c.split(' ')[0]), seen.length),
+    fabricQuery: { materials: x.memorial ? [] : [x.쓸수있는소재[0]], thickness: '', colors: [], patterns: [], uses: [], avoid: [] } })) });
+} });
+const planFabric = (ai, extra = {}) => planBanners({ ai, week: fabricWeek, themes: pickCalendarThemes(fabricWeek, loadHolidays(fabricWeek).items, rules), rules, searchWord: '누빔',
+  trends: { colors: ['네이비'], materials: ['울'], patterns: ['체크'], fallback: false, sources: [] }, fabrics: readJson('data/fabrics.json').items, photoFabrics: siteFabrics, ...extra });
+
+await tt('사진 원단 고르기: 칸마다 실제 원단 후보를 AI 에게 주고, AI 가 고른 원단을 배너에 적는다', async () => {
+  const seen = [];
+  const used = new Set();
+  const d = await planFabric(fabricAi((slot, ids) => { const id = ids.find((x) => !used.has(x)); used.add(id); return id; }, seen));
+  assert.equal(seen.length, 1); // 문제 없으면 한 번만 묻는다
+  assert.match(seen[0].system, /photoFabric/);
+  const lines = slotLines(seen[0].prompt);
+  for (const b of d) {
+    assert.ok(lines[b.slot].사진원단후보.length >= 3 && lines[b.slot].사진원단후보.length <= 12, b.slot);
+    const f = siteFabrics.find((x) => x.id === b.photoFabric.id);
+    assert.deepEqual(b.photoFabric, { id: f.id, name: f.name, store: f.store });
+  }
+  assert.equal(new Set(d.map((b) => b.photoFabric.id)).size, 7);
+});
+
+await tt('사진 원단 고르기: 후보에 없는 원단이나 다른 칸과 같은 원단을 고르면 다시 묻고, 그래도 없는 원단이면 글로만 그린다', async () => {
+  const seen = [];
+  const d = await planFabric(fabricAi((slot, ids, round) => (slot === 'baby' ? 'QL-000000' : slot === 'diy' && round === 1 ? 'QL-999999' : ids[0]), seen));
+  assert.equal(seen.length, 2);
+  assert.match(seen[1].prompt, /사진원단후보/);
+  const by = Object.fromEntries(d.map((b) => [b.slot, b]));
+  assert.ok(by.diy.photoFabric.id.startsWith('QL-') && by.diy.photoFabric.id !== 'QL-999999');
+  assert.equal(by.baby.photoFabric, undefined);
+  assert.ok(!by.baby.ruleCopy && by.baby.title === '우리 아기 담요'); // 원단을 잘못 골랐다고 문구까지 버리지 않는다
+});
+
+await tt('사진 원단 고르기: AI 가 안 되는 날은 코드가 칸마다 다른 원단을 고르고, 사진 주문서도 그 원단 이름(영어)으로 쓴다', async () => {
+  const d = await planFabric({ name: 'x', json: async () => { throw new Error('quota'); } });
+  assert.ok(d.every((b) => b.ruleCopy && b.photoFabric));
+  assert.equal(new Set(d.map((b) => b.photoFabric.id)).size, 7);
+  for (const b of d) {
+    const f = siteFabrics.find((x) => x.id === b.photoFabric.id);
+    assert.ok(b.imagePrompt.includes(PF.fabricEn(f)), `${b.slot}: ${b.imagePrompt}`);
+    assert.ok(!/[가-힣]/.test(b.imagePrompt), b.imagePrompt);
+  }
+});
+
+t('사진 원단 영어 이름: 사진에 찍힌 색 + 무늬·소재, 모든 원단이 영어로만', () => {
+  for (const f of siteFabrics) { const en = PF.fabricEn(f); assert.ok(en && /^[a-z0-9 ,'-]+$/.test(en), `${f.id} ${en}`); assert.ok(/fabric$/.test(en)); }
+  const f = siteFabrics.find((x) => x.id === 'QL-038503'); // 레드 체크 면 트윌 (기모)
+  assert.match(PF.fabricEn(f), /^red .*cotton.*twill fabric$/);
+});
+
+await tt('사진 원단 고르기: 원단 자료가 없거나 기리는 날이면 예전처럼 원단 없이', async () => {
+  const seen = [];
+  const d = await planFabric(fabricAi(() => '', seen), { photoFabrics: [] });
+  assert.equal(seen.length, 1);
+  assert.ok(d.every((b) => b.photoFabric === undefined) && !seen[0].prompt.includes('사진원단후보'));
+  const themes = pickCalendarThemes('2027-05-31', loadHolidays('2027-05-31').items, rules);
+  assert.ok(themes.holiday.memorial, '현충일 주');
+  const m = await planBanners({ ai: { name: 'x', json: async () => { throw new Error('q'); } }, week: themes.week, themes, rules, searchWord: '린넨', trends: { colors: [], materials: [], patterns: [], fallback: true, sources: [] }, photoFabrics: siteFabrics });
+  assert.equal(m[0].photoFabric, undefined);
+  assert.ok(m[1].photoFabric);
+});
+
+await tt('사진 원단 다시 만들기: 색만·일부만 고치면 같은 원단, 원단·무늬를 바꿔 달라면 부탁에 맞는 다른 원단, 그대로 두는 칸의 원단과는 겹치지 않게', async () => {
+  const { fabricPlan } = await import('./redo.mjs');
+  const cur = { diy: 'QL-019679', season: 'QL-035834', baby: 'QL-022864', trend: 'QL-042044' };
+  const all = Object.entries(cur).map(([slot, id]) => ({ slot, title: slot, photoFabric: { id, name: id, store: '' } })).concat([{ slot: 'search', title: 's' }]);
+  const redo = fabricPlan({ diy: '가방끈을 초록색으로', season: '배너 색을 파란색으로', baby: '원단을 분홍색 원단으로 바꿔 줘', search: '가방을 더 크게' }, all);
+  assert.deepEqual(redo.keep, { diy: cur.diy, season: cur.season, search: null });
+  assert.ok(redo.exclude.includes(cur.trend) && redo.exclude.includes(cur.baby)); // 그대로 두는 칸의 원단, 바꿔 달라는 원단
+  assert.deepEqual(redo.want.baby, { colors: ['핑크'], patterns: [] });
+  const seen = [];
+  const d = await planFabric(fabricAi((slot, ids) => ids[0] ?? '', seen), { redoFabric: redo, keepScene: ['diy', 'season', 'search'] });
+  const by = Object.fromEntries(d.map((b) => [b.slot, b]));
+  assert.equal(by.diy.photoFabric.id, cur.diy);
+  assert.equal(by.season.photoFabric.id, cur.season);
+  assert.equal(by.search.photoFabric, undefined); // 실제 원단 전에 만든 배너의 장면을 지키는 부탁 → 예전처럼 글로만
+  const pink = siteFabrics.find((x) => x.id === by.baby.photoFabric.id);
+  assert.ok(pink.colors.includes('핑크'), pink.name);
+  assert.ok(!slotLines(seen[0].prompt).holiday.사진원단후보.some((c) => c.startsWith(cur.trend)));
+  // 새로 만들어 달라면 지난 원단은 빼고 새로 고른다
+  assert.ok(fabricPlan({ diy: '' }, all).exclude.includes(cur.diy) && !('diy' in fabricPlan({ diy: '' }, all).keep));
+});
+
+t('사진 원단: 지난 회차들에 쓴 원단을 history.json 에서 읽는다 (같은 회차는 빼고)', () => {
+  const dir = fsx.mkdtempSync(pathx.join(os.tmpdir(), 'hist-'));
+  assert.deepEqual(PF.recentPhotoFabrics('2026-12-17', dir), []);
+  fsx.writeFileSync(pathx.join(dir, 'history.json'), JSON.stringify([{ week: '2026-12-17', photoFabrics: ['QL-9'] }, { week: '2026-12-14', photoFabrics: ['QL-1', 'QL-2'] }, { week: '2026-12-11' }]));
+  assert.deepEqual(PF.recentPhotoFabrics('2026-12-17', dir), ['QL-1', 'QL-2']);
+  fsx.rmSync(dir, { recursive: true, force: true });
+});
+
 console.log(`\n${n}개 통과`);
