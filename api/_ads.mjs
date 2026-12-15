@@ -4,6 +4,7 @@
 //   - 광고 중 = 끝내기 안 함 && 시작일 ≤ 오늘 ≤ 종료일 (한국 날짜, 그날 포함). 끝나면 공개 목록에서 바로 빠진다
 //     → 첫 화면 배너·가게 칸·디자이너 권 댓글이 자동으로 사라진다.
 //   - 상인 알림: 광고 중이고 종료일까지 0~7일 남았고 '이번엔 괜찮아요'를 누르지 않았으면.
+//   - 상인 보기의 hasAd: 광고 중이거나 시작 전인 광고가 있나 (없는 가게에만 디자이너 권이 광고를 권한다).
 // 저장소(deps.store)와 로그인 확인(deps.who)은 부르는 쪽이 준다: 배포는 Supabase store_ads 표, 미리보기는 내 컴퓨터 파일.
 import state from './_banner_state.cjs';
 
@@ -102,7 +103,8 @@ export async function handleAds(input, deps) {
           .map((x) => ({ x, left: dayNum(x.ends_on) - dayNum(today) }))
           .filter((y) => y.left >= 0 && y.left <= NOTICE_DAYS)
           .sort((p, q) => p.left - q.left)[0];
-        return ok({ today, storeId: who.storeId, notice: a ? { id: a.x.id, storeName: v.name(a.x.store_id), endsOn: a.x.ends_on, daysLeft: a.left, asked: Boolean(a.x.extend_asked_at) } : null });
+        const hasAd = ads.some((x) => x.store_id === who.storeId && isLive(x, today));
+        return ok({ today, storeId: who.storeId, hasAd, notice: a ? { id: a.x.id, storeName: v.name(a.x.store_id), endsOn: a.x.ends_on, daysLeft: a.left, asked: Boolean(a.x.extend_asked_at) } : null });
       }
       return fail(400, '모르는 보기예요');
     }

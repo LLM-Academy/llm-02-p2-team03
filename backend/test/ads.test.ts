@@ -224,6 +224,7 @@ test('로그인 확인: Supabase 가 잠깐 멈추면(5xx·429) 로그인 안 �
 
 // ── 첫 화면 배치 (웹사이트/js/kj-ads.js): 광고 가게 → 그 회차 배너 (맞는 원단이 없으면 다른 배너, 그래도 없으면 가게 칸 맨 앞) ──
 import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
 const KJAds = createRequire(import.meta.url)('../../웹사이트/js/kj-ads.js');
 const storeOf = (id: string) => id.split('-')[0];
 const SLOTS = [
@@ -301,4 +302,48 @@ test('실제 위치: 광고마다 지금 나오는 배너, 맞는 배너가 없�
   const ads = [ad('S01', 1, 'holiday'), ad('S04', 2, 'season'), ad('S09', 3, 'trend')];
   assert.deepEqual(KJAds.whereOf(KJAds.place(ads, SLOTS, storeOf)), { 1: 'holiday', 2: 'diy', 3: 'front' });
   assert.deepEqual(KJAds.whereOf(KJAds.place([], SLOTS, storeOf)), {});
+});
+
+// ── 광고 기간은 한 달 (2026-12-15 사용자: "광고를 받으면 1달 동안", 끝나기 1주일 전 연장 알림) ──
+test('monthEnd: 시작한 날부터 한 달 (다음 달 같은 날의 하루 전), 그날이 없는 달은 그달 마지막 날', () => {
+  const { monthEnd } = KJAds;
+  assert.equal(monthEnd('2026-12-15'), '2027-01-14');
+  assert.equal(monthEnd('2027-01-15'), '2027-02-14', '연장: 끝난 다음 날부터 한 달');
+  assert.equal(monthEnd('2027-01-01'), '2027-01-31');
+  assert.equal(monthEnd('2027-02-01'), '2027-02-28');
+  assert.equal(monthEnd('2027-01-31'), '2027-02-28');
+  assert.equal(monthEnd('2028-01-30'), '2028-02-29');
+  assert.equal(monthEnd(''), '');
+});
+
+test('한 달 광고: 끝나기 7일 전부터 상인에게 연장 알림, 그 전에는 알림 없음', async () => {
+  const at = async (iso: string) => {
+    const { call, store } = setup(new Date(iso));
+    await store.insert({ store_id: 'S05', seat: 1, starts_on: '2026-12-15', ends_on: KJAds.monthEnd('2026-12-15'), note: '' });
+    return (await call('GET', '/api/ads?view=merchant', undefined, 'm05')).body;
+  };
+  assert.equal((await at('2027-01-06T03:00:00Z')).notice, null);
+  assert.equal((await at('2027-01-07T03:00:00Z')).notice.daysLeft, 7);
+  assert.equal((await at('2027-01-14T03:00:00Z')).notice.daysLeft, 0);
+});
+
+test('상인 보기 hasAd: 광고 중이거나 시작 전이면 true, 끝났거나 다른 가게 광고면 false', async () => {
+  const { call, add, store } = setup();
+  const has = async (who: string) => (await call('GET', '/api/ads?view=merchant', undefined, who)).body.hasAd;
+  assert.equal(await has('m05'), false);
+  await add('S05', '2026-12-15', '2027-01-14');
+  assert.equal(await has('m05'), true);
+  assert.equal(await has('m01'), false);
+  await add('S01', '2027-02-01', '2027-02-28');
+  assert.equal(await has('m01'), true, '시작 전 광고');
+  store.rows[0].ended_at = '2026-12-15T02:00:00Z';
+  assert.equal(await has('m05'), false, '끝낸 광고');
+});
+
+test('관리자 화면: 시작하는 날을 고르면 끝나는 날이 한 달 뒤로, 연장도 한 달 더', () => {
+  const html = readFileSync(new URL('../../웹사이트/admin/index.html', import.meta.url), 'utf8');
+  assert.match(html, /<script src="\/js\/kj-ads\.js"><\/script>/);
+  assert.match(html, /\[name=startsOn\]'\)\.addEventListener\('change'/);
+  assert.match(html, /monthEnd\(addDay\(a\.endsOn, 1\)\)/);
+  assert.doesNotMatch(html, /addDay\(d\.today, 29\)|addDay\(a\.endsOn, 30\)/);
 });
