@@ -531,6 +531,7 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .result-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 18px; font-size: 13px; color: var(--ink-2); }
 .result-note strong { color: var(--ink); }
 .rn-count { margin-right: 4px; }
+.rn-guide { flex: 1 0 100%; margin: 2px 0 0; color: var(--muted); line-height: 1.55; }
 .rn-tag {
   display: inline-flex; align-items: center; gap: 4px;
   height: 32px; padding: 0 8px 0 12px;
@@ -631,7 +632,7 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 
 /* ── 바닥글 ─────────────────────────────── */
 .site-footer { background: var(--footer-bg); color: #fff; }
-.footer-inner { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding-top: 32px; padding-bottom: 36px; }
+.footer-inner { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding-top: 32px; padding-bottom: 92px; } /* 아래 여백: 떠 있는 '권에게 견적 도와줘'가 바닥글 링크를 가리지 않게 */
 .footer-logo { margin: 0 0 10px; }
 .footer-logo img { width: auto; height: 26px; }
 .footer-info { margin: 2px 0 0; font-size: 12px; color: #d2cfca; }
@@ -682,7 +683,8 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
   box-shadow: 0 30px 80px rgba(0,0,0,.25);
 }
 .fabric-dialog::backdrop { background: rgba(29,27,25,.55); }
-.fd-inner { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); max-height: calc(100vh - 48px); overflow: auto; }
+/* 닫기(X)는 창에 붙는다: .fd-inner 가 위치 기준이면 글과 함께 밀려 올라가 휴대폰에서 사라졌다 (2026-12-15) */
+.fd-inner { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); max-height: calc(100vh - 48px); overflow: auto; }
 .fd-close {
   position: absolute; top: 12px; right: 12px; z-index: 2;
   display: grid; place-items: center; width: 38px; height: 38px; padding: 0;
@@ -707,8 +709,9 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .fd-colors .fd-color { cursor: default; }
 .fd-colors legend span { margin-left: 6px; font-weight: 600; color: var(--accent-dark); }
 .fd-colors .fd-color-total { color: var(--muted); font-weight: 500; }
-.fd-color-list { display: flex; flex-wrap: wrap; gap: 6px; max-height: 148px; overflow: auto; margin-top: 10px; padding: 2px; }
+.fd-color-list { display: flex; flex-wrap: wrap; gap: 6px; max-height: 148px; overflow: auto; margin-top: 10px; padding: 2px 4px 5px 2px; }
 .fd-color { position: relative; cursor: pointer; }
+.fd-color-n { position: absolute; right: -3px; bottom: -3px; min-width: 15px; padding: 0 3px; border-radius: 8px; background: var(--ink); color: #fff; font-size: 10px; font-weight: 700; line-height: 15px; text-align: center; }
 .fd-color input { position: absolute; opacity: 0; pointer-events: none; }
 .fd-chip { display: block; width: 28px; height: 28px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.15); }
 .fd-color input:checked + .fd-chip { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--ink); }
@@ -1434,7 +1437,7 @@ html.is-frame body{pointer-events:none}
 .works .grid-more { margin-top: 22px; }
 
 /* 작품 자세히 보기 창 (원단 상세 창과 같은 틀) */
-.wd-inner { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); max-height: calc(100vh - 48px); overflow: auto; }
+.wd-inner { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); max-height: calc(100vh - 48px); overflow: auto; }
 .wd-media { position: sticky; top: 0; align-self: start; margin: 0; background: var(--bg-soft); }
 .wd-media img { display: block; width: 100%; height: auto; aspect-ratio: 1 / 1; object-fit: cover; }
 .wd-media figcaption { padding: 8px 12px; font-size: 12px; color: var(--muted); }
@@ -1479,3 +1482,10 @@ html.is-frame body{pointer-events:none}
   .wd-body { padding: 20px 18px; }
 }
 @media (max-width: 520px) { .works-grid { gap: 12px; } .work-chip-name { max-width: 8em; } }
+
+/* 배너 자동 넘김 멈춤 단추 (2026-12-15) */
+.hero-pause { display: inline-grid; place-items: center; order: 3; width: 28px; height: 28px; margin: -6px 0 -6px 4px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; vertical-align: middle; cursor: pointer; }
+.hero-pause[hidden] { display: none; }
+.hero-pause svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.hero-pause .i-play, .hero-pause.is-paused .i-pause { display: none; }
+.hero-pause.is-paused .i-play { display: block; fill: currentColor; }

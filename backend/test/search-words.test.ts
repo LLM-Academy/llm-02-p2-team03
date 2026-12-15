@@ -69,3 +69,24 @@ test('검색: 사진과 이름이 그 말에 맞는 원단이 먼저, 색 선택
   assert.deepEqual(list.slice(0, black.length).map((f: any) => f.id), black.map((f) => f.id)); // 원래 순서 그대로
   assert.deepEqual([...win.KJSearch.nameFirst(hit, '')].map((f: any) => f.id), hit.map((f) => f.id));
 });
+
+test("검색: 자료에 없는 용도(이불·가방·아기…)는 그 물건에 많이 쓰는 종류로 찾고, 그렇게 찾았다고 알려 준다", () => {
+  const kindsOf = (q: string) => new Set(fabrics.filter((f) => win.KJSearch.matches(f, q)).map((f) => f.kind.split(' · ').pop()));
+  for (const w of ['이불', '쿠션', '가방', '파우치', '아기', '한복', '앞치마', '인형']) {
+    const n = ids(w).length;
+    assert.ok(n >= 5 && n < fabrics.length / 2, `${w} ${n}개`);
+    const g = win.KJSearch.guideOf(w);
+    assert.equal(g.length, 1, w); assert.equal(g[0].word, w); assert.ok(g[0].kinds.length > 0, w);
+  }
+  assert.ok(kindsOf('가방').has('캔버스') && !kindsOf('가방').has('쉬폰'));
+  assert.ok(fabrics.filter((f) => win.KJSearch.matches(f, '가방')).every((f) => f.thickness !== '얇음'));
+  assert.ok(fabrics.filter((f) => win.KJSearch.matches(f, '아기')).every((f) => f.fibers[0] === '면'));
+  same('아기 옷', '아기'); same('아기옷', '아기'); same('이불 원단', '이불'); same('가방용', '가방'); same('침구', '이불');
+  const white = ids('흰색 이불');
+  assert.ok(white.length > 0 && white.length < ids('이불').length && white.every((id) => ids('흰색').includes(id)));
+  for (const w of ['린넨', '검정', '원피스', '', '없는원단이름']) assert.equal(win.KJSearch.guideOf(w).length, 0, w); // 자료에 있는 말은 추측이 아니다
+});
+
+test('검색: 흔히 다르게 적는 원단 이름', () => {
+  same('리넨', '린넨'); same('시폰', '쉬폰'); same('옥스퍼드', '옥스포드'); same('코듀로이', '골덴'); same('벨로아', '벨루어');
+});

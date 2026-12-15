@@ -45,6 +45,17 @@
     return { code: code.slice(0, CODE_MAX), message: message.slice(0, MESSAGE_MAX) };
   }
 
+  // 실패 주소의 글(message)은 누구나 바꿔 적을 수 있어서 화면에 그대로 보이지 않아요. 오류 코드로 우리 글을 골라요 (2026-12-15 점검).
+  var FAIL_TEXT = {
+    PAY_PROCESS_CANCELED: '결제를 취소했어요',
+    USER_CANCEL: '결제를 취소했어요',
+    PAY_PROCESS_ABORTED: '결제가 중간에 멈췄어요. 다시 시도해 주세요',
+    REJECT_CARD_COMPANY: '카드 회사가 결제를 받아 주지 않았어요. 다른 카드로 해 보거나 카드 회사에 물어보세요',
+  };
+  function failText(code) {
+    return Object.prototype.hasOwnProperty.call(FAIL_TEXT, code) ? FAIL_TEXT[code] : '결제를 마치지 못했어요';
+  }
+
   function $(id) { return document.getElementById(id); }
   function msgOf(e) { return (e && e.message) || '요청을 처리하지 못했어요'; }
   function showAlert(text) {
@@ -130,7 +141,7 @@
 
   async function runFail() {
     var f = parseFailParams(location.search);
-    showAlert(f.message || '결제를 마치지 못했어요');
+    showAlert(failText(f.code));
     var c = $('failCode');
     c.textContent = f.code ? '오류 코드: ' + f.code : '';
     c.hidden = !f.code;
