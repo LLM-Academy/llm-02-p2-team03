@@ -406,7 +406,7 @@ h1,.hero h1,.sec h2,.poster h3,.mhead h1{font-family:"Nanum Myeongjo","Noto Seri
 ol.steps,.steps{grid-template-columns:repeat(5,minmax(0,1fr))!important} /* 단계가 다섯 개(포스터 추가)라 한 줄에 */
 /* 견적·주문: 상태를 카드 맨 위에 크게 */
 .qst{display:block;font-size:18px;font-weight:800;padding:8px 12px;border-radius:10px;margin:0 0 6px}
-.qst.s-new{background:#c62828;color:#fff}
+.qst.s-new{background:#fbeae6;color:#a33b2c;border:2px solid #e2a497}
 .qst.s-ok{background:#fff4d6;color:#6b4b00;border:2px solid #e0b000}
 .qst.s-ready{background:#e3f1e8;color:#1f5a35;border:2px solid #2f6b47}
 .qst.s-no{background:#eee;color:#555;border:2px solid #999}
@@ -438,17 +438,40 @@ ol.steps,.steps{grid-template-columns:repeat(5,minmax(0,1fr))!important} /* 단�
 .poster.editing .pe{border-bottom:2px dashed var(--acc);cursor:text;outline:none;padding:0 2px;min-width:2em;display:inline-block}
 .poster.editing .pe:hover{background:#fff7d6}
 .poster.editing .pe:focus{background:#fff7d6;border-bottom-style:solid}
-.poster.editing .pe:empty{min-width:9em;background:#fff1f1;border-bottom-color:#c62828}
-.poster.editing .pe:empty::before{content:attr(data-ph);color:#c62828;opacity:.7}
+.poster.editing .pe:empty{min-width:9em;background:#fdf4ef;border-bottom-color:#d29a85}
+.poster.editing .pe:empty::before{content:attr(data-ph);color:#a3614b;opacity:.75}
 .poster.editing .pe.num{min-width:3.5em}
 .poster.editing h3 .pe,.poster.editing .pintro .pe{display:block}
 .pcs{display:inline-flex;gap:6px;flex-wrap:wrap}
-.poster .preq{display:none;margin-left:6px;font-style:normal;font-size:11px;font-weight:800;color:#fff;background:#c62828;border-radius:99px;padding:1px 7px;vertical-align:middle}
-.poster dt.need{color:#c62828;font-weight:800}
+.poster .preq{display:none;margin-left:6px;font-style:normal;font-size:11px;font-weight:700;color:#9a4a33;background:#f6e3da;border-radius:99px;padding:1px 7px;vertical-align:middle}
+.poster dt.need{color:#9a4a33;font-weight:700}
 .poster dt.need .preq{display:inline-block}
-.poster dd.need{background:#fff1f1;outline:2px solid #c62828;outline-offset:2px;border-radius:6px}
-.poster .pneed{margin:0 0 8px;padding:8px 10px;border-radius:8px;background:#c62828;color:#fff;font-size:13px;line-height:1.45}
-.poster .pneed b{color:#fff}
+.poster dd.need{background:#fdf4ef;box-shadow:inset 0 0 0 1px #e6bfae}
+.poster .pneed{margin:0 0 8px;padding:9px 12px;border-radius:8px;background-color:var(--denim,#22304d);background-image:repeating-linear-gradient(118deg,rgba(255,255,255,.055) 0 1px,transparent 1px 4px),repeating-linear-gradient(90deg,rgba(0,0,0,.10) 0 1px,transparent 1px 3px);color:#fff;font-size:13px;line-height:1.45}
+.poster .pneed b{color:var(--thread,#e8935a)}
+/* 가게 정보가 없으면 상품 등록을 막아요 */
+.shopgate{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;margin:0 0 16px;padding:16px 18px;border-radius:14px;color:#fff;background-color:var(--denim,#22304d);background-image:repeating-linear-gradient(118deg,rgba(255,255,255,.055) 0 1px,transparent 1px 4px)}
+.shopgate p{margin:0;flex:1 1 280px;font-size:15px;line-height:1.5;word-break:keep-all}.shopgate p b{color:var(--thread,#e8935a);font-size:17px;display:block}
+.shopgate .btn{flex:0 0 auto}
+.reqbox.soft{background:#fdf4ef;border-color:#e6bfae;color:#7a3d2a}.reqbox.soft::before{background:#d29a85}
+.shopgate u{text-decoration:none;font-weight:700;border-bottom:1px dashed rgba(255,255,255,.7)}
+.regcards.locked .rc-up,.regcards.locked .rc-text{opacity:.45;pointer-events:none;filter:grayscale(.4)}
+/* 가게 정보 포스터: 손님에게 보이는 가게 카드에서 바로 고쳐요 */
+.shopposter{margin:0}.shopposter .shopim img{display:block;width:100%;height:200px;object-fit:cover}
+.shopposter .sloc{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px;color:var(--sub);margin:0 0 6px}
+.shopposter .sloc select,.shopposter dd input[type=time]{width:auto!important;min-height:34px!important;flex:0 0 auto}
+.shopposter .sloc select{font:inherit;font-size:13px;border:1.5px solid #cfc9c0;border-radius:8px;padding:4px 6px;background:#fff}
+.shopposter h3{font-size:21px}
+.shopposter dd input[type=time]{font:inherit;font-size:14px;border:1.5px solid #cfc9c0;border-radius:8px;padding:3px 6px;background:#fff}
+.skchip{display:inline-flex;align-items:center;font-size:13px;border:1.5px solid #cfc9c0;background:#fff;color:var(--ink);border-radius:99px;padding:4px 11px;cursor:pointer;min-height:32px}
+.skchip input{position:absolute;opacity:0;width:1px;height:1px}
+.skchip:has(input:checked){background:var(--ind);color:#fff;border-color:var(--ind)}
+.skchip:has(input:focus-visible){outline:2px solid var(--acc);outline-offset:2px}
+.shopposter .shint{font-size:12px;color:var(--sub);margin:8px 0 0}
+/* 고치는 포스터: 이름 칸 폭을 같게, 값 칸 높이·여백을 같게 해서 줄을 맞춤 */
+.poster.editing dl{grid-template-columns:6.6em 1fr;align-items:center;gap:6px 10px}
+.poster.editing dt{white-space:nowrap;line-height:1.3}
+.poster.editing dd{min-height:34px;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:3px 8px;border-radius:8px;box-sizing:border-box}
 .pchip{font:inherit;font-size:13px;border:1.5px solid #cfc9c0;background:#fff;color:var(--ink);border-radius:99px;padding:4px 11px;cursor:pointer;min-height:32px}
 .pchip.on{background:var(--ind);color:#fff;border-color:var(--ind)}
 .vsaid{margin:4px 0 0;font-size:14px;background:var(--bg2);border-radius:10px;padding:8px 12px}.vsaid b{display:block;font-size:12px;color:var(--sub);margin-bottom:2px}
@@ -524,7 +547,7 @@ ol.steps,.steps{grid-template-columns:repeat(5,minmax(0,1fr))!important} /* 단�
  <div class="view" id="v-shop" hidden>
   <div class="shopgrid">
     <form class="sform" id="sform"></form>
-    <aside><h2 class="serif">손님에게 보이는 가게 카드</h2><div id="sphoto" class="sphoto"></div><div id="spreview"></div></aside>
+    <aside><h2 class="serif">가게 사진</h2><div id="sphoto" class="sphoto"></div><div id="spreview"></div></aside>
   </div>
  </div>
 </div>
@@ -647,7 +670,7 @@ function view(){
   if(st.step===0&&B.items.length)return batchView();
   if(st.step===0){const big=st.file&&st.file.size>32*1024*1024;
     // 2026-12-16 피드백: '원단 설명하기' 칸을 없애고, 필수 사항은 영상 올리기 칸에. 설명은 영상 속 말에서 자동으로 받아 적어요
-    return `${modeNote()}<div class="regcards">
+    return `${modeNote()}${shopGate()}<div class="regcards${shopOK()?'':' locked'}"${shopOK()?'':' aria-disabled="true"'}>
     <section class="pane rc rc-up"><h2><i>1</i>영상 올리기</h2><p class="muted">찍으면서 말로 설명해 주세요. 원단이 여러 개면 영상을 여러 개 올려도 돼요.</p>
       <div class="saybox merged vreq"><p class="mg-h"><span>🎙 찍으면서 이것만은 꼭 말해 주세요 (필수)</span></p><ul class="mg-req"><li>원단 종류</li><li>폭</li><li>판매 단위</li><li>가격</li><li>혼용률</li><li class="opt">커튼이면 방염</li></ul></div>
 
@@ -690,7 +713,7 @@ function view(){
 // 필수인데 비어 있는 칸은 포스터 안에서 빨갛게 + '필수' 표시 (2026-12-16 피드백)
 const NEEDKEY={'원단 종류':'material','폭':'widthCm','판매 단위':'sellUnitMa','가격':'pricePerMa','혼용률':'blend','방염':'fireproof','색':'color','두께감':'thickness','추천 용도':'uses'};
 const needKeys=m=>m.map(l=>NEEDKEY[l]).filter(Boolean);
-const needTxt=m=>m.length?`<b>필수 칸 ${m.length}개가 비어 있어요:</b> ${esc(m.join(', '))} — 빨간 칸을 채워야 등록돼요`:'';
+const needTxt=m=>m.length?`<b>필수 칸 ${m.length}개가 비어 있어요:</b> ${esc(m.join(', '))} — 표시된 칸을 채워야 등록돼요`:'';
 function paintNeed(po,m){if(!po)return;const ks=needKeys(m);po.querySelectorAll('[data-row]').forEach(el=>el.classList.toggle('need',ks.includes(el.dataset.row)));const n=po.querySelector('.pneed');if(n){n.innerHTML=needTxt(m);n.hidden=!m.length}}
 function posterHTML(edit){const pr=product(),m=edit?missing():[],ks=needKeys(m);
   const PC=(k,list,cur)=>`<span class="pcs">${list.map(([x,lab])=>`<button type="button" class="pchip${(k==='uses'?(cur||[]).includes(x):cur===x)?' on':''}" data-pc="${k}" data-v='${esc(JSON.stringify(x))}'>${esc(lab)}</button>`).join('')}</span>`;
@@ -870,7 +893,7 @@ function thumbRow(){if(!st.frameUrls||!st.frameUrls.length)return '';const h=st.
   return `<div class="trow"><div class="fl"><b>대표 사진</b><em>내 상품 썸네일</em>${st.thumbCropped?'<span class="tag t-ai">손이 빠지게 잘라냄</span>':h[st.thumbIdx]===false?'<span class="tag t-see">손 없는 장면</span>':''}</div>
     <div class="tpick">${st.frameUrls.map((u,i)=>`<button type="button" class="tf${i===st.thumbIdx?' on':''}" data-tf="${i}" aria-label="장면 ${i+1}${h[i]?' (손 보임)':''}"><img src="${i===st.thumbIdx?st.thumb:u}" alt=""><span>${['전체','가까이','만지기','빛'][i]}</span>${h[i]?'<i>손 보임</i>':''}</button>`).join('')}</div>
     <p class="muted" style="margin:6px 0 0">AI가 손이 안 보이는 장면을 골랐어요. 다른 장면을 누르면 바꿀 수 있어요.</p></div>`}
-async function submit(){const miss=missing();if(miss.length){$('warn').textContent=missTxt(miss);$('warn').scrollIntoView({block:'center',behavior:'smooth'});return}
+async function submit(){if(needShop())return;const miss=missing();if(miss.length){$('warn').textContent=missTxt(miss);$('warn').scrollIntoView({block:'center',behavior:'smooth'});return}
   const pr=product(),status=pr.inStock?'sale':'out';
   if(window.KJSeller&&KJSeller.dbOn&&!st.ex){// 상인으로 로그인했으면 DB에 저장해요 (영상은 저장하지 않아요)
     st.saving=true;st.err='';render();
@@ -897,7 +920,7 @@ function clearBatch(){B.items.forEach(x=>URL.revokeObjectURL(x.vurl));B.items=[]
 // 사장님은 목록에서 [승인]을 누르면 등록, [확인·수정]을 누르면 평소처럼 확인 → 포스터 → 등록 화면으로 가요.
 const B={items:[],running:false};let bseq=0;
 const okVideo=f=>/^video\//.test(f.type)||/\.(mp4|mov|m4v|webm)$/i.test(f.name);
-function setFiles(list){const fs=[...(list||[])].filter(okVideo);if(!fs.length){toast('영상 파일만 올릴 수 있어요 (MP4, MOV, WebM)');return}
+function setFiles(list){if(needShop())return;const fs=[...(list||[])].filter(okVideo);if(!fs.length){toast('영상 파일만 올릴 수 있어요 (MP4, MOV, WebM)');return}
   if(fs.length===1&&!B.items.length&&!st.file){setFile(fs[0]);return}
   const add=f=>B.items.push({id:'b'+(++bseq),file:f,vurl:URL.createObjectURL(f),said:'',state:'wait',msg:'',snap:null,miss:[]});
   if(st.file&&!B.items.length&&st.step===0){// 먼저 올린 영상과 적어 둔 설명은 그대로 첫 번째 원단으로
@@ -936,7 +959,7 @@ function batchDone(id){const it=B.items.find(x=>x.id===id);if(it){it.state='done
 function openItem(it){st={...it.snap,step:2,err:'',saving:false};if(window.KJSeller&&KJSeller.dbOn&&!st.ex&&st.file)KJSeller.startVideo(st.file);render();window.scrollTo({top:0,behavior:'smooth'})}
 function backToBatch(){const it=B.items.find(x=>x.id===st.batchId);if(it&&it.state!=='done'){it.snap={...st,step:2};it.miss=missOf(it.snap)}st={step:0,file:null,vurl:null,said:'',ex:null,p:null,vals:{},thumb:null,up:null,err:'',saving:false};render()}
 // 목록에서 바로 승인(= 등록): 화면은 목록 그대로 두고 값만 꺼내 저장해요
-async function approveItem(it){if(it.state!=='ready')return;if(it.miss.length){openItem(it);return}
+async function approveItem(it){if(needShop())return;if(it.state!=='ready')return;if(it.miss.length){openItem(it);return}
   const save=st;st=it.snap;const pr=product(),said=st.said,ex=st.ex,tb=st.thumbBlob,th=st.thumb,file=st.file;st=save;
   it.state='saving';bDraw();
   try{if(window.KJSeller&&KJSeller.dbOn&&!ex){KJSeller.startVideo(file);const video=await KJSeller.videoReady();const m=await KJSeller.saveProduct(KJ,pr,tb,video);if(!m.img&&th)m.img=th;MINE.unshift(m)}
@@ -944,7 +967,7 @@ async function approveItem(it){if(it.state!=='ready')return;if(it.miss.length){o
     it.state='done';it.msg=''}
   catch(e){it.state='ready';it.msg='등록하지 못했어요: '+(e&&e.message||'알 수 없는 오류')}
   bDraw()}
-async function approveAll(){const L=B.items.filter(x=>x.state==='ready'&&!x.miss.length),skip=B.items.filter(x=>x.state==='ready'&&x.miss.length).length;if(!L.length){toast('빈칸이 없는 원단이 없어요. 포스터에서 빈칸을 채워 주세요');return}
+async function approveAll(){if(needShop())return;const L=B.items.filter(x=>x.state==='ready'&&!x.miss.length),skip=B.items.filter(x=>x.state==='ready'&&x.miss.length).length;if(!L.length){toast('빈칸이 없는 원단이 없어요. 포스터에서 빈칸을 채워 주세요');return}
   B.bulk=true;bDraw();for(const it of L)await approveItem(it);B.bulk=false;const okN=L.filter(x=>x.state==='done').length,badN=L.length-okN;if(batchAllDone()){clearBatch();go('reg')}else bDraw();
   if(!okN){toast('등록하지 못했어요. 잠시 뒤 다시 해 주세요');return}
   const left=B.items.filter(x=>x.state!=='done').length;if(!$('v-reg').hidden)cheer(`원단 ${okN}개를 등록했어요!`,(left?`목록에 ${left}개가 남았어요. `:'')+'등록한 원단은 내 상품에서 볼 수 있어요.',[{label:'내 상품 보기',go:'mine'}]);
@@ -964,13 +987,13 @@ function batchView(){const its=B.items,ready=its.filter(x=>x.state==='ready'),ok
     <div class="bt-grid">${ready.map(card).join('')}</div>
     ${ready.length?`<div class="bt-bulk"><p id="bt-bulk-txt">${bBulkTxt()}</p><button type="button" class="btn" id="btAll"${okN&&!B.bulk?'':' disabled'}>${B.bulk?'등록하는 중…':`준비된 ${okN}개 한 번에 등록`}</button></div>`:''}
     ${doneN?`<details class="kd-more"><summary>등록된 원단 ${doneN}개</summary>${its.filter(x=>x.state==='done').map(card).join('')}</details>`:''}</div>`}
-function bMissTxt(it){return it.miss.length?`<span style="color:#c62828">빈칸 ${it.miss.length}개: ${esc(it.miss.join(', '))}</span>`:'✓ 등록 준비 끝'}
+function bMissTxt(it){return it.miss.length?`<span style="color:#9a4a33">빈칸 ${it.miss.length}개: ${esc(it.miss.join(', '))}</span>`:'✓ 등록 준비 끝'}
 function bBulkTxt(){const r=B.items.filter(x=>x.state==='ready'),ok=r.filter(x=>!x.miss.length).length;return `등록 준비 끝 <b>${ok}개</b>`+(r.length-ok?` · 빈칸이 있는 <b>${r.length-ok}개</b>는 빼고 등록해요 (포스터에서 채우거나 ‘자세히 고치기’로 채워 주세요)`:'')}
 
 // 마이크로 설명 받아 적기
 const app=$('app');
 app.addEventListener('click',e=>{const t=e.target;
-  const ch=t.closest('.chip');if(ch){runExample(ch.dataset.k);return}
+  const ch=t.closest('.chip');if(ch){if(needShop())return;runExample(ch.dataset.k);return}
   const okm=t.closest('[data-okmat]');if(okm){const bp=t.closest('[data-bpo]'),it=bp&&B.items.find(y=>y.id===bp.dataset.bpo),x0=it?it.snap:st;if(!x0||!x0.p)return;x0.p.src.material='edit';
     if(it){it.miss=missOf(it.snap);const po=bp.querySelector('.poster');if(po)po.outerHTML=withSnap(it.snap,()=>posterHTML(true));const se=$('bt-st-'+it.id);if(se)se.innerHTML=bMissTxt(it);const bt=$('bt-bulk-txt');if(bt)bt.innerHTML=bBulkTxt();const ok=B.items.filter(y=>y.state==='ready'&&!y.miss.length).length,ab=$('btAll');if(ab){ab.disabled=!ok||!!B.bulk;ab.textContent=`준비된 ${ok}개 한 번에 등록`}}
     else{const po=$('poster');if(po)po.innerHTML=posterHTML(true)}return}
@@ -983,6 +1006,8 @@ app.addEventListener('click',e=>{const t=e.target;
     if(k==='uses'){const cur=[...(val('uses')||[])];const i=cur.indexOf(x);i<0?cur.push(x):cur.splice(i,1);st.vals.uses=cur}
     else st.vals[k]=(val(k)===x&&k!=='material'&&srcOf(k)==='edit'&&!['inStock','sellUnitMa'].includes(k))?null:x;
     const y=scrollY;render();scrollTo(0,y);return}
+  if(t.closest&&t.closest('[data-goshop]')){menuGo('shop');return}
+  if(t.id==='go'&&needShop())return;
   if(t.id==='go'&&vs.busy){toast('영상 속 말을 글로 바꾸는 중이에요. 잠깐만 기다려 주세요');return}
   if(t.id==='go'){st.said=(($('said')?.value)??st.said??'').trim();if(C.ai)runGemini();else runExample('a');return}
   if(t.id==='toCheck'&&st.step===3){st.step=2;render();return}
@@ -1108,9 +1133,14 @@ document.addEventListener('change',e=>{if(e.target.id==='msort'){mf.sort=e.targe
 
 // 가게 정보: 말로 자유롭게 입력 (2026-12-16 피드백으로 필수 칸 없앰. 빈칸도 저장돼요)
 let SHOPSAID='';
+var SHOPSAVED=false;const SHOPKEY='kj-seller-shop-v1';
+// 2026-12-16 피드백: 가게 정보를 먼저 등록해야 상품을 등록할 수 있어요 (포스터·상품 카드의 위치 줄이 가게 정보에서 나와요)
+function shopOK(){try{return !!(SHOPSAVED&&SHOP.name)}catch(e){return false}}
+function needShop(){if(shopOK())return false;toast('먼저 가게 정보를 등록해 주세요');menuGo('shop');return true}
+const shopGate=()=>shopOK()?'':`<div class="shopgate" role="alert"><p><b>먼저 가게 정보를 등록해 주세요</b>가게 이름과 위치가 있어야 원단을 올릴 수 있어요. 상품 포스터와 카드에 가게 위치가 들어가요.</p><button type="button" class="btn" data-goshop="1">가게 정보 등록하러 가기 →</button></div>`;
 function shopMiss(x){return []}
 function shopEmpty(x){const m=[];if(!x.name)m.push('가게 이름');if(!(x.zone&&x.floor&&x.ho))m.push('위치');if(!(x.open&&x.close))m.push('영업시간');if(!(x.days.length||x.closedEtc))m.push('휴무일');if(!x.tel)m.push('연락처');if(!x.items.length)m.push('주력 품목');if(!x.ways.length)m.push('판매 방식');if(!x.intro)m.push('한 줄 소개');return m}
-function shopWarn(x){const w=$('s-warn');if(!w)return;const m=shopEmpty(x);tell('shop',{miss:[]});w.className='reqbox ok';w.innerHTML=m.length?`비워 둔 칸 ${m.length}개(${esc(m.join(', '))})는 손님에게 '확인 필요'로 보여요. 빈칸이 있어도 저장할 수 있어요.`:'모든 칸을 채웠어요.'}
+function shopWarn(x){const w=$('s-warn');if(!w)return;const m=shopEmpty(x);tell('shop',{miss:m.filter(k=>k==='가게 이름'||k==='위치')});const must=m.filter(k=>k==='가게 이름'||k==='위치'),rest=m.filter(k=>!must.includes(k));w.className='reqbox '+(must.length?'soft':'ok');w.innerHTML=must.length?`<b>${esc(must.join('·'))}</b>을(를) 채워야 저장되고, 그다음 상품 등록이 열려요.${rest.length?` 나머지 ${rest.length}칸은 비워 둬도 돼요 (손님에게 '확인 필요'로 보여요).`:''}`:rest.length?`저장할 수 있어요. 비워 둔 ${rest.length}칸(${esc(rest.join(', '))})은 손님에게 '확인 필요'로 보여요.`:'모든 칸을 채웠어요.'}
 function shopClean(r){r=r||{};const s=v=>typeof v==='string'?v.trim():(typeof v==='number'?String(v):''),arr=(v,L)=>Array.isArray(v)?v.filter(x=>L.includes(x)):[],tm=v=>{const m=/^(\d{1,2}):(\d{2})$/.exec(s(v));return m&&+m[1]<24?m[1].padStart(2,'0')+':'+m[2]:''};
   let zone=s(r.zone);if(zone&&!ZONES.includes(zone))zone=ZONES.find(z=>z.split(' ')[0]===zone.split(' ')[0])||'';
   return {name:s(r.name).slice(0,30),zone,floor:s(r.floor).replace(/[^0-9A-Za-z]/g,'').slice(0,4),ho:s(r.ho).replace(/호$/,'').slice(0,8),open:tm(r.open),close:tm(r.close),days:arr(r.days,DAYS),closedEtc:s(r.closedEtc).slice(0,40),tel:s(r.tel).replace(/[^0-9-]/g,'').slice(0,20),items:arr(r.items,ITEMS),ways:arr(r.ways,WAYS),intro:s(r.intro).slice(0,60)}}
@@ -1129,33 +1159,37 @@ const ZONES=['1지구','2지구','4지구 (베네시움)','5지구','동산상�
 const DAYS=['월','화','수','목','금','토','일'];
 const ITEMS=['일반원단','커튼','침구','한복','부자재'];
 const WAYS=['1마부터 소량 판매','택배 발송','방문 실측 (커튼)','재단 서비스'];
+// 2026-12-16 피드백: 처음 열면 언제나 '가게 정보 등록 전' 상태로 시작해요. 가게 정보를 저장해야 상품 등록이 열려요
+try{localStorage.removeItem(SHOPKEY)}catch(e){}
 const locOf=x=>[x.zone&&'서문시장 '+x.zone,x.floor&&x.floor+'층',x.ho&&x.ho+'호'].filter(Boolean).join(' ');
 function shopLoc(){const l=locOf(SHOP);return (l||'서문시장')+(SHOP.name?' · '+SHOP.name:'')}
 function shopLine(){const c=[SHOP.days.length?SHOP.days.join('·')+'요일 휴무':'',SHOP.closedEtc].filter(Boolean).join(', ');return [SHOP.open&&SHOP.close?`영업 ${SHOP.open}~${SHOP.close}`:'',c||'휴무일 확인 필요'].filter(Boolean).join(' · ')}
-function shop(){{const ta=$('s-said');if(ta)SHOPSAID=ta.value}const x=SHOP,ck=(arr,list,name)=>`<div class="chipset">${list.map(v=>`<label><input type="checkbox" name="${name}" value="${esc(v)}"${arr.includes(v)?' checked':''}>${esc(v)}</label>`).join('')}</div>`;
-  $('sform').innerHTML=`<div class="saybox merged shopsay"><label for="s-said" class="mg-h">🎙 가게 정보 말로 입력하기 <span>가게를 자유롭게 말해 주세요. 아래 예시처럼 말하면 AI가 칸을 채워 줘요. 빠진 건 나중에 채워도 돼요.</span></label><div class="tawrap"><textarea id="s-said" rows="4" placeholder="예) 가나상회고요, 2지구 1층 23호예요. 아침 9시부터 저녁 6시까지 하고 일요일은 쉬어요. 번호는 053-000-0000이에요. 커튼이랑 일반원단 주로 하고, 1마부터 팔고 택배도 보내요. 3대째 하는 커튼 가게예요.">${esc(SHOPSAID)}</textarea><button type="button" class="micbtn${MICON()?'':' off'}" id="s-mic" aria-label="마이크로 말하기" title="마이크로 말하기">${MICSVG}</button></div><span class="partial" id="s-partial"></span><p class="mg-sub" id="s-recst">🎙 버튼을 누르고 말하거나 직접 적은 뒤, 아래 버튼을 누르면 칸이 채워져요. 쉬는 날이 없으면 "연중무휴"라고 말해 주세요.</p><button type="button" class="btn" id="s-fill">말한 내용으로 칸 채우기</button></div>
-  <div><label class="l" for="s-name"><b>가게 이름</b></label><input type="text" id="s-name" name="name" value="${esc(x.name)}" placeholder="예: 가나상회" maxlength="30"></div>
-  <div><span class="l"><b>위치</b> 시장 안에서 찾아오기 쉽게 지구·층·호수까지 적어 주세요</span><div class="row2">
-    <select name="zone" aria-label="지구"><option value="">지구 선택</option>${ZONES.map(z=>`<option${x.zone===z?' selected':''}>${z}</option>`).join('')}</select>
-    <input type="text" name="floor" value="${esc(x.floor)}" placeholder="예: 1층" aria-label="층" maxlength="4"><input type="text" name="ho" value="${esc(x.ho)}" placeholder="예: 23호" aria-label="호수" maxlength="8"></div></div>
-  <div><span class="l"><b>영업시간</b></span><div class="row2"><input type="time" name="open" value="${esc(x.open)}" aria-label="여는 시간"><input type="time" name="close" value="${esc(x.close)}" aria-label="닫는 시간"></div></div>
-  <div><span class="l"><b>휴무일</b> 고정 휴무 요일을 고르고, 그 밖의 휴무는 적어 주세요</span>${ck(x.days,DAYS,'days')}<input type="text" name="closedEtc" value="${esc(x.closedEtc)}" placeholder="예: 1·3째 일요일, 명절 당일" style="margin-top:8px" aria-label="그 밖의 휴무" maxlength="40"></div>
-  <div><label class="l" for="s-tel"><b>연락처</b> 손님이 문의할 번호</label><input type="tel" id="s-tel" name="tel" value="${esc(x.tel)}" placeholder="예: 053-000-0000" maxlength="20"></div>
-  <div><span class="l"><b>주력 품목</b></span>${ck(x.items,ITEMS,'items')}</div>
-  <div><span class="l"><b>판매 방식</b> 손님이 가장 많이 묻는 것들이에요</span>${ck(x.ways,WAYS,'ways')}</div>
-  <div><label class="l" for="s-intro"><b>한 줄 소개</b> 60자 이내</label><textarea id="s-intro" name="intro" rows="2" maxlength="60" placeholder="예: 3대째 이어 온 커튼·원단 가게, 실측부터 설치까지 해 드려요">${esc(x.intro)}</textarea></div>
-  <div class="reqbox" id="s-warn" aria-live="polite"></div><button class="btn" type="submit" id="s-save">${real()?'가게 정보 저장':'가게 정보 저장 (시연 버전, 이 화면에서만 유지)'}</button>`;
+// 2026-12-16 피드백: 가게 정보도 상품처럼 '손님에게 보이는 가게 카드(포스터)'에서 바로 고쳐요
+function shopPoster(x){const ck=(arr,list,name)=>list.map(v=>`<label class="skchip"><input type="checkbox" name="${name}" value="${esc(v)}"${arr.includes(v)?' checked':''}>${esc(v)}</label>`).join(''),
+  PE=(k,v,ph,num)=>`<span class="pe${num?' num':''}" contenteditable="true" spellcheck="false" data-sk="${k}" data-ph="${esc(ph)}">${esc(v||'')}</span>`;
+  return `<div class="poster editing shopposter" id="s-poster"><div class="im shopim"><img id="shop-img" src="${esc(window.KJSeller&&KJSeller.storeImage||'/images/stores/default.jpg')}" alt="우리 가게 사진"></div><div class="tx">
+  <p class="pneed" id="s-need" hidden></p>
+  <div class="sloc" data-row="loc">서문시장 <select name="zone" aria-label="지구"><option value="">지구 선택</option>${ZONES.map(z=>`<option${x.zone===z?' selected':''}>${z}</option>`).join('')}</select> ${PE('floor',x.floor,'층',1)}층 ${PE('ho',x.ho,'호수',1)}호</div>
+  <h3 data-row="name">${PE('name',x.name,'가게 이름 (예: 가나상회)')}</h3>
+  <p class="pintro" data-row="intro">${PE('intro',x.intro,'한 줄 소개 (예: 3대째 이어 온 커튼·원단 가게)')}</p>
+  <dl><dt data-row="hours">영업시간</dt><dd data-row="hours"><input type="time" name="open" value="${esc(x.open)}" aria-label="여는 시간"> ~ <input type="time" name="close" value="${esc(x.close)}" aria-label="닫는 시간"></dd>
+  <dt data-row="days">휴무일</dt><dd data-row="days">${ck(x.days,DAYS,'days')}${PE('closedEtc',x.closedEtc,'그 밖의 휴무 (예: 명절 당일)')}</dd>
+  <dt data-row="tel">연락처</dt><dd data-row="tel">${PE('tel',x.tel,'053-000-0000')}</dd>
+  <dt data-row="items">주력 품목</dt><dd data-row="items">${ck(x.items,ITEMS,'items')}</dd>
+  <dt data-row="ways">판매 방식</dt><dd data-row="ways">${ck(x.ways,WAYS,'ways')}</dd></dl>
+  <p class="shint">점선 글자를 눌러 바로 고치고, 동그란 버튼은 눌러서 골라요. 손님에게 이 모습 그대로 보여요.</p></div></div>`}
+function shop(){{const ta=$('s-said');if(ta)SHOPSAID=ta.value}const x=SHOP;
+  $('sform').innerHTML=`${shopOK()?'':`<div class="shopgate" role="note"><p><b>상품을 등록하려면 먼저 가게 정보를 등록해 주세요</b>아래 가게 카드에 <u>가게 이름</u>과 <u>위치(지구·층·호수)</u>를 적고 맨 아래 <u>가게 정보 저장</u>을 누르면 상품 등록이 열려요.</p></div>`}<div class="saybox merged shopsay"><label for="s-said" class="mg-h">🎙 가게 정보 말로 입력하기 <span>가게를 자유롭게 말해 주세요. 아래 예시처럼 말하면 AI가 칸을 채워 줘요. 빠진 건 나중에 채워도 돼요.</span></label><div class="tawrap"><textarea id="s-said" rows="4" placeholder="예) 가나상회고요, 2지구 1층 23호예요. 아침 9시부터 저녁 6시까지 하고 일요일은 쉬어요. 번호는 053-000-0000이에요. 커튼이랑 일반원단 주로 하고, 1마부터 팔고 택배도 보내요. 3대째 하는 커튼 가게예요.">${esc(SHOPSAID)}</textarea><button type="button" class="micbtn${MICON()?'':' off'}" id="s-mic" aria-label="마이크로 말하기" title="마이크로 말하기">${MICSVG}</button></div><span class="partial" id="s-partial"></span><p class="mg-sub" id="s-recst">🎙 버튼을 누르고 말하거나 직접 적은 뒤, 아래 버튼을 누르면 칸이 채워져요. 쉬는 날이 없으면 "연중무휴"라고 말해 주세요.</p><button type="button" class="btn" id="s-fill">말한 내용으로 칸 채우기</button></div>
+  ${shopPoster(x)}
+  <div class="reqbox" id="s-warn" aria-live="polite"></div><button class="btn" type="submit" id="s-save">가게 정보 저장</button>`;
   spreview()}
-function readShop(){const f=$('sform'),g=n=>(f.elements[n]?.value||'').trim(),m=n=>[...f.querySelectorAll(`input[name="${n}"]:checked`)].map(i=>i.value);
-  return {name:g('name'),zone:g('zone'),floor:g('floor'),ho:g('ho'),open:g('open'),close:g('close'),days:m('days'),closedEtc:g('closedEtc'),tel:g('tel'),items:m('items'),ways:m('ways'),intro:g('intro')}}
-function spreview(){const x=$('sform').elements.length?readShop():SHOP;shopWarn(x);const loc=locOf(x);
-  const c=[x.days.length?x.days.join('·')+'요일':'',x.closedEtc].filter(Boolean).join(', ');
-  $('spreview').innerHTML=`<div class="scard"><div class="im shopim"><img id="shop-img" src="${esc(window.KJSeller&&KJSeller.storeImage||'/images/stores/default.jpg')}" alt="우리 가게 사진"></div><div class="tx">
-    <span class="loc">${loc?esc(loc):'<span class="q">위치 확인 필요</span>'}</span><h3>${esc(x.name||'가게 이름')}</h3>
-    ${x.intro?`<p class="intro">${esc(x.intro)}</p>`:''}
-    <dl><dt>영업시간</dt><dd>${x.open&&x.close?esc(x.open+' ~ '+x.close):'<span class="q">확인 필요</span>'}</dd><dt>휴무일</dt><dd>${c?esc(c):'<span class="q">확인 필요</span>'}</dd><dt>연락처</dt><dd>${x.tel?esc(x.tel):'<span class="q">확인 필요</span>'}</dd></dl>
-    <div class="tags">${[...x.items,...x.ways].map(t=>`<span>${esc(t)}</span>`).join('')}</div></div></div>
-    <p class="muted" style="margin-top:12px">상품 카드와 포스터의 위치 줄에도 이 정보가 들어가요.</p>`}
+function readShop(){const f=$('sform'),g=n=>{const el=f.elements[n];if(el&&el.value!==undefined&&!(el instanceof RadioNodeList))return el.value.trim();const c=f.querySelector(`[data-sk="${n}"]`);return c?c.textContent.replace(/\s+/g,' ').trim():''},m=n=>[...f.querySelectorAll(`input[name="${n}"]:checked`)].map(i=>i.value);
+  return {name:g('name').slice(0,30),zone:g('zone'),floor:g('floor').replace(/층$/,'').slice(0,4),ho:g('ho').replace(/호$/,'').slice(0,8),open:g('open'),close:g('close'),days:m('days'),closedEtc:g('closedEtc').slice(0,40),tel:g('tel').slice(0,20),items:m('items'),ways:m('ways'),intro:g('intro').slice(0,60)}}
+function spreview(){const x=$('sform').elements.length?readShop():SHOP;shopWarn(x);const po=$('s-poster');if(!po)return;
+  const e={name:!x.name,loc:!(x.zone&&x.floor&&x.ho),hours:!(x.open&&x.close),days:!(x.days.length||x.closedEtc),tel:!x.tel,items:!x.items.length,ways:!x.ways.length,intro:!x.intro};
+  po.querySelectorAll('[data-row]').forEach(el=>el.classList.toggle('need',!!e[el.dataset.row]));
+  const n=$('s-need');if(n){n.hidden=!!(x.name&&!e.loc);n.innerHTML=`<b>가게 이름과 위치는 꼭 적어 주세요</b> — 둘이 있어야 상품을 등록할 수 있어요. 나머지는 비워 두면 손님에게 '확인 필요'로 보여요.`}
+  const sp=$('spreview');if(sp)sp.innerHTML=''}
 
 const MICON=()=>!!C.stt,SHOPAI=()=>!!C.ai,SHOPAI_OFF=()=>needLogin()?'상인 계정으로 로그인하면 AI가 칸을 채워 줘요. 지금은 직접 적어 주세요':'AI 분석 서버(Gemini 키)가 꺼져 있어요. 지금은 직접 적어 주세요';
 const SHOPASK=async said=>{const r=await fetch('/api/analyze',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({mode:'shop',said})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.message||('서버 오류 '+r.status));return j.data};
@@ -1179,9 +1213,13 @@ async function srecSend(){const mime=(srec.mr&&srec.mr.mimeType)||'audio/webm';c
 $('sform').addEventListener('click',e=>{const t=e.target;
   if(t.closest('#s-fill')){shopFill();return}
   if(t.closest('#s-mic')){if(!C.stt){micOff();return}if(srec.busy)return;if(srec.on)srecStop();else srecStart()}});
+$('sform').addEventListener('keydown',e=>{if(e.target.dataset&&e.target.dataset.sk&&e.key==='Enter'){e.preventDefault();e.target.blur()}});
+$('sform').addEventListener('paste',e=>{if(!(e.target.dataset&&e.target.dataset.sk))return;e.preventDefault();const t=(e.clipboardData||window.clipboardData).getData('text').replace(/\s+/g,' ');document.execCommand('insertText',false,t)});
 $('sform').addEventListener('input',spreview);$('sform').addEventListener('change',spreview);
 $('sform').addEventListener('submit',async e=>{e.preventDefault();SHOP=readShop();
-  if(!real()){toast('예시 모드라 이 화면에서만 유지돼요');return}
+  if(!SHOP.name||!(SHOP.zone&&SHOP.floor&&SHOP.ho)){spreview();const n=$('s-need');if(n){n.hidden=false;n.scrollIntoView({block:'center',behavior:'smooth'})}toast('가게 이름과 위치(지구·층·호수)를 적어 주세요');return}
+  SHOPSAVED=true;render();shop();
+  if(!real()){toast('가게 정보를 저장했어요. 이제 상품을 등록할 수 있어요');cheer('가게 정보를 저장했어요!','이제 상품 등록에서 원단을 올릴 수 있어요.');return}
   const b=$('s-save');b.disabled=true;b.textContent='저장하는 중…';
   try{await C.db.doc(SHOPDOC()).set({...SHOP,updated:Date.now()});toast('가게 정보를 저장했어요');cheer('가게 정보를 저장했어요!','손님에게 보이는 가게 카드에도 들어가요.')}catch(err){toast('저장하지 못했어요. 다시 눌러 주세요')}
   b.disabled=false;b.textContent='가게 정보 저장'});
@@ -1217,7 +1255,8 @@ $('qlist').addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(
   if(to==='ok'&&q.measure)q.measureMsg='실측 가능 날짜를 보냈어요';
   q.st=to;quote();toast(to==='ok'?'손님에게 확인을 보냈어요 (예시)':to==='ready'?'손님에게 준비 완료를 알렸어요 (예시)':to==='no'?'판매 어려움으로 답했어요 (예시)':'요청을 다시 열었어요')});
 // 화면이 작아도(600~1180px) 데스크톱 모양을 유지하고 크기만 줄임
-{const h=location.hash.slice(1);if(['reg','mine','shop'].includes(h))setTimeout(()=>go(h),0)}
+// 2026-12-16 피드백: 처음 들어오면 가게 정보부터 (등록해야 상품 등록이 열려요)
+{const h=location.hash.slice(1);if(!shopOK())setTimeout(()=>{go('shop');try{history.replaceState(null,'','#shop')}catch(e){}},0);else if(['reg','mine','shop'].includes(h))setTimeout(()=>go(h),0)}
 const fit=()=>{const w=document.documentElement.clientWidth,W=1180;document.documentElement.style.zoom=w<W&&w>=600?String(Math.floor(w/W*20)/20):''};
 fit();addEventListener('resize',fit);
 render();
