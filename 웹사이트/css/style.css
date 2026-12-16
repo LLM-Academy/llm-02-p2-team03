@@ -1673,3 +1673,18 @@ html.is-page .banner-why { display: none; }
 .like-btn:hover { color: var(--accent); background: #fff; box-shadow: 0 3px 10px rgba(60,30,10,.22); transform: scale(1.1); }
 .like-btn:hover svg { fill: rgba(181,83,42,.18); }
 .like-btn[aria-pressed="true"]:hover svg { fill: currentColor; }
+
+/* 손님 작품: 실제로 누르는 하트와 댓글 쓰기 (2026-12-16 사용자) */
+.wd-like { min-height: 40px; }
+.wd-like:hover { border-color: #c2482f; background: #fdf1ee; }
+.wd-like.is-on { border-color: #c2482f; background: #fdf1ee; color: #a43322; }
+.wd-like.is-on svg { fill: #c2482f; }
+.wd-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; margin-top: 16px; }
+.wd-form textarea { width: 100%; box-sizing: border-box; min-height: 52px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font: inherit; font-size: 16px; line-height: 1.5; color: var(--ink); resize: vertical; }
+.wd-form .btn { min-height: 44px; }
+.wd-write { font-weight: 700; color: var(--accent-dark); text-align: center; }
+.wd-text { overflow-wrap: anywhere; white-space: pre-line; }
+.wd-del { padding: 4px 6px; border: 0; background: none; font-size: 12px; color: var(--muted); text-decoration: underline; cursor: pointer; }
+.wd-del:hover { color: #a43322; }
+.wd-body { min-width: 0; }
+.wd-fabrics { grid-template-columns: minmax(0, 1fr); } /* 휴대폰에서 긴 원단 이름이 창 밖으로 나가지 않게 */
