@@ -60,6 +60,26 @@
   KJSeller.setStock = async function (kj, m, inStock) {
     return apply(m, await kj.api('/api/products/' + encodeURIComponent(m.id), { inStock: inStock }, 'PATCH'));
   };
+  // 올린 상품의 이름·값·폭·혼용률 고치기 (2026-12-16 점검: 값을 잘못 올려도 고칠 수 없었음)
+  // 적은 것 → { patch: 바뀐 것만 } 또는 { error: 사장님께 보일 말 }
+  KJSeller.editPatch = function (m, v) {
+    var num = function (x) { var t = String(x == null ? '' : x).replace(/[,\s원cm]/g, ''); return /^\d+$/.test(t) ? Number(t) : NaN; };
+    var name = String(v.name || '').trim(), price = num(v.price), width = num(v.width), blend = v.blend == null ? null : String(v.blend).trim();
+    if (!name) return { error: '원단 이름을 적어 주세요' };
+    if (name.length > 60) return { error: '원단 이름은 60자까지 쓸 수 있어요' };
+    if (!(price >= 100 && price <= 1000000)) return { error: '1마 값은 100원부터 1,000,000원까지 숫자로 적어 주세요' };
+    if (!(width >= 10 && width <= 400)) return { error: '폭은 10cm부터 400cm까지 숫자로 적어 주세요' };
+    if (blend !== null && blend.length > 100) return { error: '혼용률은 100자까지 쓸 수 있어요' };
+    var patch = {};
+    if (name !== m.name) patch.name = name;
+    if (price !== m.pricePerMa) patch.pricePerMa = price;
+    if (width !== m.widthCm) patch.widthCm = width;
+    if (blend !== null && blend !== (m.blend || '')) patch.blend = blend;
+    return { patch: patch };
+  };
+  KJSeller.edit = async function (kj, m, patch) {
+    return apply(m, await kj.api('/api/products/' + encodeURIComponent(m.id), patch, 'PATCH'));
+  };
   KJSeller.setHidden = async function (kj, m, hidden) {
     return apply(m, await kj.api('/api/products/' + encodeURIComponent(m.id) + '/hide', { hidden: hidden }, 'POST'));
   };
@@ -255,9 +275,6 @@
     var who = document.querySelector('.shead .who');
     if (!who || !user) return;
     who.textContent = '';
-    var back = el('a', { 'class': 'tosite', href: '/' }); // 로그인해도 손님 화면으로 돌아가는 길은 남겨요 (2026-12-16 평가)
-    back.append(document.createTextNode('손님 화면 보기 →'));
-    who.append(back);
     window.KJ.mountLogout(who, user, '/');
   }
 

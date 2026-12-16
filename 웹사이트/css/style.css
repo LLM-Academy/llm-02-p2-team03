@@ -1688,3 +1688,31 @@ html.is-page .banner-why { display: none; }
 .wd-del:hover { color: #a43322; }
 .wd-body { min-width: 0; }
 .wd-fabrics { grid-template-columns: minmax(0, 1fr); } /* 휴대폰에서 긴 원단 이름이 창 밖으로 나가지 않게 */
+
+/* 검색 결과가 없을 때: 눌러서 찾아볼 수 있는 말 (2026-12-16 점검) */
+.empty-try { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; margin: 18px 0; font-size: 14px; }
+.empty-try a { padding: 9px 16px; border: 1px solid var(--line); border-radius: 999px; background: #fff; font-weight: 700; color: var(--accent-dark); }
+.empty-try a:hover { border-color: var(--accent); }
+
+/* 원단 창에서 바로 견적 묻기 (2026-12-16 점검: 보던 원단을 견적 도우미에 다시 설명해야 했음) */
+.fd-quote { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; margin-top: 12px; padding: 10px 16px 10px 10px; border: 1px solid #e3b79e; border-radius: 14px; background: #fbf1ea; color: var(--ink); }
+.fd-quote:hover { border-color: var(--accent); background: #f8e7dc; }
+.fd-quote img { width: 40px; height: 40px; border-radius: 50%; background: #fff; }
+.fd-quote b { display: block; font-size: 15px; color: var(--accent-dark); }
+.fd-quote small { display: block; margin-top: 1px; font-size: 13px; color: var(--ink-2); }
+
+/* 휴대폰 메뉴: 펼침 목록에 상점·작품이 있으니 같은 것을 두 번 보이지 않게 (2026-12-16 점검) */
+@media (max-width: 960px) { .main-nav:has(.mega-col[data-col="stores"]) > [data-page] { display: none; } }
+
+/* 휴대폰 배너: 광고가 없는 장은 아래를 비워 두지 않고 사진을 그만큼 크게 (장마다 높이는 그대로 같게. 2026-12-16 점검) */
+@media (max-width: 960px) { .hero.is-editorial.has-ad-set:not(.has-ad) .hero-inner { padding-bottom: 64px; } }
+@media (max-width: 760px) { .hero.is-editorial.has-ad-set:not(.has-ad) .hero-media { height: calc(62vw + var(--ad-h, 116px) + 8px); } }
+@media (min-width: 761px) and (max-width: 960px) {
+  .hero.is-editorial.has-ad-set:not(.has-ad) .hero-inner { padding-bottom: 68px; }
+  .hero.is-editorial.has-ad-set:not(.has-ad) .hero-media { height: calc(40vw + var(--ad-h, 116px) + 8px); }
+}
+
+/* 디자이너 권 새 그림 (2026-12-16 사용자가 보낸 두 장): 줄자로 재는 권은 기다리는 동안, 견본을 든 권은 안내할 때 */
+.empty .empty-kwon { display: block; width: auto; height: 150px; margin: 0 auto 12px; }
+.hero.is-loading::after { padding-top: 168px; background: url(/images/kwon/kwon-work.webp) center calc(50% - 22px) / auto 150px no-repeat; }
+@media (max-width: 760px) { .hero.is-loading { min-height: 260px; } }

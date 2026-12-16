@@ -14,7 +14,8 @@
     basic: { src: '/images/kwon/kwon.webp', alt: '디자이너 권' },
     alert: { src: '/images/kwon/kwon-alert.webp', alt: '깜짝 놀라 뛰어오는 디자이너 권' },
     thanks: { src: '/images/kwon/kwon-thanks.webp', alt: '두 팔을 들고 기뻐하는 디자이너 권' },
-    run: { src: '/images/kwon/kwon-run.webp', alt: '열심히 뛰어가는 디자이너 권' }
+    run: { src: '/images/kwon/kwon-run.webp', alt: '열심히 뛰어가는 디자이너 권' },
+    work: { src: '/images/kwon/kwon-work.webp', alt: '작업대에서 줄자로 원단을 재는 디자이너 권' } // 새 배너를 만드는 동안 (2026-12-16 사용자가 보낸 그림)
   };
   var md = function (d) { return Number(String(d).slice(5, 7)) + '월 ' + Number(String(d).slice(8, 10)) + '일'; };
   function from(names) {
@@ -74,7 +75,7 @@
     }
     if (todo.length) return { mood: 'alert', title: '관리자님, 할 일이 ' + todo.length + '가지 있어요!', text: todo.join(' '), links: links };
     if (!b || !s.requests) return { mood: 'basic', title: '안녕하세요, 관리자님!', text: '지금 ' + (!b ? '배너' : '광고 신청') + ' 상태를 읽지 못했어요. 읽히는 대로 여기서 알려 드릴게요.', links: [] };
-    return { mood: 'basic', title: '관리자님, 지금은 할 일이 없어요.', text: (b.making ? '새 배너를 만들고 있어요. 다 되면' : b.nextPeriod ? '다음 배너는 ' + md(b.nextPeriod) + ' 새벽에 만들어요. 새 배너나 광고 신청이 오면' : '새 배너나 광고 신청이 오면') + ' 제가 여기서 알려 드릴게요.', links: [] };
+    return { mood: b.making ? 'work' : 'basic', title: '관리자님, 지금은 할 일이 없어요.', text: (b.making ? '새 배너를 만들고 있어요. 다 되면' : b.nextPeriod ? '다음 배너는 ' + md(b.nextPeriod) + ' 새벽에 만들어요. 새 배너나 광고 신청이 오면' : '새 배너나 광고 신청이 오면') + ' 제가 여기서 알려 드릴게요.', links: [] };
   }
 
   // ── 도는 일 ──────────────────────────────────────────────

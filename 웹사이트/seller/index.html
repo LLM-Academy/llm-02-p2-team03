@@ -475,14 +475,16 @@ ol.steps,.steps{grid-template-columns:repeat(5,minmax(0,1fr))!important} /* 단�
 .prow{display:flex;gap:10px;flex-wrap:wrap}.prow .btn{flex:1;min-width:180px}
 .phone[data-step="p"] .body{max-width:760px;margin:0 auto}
 .phone[data-step="p"] .poster{margin:12px 0}
+/* 넓은 화면: 포스터 사진과 고칠 칸을 나란히, 화면 끝까지 (옆이 비지 않게) */
+@media(min-width:900px){.phone[data-step="p"] .body{max-width:none}.phone[data-step="p"] .poster{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)}.phone[data-step="p"] .poster .sw img,.phone[data-step="p"] .poster .sw svg{height:100%;min-height:420px}.phone[data-step="p"] .poster dl{font-size:15px;gap:8px 14px}}
 </style>
 </head>
 <body>
 <div class="sbar" role="note"><b>🛠 상인 전용 페이지</b><span>사장님만 보는 화면이에요. 손님에게는 보이지 않아요.</span><a class="sbar-go" href="/">손님 화면(원단 상품) 보기 →</a></div>
 <header class="shead"><div class="tb">
-  <p class="tnote"><span class="tbadge">상인 전용</span><span class="tdesc">대구 서문시장 원단 상가 · 상품 등록 센터</span></p>
+  <p class="tnote"><span class="tdesc">대구 서문시장 원단 상가 · 상품 등록 센터</span></p>
   <a class="logo" href="/" aria-label="큰장이음 손님 화면(첫 화면)으로"><img class="logo-img" src="/images/logo.png" alt="큰장이음"></a>
-  <p class="who"><a class="tosite" href="/">손님 화면 보기 →</a> · 상인 고객센터 053-000-0000 (시연용)</p>
+  <p class="who">상인 고객센터 053-000-0000 (시연용)</p>
 </div></header>
 <nav class="gnb"><div class="in">
   <div class="menu" id="menu"><a href="#" data-v="dash">대시보드</a><a class="on" href="#" data-v="reg">상품 등록</a><a href="#" data-v="mine">내 상품</a><a href="#" data-v="quote">견적·주문</a><a href="#" data-v="shop">가게 정보</a></div>
@@ -535,7 +537,12 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const $=id=>document.getElementById(id);
 // 지금 화면의 사실을 디자이너 권(js/kj-seller-kwon.js)에게 알려 줘요
 const tell=(k,v)=>{(window.kjFacts=window.kjFacts||{})[k]=v;if(window.KJKwon)KJKwon.draw()};
-const tellReg=()=>tell('reg',{step:st.step>=4?3:st.step===3?2:st.step,file:!!st.file,voiceOnly:!!st.voiceOnly,ex:!!st.ex,err:!!st.err,saving:!!st.saving,saved:!!((real()||st.savedDb)&&!st.ex),miss:st.step===2||st.step===3?missing():[]});
+// 여러 원단 목록은 지금 몇 개가 어떤 상태인지도 알려 줘요 (권이 목록을 올려도 처음 말만 하던 것, 2026-12-16)
+const tellBatch=()=>{const L=B.items;if(!L.length)return null;const n=s=>L.filter(x=>s.includes(x.state)).length,R=L.filter(x=>x.state==='ready');
+  return {total:L.length,busy:n(['wait','voice','run']),ready:R.length,ok:R.filter(x=>!x.miss.length).length,err:n(['err']),fail:R.filter(x=>x.msg).length,done:n(['done']),saving:!!B.bulk||n(['saving'])>0}};
+// 한 가지를 끝냈을 때 권이 두 팔을 들고 말해요. 화면을 옮긴 다음에 불러야 그 칸에서 말해요
+const cheer=(a,b,links)=>{if(window.KJKwon)KJKwon.cheer(a,b,links)};
+const tellReg=()=>tell('reg',{poster:st.step===3,batch:st.step===0?tellBatch():null,step:st.step>=4?3:st.step===3?2:st.step,file:!!st.file,voiceOnly:!!st.voiceOnly,ex:!!st.ex,err:!!st.err,saving:!!st.saving,saved:!!((real()||st.savedDb)&&!st.ex),miss:st.step===2||st.step===3?missing():[]});
 // 상품 입력 기준 (기획/상품등록_입력기준.md) · 칸 이름은 시연데이터/products.json 기준
 // A 사장님 입력(필수·선택) / B AI가 영상으로 뽑는 것 / C AI가 제안하는 것
 const MATS=['면','린넨','폴리에스터','레이온','울','혼방'];
@@ -878,9 +885,11 @@ async function submit(){const miss=missing();if(miss.length){$('warn').textConte
     st.saving=false;afterSaved()}
   catch(e){st.saving=false;st.err='저장하지 못했어요: '+(e&&e.message||'알 수 없는 오류')+' 다시 눌러 주세요.';render()}}
 // 등록이 끝나면 다시 상품 등록 첫 화면으로 (2026-12-16 피드백). 여러 원단 중 하나였으면 목록으로
-function afterSaved(){const nm=(product().name||'원단').trim();st.saving=false;
+function afterSaved(){const nm=(product().name||'원단').trim(),kept=(real()||st.savedDb)&&!st.ex;st.saving=false;
   if(st.batchId){batchDone(st.batchId);backToBatch();if(batchAllDone())clearBatch()}else reset();
-  go('reg');toast(`‘${nm}’을(를) 등록했어요. 내 상품에서 볼 수 있어요`)}
+  go('reg');toast(`‘${nm}’을(를) 등록했어요. 내 상품에서 볼 수 있어요`);
+  const left=B.items.filter(x=>x.state!=='done').length;
+  cheer('새 원단을 등록했어요!',`‘${nm}’ ${kept?'원단이 이제 손님 화면에도 보여요.':'원단이에요. 지금은 예시라서 새로고침하면 사라져요.'}${left?` 목록에 ${left}개가 남았어요.`:''}`,[{label:'내 상품 보기',go:'mine'}])}
 const batchAllDone=()=>B.items.length&&B.items.every(x=>x.state==='done');
 function clearBatch(){B.items.forEach(x=>URL.revokeObjectURL(x.vurl));B.items=[];render()}
 // ---------- 여러 원단 한 번에 (2026-12-16 피드백) ----------
@@ -895,7 +904,7 @@ function setFiles(list){const fs=[...(list||[])].filter(okVideo);if(!fs.length){
     const said=(($('said')?.value)??st.said??'').trim();vsStop();add(st.file);B.items[0].said=said;URL.revokeObjectURL(B.items[0].vurl);B.items[0].vurl=st.vurl;st.file=null;st.vurl=null;st.said=''}
   fs.forEach(add);
   toast(`영상 ${fs.length}개를 목록에 올렸어요. 하나씩 차례로 분석해요`);if(st.step===0)render();runBatch()}
-const bDraw=()=>{if(st.step!==0||$('v-reg').hidden)return;const a=document.activeElement;if(a&&a.closest&&a.closest('[data-bpo]')){B.pending=true;return}B.pending=false;const y=scrollY;render();scrollTo(0,y)};
+const bDraw=()=>{tellReg();if(st.step!==0||$('v-reg').hidden)return;const a=document.activeElement;if(a&&a.closest&&a.closest('[data-bpo]')){B.pending=true;return}B.pending=false;const y=scrollY;render();scrollTo(0,y)};
 const withSnap=(x,fn)=>{const save=st;st=x;try{return fn()}finally{st=save}};
 async function sayOf(f){if(!C.stt)return '';try{const a=await videoAudio(f);if(!a)return '';
     const r=await fetch('/api/transcribe',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({audio:await toB64(a.wav),mime:'audio/wav'})});const j=await r.json().catch(()=>({}));return r.ok&&j.text?j.text:''}catch(e){return ''}}
@@ -936,7 +945,10 @@ async function approveItem(it){if(it.state!=='ready')return;if(it.miss.length){o
   catch(e){it.state='ready';it.msg='등록하지 못했어요: '+(e&&e.message||'알 수 없는 오류')}
   bDraw()}
 async function approveAll(){const L=B.items.filter(x=>x.state==='ready'&&!x.miss.length),skip=B.items.filter(x=>x.state==='ready'&&x.miss.length).length;if(!L.length){toast('빈칸이 없는 원단이 없어요. 포스터에서 빈칸을 채워 주세요');return}
-  B.bulk=true;bDraw();for(const it of L)await approveItem(it);B.bulk=false;if(batchAllDone()){clearBatch();go('reg')}else bDraw();toast(`${L.length}개를 한 번에 등록했어요`+(skip?` · 빈칸이 있는 ${skip}개는 남겨 뒀어요`:''))}
+  B.bulk=true;bDraw();for(const it of L)await approveItem(it);B.bulk=false;const okN=L.filter(x=>x.state==='done').length,badN=L.length-okN;if(batchAllDone()){clearBatch();go('reg')}else bDraw();
+  if(!okN){toast('등록하지 못했어요. 잠시 뒤 다시 해 주세요');return}
+  const left=B.items.filter(x=>x.state!=='done').length;if(!$('v-reg').hidden)cheer(`원단 ${okN}개를 등록했어요!`,(left?`목록에 ${left}개가 남았어요. `:'')+'등록한 원단은 내 상품에서 볼 수 있어요.',[{label:'내 상품 보기',go:'mine'}]);
+  toast((badN?`${okN}개를 등록했고 ${badN}개는 등록하지 못했어요`:`${okN}개를 한 번에 등록했어요`)+(skip?` · 빈칸이 있는 ${skip}개는 남겨 뒀어요`:''))}
 function batchView(){const its=B.items,ready=its.filter(x=>x.state==='ready'),okN=ready.filter(x=>!x.miss.length).length,doneN=its.filter(x=>x.state==='done').length,busy=its.filter(x=>['wait','voice','run'].includes(x.state)).length;
   const ST={wait:['wait','기다리는 중'],voice:['run','영상 속 말을 글로 바꾸는 중…'],run:['run','AI가 영상을 분석하는 중…'],ready:['ready','등록 준비 끝'],saving:['run','등록하는 중…'],done:['done','✓ 등록됐어요'],err:['err','분석하지 못했어요']};
   const card=it=>{const [c,t]=ST[it.state],sn=it.snap,nm=esc((sn&&(sn.vals.name||sn.p?.v?.name))||it.file.name);
@@ -1010,6 +1022,8 @@ app.addEventListener('input',e=>{const t=e.target;if(t.id==='said'){st.said=t.va
   const m=missing();$('warn').textContent=missTxt(m);$('warn').classList.toggle('ok',!m.length);const b=$('submitBtn');if(b)b.disabled=!!m.length||st.saving;
   document.querySelectorAll('.field2').forEach(r=>{const l=LBL[r.dataset.row];r.classList.toggle('need',m.includes(l)||(r.dataset.row==='pricePerMa'&&m.includes('가격')))});json();tellReg()});
 app.addEventListener('focusout',e=>{if(B.pending&&e.target.closest&&e.target.closest('[data-bpo]'))setTimeout(()=>{const a=document.activeElement;if(!(a&&a.closest&&a.closest('[data-bpo]')))bDraw()},0)});
+// 포스터 글자를 고치거나 칸을 고를 때마다 권에게도 빈칸 수를 알려 줘요 (화면을 다시 그리지 않고 고치는 곳이 있어서)
+for(const ev of ['input','click','focusout'])app.addEventListener(ev,()=>setTimeout(tellReg,0));
 app.addEventListener('paste',e=>{if(e.target.closest&&e.target.closest('[data-pe]')){e.preventDefault();document.execCommand('insertText',false,(e.clipboardData||window.clipboardData).getData('text').replace(/\s+/g,' '))}});
 app.addEventListener('keydown',e=>{if(e.target.dataset&&e.target.dataset.pe&&e.key==='Enter'){e.preventDefault();e.target.blur()}});
 app.addEventListener('submit',e=>{e.preventDefault();if(st.step!==2)return;const m=missing();if(m.length){$('warn').textContent=missTxt(m);return}st.step=3;st.err='';render();window.scrollTo({top:0,behavior:'smooth'})});
@@ -1028,7 +1042,7 @@ function spec(m){if(m.fields){const f=m.fields;return [f.blend?.value||f.kind?.v
   return [m.blend||m.material,m.widthCm?'폭 '+m.widthCm+'cm':null,unitTxt(m.sellUnitMa)].filter(Boolean).join(' · ')||'정보 확인 필요'}
 function priceOf(m){if(m.fields)return m.fields.price?.value||null;return m.pricePerMa?won(m.pricePerMa)+' / 1마':null}
 function mine(){const cnt={all:MINE.length,sale:0,need:0,out:0};MINE.forEach(m=>cnt[m.status]=(cnt[m.status]||0)+1);tell('mine',{load:mineLoad,...cnt});
-  $('mcount').textContent=window.KJSeller&&KJSeller.dbOn?`내 가게 원단 ${MINE.length}개 · 품절 처리와 숨기기는 바로 저장돼요.`:real()?`내가 올린 원단 ${MINE.length}개 · 이 목록은 로그인한 본인만 볼 수 있어요.`:C.ready?'시연 버전 · 이 화면에서 등록한 원단만 잠시 보여요. 새로고침하면 사라져요.':'저장 기능을 확인하는 중이에요…';
+  $('mcount').textContent=window.KJSeller&&KJSeller.dbOn?`내 가게 원단 ${MINE.length}개 · 고치기, 품절 처리, 숨기기는 바로 저장돼요.`:real()?`내가 올린 원단 ${MINE.length}개 · 이 목록은 로그인한 본인만 볼 수 있어요.`:C.ready?'시연 버전 · 이 화면에서 등록한 원단만 잠시 보여요. 새로고침하면 사라져요.':'저장 기능을 확인하는 중이에요…';
   $('msum').innerHTML=`<div><b>${cnt.sale}</b><span>판매 중</span></div><div class="${cnt.need?'r':''}"><b>${cnt.need}</b><span>확인 필요 (빈 칸 있음)</span></div><div><b>${cnt.out}</b><span>품절</span></div><div><b>${cnt.all}</b><span>전체 등록</span></div>`;
   $('mfilter').innerHTML=[['all','전체'],['sale','판매 중'],['need','확인 필요'],['out','품절']].map(([k,l])=>`<button class="fchip${mf.f===k?' on':''}" data-f="${k}">${l}<em>${cnt[k]}</em></button>`).join('')+
     `<span class="sp"></span><input id="mq" type="search" placeholder="원단 이름 검색" value="${esc(mf.q)}" aria-label="원단 이름 검색"><select id="msort" aria-label="정렬"><option value="new"${mf.sort==='new'?' selected':''}>최근 등록순</option><option value="old"${mf.sort==='old'?' selected':''}>오래된순</option><option value="name"${mf.sort==='name'?' selected':''}>이름순</option></select>`;
@@ -1044,11 +1058,12 @@ function grid(){const g=$('mgrid');
     <div class="tx"><span class="loc">${esc(shopLoc())} · 등록 ${day(m.created)}</span><h3>${esc(nm(m))}</h3><span class="spec">${esc(spec(m))}</span>
     <div class="row">${pr?`<span class="price">${esc(pr)}</span>`:'<span class="price ask">가격 문의</span>'}${m.videoId||m.video?`<button class="lnk" data-a="vid" data-i="${esc(m.id)}">${cardVid===m.id?'사진 보기':'▶ 영상 보기'}</button>`:''}</div>
     ${m.status==='need'&&m.miss?.length?`<div class="miss">빈 칸: ${esc(m.miss.join(', '))} · 채우기 전엔 "문의"로 보여요</div>`:''}
-    <div class="act"><button data-a="out" data-i="${esc(m.id)}">${m.status==='out'?'다시 판매':'품절 처리'}</button><button data-a="del" data-i="${esc(m.id)}" class="${delAsk===m.id?'danger':''}">${m.db?(m.status==='hide'?'다시 보이기':'숨기기'):delAsk===m.id?'삭제하시겠습니까?':'삭제'}</button></div></div></article>`}).join(''):'<p class="empty">조건에 맞는 원단이 없어요.</p>'}
+    <div class="act">${m.db?`<button class="pri" data-a="edit" data-i="${esc(m.id)}">고치기</button>`:''}<button data-a="out" data-i="${esc(m.id)}">${m.status==='out'?'다시 판매':'품절 처리'}</button><button data-a="del" data-i="${esc(m.id)}" class="${delAsk===m.id?'danger':''}">${m.db?(m.status==='hide'?'다시 보이기':'숨기기'):delAsk===m.id?'삭제하시겠습니까?':'삭제'}</button></div></div></article>`}).join(''):'<p class="empty">조건에 맞는 원단이 없어요.</p>'}
 async function act(a,id){const m=MINE.find(x=>x.id===id);if(!m)return;
+  if(a==='edit'){editOpen(m);return}
   if(a==='vid'){cardVid=cardVid===id?null:id;grid();return}
   if(m.db&&(a==='out'||a==='del')){// DB 상품: 서버에 저장해요. 지우지 않고 숨겨요(주문 기록이 상품을 가리켜요)
-    try{if(a==='out'){await KJSeller.setStock(KJ,m,!m.inStock);toast(m.inStock?'다시 판매 중으로 바꿨어요':'품절로 바꿨어요')}
+    try{if(a==='out'){await KJSeller.setStock(KJ,m,!m.inStock);toast(m.inStock?'다시 판매 중으로 바꿨어요':'품절로 바꿨어요');cheer(m.inStock?'다시 팔기 시작했어요!':'품절로 바꿨어요!',`‘${nm(m)}’ ${m.inStock?'원단을 손님이 다시 담을 수 있어요.':'원단은 손님 화면에 품절로 보여요.'}`)}
       else{const hide=m.status!=='hide';await KJSeller.setHidden(KJ,m,hide);toast(hide?'손님 화면에서 숨겼어요':'다시 보이게 했어요')}}
     catch(e){toast('바꾸지 못했어요. 다시 해 주세요')}
     mine();return}
@@ -1058,6 +1073,21 @@ async function act(a,id){const m=MINE.find(x=>x.id===id);if(!m)return;
   if(a==='del'){if(delAsk!==id){delAsk=id;grid();setTimeout(()=>{if(delAsk===id){delAsk=null;grid()}},4000);return}
     delAsk=null;if(m.local){MINE=MINE.filter(x=>x!==m);mine();return}
     try{await C.db.doc(PATH()+'/'+id).delete();for(const aid of [m.videoId,m.thumbId])if(aid)C.assets.delete(aid).catch(()=>{});toast('삭제했어요')}catch(e){toast('삭제하지 못했어요')}}}
+// 올린 상품 고치기 창. 혼용률은 사장님이 새로 올린 상품만 (미리 넣어 둔 원단은 손님 화면이 원단 자료의 혼용률을 보여 줘서)
+function editOpen(m){const own=!/^(QL-|P\d)/.test(m.id);const d=document.createElement('dialog');d.className='med';d.setAttribute('aria-labelledby','med-t');
+  d.innerHTML=`<form method="dialog" novalidate><h2 id="med-t">상품 고치기</h2><p class="med-s">저장하면 손님 화면에도 바로 바뀌어요. 이미 들어온 주문의 값은 그대로예요.</p>
+    <label>원단 이름<input name="name" maxlength="60" value="${esc(m.name||'')}"></label>
+    <div class="med-2"><label>1마 값 (원)<input name="price" inputmode="numeric" value="${m.pricePerMa?Number(m.pricePerMa).toLocaleString('ko-KR'):''}"></label><label>폭 (cm)<input name="width" inputmode="numeric" value="${m.widthCm||''}"></label></div>
+    ${own?`<label>혼용률<input name="blend" maxlength="100" value="${esc(m.blend||'')}" placeholder="예: 면 60 폴리 40"></label>`:''}
+    <p class="med-e" role="alert"></p><div class="med-b"><button type="button" class="med-x">취소</button><button type="submit" class="med-ok">저장하기</button></div></form>`;
+  document.body.appendChild(d);const f=d.querySelector('form'),er=d.querySelector('.med-e'),ok=d.querySelector('.med-ok');
+  f.price.addEventListener('input',()=>{const n=f.price.value.replace(/[^\d]/g,'');f.price.value=n?Number(n).toLocaleString('ko-KR'):''});
+  d.querySelector('.med-x').addEventListener('click',()=>d.close());d.addEventListener('close',()=>d.remove());
+  f.addEventListener('submit',async e=>{e.preventDefault();if(ok.disabled)return;const r=KJSeller.editPatch(m,{name:f.name.value,price:f.price.value,width:f.width.value,blend:own?f.blend.value:null});
+    if(r.error){er.textContent=r.error;return}if(!Object.keys(r.patch).length){d.close();toast('바뀐 것이 없어요');return}
+    const was=m.pricePerMa,now=r.patch.pricePerMa;if(was&&now&&(now>=was*3||now<=was/3)&&!confirm(`1마 값을 ${won(was)}에서 ${won(now)}으로 바꿀까요?`))return;
+    er.textContent='';ok.disabled=true;ok.textContent='저장하는 중';try{await KJSeller.edit(KJ,m,r.patch);d.close();mine();toast('고쳤어요');cheer('상품을 고쳤어요!',`‘${nm(m)}’의 바뀐 내용이 손님 화면에도 보여요.`)}catch(x){er.textContent='저장하지 못했어요. 잠시 뒤 다시 해 주세요';ok.disabled=false;ok.textContent='저장하기'}});
+  d.showModal();f.price.focus();f.price.select()}
 function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2200)}
 // 메뉴를 누르면 그 화면으로 (2026-12-16 피드백). 같은 메뉴를 다시 누르면 그 화면의 첫 상태로 돌아가요
 function menuGo(v){const here=!$('v-'+v).hidden;
@@ -1153,7 +1183,7 @@ $('sform').addEventListener('input',spreview);$('sform').addEventListener('chang
 $('sform').addEventListener('submit',async e=>{e.preventDefault();SHOP=readShop();
   if(!real()){toast('예시 모드라 이 화면에서만 유지돼요');return}
   const b=$('s-save');b.disabled=true;b.textContent='저장하는 중…';
-  try{await C.db.doc(SHOPDOC()).set({...SHOP,updated:Date.now()});toast('가게 정보를 저장했어요')}catch(err){toast('저장하지 못했어요. 다시 눌러 주세요')}
+  try{await C.db.doc(SHOPDOC()).set({...SHOP,updated:Date.now()});toast('가게 정보를 저장했어요');cheer('가게 정보를 저장했어요!','손님에게 보이는 가게 카드에도 들어가요.')}catch(err){toast('저장하지 못했어요. 다시 눌러 주세요')}
   b.disabled=false;b.textContent='가게 정보 저장'});
 
 // ---------- 견적·주문 (손님 화면 연결 전, 시연용 예시) ----------
