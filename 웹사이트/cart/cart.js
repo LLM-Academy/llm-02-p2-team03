@@ -7,6 +7,7 @@
  * 결제하기: 서버가 장바구니로 주문을 만들고(POST /api/shop/orders), 그 주문의 금액·번호로 토스 결제창을 열어요.
  * 결제가 끝나면 서버가 주문한 상품만 장바구니에서 빼요. 결제창을 닫으면 장바구니는 그대로예요.
  * 주문 내역 탭(#orders): 장바구니 주문을 탭을 열 때마다 서버(GET /api/shop/orders)에서 다시 읽어요.
+ * 작품 하트·댓글 탭(#works): 손님 작품에 내가 누른 하트와 내가 단 댓글을 GET /api/hit?view=works 에서 읽어요 (작품 사진·제목은 data/works.json).
  * KJCart.hooks.onPay 에 다른 함수를 넣으면 그것을 불러요(없으면 "결제하기"가 꺼져요).
  */
 (function () {
@@ -24,8 +25,9 @@
   var SOLD_OUT_PROBLEM = '품절이에요';
   var BAD_ADD = '상품 주소가 올바르지 않아요';
   var ORDER_FAIL = '주문을 만들지 못했어요. 잠시 뒤에 다시 눌러 주세요';
-  var TABS = ['cart', 'likes', 'orders'];
-  var TITLES = { cart: '장바구니', likes: '찜한 원단', orders: '주문 내역' };
+  var WORKS = '/api/hit?view=works';
+  var TABS = ['cart', 'likes', 'orders', 'works'];
+  var TITLES = { cart: '장바구니', likes: '찜한 원단', orders: '주문 내역', works: '작품 하트·댓글' };
   var LINE_STATUS = { preparing: '준비 중', ready: '준비 완료', cancelled: '품절로 취소되어 환불됐어요' };
   var WAITING = '결제를 기다리고 있어요';
   var QUOTE_WAITING = '결제를 기다리고 있어요. 견적 도우미의 지난 대화에서 결제할 수 있어요';
@@ -136,10 +138,22 @@
     return out;
   }
 
+  // 내가 하트를 누르거나 댓글을 단 작품만. 댓글을 최근에 단 것부터, 하트만 누른 것은 그 뒤.
+  // works: data/works.json 의 작품들, said: 서버가 준 { 작품 번호: { liked, comments } }. other 는 관리자가 지울 수 있을 뿐 직접 쓴 댓글은 아니에요
+  function myWorks(works, said) {
+    return (Array.isArray(works) ? works : []).map(function (w) {
+      var t = (said && said[w.id]) || {};
+      var own = (Array.isArray(t.comments) ? t.comments : []).filter(function (c) { return c && c.mine && !c.other; });
+      return { id: w.id, title: w.title, photo: w.photo, author: w.author, liked: !!t.liked, comments: own, last: own.length ? String(own[own.length - 1].at) : '' };
+    }).filter(function (x) { return x.liked || x.comments.length; })
+      .sort(function (a, b) { return b.last.localeCompare(a.last); });
+  }
+
   // 디자이너 권이 하는 말 (2026-12-15 사용자 요청). n: 개수, 아직 못 읽었으면 null
   function kwonSay(name, n) {
     if (name === 'likes') return n === null ? '찜한 원단을 여기에 모아 둬요' : n ? '찜한 원단이 ' + n + '가지 있어요. 품절되기 전에 담아 보세요' : '아직 찜한 원단이 없네요. 마음에 드는 원단에 하트를 눌러 주세요';
     if (name === 'orders') return n === null ? '주문한 원단이 어디까지 준비됐는지 알려 드려요' : n ? '주문이 ' + n + '건 있어요. 준비 상태를 여기서 확인하세요' : '아직 주문이 없네요. 첫 원단을 같이 골라 볼까요?';
+    if (name === 'works') return n === null ? '작품에 남긴 하트와 댓글을 모아 둬요' : n ? '작품 ' + n + '개에 마음을 남기셨네요. 제목을 누르면 다시 볼 수 있어요' : '아직 남긴 하트나 댓글이 없네요. 다른 손님의 작품을 구경해 보세요';
     return n === null ? '담아 둔 원단을 여기에 모아 둬요' : n ? '원단을 ' + n + '가지 담으셨네요. 양이 헷갈리면 제가 계산해 드릴게요' : '아직 담은 원단이 없네요. 뭘 만들지 알려 주시면 제가 골라 드릴게요';
   }
 
@@ -195,6 +209,8 @@
   var me = null;            // 로그인한 손님 (토스 customerKey로 써요)
   var orderRows = [];       // orderHistory 결과
   var ordersLoaded = false;
+  var workRows = [];        // myWorks 결과
+  var worksLoaded = false;
   var productNames = {};    // 주문 줄에 이름이 없을 때 공개 읽기로 채운 이름
   var picks = [];           // 빈 화면에 보여 줄 원단 (빈 탭을 처음 볼 때 한 번만 읽어요)
   var picksAsked = false;
@@ -211,6 +227,7 @@
     $('panel-cart').hidden = true;
     $('panel-likes').hidden = true;
     $('panel-orders').hidden = true;
+    $('panel-works').hidden = true;
     $('kwon').hidden = true;
   }
 
@@ -486,17 +503,40 @@
     empty.hidden = !ordersLoaded || orderRows.length > 0;
   }
 
+  function workCard(w) {
+    var src = safeImg('/' + String(w.photo || '').replace(/^\/+/, ''));
+    return h('li', { class: 'w-card', 'data-work': w.id },
+      src ? h('img', { class: 'c-thumb', src: src, alt: '', loading: 'lazy', width: '400', height: '400' }) : emptyThumb(),
+      h('div', { class: 'c-info' },
+        h('strong', { class: 'c-name' }, h('a', { href: '/#work-' + w.id }, w.title)),
+        h('span', { class: 'w-marks' },
+          h('span', null, w.author + '님의 작품'),
+          w.liked ? h('span', { class: 'w-like' }, '♥ 하트 누름') : null,
+          w.comments.length ? h('span', null, '내 댓글 ' + w.comments.length + '개') : null),
+        w.comments.length ? h('ul', { class: 'w-said', 'aria-label': '내가 단 댓글' }, w.comments.map(function (c) {
+          return h('li', null, h('span', { class: 'sub' }, dateText(c.at)), c.body);
+        })) : null));
+  }
+
+  function renderWorks() {
+    $('works-list').replaceChildren.apply($('works-list'), workRows.map(workCard));
+    var empty = $('works-empty');
+    empty.textContent = '남긴 하트나 댓글이 없어요';
+    empty.hidden = !worksLoaded || workRows.length > 0;
+  }
+
   function render() {
     if (merchant) return;
     renderCart();
     renderLikes();
     renderOrders();
+    renderWorks();
     renderHead();
   }
 
   // 큰 제목(화면 읽기 프로그램에만 들려줘요), 탭의 개수, 권의 말
   function renderHead() {
-    var n = { cart: view ? view.items.length : null, likes: likesLoaded ? likeIds.length : null, orders: ordersLoaded ? orderRows.length : null };
+    var n = { cart: view ? view.items.length : null, likes: likesLoaded ? likeIds.length : null, orders: ordersLoaded ? orderRows.length : null, works: worksLoaded ? workRows.length : null };
     TABS.forEach(function (t) { $('n-' + t).textContent = n[t] ? String(n[t]) : ''; });
     $('cart-count').textContent = (n.cart || 0) + '가지';
     $('page-title').textContent = TITLES[tab];
@@ -554,6 +594,7 @@
     renderHead();
     // 주문 내역은 탭을 열 때마다 다시 읽어요 (처음 열 때는 init 이 로그인 뒤에 읽어요)
     if (tab === 'orders' && me && !merchant) loadOrders();
+    if (tab === 'works' && me && !merchant) loadWorks();
   }
 
   // ── 바꾸기 ─────────────────────────────────────────────────
@@ -671,6 +712,24 @@
     }, false);
   }
 
+  async function readWorks() {
+    var r = await window.fetch('/data/works.json', { cache: 'no-cache' });
+    if (!r.ok) throw new Error('작품을 불러오지 못했어요. 잠시 뒤에 다시 열어 주세요');
+    return r.json();
+  }
+
+  // 작품에 남긴 하트·댓글 읽기. 이 탭을 보고 있을 때만 오류를 알려요 (다른 탭에서는 개수만 안 보여요)
+  async function loadWorks() {
+    try {
+      var got = await Promise.all([KJ.api(WORKS, null, 'GET', { quiet: true }), readWorks()]);
+      workRows = myWorks(got[1] && got[1].works, got[0] && got[0].works);
+      worksLoaded = true;
+    } catch (e) {
+      if (tab === 'works') fail(e);
+    }
+    render();
+  }
+
   async function loadLikes() {
     try {
       var r = await api(SHOP + '/likes');
@@ -716,6 +775,7 @@
       $('panel-cart').hidden = true;
       $('panel-likes').hidden = true;
       $('panel-orders').hidden = true;
+      $('panel-works').hidden = true;
       $('kwon').hidden = true;
       return;
     }
@@ -744,7 +804,7 @@
       $('panel-' + n).setAttribute('aria-labelledby', 'tab-' + n);
     });
     $('cart-alert').setAttribute('aria-live', 'polite');
-    setTab(location.hash === '#likes' ? 'likes' : location.hash === '#orders' ? 'orders' : 'cart', false);
+    setTab(location.hash === '#likes' ? 'likes' : location.hash === '#orders' ? 'orders' : location.hash === '#works' ? 'works' : 'cart', false);
     me = await KJ.requireLogin();
     if (!me) return; // 로그인 화면으로 보내는 중이에요 (?add 는 돌아올 주소에 실려 가요)
     if (me.role === 'merchant') { showMerchant(); return; }
@@ -763,11 +823,12 @@
     if (tab === 'orders') await loadOrders();
     await loadLikes();
     render();
+    await loadWorks();
   }
 
   window.KJCart = {
     kwonSay: kwonSay, PICKS: PICKS, pickPerStore: pickPerStore, pickAds: pickAds, stepQty: stepQty, canPay: canPay, parseAdd: parseAdd, safeImg: safeImg, orderHistory: orderHistory,
-    fabricFacts: fabricFacts,
+    fabricFacts: fabricFacts, myWorks: myWorks,
     formatWon: formatWon, formatQty: formatQty,
     hooks: hooks,
     getView: function () { return view; },

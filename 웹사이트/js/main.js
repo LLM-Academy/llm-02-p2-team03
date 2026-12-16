@@ -528,6 +528,9 @@
     storePhotos = d.photos;
     if ($('#store-grid').querySelector(':scope > li:not(.sk)')) renderStores(); // 불러오는 중 자리(.sk)만 있으면 아직 그리지 않는다
   }).catch(() => {});
+  // 가게 정보 (2026-12-15 사용자 요청): 사장님이 상인 센터 '가게 정보'에 적은 위치·영업시간·휴무일·연락처·판매 방식. 못 읽으면 카드는 원래 모습 그대로
+  let storeInfo = {};
+  const storeInfoRows = (i) => [['영업', i.hours], ['휴무', i.closed], ['문의', i.tel]].filter((r) => r[1]);
   $('#store-grid').addEventListener('error', (e) => { // 사진이 안 열리면 기본 그림
     const src = e.target.dataset && e.target.dataset.fallback;
     if (src) { delete e.target.dataset.fallback; e.target.src = src; }
@@ -538,20 +541,22 @@
     storeSelect.value = state.store || ''; // 다시 그려도 고른 가게는 그대로
     const frontIds = adsFront.map((a) => a.storeId);
     const ordered = [...catalog.stores.filter((s) => frontIds.includes(s.id)), ...catalog.stores.filter((s) => !frontIds.includes(s.id))];
-    $('#store-grid').innerHTML = ordered.map((s) => `
+    $('#store-grid').innerHTML = ordered.map((s) => { const info = storeInfo[s.id] || {}, rows = storeInfoRows(info); return `
       <li>
         <article class="store-card${frontIds.includes(s.id) ? ' is-ad' : ''}">
           <div class="store-cover"><img src="${esc(storePhotos[s.id] || `images/stores/${s.id}.jpg`)}" data-fallback="images/stores/default.jpg" alt="${esc(s.name)} 가게 모습" loading="lazy" width="1200" height="750"></div>
           <div class="store-body">
-            <p class="store-place">${esc(s.place)} <span class="store-virtual">가상 가게</span>${frontIds.includes(s.id) ? ` <span class="ad-tag" title="${AD_TITLE}">광고</span>` : ''}</p>
+            <p class="store-place">${esc(info.place || s.place)} <span class="store-virtual">가상 가게</span>${frontIds.includes(s.id) ? ` <span class="ad-tag" title="${AD_TITLE}">광고</span>` : ''}</p>
             <h3 class="store-name">${esc(s.name)}</h3>
             <p class="store-specialty">${esc(s.specialty)}</p>
-            <p class="store-intro">${esc(s.intro)}</p>
+            <p class="store-intro">${esc(s.intro)}</p>${rows.length ? `
+            <dl class="store-info">${rows.map((r) => `<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl>` : ''}${info.ways && info.ways.length ? `
+            <p class="store-ways">${info.ways.map((w) => `<span>${esc(w)}</span>`).join('')}</p>` : ''}
             <p class="store-meta">원단 <strong>${s.count}</strong>가지 · 1마 ${won(s.minPrice)}원부터</p>
             <button class="btn btn-line btn-sm" type="button" data-store="${esc(s.id)}">이 가게 원단 보기</button>
           </div>
         </article>
-      </li>`).join('');
+      </li>`; }).join('');
   }
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-store]');
@@ -810,6 +815,7 @@
   });
 
   function resetAll() {
+    const extra = Boolean(state.query || state.ids || state.store || SPEC_KEYS.some((k) => state[k].size)); // 종류 말고 고른 조건
     state.query = ''; searchInput.value = '';
     clearIds();
     SPEC_KEYS.forEach((k) => state[k].clear());
@@ -818,7 +824,9 @@
     state.open = false;
     state.limit = PAGE;
     // 위쪽 메뉴에서 고른 종류(면·데님 등)는 남기고 아래에서 고른 조건만 지운다 (2026-12-16 평가: 모두 지우기 하면 위의 필터까지 지워짐)
-    setCategory(NOW.cat || 'all', NOW.cat ? NOW.type || '' : '');
+    // 남은 것이 위 메뉴 종류뿐이면 그것까지 지운다 (kj-menu.js afterReset)
+    const left = window.KJMenu.afterReset(NOW, state, extra);
+    setCategory(left.cat, left.type);
   }
   document.addEventListener('click', (e) => {
     if (e.target.closest('[data-reset]')) resetAll();
@@ -2087,6 +2095,12 @@
     render();
   }
   /** 품절·가격·숨기기·새로 올린 원단을 데이터베이스에서 읽어 얹는다 (js/kj-fabrics.js). 못 읽었거나 그대로면 화면도 그대로 */
+  kjReady.then((kj) => (window.KJFabrics ? window.KJFabrics.loadStoreInfo(kj) : {})).then((got) => {
+    if (!got || !Object.keys(got).length) return;
+    storeInfo = got;
+    if ($('#store-grid').childElementCount) renderStores();
+  }).catch(() => {});
+
   async function refreshFromDb() {
     const got = window.KJFabrics ? await window.KJFabrics.refresh(await kjReady, catalog).catch(() => null) : null;
     if (!got) return;

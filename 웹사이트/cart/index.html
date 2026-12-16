@@ -49,10 +49,11 @@
     <a id="merchant-link" href="/quote/merchant.html">상인 화면으로 가기</a>
   </div>
 
-  <div id="tabs" class="c-tabs" role="tablist" aria-label="장바구니, 찜, 주문 내역">
+  <div id="tabs" class="c-tabs" role="tablist" aria-label="장바구니, 찜, 주문 내역, 작품 하트와 댓글">
     <button type="button" id="tab-cart" role="tab" aria-selected="true" aria-controls="panel-cart">장바구니<span id="n-cart" class="c-n"></span></button>
     <button type="button" id="tab-likes" role="tab" aria-selected="false" aria-controls="panel-likes" tabindex="-1">찜<span id="n-likes" class="c-n"></span></button>
     <button type="button" id="tab-orders" role="tab" aria-selected="false" aria-controls="panel-orders" tabindex="-1">주문 내역<span id="n-orders" class="c-n"></span></button>
+    <button type="button" id="tab-works" role="tab" aria-selected="false" aria-controls="panel-works" tabindex="-1">작품 하트·댓글<span id="n-works" class="c-n"></span></button>
   </div>
 
   <section id="panel-cart" role="tabpanel" aria-labelledby="tab-cart">
@@ -95,6 +96,19 @@
       <div class="c-fan" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
     </div>
     <ul id="orders-list" class="c-list" aria-label="주문 내역"></ul>
+  </section>
+
+  <!-- 손님 작품에 내가 누른 하트와 내가 단 댓글 (2026-12-16 사용자 요청) -->
+  <section id="panel-works" role="tabpanel" aria-labelledby="tab-works" hidden>
+    <div class="c-empty">
+      <div class="c-empty-text">
+        <p id="works-empty" class="empty-list" hidden></p>
+        <p class="c-empty-sub">손님 작품에 하트를 누르거나 댓글을 남기면<br>여기에 모여서 다시 찾아볼 수 있어요.</p>
+        <a class="c-go" href="/?page=works">작품 보러 가기</a>
+      </div>
+      <div class="c-fan" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+    <ul id="works-list" class="c-list" aria-label="하트를 누르거나 댓글을 단 작품"></ul>
   </section>
 
   <!-- 보고 있는 탭이 비었을 때만 보여요 (cart.js renderPicks) -->

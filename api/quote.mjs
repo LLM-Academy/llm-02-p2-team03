@@ -5607,19 +5607,19 @@ var require_base64url = __commonJS({
         throw new Error(`Invalid Base64-URL character "${String.fromCharCode(charCode)}"`);
       }
     }
-    function stringToBase64URL(str) {
+    function stringToBase64URL(str2) {
       const base643 = [];
       const emitter = (char) => {
         base643.push(char);
       };
       const state = { queue: 0, queuedBits: 0 };
-      stringToUTF8(str, (byte) => {
+      stringToUTF8(str2, (byte) => {
         byteToBase64URL(byte, state, emitter);
       });
       byteToBase64URL(null, state, emitter);
       return base643.join("");
     }
-    function stringFromBase64URL(str) {
+    function stringFromBase64URL(str2) {
       const conv = [];
       const utf8Emit = (codepoint) => {
         conv.push(String.fromCodePoint(codepoint));
@@ -5632,8 +5632,8 @@ var require_base64url = __commonJS({
       const byteEmit = (byte) => {
         stringFromUTF8(byte, utf8State, utf8Emit);
       };
-      for (let i = 0; i < str.length; i += 1) {
-        byteFromBase64URL(str.charCodeAt(i), b64State, byteEmit);
+      for (let i = 0; i < str2.length; i += 1) {
+        byteFromBase64URL(str2.charCodeAt(i), b64State, byteEmit);
       }
       return conv.join("");
     }
@@ -5659,12 +5659,12 @@ var require_base64url = __commonJS({
       }
       throw new Error(`Unrecognized Unicode codepoint: ${codepoint.toString(16)}`);
     }
-    function stringToUTF8(str, emit) {
-      for (let i = 0; i < str.length; i += 1) {
-        let codepoint = str.charCodeAt(i);
+    function stringToUTF8(str2, emit) {
+      for (let i = 0; i < str2.length; i += 1) {
+        let codepoint = str2.charCodeAt(i);
         if (codepoint > 55295 && codepoint <= 56319) {
           const highSurrogate2 = (codepoint - 55296) * 1024 & 65535;
-          const lowSurrogate = str.charCodeAt(i + 1) - 56320 & 65535;
+          const lowSurrogate = str2.charCodeAt(i + 1) - 56320 & 65535;
           codepoint = (lowSurrogate | highSurrogate2) + 65536;
           i += 1;
         }
@@ -5704,20 +5704,20 @@ var require_base64url = __commonJS({
         }
       }
     }
-    function base64UrlToUint8Array(str) {
+    function base64UrlToUint8Array(str2) {
       const result = [];
       const state = { queue: 0, queuedBits: 0 };
       const onByte = (byte) => {
         result.push(byte);
       };
-      for (let i = 0; i < str.length; i += 1) {
-        byteFromBase64URL(str.charCodeAt(i), state, onByte);
+      for (let i = 0; i < str2.length; i += 1) {
+        byteFromBase64URL(str2.charCodeAt(i), state, onByte);
       }
       return new Uint8Array(result);
     }
-    function stringToUint8Array(str) {
+    function stringToUint8Array(str2) {
       const result = [];
-      stringToUTF8(str, (byte) => result.push(byte));
+      stringToUTF8(str2, (byte) => result.push(byte));
       return new Uint8Array(result);
     }
     function bytesToBase64URL(bytes) {
@@ -6090,8 +6090,8 @@ var require_helpers = __commonJS({
       }
     }
     var UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    function validateUUID(str) {
-      if (!UUID_REGEX.test(str)) {
+    function validateUUID(str2) {
+      if (!UUID_REGEX.test(str2)) {
         throw new Error("@supabase/auth-js: Expected parameter to be UUID but is not");
       }
     }
@@ -14005,6 +14005,12 @@ var PendingCartOrderExists = class extends Error {
     this.name = "PendingCartOrderExists";
   }
 };
+var StoreInfoNotReady = class extends Error {
+  constructor() {
+    super("stores \uD45C\uC5D0 info \uCE78\uC774 \uC5C6\uC5B4\uC694. db/011_store_info.sql\uC744 \uC2E4\uD589\uD574 \uC8FC\uC138\uC694");
+    this.name = "StoreInfoNotReady";
+  }
+};
 
 // node_modules/zod/v4/classic/external.js
 var external_exports = {};
@@ -14841,14 +14847,14 @@ function promiseAllObject(promisesObj) {
 }
 function randomString(length = 10) {
   const chars = "abcdefghijklmnopqrstuvwxyz";
-  let str = "";
+  let str2 = "";
   for (let i = 0; i < length; i++) {
-    str += chars[Math.floor(Math.random() * chars.length)];
+    str2 += chars[Math.floor(Math.random() * chars.length)];
   }
-  return str;
+  return str2;
 }
-function esc(str) {
-  return JSON.stringify(str);
+function esc(str2) {
+  return JSON.stringify(str2);
 }
 function slugify(input2) {
   return input2.toLowerCase().trim().replace(/[^\w\s-]/g, "").replace(/[\s_-]+/g, "-").replace(/^-+|-+$/g, "");
@@ -14962,8 +14968,8 @@ var primitiveTypes = /* @__PURE__ */ new Set([
   "symbol",
   "undefined"
 ]);
-function escapeRegex(str) {
-  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+function escapeRegex(str2) {
+  return str2.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 function clone(inst, def, params) {
   const cl = new inst._zod.constr(def ?? inst._zod.def);
@@ -15229,13 +15235,13 @@ function getSizableOrigin(input2) {
   return "unknown";
 }
 var highSurrogate = /[\uD800-\uDBFF]/;
-function codePointLength(str) {
-  const units = str.length;
-  if (!highSurrogate.test(str))
+function codePointLength(str2) {
+  const units = str2.length;
+  if (!highSurrogate.test(str2))
     return units;
   let count2 = units;
   for (let i = 0; i < units - 1; i++) {
-    if ((str.charCodeAt(i) & 64512) === 55296 && (str.charCodeAt(i + 1) & 64512) === 56320) {
+    if ((str2.charCodeAt(i) & 64512) === 55296 && (str2.charCodeAt(i + 1) & 64512) === 56320) {
       count2--;
       i++;
     }
@@ -43357,6 +43363,29 @@ function fromRow(r) {
   if (out.uses === void 0) out.uses = [];
   return out;
 }
+var str = (v) => typeof v === "string" ? v : "";
+var strs = (v) => Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
+function storeFromRow(r) {
+  const i = r.info && typeof r.info === "object" && !Array.isArray(r.info) ? r.info : {};
+  return {
+    name: str(r.name),
+    intro: str(r.intro),
+    zone: str(i.zone),
+    floor: str(i.floor),
+    ho: str(i.ho),
+    open: str(i.open),
+    close: str(i.close),
+    days: strs(i.days),
+    closedEtc: str(i.closedEtc),
+    tel: str(i.tel),
+    items: strs(i.items),
+    ways: strs(i.ways)
+  };
+}
+function storeToRow(s) {
+  const { name, intro, ...info } = s;
+  return { name, intro, info };
+}
 var orUndef = (v) => v === null ? void 0 : v;
 var iso = (v) => new Date(v).toISOString();
 function quoteToRow(q) {
@@ -43554,6 +43583,17 @@ function supabaseRepo(sb) {
     return data ? orderFromRow(data) : void 0;
   };
   return {
+    async getStore(id) {
+      const { data, error: error62 } = await sb.from("stores").select("*").eq("id", id).maybeSingle();
+      if (error62) fail2("\uAC00\uAC8C \uC815\uBCF4 \uC77D\uAE30 \uC2E4\uD328", error62);
+      return data ? storeFromRow(data) : void 0;
+    },
+    async saveStore(id, info) {
+      const { data, error: error62 } = await sb.from("stores").update(storeToRow(info)).eq("id", id).select("*").maybeSingle();
+      if (error62 && (error62.code === "PGRST204" || error62.code === "42703")) throw new StoreInfoNotReady();
+      if (error62) fail2("\uAC00\uAC8C \uC815\uBCF4 \uC800\uC7A5 \uC2E4\uD328", error62);
+      return data ? storeFromRow(data) : void 0;
+    },
     async listProducts(o = {}) {
       let q = sb.from("products").select("*");
       if (!o.includeHidden) q = q.eq("status", "visible");

@@ -230,6 +230,8 @@ GET  /api/quote/quotes     -> 401 {"error":"로그인이 필요해요"}   (SUPAB
 | PATCH | `/api/products/:id` | 상인 | 상품 수정 (재고 있음/없음 포함) |
 | POST | `/api/products/:id/hide` | 상인 | 숨기기 / 다시 보이기 |
 | POST | `/api/products/thumb-url` | 상인 | 대표 사진을 올릴 주소 받기 |
+| GET | `/api/products/store` | 상인 | 내 가게 정보 읽기 (이름·소개·위치·영업시간·휴무일·연락처·주력 품목·판매 방식) |
+| PUT | `/api/products/store` | 상인 | 내 가게 정보 저장 (통째로 바꿈). `db/011_store_info.sql`을 실행하기 전에는 503 |
 
 상인이 아니거나 가게가 없는 계정이면 모두 403 `상인만 쓸 수 있어요`예요. 본문의 `id`, `storeId`는 무시돼요(가게는 로그인한 상인의 가게로 정해요).
 

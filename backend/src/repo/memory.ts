@@ -1,11 +1,15 @@
-import type { Order, Payment, ProductRow } from '../types.ts';
+import type { Order, Payment, ProductRow, StoreInfo } from '../types.ts';
 import type { QuoteRequest } from '../quote/transitions.ts';
 import type { Session } from '../agent/session.ts';
 import { DuplicateQuoteForSession, PendingCartOrderExists, SessionConflict, type Repo } from './repo.ts';
 
+const blankStore = (name: string): StoreInfo => ({ name, intro: '', zone: '', floor: '', ho: '', open: '', close: '', days: [], closedEtc: '', tel: '', items: [], ways: [] });
+
 export function memoryRepo(seed: { products?: ProductRow[] } = {}, now: () => Date = () => new Date()): Repo & { searchLog(): { word: string; kind: 'material' | 'use'; at: string }[] } {
   const products = new Map<string, ProductRow>((seed.products ?? []).map(p => [p.id, structuredClone(p)]));
 
+  // 메모리 판에는 가게 표가 따로 없어서, 처음 보는 가게 번호는 빈 가게로 본다
+  const stores = new Map<string, StoreInfo>();
   const quotes = new Map<string, QuoteRequest>();
   const sessions = new Map<string, Session>();
   const searches: { word: string; kind: 'material' | 'use'; at: string }[] = [];
@@ -26,6 +30,13 @@ export function memoryRepo(seed: { products?: ProductRow[] } = {}, now: () => Da
   };
 
   return {
+    async getStore(id) {
+      return structuredClone(stores.get(id) ?? blankStore(id));
+    },
+    async saveStore(id, info) {
+      stores.set(id, structuredClone(info));
+      return structuredClone(info);
+    },
     async listProducts(o = {}) {
       return [...products.values()]
         .filter(p => (o.includeHidden || p.status !== 'hidden') && (!o.storeId || p.storeId === o.storeId))

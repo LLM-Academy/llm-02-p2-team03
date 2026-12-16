@@ -186,7 +186,7 @@ GitHub Actions 가 3일마다 배너를 만들고, 사람이 승인하면 Cloudf
 | `js/banner-agent.js` | 배너 에이전트의 current.json·fabrics.json 을 읽어 슬라이드·원단 카드로 바꾼다. 사진 위·아래에 흰 띠가 같이 그려졌으면 잘라 낸다(`trimPhoto`) |
 | `js/main.js` | 첫 화면 배너, 원단 목록(catalog.json), 종류·상세 필터, 가게, 정렬, 검색, 자세히 보기, 찜·장바구니(로그인한 손님은 서버에 저장), 배너 광고 |
 | `js/kj-ads.js` | 오늘 광고 읽기(`/api/ads`)와 어느 배너에 붙일지 (`place`) |
-| `cart/` | 장바구니·찜·주문 내역 (2026-12-15 새 디자인, 큰 제목 옆 디자이너 권의 말은 `cart.js` 의 `kwonSay`. 빈 화면 아래 원단 다섯 개는 광고 중인 가게의 원단이고(`광고` 표시), 광고가 없으면 가게마다 하나씩이다. 가게별 후보는 `cart.js` 의 `PICKS`, 품절이거나 숨긴 원단은 다음 것으로 바뀐다) |
+| `cart/` | 손님 마이페이지: 장바구니·찜·주문 내역·작품 하트와 댓글(`#works`, `/api/hit?view=works` 에서 내 것만) (2026-12-15 새 디자인, 큰 제목 옆 디자이너 권의 말은 `cart.js` 의 `kwonSay`. 빈 화면 아래 원단 다섯 개는 광고 중인 가게의 원단이고(`광고` 표시), 광고가 없으면 가게마다 하나씩이다. 가게별 후보는 `cart.js` 의 `PICKS`, 품절이거나 숨긴 원단은 다음 것으로 바뀐다) |
 | `js/kj-menu.js` | 위쪽 메뉴: 펼쳐지는 종류 목록(TYPES)과 페이지 주소. `/?cat=knit&type=fleece`(종류), `/?store=S05`(가게), `/?q=린넨`(검색), `/?page=stores`, `/?page=works`. 원단이 없는 종류는 저절로 빠진다 (2026-12-15) |
 | `js/kj-dock.js`, `css/kj-dock.css` | 디자이너 권 견적 창 (첫 화면에만): `/?quote=1` 링크를 누르면 화면을 옮기지 않고 오른쪽에 나란히 연다. 창의 속은 `quote/index.html`. 줄자 손잡이로 폭을 바꾼다 |
 | `quote/kwon.css` | 견적 창 속의 디자이너 권 모양. 권의 말과 표정은 `quote/customer.js` 의 `KWON` |
