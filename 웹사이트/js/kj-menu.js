@@ -39,7 +39,7 @@
       ['pvc', 'PVC', kind(/PVC/)], ['tyvek', '타이벡', kind(/타이벡/)], ['canvas', '코팅 캔버스', kind(/캔버스/)],
     ],
   };
-  var ORDER = ['cotton', 'knit', 'sheer', 'synthetic', 'natural', 'special']; // 위쪽 메뉴에 있는 네 가지 먼저
+  var ORDER = ['cotton', 'knit', 'sheer', 'synthetic', 'natural', 'special']; // 위쪽 메뉴와 같은 순서 (2026-12-16 사용자: 펼침 칸과 메뉴 줄·종류를 맞게 — 린넨·레이온·울, 가죽·코팅도 위쪽 메뉴에)
   var typeOf = function (cat, id) {
     return (Object.prototype.hasOwnProperty.call(TYPES, cat) ? TYPES[cat] : []).filter(function (t) { return t[0] === id; })[0] || null;
   };
@@ -102,7 +102,16 @@
   /** 펼침 메뉴를 움직이게 한다. 컴퓨터: 종류에 마우스를 올리거나 Tab 으로 가면 펼침. 휴대폰: 전체 메뉴 안에서 종류마다 펼침 */
   function wire(nav, mega) {
     var timer = 0;
+    // 넓은 화면(8칸): 펼침 칸 좌우 여백을 메뉴 줄 폭에 맞춰 메뉴 바로 아래에 그 칸이 오게 (css/style.css 의 1200px 규칙과 짝)
+    var line = function () {
+      var wide = root.matchMedia && root.matchMedia('(min-width: 1200px)').matches, box = mega.offsetParent;
+      if (!wide || !box) { mega.style.paddingLeft = mega.style.paddingRight = ''; return; }
+      var n = nav.getBoundingClientRect(), b = box.getBoundingClientRect();
+      mega.style.paddingLeft = Math.round(n.left - b.left) + 'px';
+      mega.style.paddingRight = Math.round(b.right - n.right) + 'px';
+    };
     var show = function (cat) {
+      line();
       clearTimeout(timer);
       mega.classList.add('is-open');
       mega.querySelectorAll('.mega-col').forEach(function (s) { s.classList.toggle('is-hot', s.dataset.col === cat); });

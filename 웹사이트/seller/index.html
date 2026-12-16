@@ -868,9 +868,9 @@ function shop(){{const ta=$('s-said');if(ta)SHOPSAID=ta.value}const x=SHOP,ck=(a
   <div><label class="l" for="s-name"><b>가게 이름</b><span class="req">필수</span></label><input type="text" id="s-name" name="name" value="${esc(x.name)}" placeholder="예: 가나상회" maxlength="30"></div>
   <div><span class="l"><b>위치</b><span class="req">필수</span> 시장 안에서 찾아오기 쉽게 지구·층·호수까지 적어 주세요</span><div class="row2">
     <select name="zone" aria-label="지구"><option value="">지구 선택</option>${ZONES.map(z=>`<option${x.zone===z?' selected':''}>${z}</option>`).join('')}</select>
-    <input type="text" name="floor" value="${esc(x.floor)}" placeholder="층 (예: 1)" aria-label="층" maxlength="4"><input type="text" name="ho" value="${esc(x.ho)}" placeholder="호수 (예: 23)" aria-label="호수" maxlength="8"></div></div>
+    <input type="text" name="floor" value="${esc(x.floor)}" placeholder="예: 1층" aria-label="층" maxlength="4"><input type="text" name="ho" value="${esc(x.ho)}" placeholder="예: 23호" aria-label="호수" maxlength="8"></div></div>
   <div><span class="l"><b>영업시간</b><span class="req">필수</span></span><div class="row2"><input type="time" name="open" value="${esc(x.open)}" aria-label="여는 시간"><input type="time" name="close" value="${esc(x.close)}" aria-label="닫는 시간"></div></div>
-  <div><span class="l"><b>휴무일</b><span class="req">필수</span> 고정 휴무 요일을 고르고, 그 밖의 휴무는 적어 주세요</span>${ck(x.days,DAYS,'days')}<input type="text" name="closedEtc" value="${esc(x.closedEtc)}" placeholder="예: 매달 1·3째 일요일, 명절 당일" style="margin-top:8px" aria-label="그 밖의 휴무" maxlength="40"></div>
+  <div><span class="l"><b>휴무일</b><span class="req">필수</span> 고정 휴무 요일을 고르고, 그 밖의 휴무는 적어 주세요</span>${ck(x.days,DAYS,'days')}<input type="text" name="closedEtc" value="${esc(x.closedEtc)}" placeholder="예: 1·3째 일요일, 명절 당일" style="margin-top:8px" aria-label="그 밖의 휴무" maxlength="40"></div>
   <div><label class="l" for="s-tel"><b>연락처</b><span class="req">필수</span> 손님이 문의할 번호</label><input type="tel" id="s-tel" name="tel" value="${esc(x.tel)}" placeholder="예: 053-000-0000" maxlength="20"></div>
   <div><span class="l"><b>주력 품목</b><span class="req">필수</span></span>${ck(x.items,ITEMS,'items')}</div>
   <div><span class="l"><b>판매 방식</b><span class="req">필수</span> 손님이 가장 많이 묻는 것들이에요</span>${ck(x.ways,WAYS,'ways')}</div>

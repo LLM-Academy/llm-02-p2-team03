@@ -73,3 +73,20 @@ test('상인 페이지는 화면 끝까지 쓰고, 견적 카드는 여러 줄�
   assert.match(css, /\.kj-embed \.q-main \{ max-width: none/);
   assert.match(css, /\.kj-embed #list[^}]*auto-fit/);
 });
+
+test('글자가 칸에 맞게: 가게 위치 칸은 휴대폰에서 지구 한 줄·층과 호수 한 줄, 대시보드 금액·단추는 꺾이거나 넘치지 않는다 (2026-12-16 점검)', () => {
+  const css = read('css/seller-kwon.css');
+  assert.match(css, /@media \(max-width:599px\)\{\.sform \.row2:has\(select\)\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}\.sform \.row2:has\(select\) select\{grid-column:1\/-1\}\}/);
+  assert.match(css, /@media \(min-width:600px\)\{\.sform \.row2:has\(select\)\{/); // 넓은 화면 규칙이 휴대폰 규칙을 덮지 않게
+  assert.match(css, /#v-dash \.kd-big b\{white-space:nowrap\}/);
+  assert.match(css, /#v-dash \.kd-row \.btn\{flex:none;white-space:nowrap\}/);
+  const html = read('seller/index.html');
+  assert.match(html, /placeholder="예: 1층"/);
+  assert.match(html, /placeholder="예: 23호"/);
+});
+
+test('등록 확인 칸: 가격 안내 글이 다 보이고, 휴대폰에서는 한 칸씩 (2026-12-16 점검)', () => {
+  const css = read('css/seller-kwon.css');
+  assert.match(css, /\.fgrid \.mini\.num\{width:100%;max-width:220px\}/);
+  assert.match(css, /@media \(max-width:480px\)\{\.fgrid\{grid-template-columns:minmax\(0,1fr\)\}/);
+});

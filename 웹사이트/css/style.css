@@ -1653,6 +1653,14 @@ html.is-page .banner-why { display: none; }
 }
 @media (prefers-reduced-motion: no-preference) { .nav-works:hover .nav-works-ico { transform: none; } }
 @media (min-width: 961px) and (max-width: 1199px) { .mega { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* 넓은 화면: 위쪽 메뉴 여덟 개를 펼침 칸 여덟 칸과 같은 칸에 나란히 — 메뉴 바로 아래에 그 종류 칸이 온다 (2026-12-16 사용자: 라인이랑 종류랑 맞게).
+   펼침 칸의 좌우 여백은 js/kj-menu.js 가 메뉴 줄 폭에 맞춘다 */
+@media (min-width: 1200px) {
+  .main-nav { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 0; justify-content: stretch; }
+  .main-nav > a { justify-self: start; margin-left: 10px; }
+  .mega { gap: 0; }
+  .mega li a { word-break: keep-all; } /* '파우치 두 / 개'처럼 낱말 중간에서 꺾이지 않게 */
+}
 
 /* 이유 칸의 낱말은 누르는 단추가 아니라서 단추 모양을 빼고 글자로 (평가: 버튼과 버튼 아닌 것이 똑같이 생김) */
 .mb-words { gap: 4px 0; }
