@@ -102,7 +102,9 @@ body { background: #fbf8f4; }
 .w-like { font-weight: 700; color: #b23a22; }
 .w-said { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 0; padding: 0; list-style: none; }
 .w-said li { padding: 9px 13px; border-radius: 12px; background: var(--bg-soft); font-size: 14.5px; line-height: 1.55; white-space: pre-line; }
-.w-said .sub { display: block; font-size: 12.5px; }
+.w-said .sub { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; }
+.w-marks button, .w-said .sub button { min-height: 32px; padding: 3px 12px; border: 1px solid var(--line); border-radius: 99px; background: #fff; color: var(--muted); font-size: 13px; }
+.w-marks button:hover:not(:disabled), .w-said .sub button:hover:not(:disabled) { border-color: var(--bad); color: var(--bad); }
 
 /* 비었을 때: 바느질 땀을 두른 카드 + 원단 견본 부채 (2026-12-15 사용자 요청). 다섯 가게의 실제 원단 사진이에요 */
 .c-empty .empty-list { margin: 0; padding: 0; text-align: inherit; font-family: var(--serif); font-size: clamp(22px, 2.4vw, 28px); font-weight: 800; letter-spacing: -.03em; line-height: 1.35; color: var(--ink); }

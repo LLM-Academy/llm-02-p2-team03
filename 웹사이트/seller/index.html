@@ -457,7 +457,13 @@ ol.steps,.steps{grid-template-columns:repeat(5,minmax(0,1fr))!important} /* 단�
 .shopgate u{text-decoration:none;font-weight:700;border-bottom:1px dashed rgba(255,255,255,.7)}
 .regcards.locked .rc-up,.regcards.locked .rc-text{opacity:.45;pointer-events:none;filter:grayscale(.4)}
 /* 가게 정보 포스터: 손님에게 보이는 가게 카드에서 바로 고쳐요 */
-.shopposter{margin:0}.shopposter .shopim img{display:block;width:100%;height:200px;object-fit:cover}
+.shopposter{margin:0}
+/* 2026-12-16: 가게 정보 여백 없애기 — 말로 입력(왼쪽)과 가게 카드(오른쪽)를 나란히, 비어 있는 '가게 사진' 칸은 숨겨요 */
+.shoptwo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:18px;align-items:start}
+.shoptwo>.shopsay{margin:0}
+@media(max-width:899px){.shoptwo{grid-template-columns:minmax(0,1fr)}}
+.shopgrid:not(:has(#sphoto:not(:empty))){grid-template-columns:minmax(0,1fr)}
+.shopgrid:not(:has(#sphoto:not(:empty)))>aside{display:none}.shopposter .shopim img{display:block;width:100%;height:200px;object-fit:cover}
 .shopposter .sloc{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px;color:var(--sub);margin:0 0 6px}
 .shopposter .sloc select,.shopposter dd input[type=time]{width:auto!important;min-height:34px!important;flex:0 0 auto}
 .shopposter .sloc select{font:inherit;font-size:13px;border:1.5px solid #cfc9c0;border-radius:8px;padding:4px 6px;background:#fff}
@@ -1157,7 +1163,8 @@ JSON 형식: {"name":"가게 이름","zone":"${ZONES.join(' | ')} 중 하나, �
 let SHOP={name:'',zone:'',floor:'',ho:'',open:'09:00',close:'18:00',days:[],closedEtc:'',tel:'',items:[],ways:[],intro:''};
 // 상인으로 로그인했으면 kj-seller.js 가 DB의 내 가게 정보를 넘겨줘요. 비어 있는 칸은 지금 값을 그대로 둬요 (영업시간 기본값, 불러오는 동안 적은 것)
 let shopLoad='idle';const shopDb=()=>!!(window.KJSeller&&KJSeller.shopOn);
-function kjShop(v){if(v==='loading'||v==='error'){shopLoad=v}else{shopLoad='idle';const cur=$('sform').elements.length?readShop():SHOP;SHOP={...cur};for(const k in SHOP){const n=v&&v[k];if(Array.isArray(SHOP[k])?Array.isArray(n)&&n.length:typeof n==='string'&&n)SHOP[k]=n}}if(v&&typeof v==='object'&&v.name&&v.zone&&v.floor&&v.ho){SHOPSAVED=true;render()}shop()}
+function kjShop(v){if(v&&typeof v==='object'&&v.name==='가게 이름 미정')v={...v,name:''};// 가입할 때 넣은 임시 이름은 빈칸으로 봐요 (login/index.html)
+  if(v==='loading'||v==='error'){shopLoad=v}else{shopLoad='idle';const cur=$('sform').elements.length?readShop():SHOP;SHOP={...cur};for(const k in SHOP){const n=v&&v[k];if(Array.isArray(SHOP[k])?Array.isArray(n)&&n.length:typeof n==='string'&&n)SHOP[k]=n}}if(v&&typeof v==='object'&&v.name&&v.zone&&v.floor&&v.ho){SHOPSAVED=true;render()}shop()}
 const ZONES=['1지구','2지구','4지구 (베네시움)','5지구','동산상가','아진상가','건해산물상가','기타'];
 const DAYS=['월','화','수','목','금','토','일'];
 const ITEMS=['일반원단','커튼','침구','한복','부자재'];
@@ -1182,8 +1189,8 @@ function shopPoster(x){const ck=(arr,list,name)=>list.map(v=>`<label class="skch
   <dt data-row="ways">판매 방식</dt><dd data-row="ways">${ck(x.ways,WAYS,'ways')}</dd></dl>
   <p class="shint">점선 글자를 눌러 바로 고치고, 동그란 버튼은 눌러서 골라요. 손님에게 이 모습 그대로 보여요.</p></div></div>`}
 function shop(){{const ta=$('s-said');if(ta)SHOPSAID=ta.value}const x=SHOP;
-  $('sform').innerHTML=`${shopOK()?'':`<div class="shopgate" role="note"><p><b>상품을 등록하려면 먼저 가게 정보를 등록해 주세요</b>아래 가게 카드에 <u>가게 이름</u>과 <u>위치(지구·층·호수)</u>를 적고 맨 아래 <u>가게 정보 저장</u>을 누르면 상품 등록이 열려요.</p></div>`}<div class="saybox merged shopsay"><label for="s-said" class="mg-h">🎙 가게 정보 말로 입력하기 <span>가게를 자유롭게 말해 주세요. 아래 예시처럼 말하면 AI가 칸을 채워 줘요. 빠진 건 나중에 채워도 돼요.</span></label><div class="tawrap"><textarea id="s-said" rows="4" placeholder="예) 가나상회고요, 2지구 1층 23호예요. 아침 9시부터 저녁 6시까지 하고 일요일은 쉬어요. 번호는 053-000-0000이에요. 커튼이랑 일반원단 주로 하고, 1마부터 팔고 택배도 보내요. 3대째 하는 커튼 가게예요.">${esc(SHOPSAID)}</textarea><button type="button" class="micbtn${MICON()?'':' off'}" id="s-mic" aria-label="마이크로 말하기" title="마이크로 말하기">${MICSVG}</button></div><span class="partial" id="s-partial"></span><p class="mg-sub" id="s-recst">🎙 버튼을 누르고 말하거나 직접 적은 뒤, 아래 버튼을 누르면 칸이 채워져요. 쉬는 날이 없으면 "연중무휴"라고 말해 주세요.</p><button type="button" class="btn" id="s-fill">말한 내용으로 칸 채우기</button></div>
-  ${shopPoster(x)}
+  $('sform').innerHTML=`${shopOK()?'':`<div class="shopgate" role="note"><p><b>상품을 등록하려면 먼저 가게 정보를 등록해 주세요</b>아래 가게 카드에 <u>가게 이름</u>과 <u>위치(지구·층·호수)</u>를 적고 맨 아래 <u>가게 정보 저장</u>을 누르면 상품 등록이 열려요.</p></div>`}<div class="shoptwo"><div class="saybox merged shopsay"><label for="s-said" class="mg-h">🎙 가게 정보 말로 입력하기 <span>가게를 자유롭게 말해 주세요. 아래 예시처럼 말하면 AI가 칸을 채워 줘요. 빠진 건 나중에 채워도 돼요.</span></label><div class="tawrap"><textarea id="s-said" rows="4" placeholder="예) 가나상회고요, 2지구 1층 23호예요. 아침 9시부터 저녁 6시까지 하고 일요일은 쉬어요. 번호는 053-000-0000이에요. 커튼이랑 일반원단 주로 하고, 1마부터 팔고 택배도 보내요. 3대째 하는 커튼 가게예요.">${esc(SHOPSAID)}</textarea><button type="button" class="micbtn${MICON()?'':' off'}" id="s-mic" aria-label="마이크로 말하기" title="마이크로 말하기">${MICSVG}</button></div><span class="partial" id="s-partial"></span><p class="mg-sub" id="s-recst">🎙 버튼을 누르고 말하거나 직접 적은 뒤, 아래 버튼을 누르면 칸이 채워져요. 쉬는 날이 없으면 "연중무휴"라고 말해 주세요.</p><button type="button" class="btn" id="s-fill">말한 내용으로 칸 채우기</button></div>
+  ${shopPoster(x)}</div>
   <div class="reqbox" id="s-warn" aria-live="polite"></div>${shopLoad==='idle'?'':`<p class="muted" role="status">${shopLoad==='loading'?'저장된 가게 정보를 불러오는 중이에요…':'저장된 가게 정보를 불러오지 못했어요. 새로고침해 주세요.'}</p>`}<button class="btn" type="submit" id="s-save"${shopLoad==='idle'?'':' disabled'}>가게 정보 저장</button>`;
   spreview()}
 function readShop(){const f=$('sform'),g=n=>{const el=f.elements[n];if(el&&el.value!==undefined&&!(el instanceof RadioNodeList))return el.value.trim();const c=f.querySelector(`[data-sk="${n}"]`);return c?c.textContent.replace(/\s+/g,' ').trim():''},m=n=>[...f.querySelectorAll(`input[name="${n}"]:checked`)].map(i=>i.value);
