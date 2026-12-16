@@ -110,6 +110,14 @@ form#send input { flex: 1; }
 .kj-embed .card:has(.btns) { order: -1; border-color: var(--accent); background: #fbf1ea; }
 .kj-embed .card.closed { opacity: .75; }
 .kj-embed .btns button { min-height: 44px; padding-left: 18px; padding-right: 18px; font-size: 15px; font-weight: 700; }
+/* 상태를 카드 맨 앞에 크게, 상태마다 다른 색으로 (2026-12-16 평가: 견적 주문 부분에서 상태가 눈에 안 보임) */
+.kj-embed .card h2 .pill { order: -1; }
+.kj-embed .pill { padding: 5px 12px; font-size: 14px; font-weight: 800; letter-spacing: -.01em; }
+.kj-embed .pill.st-requested, .kj-embed .pill.st-preparing { background: #b4552c; color: #fff; }
+.kj-embed .pill.st-countered { background: #f3d9b0; color: #6a3d08; }
+.kj-embed .pill.st-awaiting_payment { background: #22304d; color: #fff; }
+.kj-embed .pill.st-ready { background: #2f7a4b; color: #fff; }
+.kj-embed .pill.st-rejected, .kj-embed .pill.st-cancelled { background: #e4dfda; color: #5f574f; }
 .kj-embed .q-section { margin: 0 0 10px; font-size: 18px; color: #22304d; }
 @media (min-width: 1200px) {
   .kj-embed .q-main { grid-template-columns: minmax(0, 1fr) minmax(0, 400px); }

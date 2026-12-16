@@ -1614,3 +1614,54 @@ html.is-page .banner-why { display: none; }
 @media (max-width: 760px) {
   .banner-why { padding: 22px 0 4px; }
 }
+
+
+/* ══ 2026-12-16 평가 반영 ══════════════════════════════════════════ */
+/* 배너 번호: 배너 모양이 달라도 늘 같은 자리(가운데 아래)에 (평가: 배너 번호 위치가 바뀜) */
+@media (min-width: 961px) {
+  .hero .hero-counter { left: 50% !important; right: auto !important; top: auto !important; bottom: clamp(14px, 1.5vw, 22px) !important; transform: translateX(-50%) !important; }
+}
+/* 휴대폰: 광고 배너가 섞여 있으면 광고가 없는 장도 아래 자리를 같게 비워 둔다 (넘길 때 화면이 출렁이지 않게) */
+@media (max-width: 960px) {
+  .hero.has-ad-set .hero-inner { padding-bottom: calc(64px + var(--ad-h, 116px) + 8px); }
+}
+@media (min-width: 761px) and (max-width: 960px) {
+  .hero.has-ad-set .hero-inner { padding-bottom: calc(68px + var(--ad-h, 116px) + 8px); }
+}
+/* 배너를 불러오는 동안: 빈 칸 대신 움직이는 자리와 안내 (평가: 바로 안 불러와지는 곳에 로딩 표시) */
+.hero.is-loading { background: linear-gradient(100deg, #f3ede3 30%, #faf6ef 50%, #f3ede3 70%) 0 0 / 300% 100%; animation: kj-sk 1.4s ease-in-out infinite; }
+.hero.is-loading::after { content: "이번 주 배너를 불러오고 있어요"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 15px; font-weight: 600; color: #9a8b7c; }
+
+/* 목록을 불러오는 동안 보이는 자리 */
+.sk { list-style: none; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: #fff; }
+.sk span { display: block; aspect-ratio: 4 / 3; }
+.sk i { display: block; height: 12px; margin: 14px 14px 0; border-radius: 6px; }
+.sk i + i { width: 55%; margin-bottom: 18px; }
+.sk span, .sk i { background: linear-gradient(100deg, #efe8de 30%, #f8f3ec 50%, #efe8de 70%) 0 0 / 300% 100%; animation: kj-sk 1.4s ease-in-out infinite; }
+.sk-note { grid-column: 1 / -1; list-style: none; font-size: 14px; font-weight: 600; color: var(--muted); }
+@keyframes kj-sk { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .hero.is-loading, .sk span, .sk i { animation: none; } }
+
+/* 위 메뉴: 여섯 개 모두 같은 효과. 마우스를 올리면 글자색과 밑줄, 펼침 칸은 위에서 떠오르지 않고 그 자리에 (평가: hover 효과가 제각각, 글씨가 밑에서 뜸) */
+.main-nav > a:not(.nav-works):hover { color: var(--accent-dark); }
+.main-nav > a:not(.nav-works):not(.is-current):hover::after { content: ""; position: absolute; left: 0; right: 0; bottom: 10px; height: 2px; border-radius: 2px; background: #e3b79e; }
+@media (min-width: 961px) {
+  .mega { transform: none; transition: opacity .12s, visibility .12s; }
+  .mega { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; } /* 원단 종류 6칸 + 상점 + 작품을 한 줄에 */
+  .mega-col { padding: 12px 10px; }
+  .main-nav > .nav-works:hover { color: var(--accent-dark); }
+}
+@media (prefers-reduced-motion: no-preference) { .nav-works:hover .nav-works-ico { transform: none; } }
+@media (min-width: 961px) and (max-width: 1199px) { .mega { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* 이유 칸의 낱말은 누르는 단추가 아니라서 단추 모양을 빼고 글자로 (평가: 버튼과 버튼 아닌 것이 똑같이 생김) */
+.mb-words { gap: 4px 0; }
+.mb-words em { padding: 0; border: 0; border-radius: 0; background: none; font-weight: 600; }
+.mb-words em + em::before { content: "·"; margin: 0 7px; color: var(--muted); font-weight: 400; }
+.mb-words em.is-on { border: 0; background: none; color: var(--accent-dark); text-decoration: underline; text-underline-offset: 3px; }
+
+/* 찜 단추: 마우스를 올리면 바로 알 수 있게 (평가: 찜 버튼에 hover 가 안 됨) */
+.like-btn { transition: opacity .2s, transform .2s, color .15s, background .15s, box-shadow .15s; }
+.like-btn:hover { color: var(--accent); background: #fff; box-shadow: 0 3px 10px rgba(60,30,10,.22); transform: scale(1.1); }
+.like-btn:hover svg { fill: rgba(181,83,42,.18); }
+.like-btn[aria-pressed="true"]:hover svg { fill: currentColor; }

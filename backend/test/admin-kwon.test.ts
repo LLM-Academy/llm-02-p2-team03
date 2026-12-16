@@ -140,3 +140,24 @@ test('취소: 승인하기 싫으면 새 배너를 닫는다. 사이트는 그�
   const html = readFileSync(new URL('admin/index.html', root), 'utf8');
   assert.match(html, /data-act="reject">모두 취소/);
 });
+
+test('관리자 화면: 로그아웃 버튼은 로그아웃이라고 쓴다 (2026-12-16 검토)', () => {
+  const html = readFileSync(new URL('admin/index.html', root), 'utf8');
+  assert.match(html, /<button id="logout" type="button" hidden>로그아웃<\/button>/);
+  assert.doesNotMatch(html, />나가기</, '로그아웃인데 나가기라고 쓰지 않는다');
+  assert.match(html, /\$\('#logout'\)\.addEventListener\('click', \(\) => signOutAndGo\(\)\)/, '누르면 로그아웃하고 로그인 화면으로');
+});
+
+test('관리자 화면: 배너 실행 기록은 번호만 글로 보여 주고 깃허브로 보내지 않는다 (2026-12-16 검토)', () => {
+  const html = readFileSync(new URL('admin/index.html', root), 'utf8');
+  assert.doesNotMatch(html, /github\.com/i);
+  assert.doesNotMatch(html, /href="\$\{[^}"]*\burl\b/, '실행 주소(api/admin/status.mjs 의 html_url)를 링크로 걸지 않는다');
+  assert.doesNotMatch(html, /올리기 기록<\/a>/);
+  assert.match(html, /const at = `실행 #\$\{esc\(p\.number\)\} · /, '흐름 맨 위 실행 번호는 글로');
+  assert.match(html, /<td>#\$\{esc\(r\.number\)\}<\/td>/, '최근 실행 표');
+  assert.match(html, /<td>#\$\{esc\(m\.number\)\}<\/td>/, '만든 배너 표');
+  assert.match(html, /schedule: '자동\(예약\)'/);
+  // 운영자가 보는 글에는 깃허브라는 말을 쓰지 않는다 (주석과 배포자에게 전할 열쇠 안내만 남는다)
+  const shown = html.split(/\r?\n/).filter((l) => /깃허브/.test(l) && !/^\s*\/\/|BANNER_ADMIN_TOKEN|let canAct/.test(l));
+  assert.deepEqual(shown, []);
+});

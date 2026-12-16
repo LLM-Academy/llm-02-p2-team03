@@ -32,9 +32,11 @@ test("'요즘 트렌드' 칸은 남은 것 없이 뺐다", () => {
   assert.equal(existsSync(site('images/trends')), false);
 });
 
-test('이유 칸을 보고 있는 동안에도 배너와 이유가 계속 넘어간다 (마우스가 그 위에 있어도)', () => {
+// 2026-12-15 에는 마우스를 올려도 계속 넘어가게 했지만, 2026-12-16 평가("설명을 보다가 사라짐")로 이유 칸에 마우스를 올린 동안만 멈춘다
+test('이유 칸이 화면에 있으면 배너를 따라 넘어가고, 이유 칸에 마우스를 올려 읽는 동안만 멈춘다', () => {
   const src = read('js/main.js');
   assert.match(src, /view\.observe\(hero\);\s*view\.observe\(whyBox\);/); // 둘 중 하나라도 화면 아래쪽 절반에 걸쳐 있으면 멈추지 않는다
-  assert.doesNotMatch(src, /\[hero, whyBox\]\)[^]{0,80}mouseenter/);
-  assert.doesNotMatch(src, /whyBox\.addEventListener\('mouseenter'/);
+  assert.match(src, /whyBox\.addEventListener\('mouseenter', \(\) => \{ hold\.why = true; stopAuto\(\); \}\)/);
+  assert.match(src, /whyBox\.addEventListener\('mouseleave', \(\) => \{ hold\.why = false; startAuto\(\); \}\)/);
+  assert.match(src, /hold\.hover \|\| hold\.why \|\| hold\.focus/);
 });

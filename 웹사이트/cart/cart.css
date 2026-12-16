@@ -7,7 +7,8 @@ body { background: #fbf8f4; }
 .c-hero { align-self: stretch; background: var(--accent-soft); }
 .c-hero-in { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; width: 100%; max-width: 1120px; margin: 0 auto; padding: 28px 24px 0; }
 .c-hero-text { padding-bottom: 40px; }
-.c-hero h1 { margin: 0; font-family: var(--serif); font-size: clamp(28px, 3.4vw, 42px); font-weight: 900; letter-spacing: -.04em; line-height: 1.25; white-space: nowrap; }
+/* 큰 제목(h1)은 화면 읽기 프로그램에만 들려줘요(.sr-only, css/style.css): 바로 아래 탭과 같은 말이 두 번 보였어요 (2026-12-16 점검) */
+.c-hero h1 { margin: 0; padding: 0; border: 0; clip-path: inset(50%); }
 .c-kwon { display: flex; align-items: flex-end; gap: 20px; min-width: 0; }
 .c-kwon img { flex: none; width: auto; height: 176px; margin-bottom: -10px; filter: drop-shadow(0 8px 10px rgba(60,30,10,.16)); }
 .c-bubble { position: relative; max-width: 330px; margin: 0 0 44px; padding: 14px 18px; border-radius: 18px; background: #fff; box-shadow: 0 8px 22px rgba(60,30,10,.1); font-size: 15px; line-height: 1.5; word-break: keep-all; }
@@ -90,6 +91,10 @@ body { background: #fbf8f4; }
 .o-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 16px; padding: 12px 16px; border-radius: 12px; background: var(--accent-soft); }
 .o-foot .sub { flex: 1 1 200px; color: var(--ink-2); }
 .o-foot a { font-weight: 700; color: var(--accent-dark); text-decoration: underline; text-underline-offset: 3px; }
+/* 주문 취소: 연한 바탕 위 옅은 글씨라 잘 안 보였어요 (2026-12-16 점검). 흰 바탕 + 진한 빨간 테두리·굵은 글씨 */
+.o-foot button[data-action="cancel-order"] { min-height: 44px; padding: 0 20px; border: 1.5px solid #a02a1c; background: #fff; color: #a02a1c; font-size: 15px; font-weight: 700; }
+.o-foot button[data-action="cancel-order"]:hover:not(:disabled) { background: #a02a1c; color: #fff; }
+.o-foot button[data-action="cancel-order"]:focus-visible { outline: 3px solid #a02a1c; outline-offset: 2px; }
 
 /* 비었을 때: 바느질 땀을 두른 카드 + 원단 견본 부채 (2026-12-15 사용자 요청). 다섯 가게의 실제 원단 사진이에요 */
 .c-empty .empty-list { margin: 0; padding: 0; text-align: inherit; font-family: var(--serif); font-size: clamp(22px, 2.4vw, 28px); font-weight: 800; letter-spacing: -.03em; line-height: 1.35; color: var(--ink); }
@@ -128,6 +133,34 @@ body { background: #fbf8f4; }
 .c-picks a:hover strong { color: var(--accent-dark); text-decoration: underline; text-underline-offset: 3px; }
 .c-pick-price { font-size: 14.5px; font-weight: 600; color: var(--ink-2); }
 
+/* 원단 정보 창: 원단 이름을 누르면 이 화면에서 열려요 (2026-12-16 점검: 첫 화면으로 나갔어요). 모양은 첫 화면 원단 창(.fabric-dialog)을 따라요 */
+.c-pop { width: min(760px, calc(100vw - 32px)); max-width: none; max-height: calc(100vh - 48px); box-sizing: border-box; padding: 0; border: 0; border-radius: 18px; background: #fff; color: var(--ink); box-shadow: 0 30px 80px rgba(0,0,0,.25); overflow: hidden; }
+.c-pop::backdrop { background: rgba(29,27,25,.55); }
+html:has(.c-pop[open]) { overflow: hidden; }
+.c-pop-in { max-height: calc(100vh - 48px); overflow: auto; overscroll-behavior: contain; }
+/* 닫기(X)는 창에 붙어요: 글을 내려도 따라 올라가 사라지지 않게 */
+.c-pop-close { position: absolute; top: 12px; right: 16px; z-index: 1; display: grid; place-items: center; width: 44px; height: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 50%; background: rgba(255,255,255,.94); color: var(--ink); font-size: 26px; line-height: 1; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+.c-pop-close:hover { background: #fff; color: var(--accent-dark); }
+.c-pop-close:focus-visible, .c-pop-home:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.c-pop-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
+.c-pop-pic { align-self: start; background: var(--bg-soft); }
+.c-pop-pic img { display: block; width: 100%; height: auto; aspect-ratio: 1 / 1; object-fit: cover; }
+/* 넓은 화면: 사진이 오른쪽 글 높이만큼 채워서 사진 아래가 비지 않게 */
+@media (min-width: 641px) { .c-pop-pic { align-self: stretch; } .c-pop-pic img { height: 100%; min-height: 320px; aspect-ratio: auto; } }
+.c-pop-text { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 28px 28px 24px; overflow-wrap: anywhere; }
+.c-pop-info { display: flex; flex-direction: column; gap: 10px; }
+.c-pop-store { margin: 0; padding-right: 44px; font-size: 13.5px; font-weight: 700; color: var(--accent-dark); }
+.c-pop h2 { margin: 0; padding-right: 44px; font-size: 22px; font-weight: 800; letter-spacing: -.02em; line-height: 1.35; }
+.c-pop-price { margin: 0; }
+.c-pop-price strong { font-size: 24px; font-weight: 800; }
+.c-pop-price small { margin-left: 4px; font-size: 13px; color: var(--muted); }
+.c-pop-spec { margin: 6px 0 0; font-size: 14px; }
+.c-pop-spec div { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.c-pop-spec dt { color: var(--muted); }
+.c-pop-spec dd { margin: 0; line-height: 1.55; }
+.c-pop-note { margin: 6px 0 0; }
+.c-pop-home { align-self: flex-start; padding: 8px 0; font-size: 14px; color: var(--accent-dark); text-decoration: underline; text-underline-offset: 3px; }
+
 @media (max-width: 900px) {
   .c-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .c-empty:has(.empty-list:not([hidden])) { grid-template-columns: minmax(0, 1fr) 300px; min-height: 270px; padding: 0 28px 0 40px; }
@@ -161,5 +194,10 @@ body { background: #fbf8f4; }
   .o-line { grid-template-columns: 60px minmax(0, 1fr) auto; gap: 12px; }
   .o-line .c-thumb { width: 60px; height: 60px; }
   .o-state { max-width: 9em; text-align: center; border-radius: 12px; }
+}
+@media (max-width: 600px) {
+  .c-pop-body { grid-template-columns: minmax(0, 1fr); }
+  .c-pop-pic img { aspect-ratio: 4 / 3; }
+  .c-pop-text { padding: 20px 18px; }
 }
 @media (max-width: 359px) { .c-fan { margin: -10px 0 0; transform: scale(.84); } }

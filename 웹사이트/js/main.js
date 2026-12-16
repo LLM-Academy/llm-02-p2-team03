@@ -281,7 +281,7 @@
     lastCount = list.length;
 
     grid.innerHTML = catalogState === 'loading' && !state.ids
-      ? '<li class="empty"><strong>원단 500가지를 불러오는 중이에요</strong>잠시만 기다려 주세요.</li>'
+      ? '<li class="sk-note" role="status">원단 500가지를 불러오는 중이에요</li>' + '<li class="sk" aria-hidden="true"><span></span><i></i><i></i></li>'.repeat(8) // 빈 화면 대신 자리부터 (2026-12-16 평가)
       : list.length
       ? (state.ids && state.byShop && state.sort === 'popular' ? shopGroupsHTML(shown) : shown.map(cardHTML).join(''))
       : `<li class="empty"><strong>조건에 맞는 원단이 아직 없어요</strong>다른 종류를 고르거나 필터를 풀어 보세요.<br><br><button class="btn btn-line btn-sm" type="button" data-reset>전체 원단 보기</button></li>`;
@@ -516,7 +516,7 @@
   fetch('/api/ads?view=store-photos', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d) => {
     if (!d || !d.photos || !Object.keys(d.photos).length) return;
     storePhotos = d.photos;
-    if ($('#store-grid').childElementCount) renderStores();
+    if ($('#store-grid').querySelector(':scope > li:not(.sk)')) renderStores(); // 불러오는 중 자리(.sk)만 있으면 아직 그리지 않는다
   }).catch(() => {});
   $('#store-grid').addEventListener('error', (e) => { // 사진이 안 열리면 기본 그림
     const src = e.target.dataset && e.target.dataset.fallback;
@@ -806,7 +806,8 @@
     state.store = ''; storeSelect.value = '';
     state.open = false;
     state.limit = PAGE;
-    setCategory('all');
+    // 위쪽 메뉴에서 고른 종류(면·데님 등)는 남기고 아래에서 고른 조건만 지운다 (2026-12-16 평가: 모두 지우기 하면 위의 필터까지 지워짐)
+    setCategory(NOW.cat || 'all', NOW.cat ? NOW.type || '' : '');
   }
   document.addEventListener('click', (e) => {
     if (e.target.closest('[data-reset]')) resetAll();
@@ -851,7 +852,7 @@
   const heroAdTag = $('#hero-adtag');
   const heroAdSwatches = $('#hero-ad-swatches');
   // 광고 묶음 높이를 CSS 에 알려 준다 (좁은 화면에서 글·버튼 아래에 그만큼 자리를 만든다)
-  if (heroAd && 'ResizeObserver' in window) new ResizeObserver(() => hero.style.setProperty('--ad-h', `${Math.round(heroAd.offsetHeight)}px`)).observe(heroAd);
+  if (heroAd && 'ResizeObserver' in window) new ResizeObserver(() => { if (heroAd.offsetHeight) hero.style.setProperty('--ad-h', `${Math.round(heroAd.offsetHeight)}px`); }).observe(heroAd); // 광고 없는 장에서는 마지막 높이를 그대로 (장마다 높이가 같게)
   let slides = [];
   let current = 0;
   let autoTimer;
@@ -1040,6 +1041,7 @@
     //   광고 칸에서는 '관련 원단' 견본 줄 대신 광고 가게 원단 카드를 보여 준다 (두 줄을 같이 두지 않음)
     const ad = s.ad || null;
     hero.classList.toggle('has-ad', Boolean(ad));
+    hero.classList.toggle('has-ad-set', slides.some((x) => x.ad)); // 광고 장이 하나라도 있으면 휴대폰에서 모든 장의 높이를 같게 (2026-12-16 평가: 넘길 때 출렁임)
     if (heroAd) {
       heroAd.hidden = !ad;
       heroAdTag.hidden = !ad;
@@ -1161,10 +1163,10 @@
   }, true);
 
   // 마우스가 올라가 있거나 키보드로 배너 안을 보고 있으면 자동으로 넘기지 않는다
-  const hold = { hover: false, focus: false, user: false, away: false }; // user: 손님이 멈춤 단추를 누름, away: 배너와 이유 칸을 모두 지나 아래를 보는 중
+  const hold = { hover: false, why: false, focus: false, user: false, away: false }; // why: 이유 칸을 읽는 중 // user: 손님이 멈춤 단추를 누름, away: 배너와 이유 칸을 모두 지나 아래를 보는 중
   function startAuto() {
     stopAuto();
-    if (CONFIG.frameSlot || reduceMotion || slides.length < 2 || hold.user || hold.hover || hold.focus || hold.away || document.hidden) return;
+    if (CONFIG.frameSlot || reduceMotion || slides.length < 2 || hold.user || hold.hover || hold.why || hold.focus || hold.away || document.hidden) return;
     autoTimer = setInterval(() => showSlide(current + 1), CONFIG.bannerIntervalMs || 6500);
   }
   function stopAuto() { clearInterval(autoTimer); }
@@ -1181,6 +1183,9 @@
   $('#hero-next').addEventListener('click', () => { showSlide(current + 1, { announce: true }); startAuto(); });
   hero.addEventListener('mouseenter', () => { hold.hover = true; stopAuto(); });
   hero.addEventListener('mouseleave', () => { hold.hover = false; startAuto(); });
+  // 이유 칸을 읽는 동안 배너가 넘어가 설명이 바뀌거나 사라지지 않게 (2026-12-16 평가: 설명을 보다가 사라짐)
+  whyBox.addEventListener('mouseenter', () => { hold.why = true; stopAuto(); });
+  whyBox.addEventListener('mouseleave', () => { hold.why = false; startAuto(); });
   for (const box of [hero, whyBox]) { // 단추·링크를 고르는 동안은 멈춘다 ('출처 보기'를 펼쳤는데 다른 배너로 바뀌지 않게)
     box.addEventListener('focusin', () => { hold.focus = true; stopAuto(); });
     box.addEventListener('focusout', (e) => {
@@ -1833,7 +1838,7 @@
 
   // 페이지를 열어 둔 동안에도 새 배너가 올라오면 바꾼다 (마우스를 올려 둔 동안은 다음 확인 때로 미룸)
   async function checkForNewBanners() {
-    if (document.hidden || hold.hover || hold.focus) return;
+    if (document.hidden || hold.hover || hold.why || hold.focus) return;
     const agent = await loadAgent().catch(() => null);
     if (!agent) return;
     const version = `${agent.source}|${agent.week}|${agent.updatedAt}`;
@@ -2043,6 +2048,12 @@
     if (!new URLSearchParams(location.search).has('slot')) refreshFromDb(); // 관리자 비교 화면(칸 하나만, 한 번에 14개)에서는 읽지 않는다
   });
 
+  // 위 메뉴 '손님 작품' 펼침 칸에 보일 작품 (2026-12-16 평가: 마지막 두 메뉴만 안 펼쳐짐)
+  let menuWorks = [];
+  fetch('data/works.json').then((r) => (r.ok ? r.json() : null)).then((d) => {
+    menuWorks = (d && d.works) || [];
+    if (catalog) $('#mega').innerHTML = window.KJMenu.panelHTML(window.KJMenu.columns(catalog).concat(window.KJMenu.extras(catalog, menuWorks)));
+  }).catch(() => {});
   function useCatalog(data) {
     catalog = data;
     for (const s of data.stores) storeById[s.id] = s;
@@ -2050,7 +2061,7 @@
     catalogIds = data.fabrics.map((f) => f.id);
     CATS = data.categories;
     const open = $$('.mega-col.is-unfold').map((x) => x.dataset.col);
-    $('#mega').innerHTML = window.KJMenu.panelHTML(window.KJMenu.columns(data));
+    $('#mega').innerHTML = window.KJMenu.panelHTML(window.KJMenu.columns(data).concat(window.KJMenu.extras(data, menuWorks)));
     $$('.mega-col').forEach((x) => { if (open.includes(x.dataset.col)) { x.classList.add('is-unfold'); $('.mega-toggle', x).setAttribute('aria-expanded', 'true'); } });
   }
   function drawCatalog() {
