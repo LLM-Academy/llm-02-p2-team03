@@ -151,3 +151,12 @@ form#send input { flex: 1; }
 /* 2026-12-16 피드백: 견적·주문 상태가 눈에 안 보임 → 상태 표시를 크게 */
 .kj-embed .pill { display: inline-block; font-size: 17px; font-weight: 800; padding: 8px 14px; border-radius: 10px; }
 .kj-embed .pill.st-requested { background: #c62828; }
+
+/* 디자이너 권 (2026-12-16 사용자가 보낸 그림): 첫인사는 견본을 든 권, 답을 준비하는 동안은 줄자로 재는 권 */
+.msg.q-hello, .msg.q-wait { position: relative; display: flex; align-items: center; margin-left: 92px; padding: 12px 16px; border-radius: 14px; font-size: 15px; line-height: 1.6; }
+.msg.q-hello { min-height: 108px; max-width: min(560px, calc(100% - 92px)); }
+.msg.q-wait { min-height: 92px; max-width: calc(100% - 92px); color: #5c4a3f; font-weight: 600; }
+.msg.q-hello::before, .msg.q-wait::before { content: ""; position: absolute; right: calc(100% + 8px); bottom: -4px; width: 84px; height: 108px; background: url(/images/kwon/kwon-stand.webp) center bottom / contain no-repeat; }
+.msg.q-wait::before { background-image: url(/images/kwon/kwon-work.webp); }
+@media (prefers-reduced-motion: no-preference) { .msg.q-wait::before { animation: q-nod 1.4s ease-in-out infinite; transform-origin: 50% 100%; } }
+@keyframes q-nod { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-2.5deg) translateY(-2px); } }

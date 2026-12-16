@@ -123,10 +123,18 @@
   const basisBox = $('#more-basis');
   const whyBox = $('#banner-why'); // 배너 바로 아래 '이렇게 골랐어요' 칸
 
+  // 손님이 적은 말을 원단을 찾을 수 있는 말로 (잘못 적은 말 고치기·다 맞는 원단이 없을 때, kj-search.js understand)
+  let heard = { of: '', size: 0, query: '', fixed: [], dropped: [] };
+  function heardAs() {
+    if (heard.of !== state.query || heard.size !== catalogIds.length) {
+      heard = { of: state.query, size: catalogIds.length, ...window.KJSearch.understand(state.query, catalogIds.map((id) => byId[id]).filter(Boolean)) };
+    }
+    return heard;
+  }
   function matches(f) {
     if (state.category !== 'all' && !window.KJMenu.matches(f, state.category, state.type)) return false;
     if (state.store && f.storeId !== state.store) return false;
-    if (state.query && !window.KJSearch.matches(f, state.query)) return false; // '검정·흰색' 같은 평소 말도 (kj-search.js)
+    if (state.query && !window.KJSearch.matches(f, heardAs().query)) return false; // '검정·흰색' 같은 평소 말도 (kj-search.js)
     if (state.thickness.size && !state.thickness.has(f.thickness)) return false;
     if (state.width.size) {
       const ok = (state.width.has('narrow') && f.widthCm != null && f.widthCm < 140)
@@ -164,7 +172,7 @@
     const base = catalogState === 'ready' ? catalogIds : catalogState === 'failed' ? FABRICS.map((f) => f.id) : [];
     const pool = (state.query && catalogState !== 'ready' ? [...base, ...agentIds] : base).map((id) => byId[id]).filter(Boolean);
     const found = pool.filter(matches).sort(SORTS[state.sort]);
-    return state.query && state.sort === 'popular' ? window.KJSearch.nameFirst(found, state.query) : found; // 추천순일 때만: 가격순 등은 고른 순서 그대로
+    return state.query && state.sort === 'popular' ? window.KJSearch.nameFirst(found, heardAs().query) : found; // 추천순일 때만: 가격순 등은 고른 순서 그대로
   }
 
   function mediaHTML(f, size = 720) {
@@ -284,7 +292,7 @@
       ? '<li class="sk-note" role="status">원단 500가지를 불러오는 중이에요</li>' + '<li class="sk" aria-hidden="true"><span></span><i></i><i></i></li>'.repeat(8) // 빈 화면 대신 자리부터 (2026-12-16 평가)
       : list.length
       ? (state.ids && state.byShop && state.sort === 'popular' ? shopGroupsHTML(shown) : shown.map(cardHTML).join(''))
-      : `<li class="empty"><strong>조건에 맞는 원단이 아직 없어요</strong>다른 종류를 고르거나 필터를 풀어 보세요.<br><br><button class="btn btn-line btn-sm" type="button" data-reset>전체 원단 보기</button></li>`;
+      : `<li class="empty"><img class="empty-kwon" src="images/kwon/kwon-work.webp" alt="" width="377" height="480"><strong>조건에 맞는 원단이 아직 없어요</strong>다른 종류를 고르거나 필터를 풀어 보세요.${state.query ? `<span class="empty-try">이런 말로 찾아보세요 ${['면 거즈', '체크', '데님', '아기 옷', '커튼', '만원대'].map((w) => `<a href="/?q=${encodeURIComponent(w)}">${w}</a>`).join('')}</span>` : '<br><br>'}<button class="btn btn-line btn-sm" type="button" data-reset>전체 원단 보기</button></li>`;
 
     const rest = list.length - shown.length;
     moreBtn.hidden = list.length <= PAGE;
@@ -304,7 +312,9 @@
       ? `<span class="rn-count">조건에 맞는 원단 <strong>${won(list.length)}개</strong></span>`
         + tags.map(([k, v, t]) => `<button class="rn-tag" type="button" data-untag="${esc(k)}" data-value="${esc(v)}" aria-label="${esc(t)} 조건 빼기">${esc(t)}${X_ICON}</button>`).join('')
         + '<button class="rn-reset" type="button" data-reset>모두 지우기</button>'
-        + window.KJSearch.guideOf(state.query).map((g) => `<p class="rn-guide">원단 자료에 ‘${esc(g.word)}’ 용도가 따로 적혀 있지 않아서, ${esc(g.word + g.about)}에 많이 쓰는 종류(${g.kinds.map(esc).join('·')})를 모았어요. 살 때 가게에 한 번 더 물어보세요.</p>`).join('')
+        + (state.query && heardAs().fixed.length ? `<p class="rn-guide">${heard.fixed.map(([a, b]) => `‘${esc(a)}’ 대신 <b>‘${esc(b)}’</b>`).join(', ')}(으)로 찾았어요.</p>` : '')
+        + (state.query && heardAs().dropped.length ? `<p class="rn-guide">‘${esc(state.query)}’에 모두 맞는 원단은 없어서, ${heard.dropped.map((w) => `‘${esc(w)}’`).join('·')}을(를) 빼고 찾았어요.</p>` : '')
+        + window.KJSearch.guideOf(heardAs().query).map((g) => `<p class="rn-guide">원단 자료에 ‘${esc(g.word)}’ 용도가 따로 적혀 있지 않아서, ${esc(g.word + g.about)}에 많이 쓰는 종류(${g.kinds.map(esc).join('·')})를 모았어요. 살 때 가게에 한 번 더 물어보세요.</p>`).join('')
       : '';
     syncFilterBar();
     renderTypeChips();
@@ -709,6 +719,7 @@
           <button class="btn btn-accent" type="button" data-fd-add${f.soldOut ? ' disabled' : ''}>${f.soldOut ? '품절이에요' : '장바구니 담기'}</button>
           <button class="btn btn-line" type="button" data-fd-like aria-pressed="false">찜하기</button>
         </div>
+        ${f.soldOut ? '' : `<a class="fd-quote" href="/quote/?fabric=${encodeURIComponent(f.id)}"><img src="images/kwon/kwon-face.webp" alt="" width="40" height="40"><span><b>이 원단, 얼마나 사야 할까요?</b><small>만들 것을 말하면 필요한 양과 값을 알려 드려요</small></span><span aria-hidden="true">→</span></a>`}
         <p class="fd-note">화면에 따라 실제 색과 조금 달라 보일 수 있어요.${f.swatch ? ' 색이 걱정되면 견본(스와치)을 먼저 받아 보세요.' : ''}</p>
         <dl class="fd-spec">${specRows(f).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
         <p class="fd-source">${f.sourceUrl ? `원단 정보: <a href="${esc(f.sourceUrl)}" target="_blank" rel="noopener">SWATCHON 공개 자료</a>` : '원단 정보: 상인이 올린 내용'} · 가게는 시연용 가상 가게예요</p>
