@@ -93,13 +93,13 @@ function boot(kj: any, search = '', hash = '', more: any = {}) {
   const { document, els } = fakeDom();
   const replaced: string[] = [];
   const location = { pathname: '/cart/', search, hash, href: '', origin: 'https://shop.test' };
-  const history = { replaceState: (_a: unknown, _b: unknown, url: string) => { replaced.push(url); } };
+  const history: any = { replaceState: (_a: unknown, _b: unknown, url: string) => { replaced.push(url); } };
   const win: any = { KJ: kj, location, ...more };
   const ctx = vm.createContext({ window: win, document, location, history, console, setTimeout, clearTimeout, setInterval, clearInterval });
   vm.runInContext(COMMON, ctx);
   vm.runInContext(KJPAY, ctx);
   vm.runInContext(CART, ctx);
-  return { els, replaced, win, location, document, $: (id: string) => document.getElementById(id) };
+  return { els, replaced, win, location, history, document, $: (id: string) => document.getElementById(id) };
 }
 
 const act = (root: any, action: string, id?: string) => findAll(root, e => e.tagName === 'BUTTON' && e.attrs['data-action'] === action && (id === undefined || e.attrs['data-id'] === id))[0];
@@ -1170,4 +1170,169 @@ test("장바구니 페이지는 광고 읽는 파일을 cart.js 보다 먼저 �
   const at = CART_HTML.indexOf('/js/kj-ads.js');
   assert.ok(at > 0 && at < CART_HTML.indexOf('/cart/cart.js'));
   assert.match(CART_HTML, /<span id="picks-ad" class="ad-tag"[^>]* hidden>광고<\/span>/);
+});
+
+// ── 사이트를 써 본 사람의 말로 고침 (2026-12-16) ─────────────────────
+
+test('큰 제목은 화면 읽기 프로그램에만 있고(.sr-only), 바로 아래 탭 이름과 두 번 보이지 않는다', () => {
+  assert.match(CART_HTML, /<h1 id="page-title" class="sr-only">장바구니<\/h1>/);
+  assert.match(CART_HTML, /id="tab-cart"[^>]*>장바구니</, '탭 이름은 그대로');
+  const h1 = /\.c-hero h1\s*\{([^}]*)\}/.exec(read('cart/cart.css'))?.[1] ?? '';
+  assert.doesNotMatch(h1, /font-size/, '숨긴 제목에 큰 글씨 모양을 남기지 않는다');
+  assert.match(read('css/style.css'), /\.sr-only\s*\{[^}]*position:\s*absolute[^}]*clip/);
+});
+
+test('주문 취소 단추는 흰 바탕에 진한 빨간 테두리·굵은 글씨, 44px 높이이고 .o-foot 안에 있다', async () => {
+  const css = read('cart/cart.css');
+  const rule = /\.o-foot button\[data-action="cancel-order"\]\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+  for (const want of [/background:\s*#fff\b/, /border:\s*1\.5px solid #a02a1c/, /(^|[\s;])color:\s*#a02a1c/, /font-weight:\s*700/, /min-height:\s*44px/]) assert.match(rule, want);
+  assert.match(css, /\.o-foot button\[data-action="cancel-order"\]:hover:not\(:disabled\)\s*\{[^}]*background:\s*#a02a1c/);
+  assert.match(css, /\.o-foot button\[data-action="cancel-order"\]:focus-visible\s*\{[^}]*outline:/);
+  const { cards } = await ordersTab({ orders: [PEND_NEW] });
+  const foot = findAll(cards()[0], e => e.className === 'o-foot')[0];
+  assert.ok(foot.children.includes(act(cards()[0], 'cancel-order', 'OPENDNEW0001')), '위 모양이 붙는 자리');
+});
+
+const CATALOG = {
+  stores: [{ id: 'S1', name: '한결원단' }],
+  fabrics: [{ id: 'QL-041868', storeId: 'S1', name: '화이트 면 시어서커', kind: '직물 · 시어서커', blend: '면 100%', widthCm: 132, gsm: 162, thicknessMm: 0.52, thickness: '보통', stretch: false, patterns: ['무지'], uses: ['원피스', '블라우스'], price: 20600 }],
+};
+function catalogFetch() {
+  const seen: string[] = [];
+  return { seen, fetch: async (url: string) => { seen.push(url); return { ok: true, json: async () => CATALOG }; } };
+}
+// 가짜 <dialog>: showModal·close 와 close 이벤트 (Esc 도 브라우저가 close 로 닫아요)
+function fakeDialog(p: any) {
+  const dlg = p.$('fabric-pop');
+  dlg.open = false;
+  dlg.showModal = () => { dlg.open = true; };
+  dlg.close = () => { if (!dlg.open) return; dlg.open = false; for (const f of dlg.listeners.close ?? []) f({}); };
+  return dlg;
+}
+const fabricLink = (root: any, id: string) => findAll(root, e => e.tagName === 'A' && e.attrs['data-fabric'] === id)[0];
+const clickLink = (a: any, ev: any = {}) => { let prevented = false; a.listeners.click[0]({ button: 0, ...ev, preventDefault() { prevented = true; } }); return prevented; };
+
+test('cart/index.html: 원단 정보 창은 이름표(aria-labelledby)와 닫기 단추가 있는 <dialog>', () => {
+  assert.match(CART_HTML, /<dialog id="fabric-pop" class="c-pop" aria-labelledby="fabric-pop-name">/);
+  assert.match(CART_HTML, /<button type="button" id="fabric-pop-close"[^>]*aria-label="닫기"/);
+  assert.match(CART_HTML, /id="fabric-pop-body"/);
+});
+
+test('원단 이름을 누르면 첫 화면으로 나가지 않고 이 화면에서 원단 정보 창이 열린다 (사진·이름·가게·1마 값·혼용률·폭·두께·무늬)', async () => {
+  await withFabrics([QL('QL-041868', 'S1')], async () => {
+    const cat = catalogFetch();
+    const p = boot(shop({ cart: { 'QL-041868': 2 } }).kj, '', '', { fetch: cat.fetch });
+    await flush();
+    const dlg = fakeDialog(p);
+    const link = fabricLink(lines(p)[0], 'QL-041868');
+    assert.equal(link.attrs.href, '/#fabric-QL-041868', '창을 못 열면 예전처럼 첫 화면 원단 창으로 간다');
+    assert.equal(clickLink(link), true, '링크로 나가지 않는다');
+    assert.equal(dlg.open, true);
+    const body = p.$('fabric-pop-body');
+    assert.match(textOf(body), /원단 정보를 읽고 있어요/);
+    await flush();
+    assert.deepEqual(cat.seen, ['/data/catalog.json']);
+    const t = textOf(body);
+    for (const w of ['원단 QL-041868', '한결원단', '15,200원', '/ 1마', '면 100%', '132cm (52인치)', '162g/㎡ · 보통 (0.52mm)', '무지', '스판 없음', '원피스, 블라우스']) assert.ok(t.includes(w), w + ' / ' + t);
+    assert.ok(!t.includes('20,600원'), '값은 서버가 준 상품 값이 먼저');
+    assert.ok(!t.includes('읽고 있어요'));
+    assert.equal(findAll(body, e => e.tagName === 'H2')[0].attrs.id, 'fabric-pop-name', '창의 이름표');
+    assert.equal(findAll(body, e => e.tagName === 'IMG')[0].attrs.src, '/images/fabrics/QL-041868.jpg');
+    const home = findAll(body, e => e.tagName === 'A')[0];
+    assert.deepEqual([home.attrs.href, textOf(home)], ['/#fabric-QL-041868', '첫 화면에서 보기']);
+
+    // 닫기: 닫히고 누른 원단 이름으로 초점이 돌아온다 (Esc 도 같은 close 이벤트)
+    let focused = 0;
+    link.focus = () => { focused++; };
+    p.$('fabric-pop-close').listeners.click[0]({});
+    assert.equal(dlg.open, false);
+    assert.equal(focused, 1);
+    // 다시 열면 원단 자료를 또 읽지 않는다
+    clickLink(link);
+    await flush();
+    assert.equal(cat.seen.length, 1);
+    // 창 안을 누르면 그대로, 바깥(어두운 곳)을 누르면 닫힌다
+    dlg.listeners.click[0]({ target: body });
+    assert.equal(dlg.open, true);
+    dlg.listeners.click[0]({ target: dlg });
+    assert.equal(dlg.open, false);
+    assert.equal(focused, 2);
+  });
+});
+
+test('주문 내역의 원단 이름도 이 화면에서 창을 열고 값·가게는 원단 자료에서 채운다. 자료를 못 읽으면 안내하고 다음에 다시 읽는다', async () => {
+  const ql = cartOrd('OQL000000002', 'paid', '2026-12-14T03:00:00.000Z', [item('I1', 'QL-041868', 'ready', 41200, { productName: '화이트 면 시어서커' })]);
+  let down = true;
+  const seen: string[] = [];
+  const fetch = async (url: string) => { seen.push(url); if (down) throw new Error('끊김'); return { ok: true, json: async () => CATALOG }; };
+  const p = boot(shop({ orders: [ql] }).kj, '', '#orders', { fetch });
+  await flush();
+  const dlg = fakeDialog(p);
+  const link = fabricLink(p.$('orders-list'), 'QL-041868');
+  assert.equal(clickLink(link), true);
+  await flush();
+  let t = textOf(p.$('fabric-pop-body'));
+  assert.ok(t.includes('화이트 면 시어서커') && t.includes('원단 정보를 지금은 읽지 못했어요'), t);
+  assert.equal(p.$('cart-alert').textContent, '', '위쪽 오류 칸은 건드리지 않는다');
+  dlg.close();
+  down = false;
+  clickLink(link);
+  await flush();
+  t = textOf(p.$('fabric-pop-body'));
+  for (const w of ['화이트 면 시어서커', '한결원단', '20,600원', '면 100%']) assert.ok(t.includes(w), w + ' / ' + t);
+  assert.equal(seen.length, 2, '못 읽었으면 다음에 열 때 다시 읽는다');
+});
+
+test('창을 못 여는 브라우저이거나 새 탭으로 열면(Ctrl·가운데 단추 등) 예전처럼 링크대로 가고, 색 고르기 링크는 그대로다', async () => {
+  await withFabrics([QL('QL-041868', 'S1')], async () => {
+    const p = boot(shop({ cart: { 'QL-041868': 2 } }).kj, '', '', { fetch: catalogFetch().fetch });
+    await flush();
+    const link = fabricLink(lines(p)[0], 'QL-041868');
+    assert.equal(clickLink(link), false, 'showModal 이 없으면 링크대로');
+    const dlg = fakeDialog(p);
+    for (const ev of [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { button: 1 }]) assert.equal(clickLink(link, ev), false, JSON.stringify(ev));
+    assert.equal(dlg.open, false);
+    const color = findAll(lines(p)[0], e => e.tagName === 'A' && /c-color-link/.test(e.className))[0];
+    assert.equal(color.attrs.href, '/#fabric-QL-041868');
+    assert.equal(color.listeners.click, undefined);
+  });
+});
+
+test('창을 열면 방문 기록을 한 칸 만들어 휴대폰의 뒤로 가기가 창만 닫고, 닫기로 닫으면 그 칸을 되돌린다', async () => {
+  await withFabrics([QL('QL-041868', 'S1')], async () => {
+    const p = boot(shop({ cart: { 'QL-041868': 2 } }).kj, '', '', { fetch: catalogFetch().fetch });
+    await flush();
+    const on: Record<string, any[]> = {};
+    p.win.addEventListener = (t: string, f: any) => { (on[t] ??= []).push(f); };
+    let backs = 0;
+    p.history.pushState = (state: any) => { p.history.state = state; };
+    p.history.back = () => { backs++; p.history.state = null; };
+    const dlg = fakeDialog(p);
+    const link = fabricLink(lines(p)[0], 'QL-041868');
+    clickLink(link);
+    assert.equal(p.history.state.kjFabricPop, true);
+    p.history.state = null; // 뒤로 가기: 브라우저가 이미 한 칸 돌아갔으니 또 돌아가지 않는다
+    on.popstate[0]({});
+    assert.equal(dlg.open, false);
+    assert.equal(backs, 0);
+    clickLink(link);
+    p.$('fabric-pop-close').listeners.click[0]({});
+    assert.equal(backs, 1);
+    assert.equal(on.popstate.length, 1, '뒤로 가기 듣기는 한 번만 단다');
+  });
+});
+
+test('fabricFacts: 원단 자료에 있는 것만 표로 만든다 (없는 칸은 빼고 지어내지 않는다). 실제 원단 500개 모두 빈칸·undefined 가 없다', () => {
+  const { fabricFacts } = lib();
+  assert.deepEqual(plain(fabricFacts(CATALOG.fabrics[0])), [
+    ['종류', '직물 · 시어서커'], ['혼용률', '면 100%'], ['폭', '132cm (52인치)'], ['무게·두께', '162g/㎡ · 보통 (0.52mm)'],
+    ['신축성', '스판 없음'], ['무늬', '무지'], ['추천 용도', '원피스, 블라우스'],
+  ]);
+  assert.deepEqual(plain(fabricFacts({ blend: '폴리 100%', widthCm: null, thickness: '두꺼움', stretch: null, patterns: [] })), [['혼용률', '폴리 100%'], ['무게·두께', '두꺼움']]);
+  assert.deepEqual(plain(fabricFacts(null)), []);
+  for (const f of JSON.parse(read('data/catalog.json')).fabrics) {
+    const rows = plain(fabricFacts(f));
+    assert.ok(rows.length >= 5, f.id);
+    assert.doesNotMatch(JSON.stringify(rows), /undefined|null|NaN/, f.id);
+  }
 });

@@ -240,7 +240,7 @@ test('광고 신청: 결제 전에 다시 보내면 한 건을 고치고, 손님
   assert.equal(store.reqs.length, 1);
 });
 
-test('광고 신청: [처리 완료]를 누르거나 그 가게 광고를 넣으면 목록에서 빠진다', async () => {
+test('광고 신청: [목록에서 빼기]를 누르거나 그 가게 광고를 넣으면 목록에서 빠진다', async () => {
   const { store, call, add, applyPaid } = setup();
   await applyPaid('m05');
   await applyPaid('m01');
@@ -306,7 +306,7 @@ test('상인 보기: 광고 만료까지 남은 날, 시작 전 광고, 광고�
   const { call, add } = setup();
   await add('S05', '2026-12-15', '2027-01-14');
   const a = (await call('GET', '/api/ads?view=merchant', undefined, 'm05')).body;
-  assert.deepEqual(a.ad, { startsOn: '2026-12-15', endsOn: '2027-01-14', active: true, daysLeft: 30, asked: false });
+  assert.deepEqual(a.ad, { startsOn: '2026-12-15', endsOn: '2027-01-14', active: true, daysLeft: 30, asked: false, approvedAt: null });
   assert.equal(a.notice, null);
   assert.equal(a.storeName, '가게S05');
   assert.equal((await call('GET', '/api/ads?view=merchant', undefined, 'm01')).body.ad, null);
@@ -572,12 +572,13 @@ test('배치: 배너를 만들 때 정해 둔 광고 가게(made)가 있으면 �
 
 // ── 상인 화면의 권: 조건에 맞을 때마다 그림이 바뀐다 (2026-12-15 사용자) ──
 
-test('상인 화면: 페이지를 열어 둔 채로도 조건이 바뀔 때마다 권이 바뀐다 (기본 → 기쁨 → 기본 → 비상 → 기쁨 → 기본)', async () => {
+test('상인 화면: 페이지를 열어 둔 채로도 조건이 바뀔 때마다 권이 바뀐다 (기본 → 기쁨 → 승인 소식 → 기본 → 비상 → 기쁨 → 기본)', async () => {
   const vm = await import('node:vm');
   const { fakeDom, flush, textOf, findAll, button, click } = await import('./fake-dom.ts');
   const { call, add, deps, applyPaid, store } = setup();
   const { document } = fakeDom() as any;
-  const win: any = { setInterval: (f: any, ms: number) => { win.tick = f; win.every = ms; } };
+  const saved: Record<string, string> = {};
+  const win: any = { setInterval: (f: any, ms: number) => { win.tick = f; win.every = ms; }, localStorage: { getItem: (k: string) => saved[k] ?? null, setItem: (k: string, v: string) => { saved[k] = v; } } };
   vm.runInNewContext(readFileSync(new URL('../../웹사이트/js/kj-seller.js', import.meta.url), 'utf8'), { window: win, document });
   let back: any;
   document.hidden = false;
@@ -608,6 +609,9 @@ test('상인 화면: 페이지를 열어 둔 채로도 조건이 바뀔 때마�
 
   const id = (await add('S05', '2026-12-20', '2027-01-19')).body.ad.id;
   await back(); await flush();
+  assert.equal(face(), 'kwon-thanks.webp', '신청한 가게의 광고를 관리자가 넣으면');
+  assert.match(textOf(host), /관리자가 승인했어요.*12월 20일\(일\)에 시작/);
+  click(button(host, '확인했어요')); await flush();
   assert.equal(face(), 'kwon.webp', '광고 시작 전');
   assert.match(textOf(host), /곧 광고를 시작해요/);
 
@@ -647,4 +651,116 @@ test('상인 화면: 페이지를 열어 둔 채로도 조건이 바뀔 때마�
   await win.tick(); await flush();
   assert.equal(face(), 'kwon.webp', '못 읽으면 보이던 것을 그대로 둔다');
   assert.ok(win.every >= 60000 && win.every <= 600000);
+});
+
+// ── 신청 승인 (2026-12-15 사용자: 관리자 화면에서 신청을 받고 승인하면 상인 화면에서 디자이너 권이 알려 준다) ──
+test('신청 승인: 광고가 바로 들어가고 목록에서 빠지며, 그 상인 보기에만 승인한 때가 나온다', async () => {
+  const { store, call, applyPaid } = setup();
+  await applyPaid('m05');
+  const approve = (body: any, token = 'admin') => call('POST', '/api/ads', { action: 'approve', id: 1, startsOn: '2026-12-15', endsOn: '2027-01-14', ...body }, token);
+  assert.equal((await approve({}, 'm05')).status, 403, '상인이 스스로 승인할 수 없다');
+  assert.equal((await approve({ id: 9 })).status, 404);
+  assert.equal((await approve({ startsOn: '2026-13-01' })).status, 400);
+  assert.equal(store.rows.length, 0, '틀린 요청은 아무것도 넣지 않는다');
+  const r = await approve({ storeId: 'S01' });
+  assert.equal(r.status, 201);
+  assert.deepEqual([r.body.ad.storeId, r.body.ad.startsOn, r.body.ad.endsOn, r.body.ad.active], ['S05', '2026-12-15', '2027-01-14', true], '가게는 신청서의 가게로');
+  const adm = (await call('GET', '/api/ads?view=admin', undefined, 'admin')).body;
+  assert.deepEqual([adm.requests.length, adm.ads.length], [0, 1]);
+  assert.equal((await call('GET', '/api/ads')).body.ads.length, 1, '첫 화면에 바로 나온다');
+  const mer = (await call('GET', '/api/ads?view=merchant', undefined, 'm05')).body;
+  assert.equal(mer.ad.approvedAt, NOW.toISOString());
+  assert.equal(mer.request, null);
+  assert.equal((await approve({})).status, 409, '두 번 눌러도 광고는 하나');
+  assert.equal(store.rows.length, 1);
+});
+
+test('신청 승인: 자리가 없으면 승인되지 않고 신청이 그대로 남는다, 결제 전 신청은 승인할 수 없다', async () => {
+  const { store, call, add, applyPaid } = setup();
+  await applyPaid('m05');
+  for (const id of ['S01', 'S02', 'S03', 'S04', 'S06', 'S07']) await add(id, '2026-12-15', '2027-01-14');
+  const r = await call('POST', '/api/ads', { action: 'approve', id: 1, startsOn: '2026-12-15', endsOn: '2027-01-14' }, 'admin');
+  assert.equal(r.status, 409);
+  assert.match(r.body.message, /6개가 모두/);
+  assert.equal((await call('GET', '/api/ads?view=admin', undefined, 'admin')).body.requests.length, 1);
+  const n = setup();
+  await n.call('POST', '/api/ads', { action: 'apply', storeName: '가게', phone: '010-1234-5678' }, 'm05');
+  assert.equal((await n.call('POST', '/api/ads', { action: 'approve', id: 1, startsOn: '2026-12-15', endsOn: '2027-01-14' }, 'admin')).status, 404);
+  assert.equal(n.store.rows.length, 0);
+  assert.equal(store.rows.length, 6);
+});
+
+test('승인한 때: 신청 없이 관리자가 직접 넣은 광고나 목록에서만 뺀 신청에는 나오지 않고, 신청한 가게를 직접 넣으면 나온다', async () => {
+  const { call, add, applyPaid, deps } = setup();
+  const approvedAt = async (t: string) => (await call('GET', '/api/ads?view=merchant', undefined, t)).body.ad.approvedAt;
+  await add('S01', '2026-12-15', '2027-01-14');
+  assert.equal(await approvedAt('m01'), null);
+  await applyPaid('m05');
+  await call('POST', '/api/ads', { action: 'request-done', id: 1 }, 'admin');
+  deps.now = new Date('2026-12-15T05:00:00Z');
+  await add('S05', '2026-12-15', '2027-01-14');
+  assert.equal(await approvedAt('m05'), null, '목록에서만 뺀 신청은 승인이 아니다');
+  const b = setup();
+  await b.applyPaid('m05');
+  await b.add('S05', '2026-12-15', '2027-01-14');
+  assert.equal((await b.call('GET', '/api/ads?view=merchant', undefined, 'm05')).body.ad.approvedAt, NOW.toISOString());
+});
+
+test('저장소: 기다리는 신청과 결제한 신청을 읽는다 (승인한 신청도 있어야 상인에게 알려 준다)', async () => {
+  const urls: string[] = [];
+  await supabaseStore({ env: ENV, fetch: (async (u: string) => { urls.push(u); return res(200, []); }) as any }).requests();
+  assert.match(urls[0], /[?&]or=\(done_at\.is\.null,paid_at\.not\.is\.null\)/);
+  assert.doesNotMatch(urls[0], /payment_key/);
+});
+
+test('광고 넣기 가게 고르기: 이미 광고 중이거나 곧 시작하는 가게는 빠지고, 끝난 가게는 다시 나온다 (2026-12-15 사용자)', () => {
+  const ads = [{ storeId: 'S01', active: true }, { storeId: 'S02', upcoming: true }, { storeId: 'S03', ended: true }];
+  assert.deepEqual(KJAds.openStores(STORES.slice(0, 4), ads).map((s: any) => s.id), ['S03', 'S04']);
+  const html = readFileSync(new URL('../../웹사이트/admin/index.html', import.meta.url), 'utf8');
+  assert.match(html, /KJAds\.openStores\(d\.stores, d\.ads\)/);
+});
+
+test('관리자 화면: 들어온 신청 칸은 신청이 없어도 보이고 [승인하기]가 있다', () => {
+  const html = readFileSync(new URL('../../웹사이트/admin/index.html', import.meta.url), 'utf8');
+  assert.match(html, /들어온 광고 신청/);
+  assert.match(html, /지금 기다리는 신청이 없어요/);
+  assert.match(html, /승인하기/);
+  assert.match(html, /action: 'approve'/);
+});
+
+test('상인 화면: 관리자가 승인하면 권이 "관리자가 승인했어요"라고 알려 주고, [확인했어요]를 누르면 남은 날 안내로 바뀐다', async () => {
+  const vm = await import('node:vm');
+  const { fakeDom, flush, textOf, button, click } = await import('./fake-dom.ts');
+  const { call, applyPaid } = setup();
+  const { document } = fakeDom() as any;
+  const saved: Record<string, string> = {};
+  const open = async () => {
+    const win: any = { setInterval: (f: any) => { win.tick = f; }, localStorage: { getItem: (k: string) => saved[k] ?? null, setItem: (k: string, v: string) => { saved[k] = v; } } };
+    delete document.addEventListener; // 화면을 열자마자 로그인부터 묻는 부분은 빼고
+    vm.runInNewContext(readFileSync(new URL('../../웹사이트/js/kj-seller.js', import.meta.url), 'utf8'), { window: win, document });
+    document.addEventListener = () => {};
+    const host = document.createElement('div');
+    await win.KJSeller.watchAd({ api: async (url: string) => (await call('GET', url, undefined, 'm05')).body }, host);
+    await flush();
+    return { win, host };
+  };
+  await applyPaid('m05');
+  const { win, host } = await open();
+  assert.match(textOf(host), /관리자가 승인하면/, '기다리는 동안');
+  await call('POST', '/api/ads', { action: 'approve', id: 1, startsOn: '2026-12-15', endsOn: '2027-01-14' }, 'admin');
+  await win.tick(); await flush();
+  assert.match(textOf(host), /관리자가 승인했어요/);
+  assert.match(textOf(host), /1월 14일\(목\)까지/);
+  assert.match(textOf((await open()).host), /관리자가 승인했어요/, '확인하기 전에는 다시 열어도 보인다');
+  click(button(host, '확인했어요')); await flush();
+  assert.doesNotMatch(textOf(host), /승인했어요/);
+  assert.match(textOf(host), /만료까지 30일 남았어요/);
+  assert.doesNotMatch(textOf((await open()).host), /승인했어요/, '확인한 뒤에는 다시 열어도 남은 날만');
+});
+
+test('관리자 화면 위쪽: 검은 줄 대신 사이트와 같은 로고와 메뉴 줄 (2026-12-15 사용자)', () => {
+  const html = readFileSync(new URL('../../웹사이트/admin/index.html', import.meta.url), 'utf8');
+  assert.match(html, /<header class="shead">[\s\S]*\/images\/logo\.png[\s\S]*<\/header>/);
+  assert.doesNotMatch(html, /\.top\{|class="top"/);
+  for (const [, id] of html.matchAll(/<a href="#([\w-]+)">/g)) assert.match(html, new RegExp(`id="${id}"`), `메뉴 ${id} 칸이 있어야 한다`);
 });

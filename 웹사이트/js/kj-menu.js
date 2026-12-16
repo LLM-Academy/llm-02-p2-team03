@@ -1,14 +1,12 @@
 /* 큰장이음 — 위쪽 메뉴와 종류별 원단 페이지 (2026-12-15 사용자 요청)
  *   "누를 때마다 각 부분에 맞는 원단이 뜨도록 페이지를 새로 열어서", "펼쳐진 메뉴에서 선택하면 새로운 페이지로 그 조건에 맞는 원단이".
  *   - 주소로 페이지를 정한다 (index.html 하나를 같이 쓴다. 페이지일 때는 배너와 다른 칸을 감춘다: style.css html.is-page)
- *       /?cat=knit  /?cat=knit&type=fleece  /?store=S05  /?q=린넨  /?trend=quilt  /?page=stores  /?page=works
+ *       /?cat=knit  /?cat=knit&type=fleece  /?store=S05  /?q=린넨  /?page=stores  /?page=works
  *   - 펼침 메뉴의 종류(TYPES)는 원단 500개의 조직(kind)·소재(fibers)로 정한다. 원단이 0개인 종류는 메뉴에서 저절로 빠진다.
  * 브라우저에서는 window.KJMenu, 시험(node)에서는 module.exports.
  */
 (function (root) {
   'use strict';
-
-  var Trends = typeof module !== 'undefined' && module.exports ? require('./kj-trends.js') : root.KJTrends;
 
   var kind = function (re) { return function (f) { return re.test(f.kind || ''); }; };
   var fiber = function (name) { return function (f) { return (f.fibers || []).indexOf(name) >= 0; }; };
@@ -68,26 +66,35 @@
   /** 주소의 ? 뒤 → 어느 페이지인지. page: 'fabrics' | 'stores' | 'works' | ''(첫 화면) */
   function parse(search) {
     var q = new URLSearchParams(search || '');
-    var out = { page: '', cat: '', type: '', store: '', query: '', trend: '' };
+    var out = { page: '', cat: '', type: '', store: '', query: '' };
     if (q.has('slot')) return out; // 관리자 비교 화면은 늘 첫 화면
     var cat = q.get('cat') || '';
     var page = q.get('page') || '';
     if (Object.prototype.hasOwnProperty.call(TYPES, cat)) { out.page = 'fabrics'; out.cat = cat; out.type = typeOf(cat, q.get('type')) ? q.get('type') : ''; }
     else if (/^[A-Za-z0-9-]+$/.test(q.get('store') || '')) { out.page = 'fabrics'; out.store = q.get('store'); }
     else if ((q.get('q') || '').trim()) { out.page = 'fabrics'; out.query = q.get('q').trim(); }
-    else if (Trends && Trends.get(q.get('trend'))) { out.page = 'fabrics'; out.trend = q.get('trend'); }
     else if (page === 'stores' || page === 'works') out.page = page;
     return out;
   }
   function href(cat, type) { return '/?cat=' + cat + (type ? '&type=' + type : ''); }
 
+  /** 원단 종류가 아닌 두 메뉴의 펼침 칸: 원단이 많은 상점 다섯 곳, 손님 작품 다섯 개 (2026-12-16 평가: 마지막 두 메뉴만 안 펼쳐짐) */
+  function extras(catalog, works) {
+    var stores = ((catalog && catalog.stores) || []).slice().sort(function (a, b) { return (b.count || 0) - (a.count || 0); }).slice(0, 5);
+    return [
+      { id: 'stores', label: '서문시장 상점', href: '/?page=stores', items: [{ label: '모든 상점 보기', href: '/?page=stores' }].concat(stores.map(function (s) { return { label: s.name, href: '/?store=' + encodeURIComponent(s.id), count: s.count }; })) },
+      { id: 'works', label: '손님 작품', href: '/?page=works', items: [{ label: '모든 작품 보기', href: '/?page=works', count: (works || []).length }].concat((works || []).slice(0, 5).map(function (w) { return { label: w.title, href: '/?page=works' }; })) }
+    ].filter(function (c) { return c.items.length > 1; });
+  }
+
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
   function panelHTML(cols) {
     return cols.map(function (c) {
-      return '<section class="mega-col" data-col="' + c.id + '"><p class="mega-head"><a href="' + href(c.id) + '">' + esc(c.label) + '</a>'
-        + '<button class="mega-toggle" type="button" aria-expanded="false" aria-label="' + esc(c.label) + ' 종류 펼치기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button></p>'
-        + '<ul>' + [{ id: '', label: '전체 보기', count: c.count }].concat(c.types).map(function (t) {
-          return '<li><a href="' + href(c.id, t.id) + '">' + esc(t.label) + ' <span>' + t.count + '</span></a></li>';
+      var items = c.items || [{ label: '전체 보기', href: href(c.id), count: c.count }].concat(c.types.map(function (t) { return { label: t.label, href: href(c.id, t.id), count: t.count }; }));
+      return '<section class="mega-col" data-col="' + c.id + '"><p class="mega-head"><a href="' + (c.href || href(c.id)) + '">' + esc(c.label) + '</a>'
+        + '<button class="mega-toggle" type="button" aria-expanded="false" aria-label="' + esc(c.label) + (c.items ? ' 목록' : ' 종류') + ' 펼치기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button></p>'
+        + '<ul>' + items.map(function (t) {
+          return '<li><a href="' + esc(t.href) + '">' + esc(t.label) + (t.count != null ? ' <span>' + t.count + '</span>' : '') + '</a></li>';
         }).join('') + '</ul></section>';
     }).join('');
   }
@@ -103,7 +110,7 @@
     var hide = function () { clearTimeout(timer); mega.classList.remove('is-open'); };
     var later = function (fn, ms) { clearTimeout(timer); timer = setTimeout(fn, ms); };
     nav.querySelectorAll(':scope > a').forEach(function (a) {
-      var cat = a.dataset.cat;
+      var cat = a.dataset.cat || a.dataset.page; // 상점·작품도 펼친다
       a.addEventListener('mouseenter', function () { if (cat) later(function () { show(cat); }, mega.classList.contains('is-open') ? 0 : 120); else hide(); });
       a.addEventListener('mouseleave', function () { later(hide, 220); });
       a.addEventListener('focus', function () { if (cat && a.matches(':focus-visible')) show(cat); });
@@ -121,7 +128,7 @@
     });
   }
 
-  var KJMenu = { TYPES: TYPES, matches: matches, typeLabel: typeLabel, columns: columns, parse: parse, href: href, panelHTML: panelHTML, wire: wire };
+  var KJMenu = { TYPES: TYPES, matches: matches, typeLabel: typeLabel, columns: columns, extras: extras, parse: parse, href: href, panelHTML: panelHTML, wire: wire };
   if (typeof module !== 'undefined' && module.exports) { module.exports = KJMenu; return; }
   root.KJMenu = KJMenu;
   // 배너가 잠깐 보였다 사라지지 않게 화면을 그리기 전에 정한다 (index.html 머리에서 불러옴)

@@ -7,7 +7,8 @@
 //   - 상인 보기의 ad: 지금 광고(없으면 가장 먼저 시작할 광고)와 남은 날 → 디자이너 권이 '만료까지 며칠'을 말한다.
 //   - 광고 신청: 광고가 없는 상인이 가게 이름·전화번호를 보내고(apply) 토스로 결제한다(pay-confirm). 기다리는 신청은 가게마다 하나.
 //     결제가 끝난 신청만 관리자 화면에 접수된다. 금액은 서버(AD_PRICE)가 정하고 브라우저가 보낸 값은 맞는지만 본다.
-//     관리자가 [처리 완료]를 누르거나 그 가게 광고를 넣으면 끝난다. 전화번호는 관리자 보기에만 나간다.
+//     관리자가 [승인하기](approve)를 누르면 그 가게 광고가 바로 들어가고 신청이 끝난다. [목록에서 빼기](request-done)는 광고 없이 끝낸다. 전화번호는 관리자 보기에만 나간다.
+//     승인한 광고(store_ads.created_at)와 신청(done_at)에는 같은 시각을 적는다 → 상인 보기 ad.approvedAt 이 그 시각이고, 디자이너 권이 '관리자가 승인했어요'라고 알려 준다.
 //   - 상인 보기의 hasAd: 광고 중이거나 시작 전인 광고가 있나 (없는 가게에만 디자이너 권이 광고를 권한다).
 // 저장소(deps.store)와 로그인 확인(deps.who)은 부르는 쪽이 준다: 배포는 Supabase store_ads 표, 미리보기는 내 컴퓨터 파일.
 import { randomUUID } from 'node:crypto';
@@ -114,7 +115,7 @@ export async function handleAds(input, deps) {
         const v = views(Object.fromEntries(stores.map((s) => [s.id, s.name])), today, round);
         let requests = [], requestsNote = '';
         try {
-          requests = (await deps.store.requests()).filter((r) => !r.done_at && r.paid_at)
+          requests = (await deps.store.requests()).filter((r) => !r.done_at && r.paid_at).sort((x, y) => x.id - y.id)
             .map((r) => ({ id: r.id, storeId: r.store_id, storeName: v.name(r.store_id), typedName: r.store_name, phone: r.phone, amount: r.amount, paidAt: r.paid_at }));
         } catch (e) { requestsNote = e && e.code === 'no-table' ? NO_REQUEST_TABLE : '신청을 읽지 못했어요. 잠시 뒤 새로고침해 주세요.'; } // 광고 목록은 그대로 보인다
         return ok({ today, round, stores, requests, requestsNote, ads: ads.map(v.admin).sort(adminOrder) });
@@ -129,9 +130,12 @@ export async function handleAds(input, deps) {
           .sort((p, q) => p.left - q.left)[0];
         const live = ads.filter((x) => x.store_id === who.storeId && isLive(x, today)).sort((p, q) => (p.starts_on < q.starts_on ? -1 : 1))[0];
         const hasAd = Boolean(live);
-        const ad = live ? { startsOn: live.starts_on, endsOn: live.ends_on, active: isActive(live, today), daysLeft: dayNum(live.ends_on) - dayNum(today), asked: Boolean(live.extend_asked_at) } : null;
-        let request = null;
-        if (!live) { try { const r = (await deps.store.requests()).find((x) => x.store_id === who.storeId && !x.done_at && x.paid_at); if (r) request = { paidAt: r.paid_at }; } catch { /* 못 읽으면 신청 전처럼 */ } }
+        let mine = [];
+        try { mine = (await deps.store.requests()).filter((x) => x.store_id === who.storeId && x.paid_at); } catch { /* 못 읽으면 신청 전처럼 */ }
+        const approved = live && mine.some((x) => x.done_at && Date.parse(x.done_at) === Date.parse(live.created_at)); // 신청을 승인해서 넣은 광고
+        const ad = live ? { startsOn: live.starts_on, endsOn: live.ends_on, active: isActive(live, today), daysLeft: dayNum(live.ends_on) - dayNum(today), asked: Boolean(live.extend_asked_at), approvedAt: approved ? new Date(live.created_at).toISOString() : null } : null;
+        const waiting = live ? null : mine.find((x) => !x.done_at);
+        const request = waiting ? { paidAt: waiting.paid_at } : null;
         return ok({ today, storeId: who.storeId, storeName: v.name(who.storeId), hasAd, ad, request, price: AD_PRICE, notice: a ? { id: a.x.id, storeName: v.name(a.x.store_id), endsOn: a.x.ends_on, daysLeft: a.left, asked: Boolean(a.x.extend_asked_at) } : null });
       }
       return fail(400, '모르는 보기예요');
@@ -143,13 +147,20 @@ export async function handleAds(input, deps) {
     const ads = await deps.store.list();
     const find = () => ads.find((a) => String(a.id) === String(body.id));
 
-    if (['add', 'end', 'extend'].includes(action)) {
+    if (['add', 'approve', 'end', 'extend'].includes(action)) {
       if (!isAdmin) return fail(403, '관리자 계정으로 로그인해 주세요', 'auth');
       const stores = await deps.store.stores();
       const v = views(Object.fromEntries(stores.map((s) => [s.id, s.name])), today, round);
-      if (action === 'add') {
-        const { storeId, startsOn, endsOn } = body;
-        const note = String(body.note || '').trim().slice(0, 200);
+      if (action === 'add' || action === 'approve') {
+        const { startsOn, endsOn } = body;
+        let storeId = body.storeId, note = String(body.note || '').trim().slice(0, 200);
+        if (action === 'approve') { // 가게는 브라우저가 보낸 값이 아니라 신청서의 가게로
+          const r = (await deps.store.requests()).find((x) => String(x.id) === String(body.id) && x.paid_at);
+          if (!r) return fail(404, '그 신청을 찾지 못했어요');
+          if (r.done_at) return fail(409, '이미 처리한 신청이에요');
+          storeId = r.store_id;
+          note = `광고 신청 승인 · ${Number(r.amount).toLocaleString('ko-KR')}원 결제`;
+        }
         if (!stores.some((s) => s.id === storeId)) return fail(400, '광고할 가게를 골라 주세요');
         if (!isDay(startsOn) || !isDay(endsOn)) return fail(400, '날짜를 다시 골라 주세요 (예: 2026-12-15)');
         if (endsOn < startsOn) return fail(400, '끝 날이 시작 날보다 빨라요');
@@ -157,8 +168,9 @@ export async function handleAds(input, deps) {
         if (ads.some((a) => a.store_id === storeId && overlaps(a, startsOn, endsOn))) return fail(409, `${v.name(storeId)}는 그 기간에 이미 광고 중이에요`);
         const seat = pickSeat(ads, startsOn, endsOn);
         if (!seat) return fail(409, '그 기간에는 광고 자리 6개가 모두 찼어요. 다른 기간을 골라 주세요');
-        const row = await deps.store.insert({ store_id: storeId, seat, starts_on: startsOn, ends_on: endsOn, note });
-        try { for (const r of await deps.store.requests()) if (r.store_id === storeId && !r.done_at) await deps.store.updateRequest(r.id, { done_at: now.toISOString() }); } catch { /* 광고는 이미 들어갔다. 신청은 [처리 완료]로 지울 수 있다 */ }
+        const at = now.toISOString(); // 광고와 신청에 같은 시각 → 상인 보기의 approvedAt
+        const row = await deps.store.insert({ store_id: storeId, seat, starts_on: startsOn, ends_on: endsOn, note, created_at: at });
+        try { for (const r of await deps.store.requests()) if (r.store_id === storeId && !r.done_at) await deps.store.updateRequest(r.id, { done_at: at }); } catch { /* 광고는 이미 들어갔다. 신청은 [목록에서 빼기]로 지울 수 있다 */ }
         return ok({ ad: v.admin(row) }, 201);
       }
       const ad = find();

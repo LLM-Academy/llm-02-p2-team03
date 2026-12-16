@@ -252,9 +252,121 @@
     return emptyThumb();
   }
   function emptyThumb() { return h('div', { class: 'c-thumb c-thumb-empty', 'aria-hidden': 'true' }); }
-  // 원단 이름: 첫 화면에 있는 원단이면 상세 창으로 가는 링크
-  function nameOf(id, name) {
-    return h('strong', { class: 'c-name' }, isCatalog(id) ? h('a', { href: '/#fabric-' + id }, name) : name);
+  // 원단 이름: 첫 화면에 있는 원단이면 누를 수 있어요. 누르면 이 화면에서 원단 정보 창을 열어요 (2026-12-16 점검: 첫 화면으로 나갔어요).
+  // 주소(href)는 예전 그대로 둬서, 창을 못 여는 브라우저나 새 탭으로 열기는 첫 화면 원단 창으로 가요. p: 서버가 준 상품(값·가게), 주문 줄에는 없어요
+  function nameOf(id, name, p) {
+    if (!isCatalog(id)) return h('strong', { class: 'c-name' }, name);
+    var a = h('a', { href: '/#fabric-' + id, 'data-fabric': id, 'aria-haspopup': 'dialog' }, name);
+    a.addEventListener('click', function (ev) {
+      if (ev && (ev.defaultPrevented || ev.button > 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey)) return;
+      var opened = false;
+      try { opened = openFabric(id, { name: name, price: p ? p.pricePerMa : null, storeId: p ? p.storeId : null }, a); } catch (e) { opened = false; }
+      if (opened && ev && ev.preventDefault) ev.preventDefault();
+    });
+    return h('strong', { class: 'c-name' }, a);
+  }
+
+  // ── 원단 정보 창 ───────────────────────────────────────────
+  // 사진·이름·가게·1마 값·혼용률·폭·두께·무늬를 보여 줘요. 자세한 정보(data/catalog.json, 크기가 커요)는 처음 열 때 한 번만 읽어요.
+  // 값과 가게는 서버가 준 상품 것이 먼저예요 (주문 줄은 원단 자료의 값). 닫으면(닫기·Esc·바깥) 누른 원단 이름으로 초점이 돌아가요.
+
+  var POP_LOADING = '원단 정보를 읽고 있어요';
+  var POP_FAILED = '원단 정보를 지금은 읽지 못했어요. 첫 화면에서 볼 수 있어요';
+  var POP_MISSING = '자세한 원단 정보가 없어요. 첫 화면에서 볼 수 있어요';
+  var catalogAsk = null;    // 원단 자료 읽기 (한 번만, 못 읽으면 다음에 다시)
+  var pop = null;           // 열린 창 { id, back, pushed }
+  var popWired = false;
+
+  // 원단 정보 창의 표: [이름, 값]. 자료에 없는 칸은 빼요 (지어내지 않아요)
+  function fabricFacts(f) {
+    if (!f || typeof f !== 'object') return [];
+    var text = function (v) { return typeof v === 'string' ? v.trim() : ''; };
+    var list = function (v) { return Array.isArray(v) ? v.filter(function (x) { return typeof x === 'string' && x; }).join(', ') : ''; };
+    var w = Number(f.widthCm), gsm = Number(f.gsm), mm = Number(f.thicknessMm), thick = text(f.thickness);
+    return [
+      ['종류', text(f.kind)],
+      ['혼용률', text(f.blend)],
+      ['폭', w > 0 ? w + 'cm (' + Math.round(w / 2.54) + '인치)' : ''],
+      ['무게·두께', [gsm > 0 ? gsm + 'g/㎡' : '', thick ? thick + (mm > 0 ? ' (' + mm + 'mm)' : '') : ''].filter(Boolean).join(' · ')],
+      ['신축성', f.stretch === true ? '스판 있음' : f.stretch === false ? '스판 없음' : ''],
+      ['무늬', list(f.patterns)],
+      ['추천 용도', list(f.uses)],
+    ].filter(function (r) { return r[1]; });
+  }
+
+  function loadCatalog() {
+    if (!catalogAsk) {
+      catalogAsk = (typeof window.fetch === 'function' ? window.fetch('/data/catalog.json', { cache: 'no-cache' }) : Promise.reject(new Error('fetch')))
+        .then(function (r) { if (!r || !r.ok) throw new Error('catalog'); return r.json(); })
+        .then(function (c) {
+          var out = { fabrics: Object.create(null), stores: Object.create(null) };
+          (Array.isArray(c && c.fabrics) ? c.fabrics : []).forEach(function (f) { if (f && typeof f.id === 'string') out.fabrics[f.id] = f; });
+          (Array.isArray(c && c.stores) ? c.stores : []).forEach(function (s) { if (s && typeof s.id === 'string') out.stores[s.id] = s; });
+          return out;
+        });
+      catalogAsk.catch(function () { catalogAsk = null; });
+    }
+    return catalogAsk;
+  }
+
+  // 창 안의 글: 가게, 이름(창의 이름표), 1마 값, 표. state: loading / ok / failed
+  function popInfo(id, known, cat, state) {
+    var f = cat ? cat.fabrics[id] : null;
+    var catStore = f && cat.stores[f.storeId];
+    var store = storeNames[known.storeId || (f && f.storeId)] || (catStore && typeof catStore.name === 'string' ? catStore.name : '');
+    var price = Number(known.price) > 0 ? Number(known.price) : f && Number(f.price) > 0 ? Number(f.price) : 0;
+    var rows = fabricFacts(f);
+    var note = state === 'loading' ? POP_LOADING : state === 'failed' ? POP_FAILED : rows.length ? '' : POP_MISSING;
+    return [
+      store ? h('p', { class: 'c-pop-store' }, store) : null,
+      h('h2', { id: 'fabric-pop-name' }, known.name || (f && typeof f.name === 'string' && f.name) || id),
+      price ? h('p', { class: 'c-pop-price' }, h('strong', { class: 'num' }, formatWon(price)), h('small', null, '/ 1마 (약 90cm)')) : null,
+      rows.length ? h('dl', { class: 'c-pop-spec' }, rows.map(function (r) { return h('div', null, h('dt', null, r[0]), h('dd', null, r[1])); })) : null,
+      note ? h('p', { class: 'c-pop-note sub' }, note) : null,
+    ].filter(Boolean);
+  }
+
+  function wirePop(dlg) {
+    popWired = true;
+    $('fabric-pop-close').addEventListener('click', function () { dlg.close(); });
+    dlg.addEventListener('click', function (ev) { if (ev && ev.target === dlg) dlg.close(); }); // 창 바깥 어두운 곳
+    dlg.addEventListener('close', function () {
+      var cur = pop;
+      pop = null;
+      if (!cur) return;
+      // 닫기·Esc 로 닫았으면 열 때 만든 방문 기록 칸을 되돌려요 ('뒤로 가기'로 닫았으면 이미 돌아갔어요)
+      if (cur.pushed && history.state && history.state.kjFabricPop) history.back();
+      var back = cur.back;
+      if (back && back.isConnected === false) {
+        back = typeof document.querySelector === 'function' ? document.querySelector('#panel-' + tab + ' a[data-fabric="' + cur.id + '"]') : null;
+      }
+      if (back && typeof back.focus === 'function') back.focus();
+    });
+    if (typeof window.addEventListener === 'function') {
+      window.addEventListener('popstate', function () {
+        if (pop) pop.pushed = false;
+        if (dlg.open) dlg.close();
+      });
+    }
+  }
+
+  // 창을 열면 true. 창을 못 여는 브라우저면 false 라서 링크대로 첫 화면으로 가요. known: { name, price, storeId }, back: 닫으면 초점을 돌려줄 곳
+  function openFabric(id, known, back) {
+    var dlg = $('fabric-pop'), body = $('fabric-pop-body');
+    if (!isCatalog(id) || !dlg || !body || typeof dlg.showModal !== 'function') return false;
+    if (!popWired) wirePop(dlg);
+    var info = h('div', { class: 'c-pop-info' });
+    body.replaceChildren(
+      h('div', { class: 'c-pop-pic' }, h('img', { src: '/images/fabrics/' + id + '.jpg', alt: (known.name || id) + ' 원단 사진', width: '400', height: '400' })),
+      h('div', { class: 'c-pop-text' }, info, h('a', { class: 'c-pop-home', href: '/#fabric-' + id }, '첫 화면에서 보기')));
+    var cur = pop = { id: id, back: back || null, pushed: false };
+    var draw = function (cat, state) { if (pop === cur) info.replaceChildren.apply(info, popInfo(id, known, cat, state)); };
+    draw(null, 'loading');
+    if (!dlg.open) dlg.showModal();
+    // 휴대폰의 '뒤로 가기'가 장바구니를 떠나지 않고 창만 닫게 방문 기록을 한 칸 만들어요 (첫 화면 원단 창과 같아요)
+    if (typeof history !== 'undefined' && typeof history.pushState === 'function') { history.pushState({ kjFabricPop: true }, ''); cur.pushed = true; }
+    loadCatalog().then(function (cat) { draw(cat, 'ok'); }, function () { draw(null, 'failed'); });
+    return true;
   }
 
   function btn(label, action, id, onclick, opts) {
@@ -285,7 +397,7 @@
       thumb(p),
       h('div', { class: 'c-info' },
         h('span', { class: 'sub' }, storeNames[p.storeId] || ''),
-        nameOf(p.id, p.name),
+        nameOf(p.id, p.name, p),
         colorRow(p.id),
         h('span', { class: 'sub num' }, '1마 ' + formatWon(p.pricePerMa)),
         item.problem ? h('span', { class: 'c-problem' }, item.problem) : null),
@@ -326,7 +438,7 @@
       thumb(p),
       h('div', { class: 'c-info' },
         h('span', { class: 'sub' }, storeNames[p.storeId] || ''),
-        nameOf(p.id, p.name),
+        nameOf(p.id, p.name, p),
         h('span', { class: 'sub num' }, '1마 ' + formatWon(p.pricePerMa) + ' · 최소 ' + formatQty(p.minMa))),
       h('div', { class: 'c-side' }, add, btn('찜 빼기', 'unlike', id, function () { unlike(id); }, { ghost: true })));
   }
@@ -377,7 +489,7 @@
     renderHead();
   }
 
-  // 큰 제목, 탭의 개수, 권의 말
+  // 큰 제목(화면 읽기 프로그램에만 들려줘요), 탭의 개수, 권의 말
   function renderHead() {
     var n = { cart: view ? view.items.length : null, likes: likesLoaded ? likeIds.length : null, orders: ordersLoaded ? orderRows.length : null };
     TABS.forEach(function (t) { $('n-' + t).textContent = n[t] ? String(n[t]) : ''; });
@@ -648,6 +760,7 @@
 
   window.KJCart = {
     kwonSay: kwonSay, PICKS: PICKS, pickPerStore: pickPerStore, pickAds: pickAds, stepQty: stepQty, canPay: canPay, parseAdd: parseAdd, safeImg: safeImg, orderHistory: orderHistory,
+    fabricFacts: fabricFacts,
     formatWon: formatWon, formatQty: formatQty,
     hooks: hooks,
     getView: function () { return view; },

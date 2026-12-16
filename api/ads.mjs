@@ -3,7 +3,7 @@
 //   GET /api/ads?view=admin     관리자: 모든 광고 + 가게 목록
 //   GET /api/ads?view=merchant  상인: 끝나기 7일 안 알림
 //   /api/ads?view=store-photos  가게 사진 (규칙은 _store_photos.mjs): GET 누구나 / POST {action: slot·reset} 상인
-//   POST /api/ads {action}      관리자 add·end·extend·request-done / 상인 apply(광고 신청)·pay-confirm(광고비 결제 확인)·ask-extend·dismiss
+//   POST /api/ads {action}      관리자 add·approve(신청 승인)·end·extend·request-done / 상인 apply(광고 신청)·pay-confirm(광고비 결제 확인)·ask-extend·dismiss
 // 표는 backend/db/008_store_ads.sql (팀원이 SQL Editor 에서 적용). 적용 전에는 첫 화면은 광고 없이, 관리자 화면은 안내.
 // 필요한 환경 변수(Vercel): SUPABASE_URL, SUPABASE_SECRET_KEY (관리자 확인 _admin_auth.mjs 와 같음), TOSS_SECRET_KEY (광고비 결제, 시험 열쇠만).
 // 무료 요금제 함수 수(12개) 때문에 광고는 이 함수 하나로 모두 처리한다.
@@ -36,8 +36,8 @@ export function supabaseStore({ env = process.env, fetch: fetchFn = fetch } = {}
     list: () => call('store_ads?select=*&order=id.asc&limit=1000'),
     insert: async (row) => (await call('store_ads', { method: 'POST', body: JSON.stringify(row) }))[0],
     update: async (id, patch) => (await call(`store_ads?id=eq.${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(patch) }))[0],
-    // 광고 신청: backend/db/010_ad_requests.sql
-    requests: () => call('store_ad_requests?select=id,store_id,store_name,phone,created_at,done_at,order_id,amount,paid_at&done_at=is.null&order=id.asc&limit=1000'),
+    // 광고 신청: backend/db/010_ad_requests.sql (기다리는 것 + 결제한 것. 승인해서 끝난 신청도 있어야 상인에게 승인 소식을 알려 준다)
+    requests: () => call('store_ad_requests?select=id,store_id,store_name,phone,created_at,done_at,order_id,amount,paid_at&or=(done_at.is.null,paid_at.not.is.null)&order=id.desc&limit=1000'),
     insertRequest: async (row) => (await call('store_ad_requests', { method: 'POST', body: JSON.stringify(row) }))[0],
     updateRequest: async (id, patch) => (await call(`store_ad_requests?id=eq.${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(patch) }))[0],
     stores: () => call('stores?select=id,name&order=id.asc'),
