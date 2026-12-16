@@ -21,7 +21,6 @@
     '마이페이지': '/cart/#orders',
     '상인 입점': '/seller/',
     '장바구니': '/cart/',
-    '상인 입점 신청': '/seller/',
   };
 
   var KJNav = {};

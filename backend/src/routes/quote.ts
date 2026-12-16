@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { route, needMerchant, parse, HttpError, READ_ONLY, type App, type Deps } from '../http/app.ts';
+import { route, needCustomer, needMerchant, parse, HttpError, READ_ONLY, type App, type Deps } from '../http/app.ts';
 import { DuplicateQuoteForSession } from '../repo/repo.ts';
 import type { Inputs, User } from '../types.ts';
 import { buildQuoteView } from '../calc/view.ts';
@@ -13,14 +13,19 @@ import { newItemId, newOrderId, orderFromQuote } from '../shop/rules.ts';
 
 const sessionId = z.uuid();
 const productId = z.string().min(1).max(20);
-const lengthCm = z.number().int().min(1).max(1000);
-const count = z.number().int().min(1).max(100);
+/** 1부터 max까지의 정수. 벗어나면 손님이 읽을 안내가 나간다. 화면(웹사이트/quote/customer.js LIMIT)도 같은 값으로 먼저 막는다 */
+const upTo = (label: string, max: number, unit: string) => {
+  const text = `${label} 1부터 ${max.toLocaleString('en-US')}${unit}까지의 정수로 넣어 주세요.`;
+  return z.number(text).int(text).min(1, text).max(max, text);
+};
+const lengthCm = (label: string) => upTo(label, 1000, 'cm');
+const count = upTo('개수는', 100, '개');
 const item = z.string().trim().min(1).max(40);
 const inputsSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('clothes'), item, size: lengthCm, count }),
-  z.object({ type: z.literal('flat'), item, widthCm: lengthCm, heightCm: lengthCm, count }),
-  z.object({ type: z.literal('curtain'), item, windowWidthCm: lengthCm, windowHeightCm: lengthCm, pleat: z.enum(['보통', '풍성']) }),
-  z.object({ type: z.literal('direct'), item, needCm: z.number().int().min(1).max(10000) }),
+  z.object({ type: z.literal('clothes'), item, size: upTo('사이즈는', 1000, ''), count }),
+  z.object({ type: z.literal('flat'), item, widthCm: lengthCm('완성 가로는'), heightCm: lengthCm('완성 세로는'), count }),
+  z.object({ type: z.literal('curtain'), item, windowWidthCm: lengthCm('창 가로는'), windowHeightCm: lengthCm('창 세로는'), pleat: z.enum(['보통', '풍성']) }),
+  z.object({ type: z.literal('direct'), item, needCm: upTo('필요한 양은', 10000, 'cm') }),
 ]);
 const bodies = {
   chat: z.object({ sessionId, text: z.string().trim().min(1).max(2000) }),
@@ -261,6 +266,7 @@ export function createQuoteApp(deps: Deps): App {
     },
 
     'POST /quotes': async ({ req, user }) => {
+      needCustomer(user); // 상인이 요청하면 그 상인의 목록에는 보이지 않고 결제도 할 수 없다
       const b = parse(bodies.request, req.body);
       const session = await loadSession(b.sessionId, user);
       writable(session);

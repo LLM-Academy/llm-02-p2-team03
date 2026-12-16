@@ -1018,3 +1018,17 @@ test('손님: 대화를 다시 열면 서버가 준 추천 카드를 그리고, 
   assert.deepEqual(boxes.map((b: any) => [b.attrs.value, !!b.checked]), [['P001', false], ['P002', true]]);
   assert.equal(p.$('text').disabled, false, '대화는 이어 쓸 수 있다');
 });
+
+test('손님 견적 창: 상인 계정이면 대화를 열지 않고 손님 계정으로 물어보라고 한다', () => {
+  assert.match(CUSTOMER, /u\.role !== 'admin' && u\.role !== 'merchant'\) return u;/);
+  assert.match(CUSTOMER, /merchant: \['kwon-stand', '지금은 상인 계정이에요'/);
+});
+
+test('손님 견적 창: 입력 칸의 최댓값이 서버와 같다', () => {
+  const server = readFileSync(new URL('../src/routes/quote.ts', import.meta.url), 'utf8');
+  assert.match(server, /upTo\(label, 1000, 'cm'\)/);
+  assert.match(server, /upTo\('개수는', 100, '개'\)/);
+  assert.match(server, /upTo\('필요한 양은', 10000, 'cm'\)/);
+  assert.match(CUSTOMER, /LIMIT = \{ size: \[1000, ''\], count: \[100, '개'\], widthCm: \[1000, 'cm'\]/);
+  assert.match(CUSTOMER, /MAX_NEED_CM = 10000;/);
+});

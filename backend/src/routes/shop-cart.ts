@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { parse, HttpError, type Deps, type Handler } from '../http/app.ts';
+import { needCustomer, parse, HttpError, type Deps, type Handler } from '../http/app.ts';
 import type { ProductRow, User } from '../types.ts';
 import type { Repo } from '../repo/repo.ts';
 import { lineAmount, normalizeQty, qtyProblem } from '../shop/rules.ts';
@@ -14,11 +14,6 @@ const NOT_FOUND = '상품을 찾지 못했어요';
 const PRODUCT_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 const qtyBody = z.object({ qtyMa: z.number() });
-
-/** 장바구니·찜·장바구니 주문은 손님만 쓴다. 상인 계정이면 403 */
-export function needCustomer(user: User): void {
-  if (user.role !== 'customer') throw new HttpError(403, '손님 계정으로 이용해 주세요');
-}
 
 /** 숨긴 상품 줄에 남기는 칸(허용 목록). 줄을 보여 주고 수량을 다루는 데 필요한 것만 */
 const HIDDEN_KEYS = ['id', 'storeId', 'name', 'sellUnitMa', 'minMa', 'pricePerMa', 'thumbPath', 'inStock', 'status'] as const;

@@ -693,3 +693,30 @@ test('GET /sessions/:id: 추천을 받은 적 없는 대화와 견적을 보낸 
   assert.equal(done.json.cards, undefined);
   assert.equal(done.json.selectedProductIds, undefined);
 });
+
+test('상인 계정은 견적을 요청할 수 없다: 자기 가게든 다른 가게든 403이고 아무것도 저장하지 않는다 (2026-12-16 점검)', async () => {
+  const { call } = setup();
+  for (const who of ['m1', 'm2']) {
+    const sessionId = sid();
+    await call('POST', '/select', who, { sessionId, productIds: ['P001'] });
+    await call('POST', '/confirm', who, { sessionId, inputs: dress90 });
+    const r = await call('POST', '/quotes', who, { sessionId, productId: 'P001' });
+    assert.deepEqual([r.status, r.json.error], [403, '손님 계정으로 이용해 주세요']);
+  }
+  assert.deepEqual((await call('GET', '/quotes', 'm1')).json, []);
+});
+
+test('크기가 너무 크면 칸 이름(inputs.needCm) 대신 손님이 읽을 안내를 준다', async () => {
+  const { call } = setup();
+  const sessionId = sid();
+  await call('POST', '/select', 'c1', { sessionId, productIds: ['P001'] });
+  for (const [inputs, want] of [
+    [{ type: 'direct', item: '앞치마', needCm: 99999 }, '필요한 양은 1부터 10,000cm까지의 정수로 넣어 주세요.'],
+    [{ type: 'direct', item: '앞치마', needCm: 1e21 }, '필요한 양은 1부터 10,000cm까지의 정수로 넣어 주세요.'],
+    [{ type: 'flat', item: '식탁보', widthCm: 5000, heightCm: 100, count: 1 }, '완성 가로는 1부터 1,000cm까지의 정수로 넣어 주세요.'],
+    [{ ...dress90, count: 1000 }, '개수는 1부터 100개까지의 정수로 넣어 주세요.'],
+  ] as const) {
+    const r = await call('POST', '/confirm', 'c1', { sessionId, inputs });
+    assert.deepEqual([r.status, r.json.error], [400, want]);
+  }
+});
