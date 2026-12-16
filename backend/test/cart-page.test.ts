@@ -1394,3 +1394,19 @@ test('fabricFacts: 원단 자료에 있는 것만 표로 만든다 (없는 칸�
     assert.doesNotMatch(JSON.stringify(rows), /undefined|null|NaN/, f.id);
   }
 });
+
+test('이 화면에서 위쪽 마이페이지(#orders)를 누르면 주문 내역 탭으로 옮긴다 (주소만 바뀌고 가만히 있지 않게)', async () => {
+  const on: Record<string, any[]> = {};
+  const p = boot(shop({ cart: { P001: 2 } }).kj, '', '', { addEventListener: (t: string, f: any) => { (on[t] ??= []).push(f); } });
+  await flush();
+  assert.equal(p.$('tab-cart').attrs['aria-selected'], 'true');
+  p.location.hash = '#orders';
+  for (const f of on.hashchange) f({});
+  await flush();
+  assert.equal(p.$('tab-orders').attrs['aria-selected'], 'true');
+  assert.equal(p.$('panel-orders').hidden, false);
+  assert.equal(p.$('panel-cart').hidden, true);
+  p.location.hash = '';
+  for (const f of on.hashchange) f({});
+  assert.equal(p.$('tab-cart').attrs['aria-selected'], 'true', '뒤로 가면 장바구니 탭으로 돌아온다');
+});

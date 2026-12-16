@@ -804,7 +804,10 @@
       $('panel-' + n).setAttribute('aria-labelledby', 'tab-' + n);
     });
     $('cart-alert').setAttribute('aria-live', 'polite');
-    setTab(location.hash === '#likes' ? 'likes' : location.hash === '#orders' ? 'orders' : location.hash === '#works' ? 'works' : 'cart', false);
+    // 위쪽 '마이페이지'나 이름을 이 화면에서 누르면 주소의 # 만 바뀌어서, 그때도 탭을 옮겨요
+    var tabFromHash = function () { setTab(String(location.hash || '').slice(1), false); };
+    if (window.addEventListener) window.addEventListener('hashchange', function () { if (!merchant) tabFromHash(); });
+    tabFromHash();
     me = await KJ.requireLogin();
     if (!me) return; // 로그인 화면으로 보내는 중이에요 (?add 는 돌아올 주소에 실려 가요)
     if (me.role === 'merchant') { showMerchant(); return; }
