@@ -1,7 +1,8 @@
 /* 큰장이음 — 손님 작품 칸 (2026-12-15 사용자 요청)
  *   "diy하시는 분들이 자기가 만든 작품을 소개할수있는 칸", "원단도 보러가고 자랑하고 소통하는것도 좋아 2가지 다".
  *   작품은 예시(data/works.json: AI 사진, 가상 인물의 하트·댓글). 하트·댓글은 로그인한 손님이 실제로 남길 수 있다
- *   (2026-12-16 사용자, 저장은 /api/hit?view=works, 규칙은 api/_works.mjs). 예시 하트 수에 실제 하트를 더해 보여 준다. 작품 올리기는 다음 단계.
+ *   (2026-12-16 사용자, 저장은 /api/hit?view=works, 규칙은 api/_works.mjs). 예시 하트 수에 실제 하트를 더해 보여 준다.
+ *   손님이 올린 작품(2026-12-17, 관리자가 확인한 것만)도 같은 주소에서 함께 온다. 올리는 창은 js/work-post.js.
  *   광고 중인 가게(관리자 화면 '광고 가게')의 원단이 들어간 작품에만 디자이너 권이 댓글을 단다 → 광고가 끝나면 자동으로 안 보임.
  *   main.js 가 넘겨 주는 window.KJSite(원단 찾기·원단 상세 창·오늘 광고)를 쓴다.
  */
@@ -25,7 +26,6 @@
 
   const PAGE = window.KJMenu && window.KJMenu.now.page === 'works' ? 100 : 4; // 손님 작품 페이지에서는 모두
   const AD_TITLE = '돈을 받고 보여 드리는 가게예요. 디자이너 권은 광고 가게 원단이 들어간 작품에만 댓글을 달아요';
-  const SOON = '작품 올리기는 다음 단계에서 열어요. 하트와 댓글은 지금 남길 수 있어요.';
   const API = '/api/hit?view=works';
   const MAX = 300; // 댓글 글자 수 (api/_works.mjs 의 MAX_BODY 와 같게)
   let talk = {}; // 손님들이 실제로 남긴 것: 작품 번호 → { likes, liked, comments }
@@ -33,6 +33,8 @@
   let openId = '';
   let busy = false;
   let works = [];
+  let samples = []; // 예시 작품 (data/works.json)
+  let minePosts = []; // 내가 올린 작품 (확인 중인 것도)
   let limit = PAGE;
 
   const adStores = () => new Map(site.ads().map((a) => [a.storeId, a.storeName]));
@@ -112,7 +114,12 @@
   }
   const loadTalk = async (kj) => {
     const d = kj && me ? await kj.api(API, null, 'GET', { quiet: true }) : await fetch(API, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null));
-    if (d && d.works) { talk = d.works; drawTalk(); }
+    if (!d || !d.works) return;
+    talk = d.works; minePosts = d.mine || [];
+    const before = openId && dlg.open;
+    works = [...(d.posts || []).map((p) => ({ ...p, real: true, likes: 0, comments: [], alt: `${p.author}님이 만든 ${p.title}` })), ...samples].sort(newest);
+    drawTalk();
+    if (!before) fromHash(); // 손님이 올린 작품 주소로 들어왔을 때
   };
   async function startTalk() {
     loadTalk(null).catch(() => {}); // 로그인을 기다리지 않고 먼저 보여 준다
@@ -130,6 +137,7 @@
     return null;
   }
   const setTalk = (id, patch) => { talk = { ...talk, [id]: { likes: 0, liked: false, comments: [], ...talk[id], ...patch } }; };
+  const newest = (a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : Number(Boolean(b.real)) - Number(Boolean(a.real))); // 최신순, 같은 날이면 손님 작품 먼저
   async function act(fn) {
     if (busy) return;
     busy = true;
@@ -164,12 +172,12 @@
       <article class="work-card" id="work-card-${esc(w.id)}">
         <button type="button" class="work-photo" data-work="${esc(w.id)}" aria-label="${esc(w.title)} 작품 자세히 보기">
           <img src="${esc(w.photo)}" alt="${esc(w.alt)}" loading="lazy" width="480" height="480">
-          <span class="work-flags"><span class="works-sample">예시</span><span class="work-ai">AI 사진</span></span>
+          ${w.real ? '' : '<span class="work-flags"><span class="works-sample">예시</span><span class="work-ai">AI 사진</span></span>'}
         </button>
         <div class="work-body">
           <h3 class="work-title"><button type="button" data-work="${esc(w.id)}">${esc(w.title)}</button></h3>
           <p class="work-meta"><span>${esc(w.author)}</span><span class="work-count" aria-label="하트 ${likesOf(w)}개">${heart}${won(likesOf(w))}</span><span class="work-count" aria-label="댓글 ${w.comments.length + kw.length + talkOf(w).comments.length}개">${bubbleIcon}${w.comments.length + kw.length + talkOf(w).comments.length}</span></p>
-          <ul class="work-chips" aria-label="쓴 원단">${chips}${fabs.length > 2 ? `<li class="work-chip-more">외 ${fabs.length - 2}개</li>` : ''}</ul>
+          ${fabs.length ? `<ul class="work-chips" aria-label="쓴 원단">${chips}${fabs.length > 2 ? `<li class="work-chip-more">외 ${fabs.length - 2}개</li>` : ''}</ul>` : ''}
           ${kw.length ? `<p class="work-kwon-hint"><img src="images/kwon/kwon-face.webp" alt="" width="22" height="22">디자이너 권이 댓글을 달았어요 <span class="ad-tag" title="${AD_TITLE}">광고</span></p>` : ''}
         </div>
       </article>
@@ -190,16 +198,42 @@
         ${x.ad ? `<span class="ad-tag" title="${AD_TITLE}">광고</span>` : ''}<span class="wd-go" aria-hidden="true">보기 →</span></button></li>`).join('');
     return `
       <button class="fd-close" type="button" data-wd-close aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
-      <figure class="wd-media"><img src="${esc(w.photo)}" alt="${esc(w.alt)}" width="720" height="720"><figcaption>예시 작품 · AI로 만든 사진이에요</figcaption></figure>
+      <figure class="wd-media${w.real ? ' is-real' : ''}"><img src="${esc(w.photo)}" alt="${esc(w.alt)}" width="720" height="720">${w.real ? '' : '<figcaption>예시 작품 · AI로 만든 사진이에요</figcaption>'}</figure>
       <div class="wd-body">
-        <p class="wd-kicker"><span class="works-sample">예시</span> 손님 작품</p>
+        <p class="wd-kicker">${w.real ? '' : '<span class="works-sample">예시</span> '}손님 작품</p>
         <h2 class="wd-title" id="wd-title">${esc(w.title)}</h2>
         <p class="wd-meta">${esc(w.author)} · ${md(w.date)}</p>
-        <p class="wd-desc">${esc(w.body)}</p>
-        <h3 class="wd-h">쓴 원단 <small>누르면 원단을 자세히 볼 수 있어요</small></h3>
-        <ul class="wd-fabrics">${fabItems}</ul>
+        ${w.body ? `<p class="wd-desc">${esc(w.body)}</p>` : ''}
+        ${fabs.length ? `<h3 class="wd-h">쓴 원단 <small>누르면 원단을 자세히 볼 수 있어요</small></h3>
+        <ul class="wd-fabrics">${fabItems}</ul>` : ''}
         <div id="wd-talk">${talkHTML(w)}</div>
       </div>`;
+  }
+
+  /** 작품 올리기 창. pick = 미리 고를 원단 번호, edit = 고칠 작품 번호 */
+  let catalog = null;
+  const write = ({ pick = '', edit = '' } = {}) => act(async (kj) => {
+    if (me.role === 'merchant' || me.role === 'admin') { site.toast('작품은 손님 계정으로 올릴 수 있어요'); return; }
+    if (!catalog) {
+      const d = await fetch('/data/catalog.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      catalog = (d && d.fabrics || []).filter((f) => site.fabric(f.id));
+    }
+    let work = null;
+    if (edit) {
+      await loadTalk(kj);
+      work = minePosts.find((p) => p.id === edit);
+      if (!work) { site.toast('이미 지워진 작품이에요'); return; }
+    }
+    window.KJWorkPost.open({ kj, me, fabrics: catalog, work, pick, done: () => loadTalk(kj).catch(() => {}) });
+  });
+  /** 마이페이지에서 온 주소: /?page=works&make=원단번호 (원단 없이 열려면 make=new) · &edit=작품번호. 한 번 열면 주소에서 뺀다 (새로고침해도 다시 열리지 않게) */
+  async function fromLink() {
+    const q = new URLSearchParams(location.search), pick = q.get('make') || '', edit = q.get('edit') || '';
+    if (!pick && !edit) return;
+    await write({ pick, edit });
+    if (!me) return; // 로그인하러 가는 중: 돌아왔을 때 이어서 열게 주소를 둔다
+    q.delete('make'); q.delete('edit');
+    history.replaceState(null, '', `${location.pathname}${q.size ? `?${q}` : ''}${location.hash}`);
   }
 
   function openWork(id) {
@@ -222,7 +256,7 @@
     if (e.target.closest('[data-work-login]')) { act(async () => drawTalk()); return; }
     const del = e.target.closest('[data-work-uncomment]');
     if (del) { if (window.confirm('이 댓글을 지울까요?')) dropComment(openId, del.dataset.workUncomment); return; }
-    if (e.target.closest('[data-work-upload]')) { site.toast(SOON); return; }
+    if (e.target.closest('[data-work-upload]')) { write(); return; }
     if (e.target === dlg || e.target.closest('[data-wd-close]')) dlg.close();
   });
   inner.addEventListener('submit', (e) => {
@@ -244,11 +278,13 @@
     .then(() => fetch('data/works.json', { cache: 'no-cache' }))
     .then((r) => (r.ok ? r.json() : null))
     .then((d) => {
-      works = (d && Array.isArray(d.works) ? d.works : []).slice().sort((a, b) => (a.date < b.date ? 1 : -1)); // 최신순
+      samples = (d && Array.isArray(d.works) ? d.works : []).slice();
+      works = samples.slice().sort(newest);
       if (!works.length) { hideWorks(); return; }
       render();
       fromHash();
       startTalk();
+      fromLink();
     })
     .catch(hideWorks);
 })();

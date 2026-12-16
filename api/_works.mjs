@@ -3,9 +3,11 @@
 //   POST /api/hit?view=works {action:'like', work, on}        로그인한 사람: 하트 누르기·빼기 (한 사람이 한 작품에 하나)
 //   POST /api/hit?view=works {action:'comment', work, body}   로그인한 사람: 댓글 남기기
 //   POST /api/hit?view=works {action:'uncomment', work, id}   댓글 쓴 사람(또는 관리자): 지우기
+//   손님이 작품을 올리고 고치고 지우기, 관리자 확인 (2026-12-17)  → 규칙은 _works_posts.mjs
 // 저장은 방문자 수와 같은 Redis. 작품마다 works:likes:{작품}(사람 번호 묶음), works:comments:{작품}(댓글 번호 → 댓글).
 // 사람 번호는 밖으로 내보내지 않는다 (내 것인지만 mine 으로 알려 준다).
 import { randomUUID } from 'node:crypto';
+import { handlePosts, postLists, readPosts, POSTS, POST_ACTIONS } from './_works_posts.mjs';
 
 const WORKS = Array.from({ length: 30 }, (_, i) => `w${String(i + 1).padStart(2, '0')}`); // data/works.json 의 작품 번호 모양
 export const MAX_BODY = 300; // 댓글 글자 수
@@ -13,9 +15,9 @@ export const MAX_PER_WORK = 300; // 작품 하나에 남길 수 있는 댓글 �
 export const PER_MINUTE = 5; // 한 사람이 1분에 남길 수 있는 댓글 수
 const likes = (w) => `works:likes:${w}`;
 const comments = (w) => `works:comments:${w}`;
-const no = (status, message) => ({ status, body: { error: message } });
+const no = (status, message) => ({ status, body: { error: message, message } });
 
-/** 로그인한 사람 → { id, name, admin } | null. 확인하지 못하면 던진다 */
+/** 로그인한 사람 → { id, name, admin, merchant(상인일 때만) } | null. 확인하지 못하면 던진다 */
 export async function supabaseUser(headers, { env = process.env, fetch: fetchFn = fetch } = {}) {
   const m = /^Bearer\s+(\S+)$/i.exec(String((headers || {}).authorization || '').trim());
   if (!m) return null;
@@ -29,7 +31,7 @@ export async function supabaseUser(headers, { env = process.env, fetch: fetchFn 
   const p = await fetchFn(`${url}/rest/v1/profiles?id=eq.${encodeURIComponent(user.id)}&select=role,name`, { headers: { apikey: key, Authorization: `Bearer ${key}` } });
   if (!p.ok) throw new Error('profiles');
   const row = ((await p.json().catch(() => [])) || [])[0] || {};
-  return { id: user.id, name: String(row.name || '').trim().slice(0, 30) || '손님', admin: row.role === 'admin' };
+  return { id: user.id, name: String(row.name || '').trim().slice(0, 30) || '손님', admin: row.role === 'admin', ...(row.role === 'merchant' ? { merchant: true } : {}) };
 }
 
 /** HGETALL 결과([번호, 글, 번호, 글…] 또는 { 번호: 글 }) → 오래된 것부터 */
@@ -42,26 +44,33 @@ function readComments(raw, me) {
       ...(me && me.admin && c.uid !== me.id ? { other: true } : {}) })); // 관리자가 지울 수 있을 뿐 직접 쓴 것은 아닌 댓글
 }
 
-/** input = { method, body, headers }, deps = { redis(명령들) → 결과들, user(headers), now } → { status, body } */
-export async function handleWorks(input, { redis, user, now = () => new Date() }) {
+/** input = { method, body, headers }, deps = { redis(명령들) → 결과들, user(headers), photos(작품 사진 저장소), now } → { status, body } */
+export async function handleWorks(input, { redis, user, photos, now = () => new Date() }) {
   const post = input.method === 'POST';
   if (!post && input.method !== 'GET') return no(405, '지원하지 않는 요청이에요');
   let me = null;
   try { me = await user(input.headers); } catch { if (post) return no(503, '로그인을 확인하지 못했어요. 잠시 뒤 다시 해 주세요'); }
   if (!post) {
-    const out = await redis(WORKS.flatMap((w) => [['SCARD', likes(w)], ['HGETALL', comments(w)], me ? ['SISMEMBER', likes(w), me.id] : ['ECHO', '0']]));
+    const [raw] = await redis([['HGETALL', POSTS]]);
+    const lists = postLists(readPosts(raw), me, photos);
+    const ids = [...WORKS, ...lists.posts.map((p) => p.id)]; // 확인받은 작품만: 확인 중인 작품은 하트·댓글도 나가지 않는다
+    const out = await redis(ids.flatMap((w) => [['SCARD', likes(w)], ['HGETALL', comments(w)], me ? ['SISMEMBER', likes(w), me.id] : ['ECHO', '0']]));
     const works = {};
-    WORKS.forEach((w, i) => {
+    ids.forEach((w, i) => {
       const n = Number(out[i * 3]) || 0, list = readComments(out[i * 3 + 1], me), liked = Boolean(me) && Number(out[i * 3 + 2]) === 1;
       if (n || list.length) works[w] = { likes: n, liked, comments: list };
     });
-    return { status: 200, body: { works } };
+    return { status: 200, body: { works, ...lists } };
   }
   if (!me) return no(401, '로그인하면 하트와 댓글을 남길 수 있어요');
   let b = input.body;
   if (typeof b === 'string') { try { b = JSON.parse(b); } catch { b = null; } }
+  if (b && POST_ACTIONS.includes(b.action)) return handlePosts(b, me, { redis, photos, now });
   const w = b && b.work;
-  if (!WORKS.includes(w)) return no(400, '없는 작품이에요');
+  if (!WORKS.includes(w)) {
+    const shown = typeof w === 'string' && readPosts((await redis([['HGETALL', POSTS]]))[0]).some((p) => p.id === w && p.status === 'ok');
+    if (!shown) return no(400, '없는 작품이에요');
+  }
 
   if (b.action === 'like') {
     const [, n] = await redis([[b.on ? 'SADD' : 'SREM', likes(w), me.id], ['SCARD', likes(w)]]);

@@ -1055,7 +1055,7 @@ test('주문 내역: 원단 500개(QL-)의 주문 줄에는 원단 사진과 원
   const { cards } = await ordersTab({ orders: [ql] });
   const card = cards()[0];
   assert.deepEqual(findAll(card, e => e.tagName === 'IMG').map(e => e.attrs.src), ['/images/fabrics/QL-060549.jpg']);
-  assert.deepEqual(findAll(card, e => e.tagName === 'A').map(e => e.attrs.href), ['/#fabric-QL-060549']);
+  assert.deepEqual(findAll(card, e => e.tagName === 'A').map(e => e.attrs.href), ['/#fabric-QL-060549', '/?page=works&make=QL-060549']); // 준비가 끝난 원단만 작품 올리기
   assert.equal(findAll(card, e => /thumb-empty/.test(e.className)).length, 1);
 });
 
@@ -1409,4 +1409,28 @@ test('이 화면에서 위쪽 마이페이지(#orders)를 누르면 주문 내�
   p.location.hash = '';
   for (const f of on.hashchange) f({});
   assert.equal(p.$('tab-cart').attrs['aria-selected'], 'true', '뒤로 가면 장바구니 탭으로 돌아온다');
+});
+
+// ── 내가 올린 작품 (2026-12-17 사용자 요청) ─────────────────
+
+test('내가 올린 작품: 상태·고치기·지우기가 보이고, 지우면 사라진다', async () => {
+  const s = shop(), sent: any[] = [], api = s.kj.api;
+  const mine = [{ id: 'u1', title: '앞치마', photo: 'https://x/1.jpg', date: '2026-12-17', status: 'wait' }, { id: 'u2', title: '가방', photo: 'https://x/2.jpg', date: '2026-12-16', status: 'no', reason: '사진이 흐려요' }];
+  s.kj.api = async (path: string, body: any, ...rest: any[]) => {
+    if (path !== '/api/hit?view=works') return api(path, body, ...rest);
+    if (body) { sent.push(body); return { ok: true }; }
+    return { works: { u9: { liked: true, comments: [] } }, posts: [{ id: 'u9', title: '남의 작품', author: '이웃', photo: 'https://x/9.jpg' }], mine };
+  };
+  const p = boot(s.kj, '', '#works', { fetch: async () => ({ ok: true, json: async () => ({ works: [] }) }), confirm: () => true });
+  await flush();
+  assert.equal(p.$('posts-box').hidden, false);
+  assert.equal(p.$('n-works').textContent, '3');
+  const cards = () => findAll(p.$('posts-list'), e => e.className === 'w-card');
+  assert.match(textOf(cards()[0]), /앞치마.*확인 중이에요.*고치기.*지우기/);
+  assert.match(textOf(cards()[1]), /이유: 사진이 흐려요/);
+  assert.equal(findAll(cards()[0], e => e.tagName === 'A')[0].attrs.href, '/?page=works&edit=u1');
+  assert.match(textOf(p.$('works-list')), /남의 작품/);
+  await press(findAll(cards()[0], e => e.attrs['data-action'] === 'post-delete')[0]);
+  assert.deepEqual({ ...sent[0] }, { action: 'delete', work: 'u1' });
+  assert.equal(cards().length, 1);
 });

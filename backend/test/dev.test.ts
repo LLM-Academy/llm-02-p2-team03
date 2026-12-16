@@ -22,7 +22,7 @@ test('웹사이트 폴더 밖으로 나가는 경로는 거절한다', () => {
 test('하트·댓글(/api/hit?view=works)이 로컬에서도 열리고, 방문자는 세지 않는다', async () => {
   const r = await fetch(base + '/api/hit?view=works');
   assert.equal(r.status, 200);
-  assert.deepEqual(await r.json(), { works: {} });
+  assert.deepEqual(await r.json(), { works: {}, posts: [] });
   assert.equal((await fetch(base + '/api/hit?view=works', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'like', work: 'w01', on: true }) })).status, 401);
   assert.equal((await fetch(base + '/api/hit', { method: 'POST', body: '{}' })).status, 204);
 });

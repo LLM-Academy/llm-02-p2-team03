@@ -213,3 +213,18 @@ html:has(.c-pop[open]) { overflow: hidden; }
   .c-pop-text { padding: 20px 18px; }
 }
 @media (max-width: 359px) { .c-fan { margin: -10px 0 0; transform: scale(.84); } }
+
+/* 내가 올린 작품 (2026-12-17) */
+.w-mine { margin: 0 0 30px; }
+.w-mine-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 0 0 12px; }
+.w-mine-head h2, .w-said-title { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -.02em; }
+.w-said-title { margin-bottom: 12px; }
+.w-mine-head a { font-size: 15px; font-weight: 700; color: var(--accent-dark); text-decoration: underline; text-underline-offset: 3px; }
+.w-mine .w-marks { align-items: center; }
+.w-why { margin: 2px 0 0; font-size: 14.5px; color: var(--bad); }
+.w-do { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.w-do a, .w-do button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border: 1px solid var(--line); border-radius: 99px; background: #fff; font-size: 15px; font-weight: 700; color: var(--ink-2); text-decoration: none; }
+.w-do a:hover { border-color: var(--ink); }
+.w-do button:hover:not(:disabled) { border-color: var(--bad); color: var(--bad); }
+.o-make { grid-column: 1 / -1; justify-self: end; display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border: 1.5px solid var(--accent-dark); border-radius: 99px; font-size: 15px; font-weight: 700; color: var(--accent-dark); text-decoration: none; }
+.o-make:hover { background: var(--accent-soft); }
