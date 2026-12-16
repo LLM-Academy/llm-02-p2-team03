@@ -7,18 +7,53 @@ const site = new URL('../../웹사이트/', import.meta.url);
 const read = (p: string) => readFileSync(new URL(p, site), 'utf8');
 const M = createRequire(import.meta.url)('../../웹사이트/js/kj-menu.js');
 
-test('위 메뉴: 상점·작품도 펼침 칸이 있고, 마우스를 올리면 그 칸이 열린다', () => {
+test('위 메뉴: 상점·작품의 펼침 칸에는 모두 보기만 있다', () => {
   const cat = { stores: [{ id: 'S1', name: '가', count: 3 }, { id: 'S2', name: '나', count: 9 }] };
   const [stores, works] = M.extras(cat, [{ title: '파우치' }]);
   assert.equal(stores.id, 'stores');
-  assert.deepEqual(stores.items.map((x: any) => x.label), ['모든 상점 보기', '나', '가']); // 원단이 많은 상점부터
-  assert.equal(stores.items[1].href, '/?store=S2');
-  assert.deepEqual(works.items.map((x: any) => x.label), ['모든 작품 보기', '파우치']);
+  assert.deepEqual(stores.items.map((x: any) => [x.label, x.href]), [['모든 상점 보기', '/?page=stores']]);
+  assert.deepEqual(works.items.map((x: any) => [x.label, x.href, x.count]), [['모든 작품 보기', '/?page=works', 1]]);
   const html = M.panelHTML([stores, works]);
   assert.match(html, /data-col="stores"[^]*href="\/\?page=stores"/);
+  assert.doesNotMatch(html, /mega-toggle/); // 휴대폰: 하나뿐이라 펼치는 단추가 필요 없다 (이름을 누르면 바로 간다)
   assert.equal(M.extras(cat, []).length, 1); // 작품이 없으면 작품 칸은 뺀다
-  assert.match(read('js/kj-menu.js'), /var cat = a\.dataset\.cat \|\| a\.dataset\.page;/);
   assert.match(read('js/main.js'), /KJMenu\.columns\(data\)\.concat\(window\.KJMenu\.extras\(data, menuWorks\)\)/);
+});
+
+/** 메뉴 움직임 시험용 작은 화면: 메뉴 둘(0~50, 100~150)과 펼침 칸 */
+function menuStage() {
+  const node = (data: any = {}) => {
+    const on: Record<string, any> = {}, cls = new Set<string>();
+    return { dataset: data, on, cls, style: {}, addEventListener: (t: string, f: any) => { on[t] = f; }, contains(x: any) { return x === this; },
+      classList: { add: (c: string) => cls.add(c), remove: (c: string) => cls.delete(c), contains: (c: string) => cls.has(c), toggle: (c: string, v: boolean) => (v ? cls.add(c) : cls.delete(c)) } } as any;
+  };
+  const a = node({ cat: 'cotton' }), b = node({ page: 'stores' }), nav = node(), mega = node();
+  a.getBoundingClientRect = () => ({ left: 0, right: 50 }); b.getBoundingClientRect = () => ({ left: 100, right: 150 });
+  const cols = ['cotton', 'stores'].map((col) => { const c = node({ col }); c.closest = () => c; return c; });
+  nav.querySelectorAll = () => [a, b]; mega.querySelectorAll = () => cols; mega.offsetParent = null;
+  const g = globalThis as any, keep = [g.document, g.window];
+  g.document = { addEventListener() {} }; g.window = { addEventListener() {} };
+  try { M.wire(nav, mega); } finally { [g.document, g.window] = keep; }
+  return { nav, mega, cols, b, hot: () => cols.filter((c) => c.cls.has('is-hot')).map((c) => c.dataset.col) };
+}
+
+test('위 메뉴: 글자 옆 빈 곳에 올려도 펼쳐지고, 펼친 칸 안에서는 강조가 마우스를 따라간다', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const s = menuStage();
+  s.nav.on.mousemove({ target: s.nav, clientX: 60 }); // 첫 글자 오른쪽 빈 곳
+  t.mock.timers.tick(80);
+  s.nav.on.mousemove({ target: s.nav, clientX: 62 }); // 움직여도 기다리는 시간이 다시 시작되지 않는다
+  t.mock.timers.tick(40);
+  assert.equal(s.mega.cls.has('is-open'), true);
+  assert.deepEqual(s.hot(), ['cotton']);
+  s.nav.on.mousemove({ target: s.nav, clientX: 90 });
+  assert.deepEqual(s.hot(), ['stores']);
+  s.mega.on.mouseover({ target: s.cols[0] });
+  assert.deepEqual(s.hot(), ['cotton']);
+  s.nav.on.mouseleave({});
+  t.mock.timers.tick(220);
+  assert.equal(s.mega.cls.has('is-open'), false);
+  assert.equal(M.nearest([{ left: 0, right: 50 }, { left: 100, right: 150 }], 120), 1);
 });
 
 test('모두 지우기: 아래에서 고른 조건이 있으면 위 메뉴 종류는 남기고, 종류만 남았으면 종류까지 지운다', () => {
