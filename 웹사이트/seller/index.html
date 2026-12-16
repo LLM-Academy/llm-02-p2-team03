@@ -451,6 +451,27 @@ ol.steps,.steps{grid-template-columns:repeat(5,minmax(0,1fr))!important} /* 단�
 .poster .pneed b{color:#fff}
 .pchip{font:inherit;font-size:13px;border:1.5px solid #cfc9c0;background:#fff;color:var(--ink);border-radius:99px;padding:4px 11px;cursor:pointer;min-height:32px}
 .pchip.on{background:var(--ind);color:#fff;border-color:var(--ind)}
+.vsaid{margin:4px 0 0;font-size:14px;background:var(--bg2);border-radius:10px;padding:8px 12px}.vsaid b{display:block;font-size:12px;color:var(--sub);margin-bottom:2px}
+.regcards{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr);grid-auto-flow:dense;gap:16px;margin-top:14px;align-items:stretch}
+.regcards>.pane{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:0 14px 30px -26px rgba(60,30,10,.6)}
+.regcards .pane h2{margin:0 0 4px;font-size:18px}
+.regcards .pane .muted{margin:0 0 10px;font-size:14px}
+.regcards .cutline{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:0 0 10px}.regcards .cutline li{padding:8px 10px}
+.regcards .gv{margin:0;padding:8px 10px 10px}
+.regcards .vreq{margin:0 0 10px!important;flex:0 0 auto!important;align-self:stretch;grid-template-rows:none!important;height:auto!important}
+.rc-ex{margin:0 0 8px;font-size:14px;background:var(--bg2);border-radius:10px;padding:8px 12px;line-height:1.5}.rc-ex b{display:block;font-size:12px;color:var(--sub)}
+.regcards .rc-tip{font-size:13px!important;margin:0!important}
+.regcards .drop{margin:0 0 10px}
+.regcards .recst:empty{display:none}
+/* 마이크 버튼이 글(예시 문장)을 가리지 않게 오른쪽을 비워 둬요 */
+.tawrap textarea{padding-right:86px!important;min-height:110px}
+.rc-lab{font-size:14px;font-weight:700;margin:0 0 4px;display:block}
+.rc-ta{width:100%;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;resize:vertical;background:#fff;color:var(--ink);min-height:96px;margin:0 0 6px;box-sizing:border-box}
+.rc-ta:focus{outline:2px solid var(--acc);outline-offset:1px}
+.regcards .media video{max-height:220px}
+@media(max-width:1000px){.regcards{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.regcards>.rc-guide{grid-column:1/-1}.regcards>.rc-guide .gv video{max-height:260px}}
+@media(max-width:680px){.regcards{grid-template-columns:minmax(0,1fr)}}
+.vreq .mg-h,.vreq .mg-sub{margin:0}
 .prow{display:flex;gap:10px;flex-wrap:wrap}.prow .btn{flex:1;min-width:180px}
 .phone[data-step="p"] .body{max-width:760px;margin:0 auto}
 .phone[data-step="p"] .poster{margin:12px 0}
@@ -618,16 +639,23 @@ function modeNote(){if(!C.ready)return '<p class="mode">AI 분석 서버를 확�
 function view(){
   if(st.step===0&&B.items.length)return batchView();
   if(st.step===0){const big=st.file&&st.file.size>32*1024*1024;
-    return `${modeNote()}<div class="two"><section class="pane"><h2><i>1</i>영상 올리기</h2><p class="muted">15초 안팎으로, 이 순서대로 끊지 말고 찍어 주세요.</p>
-    <ol class="cutline">${[['전체','펼쳐서 위에서'],['가까이','짜임과 결'],['만지기','구기고 당기기'],['빛 비추기','비침 정도']].map(c=>`<li><b>${c[0]}</b><span>${c[1]}</span></li>`).join('')}</ol>
+    // 2026-12-16 피드백: '원단 설명하기' 칸을 없애고, 필수 사항은 영상 올리기 칸에. 설명은 영상 속 말에서 자동으로 받아 적어요
+    return `${modeNote()}<div class="regcards">
+    <section class="pane rc rc-up"><h2><i>1</i>영상 올리기</h2><p class="muted">찍으면서 말로 설명해 주세요. 원단이 여러 개면 영상을 여러 개 올려도 돼요.</p>
+      <div class="saybox merged vreq"><p class="mg-h"><span>🎙 찍으면서 이것만은 꼭 말해 주세요 (필수)</span></p><ul class="mg-req"><li>원단 종류</li><li>폭</li><li>판매 단위</li><li>가격</li><li>혼용률</li><li class="opt">커튼이면 방염</li></ul></div>
+
     ${st.file?`<div class="media vwrap"><video src="${st.vurl}" controls playsinline muted></video><button type="button" class="xbtn" id="unfile" data-unfile="1" aria-label="올린 영상 취소" title="영상 취소">✕</button></div><button type="button" class="unfile2" data-unfile="1">✕ 영상 취소</button><p class="muted">${esc(st.file.name)} · ${(st.file.size/1048576).toFixed(1)}MB${big?' · <b class="bad">32MB를 넘어요. 15초 안팎으로 다시 찍거나 화질을 낮춰 주세요.</b>':''}</p>`:''}
-    <div class="drop" id="drop"><label class="btn${st.file?' ghost':''}" for="file">${st.file?'+ 다른 원단 영상 추가하기':'영상 올리기'}</label><input type="file" id="file" accept="video/*" multiple><p class="drophint">${st.file?'원단이 여러 개면 영상을 <b>하나씩 계속 추가</b>하세요. 추가하면 원단마다 포스터를 만들어 <b>한 번에 등록</b>할 수 있어요. 지금 영상을 바꾸려면 ✕를 누르세요.':'또는 영상 파일을 여기로 끌어다 놓으세요 · 원단이 여러 개면 <b>여러 개 한꺼번에</b> 고르거나 <b>하나씩 추가</b>해도 돼요'}</p></div>
-    <div class="gv"><b class="gv-h">촬영 예시 영상 (25초)</b><video class="hv" src="guide-video.mp4" poster="guide-poster.jpg" controls muted playsinline preload="metadata" aria-label="원단 촬영 방법 가이드 영상 (우리 팀 촬영)"></video></div></section>
-    <section class="pane"><h2><i>2</i>원단 설명하기</h2><p class="muted">🎙 버튼을 누르고 말하거나 직접 적어 주세요.</p><div class="saybox merged"><label for="said" class="mg-h"><span>이것만은 꼭 넣어 주세요 (필수)</span></label><ul class="mg-req"><li>원단 종류</li><li>폭</li><li>판매 단위</li><li>가격</li><li>혼용률</li><li class="opt">커튼이면 방염</li></ul>
-      <div class="tawrap"><textarea id="said" rows="3" placeholder="예) 면 100% 광목이고요, 폭은 110이에요. 한 마에 오천 원이고 한 마부터 팔아요.">${esc(st.said)}</textarea>${true?`<button type="button" class="micbtn${C.stt?'':' off'}${rec.on?' on':''}${rec.busy?' busy':''}" id="mic" aria-pressed="${rec.on}" aria-label="${rec.on?'녹음 멈추기':'말로 설명하기'}" title="${rec.on?'녹음 멈추기':'말로 설명하기'}"${rec.busy?' disabled':''}>${rec.on?STOPSVG:MICSVG}</button>`:''}</div>
-      <p class="mg-sub">세탁 방법, 번수도 알면 같이 말해 주세요.</p><p class="recst" id="recst" aria-live="polite">${rec.on?`<b class="dotred"></b>듣는 중 <span id="rect">${fmtT(rec.sec)}</span> · 다 말하면 ■ 버튼을 눌러 주세요`:rec.busy?'말한 내용을 글로 바꾸는 중이에요…':vs.busy?'영상 속 말을 글로 바꾸는 중이에요… (몇 초 걸려요)':esc(vs.msg)}</p></div>
-      ${st.err?`<p class="warn">${esc(st.err)}</p>`:''}
-      ${st.file?`<button class="btn" id="go"${big||rec.on||rec.busy?' disabled':''}>${C.ai?'AI 분석 시작 (Gemini)':'예시 결과로 분석해 보기'}</button>`:`<button class="btn" id="go" disabled>${C.ai?'AI 분석 시작 (Gemini)':'예시 결과로 분석해 보기'}</button><p class="recst">영상을 올리면 누를 수 있어요.</p>`}</section></div>
+    <div class="drop" id="drop"><label class="btn${st.file?' ghost':''}" for="file">${st.file?'+ 다른 원단 영상 추가하기':'영상 올리기'}</label><input type="file" id="file" accept="video/*" multiple><p class="drophint">${st.file?'원단이 여러 개면 <b>하나씩 계속 추가</b>하세요. 바꾸려면 ✕를 누르세요.':'또는 여기로 끌어다 놓으세요'}</p></div>
+    ${st.err?`<p class="warn">${esc(st.err)}</p>`:''}
+    ${st.file?`<button class="btn" id="go"${big?' disabled':''}>${C.ai?'AI 분석 시작 (Gemini)':'예시 결과로 분석해 보기'}</button>`:`<button class="btn" id="go" disabled>${C.ai?'AI 분석 시작 (Gemini)':'예시 결과로 분석해 보기'}</button><p class="recst">영상을 올리면 누를 수 있어요.</p>`}</section>
+    <section class="pane rc rc-guide"><h2><i>2</i>이렇게 찍어 주세요 (가이드 영상)</h2><p class="muted">15초 안팎, 이 순서대로 끊지 말고 찍어요.</p>
+      <ol class="cutline">${[['전체','펼쳐서 위에서'],['가까이','짜임과 결'],['만지기','구기고 당기기'],['빛 비추기','비침 정도']].map(c=>`<li><b>${c[0]}</b><span>${c[1]}</span></li>`).join('')}</ol>
+      <div class="gv"><b class="gv-h">촬영 예시 영상 (25초)</b><video class="hv" src="guide-video.mp4" poster="guide-poster.jpg" controls muted playsinline preload="metadata" aria-label="원단 촬영 방법 가이드 영상 (우리 팀 촬영)"></video></div></section>
+    <section class="pane rc rc-text"><h2><i>3</i>글로 적어 주세요</h2><p class="muted">영상 속 말은 여기에 저절로 받아 적어요. 글이 편하면 직접 적어도 되고, 틀린 글자는 고치면 돼요.</p>
+      <label class="rc-lab" for="said">✏️ 글로 적기 (영상 속 말도 여기에 적혀요)</label>
+      <textarea id="said" class="rc-ta" rows="4" placeholder="예) 면 100% 광목이고요, 폭은 110이에요. 한 마에 오천 원이고 한 마부터 팔아요.">${esc(st.said)}</textarea>
+      <p class="recst" id="recst" aria-live="polite">${vs.busy?'영상 속 말을 글로 바꾸는 중이에요… (몇 초 걸려요)':esc(vs.msg)}</p>
+      <p class="muted rc-tip">세탁 방법, 번수도 알면 같이 적어 주세요. 빠뜨린 건 포스터 화면에서 채우면 돼요.</p></section></div>
     <details class="ex" data-keep="ex"${kept.ex?' open':''}><summary>영상이 없으면 예시 원단으로 해 보기</summary><div class="chips">${Object.entries(S).map(([k,v])=>`<button class="chip" data-k="${k}">${sw(v,'ch'+k)}<span><b>${esc(v.label)}</b><small>“${esc(v.said.slice(0,22))}…”</small></span></button>`).join('')}</div></details>`}
   if(st.step===1)return `<div class="wait">${st.vurl?`<video src="${st.vurl}" autoplay loop muted playsinline aria-label="올린 영상"></video>`:''}<div><h2>${st.voiceOnly?'AI가 말한 내용을 정리하고 있어요':'AI가 영상을 보고 있어요'}</h2><p class="muted">${st.voiceOnly?'보통 5~15초 걸려요.':'보통 20~40초 걸려요.'}</p><ul class="prog" id="prog">${(st.ex?['예시 불러오기','상품 정보 칸 채우기']:st.voiceOnly?['사장님 말 정리하기','Gemini가 상품 정보 칸 채우기']:['영상에서 장면 4장 뽑기','Gemini가 색·무늬·두께 읽기','손 없는 대표 사진 고르기','상품 정보 칸 채우기']).map(t=>`<li><span class="dot"></span>${t}</li>`).join('')}</ul>${st.err?`<p class="warn">${esc(st.err)}</p><button class="btn ghost" id="restart">처음으로</button>`:`<button class="btn ghost" id="cancel">분석 취소</button>`}</div></div>`;
   if(st.step===2){const miss=missing();
@@ -944,7 +972,7 @@ app.addEventListener('click',e=>{const t=e.target;
     else st.vals[k]=(val(k)===x&&k!=='material'&&srcOf(k)==='edit'&&!['inStock','sellUnitMa'].includes(k))?null:x;
     const y=scrollY;render();scrollTo(0,y);return}
   if(t.id==='go'&&vs.busy){toast('영상 속 말을 글로 바꾸는 중이에요. 잠깐만 기다려 주세요');return}
-  if(t.id==='go'){st.said=($('said')?.value||'').trim();if(C.ai)runGemini();else runExample('a');return}
+  if(t.id==='go'){st.said=(($('said')?.value)??st.said??'').trim();if(C.ai)runGemini();else runExample('a');return}
   if(t.id==='toCheck'&&st.step===3){st.step=2;render();return}
   if(t.id==='regBtn'&&st.step===3){const m=missing();if(m.length){toast('포스터에서 비운 칸이 있어요: '+m.join(', '));return}if(!st.saving)submit();return}
   if(t.id==='toBatch'){backToBatch();return}
@@ -954,7 +982,7 @@ app.addEventListener('click',e=>{const t=e.target;
     if(a==='open')openItem(it);else if(a==='ok')approveItem(it);else if(a==='retry'){it.state='wait';it.msg='';bDraw();runBatch()}else if(a==='rm'){URL.revokeObjectURL(it.vurl);B.items.splice(B.items.indexOf(it),1);render()}return}
   if(t.id==='again'||t.id==='restart'){reset();return}
   if(t.id==='cancel'){backToFile('분석을 취소했어요. 영상은 그대로 있어요');return}
-  if(t.closest('[data-unfile]')){vsStop();if(st.vurl)URL.revokeObjectURL(st.vurl);st.file=null;st.vurl=null;st.err='';render();toast('영상을 뺐어요');return}
+  if(t.closest('[data-unfile]')){vsStop();if(st.vurl)URL.revokeObjectURL(st.vurl);st.said=$('said')?.value??st.said;st.file=null;st.vurl=null;st.err='';render();toast('영상을 뺐어요');return}
   if(t.closest('#mic')){if(!C.stt){micOff();return}if(rec.busy)return;if(rec.on)recStop();else recStart();return}});
 function setFile(f){if(!f)return;if(!/^video\//.test(f.type)&&!/\.(mp4|mov|m4v|webm)$/i.test(f.name)){toast('영상 파일만 올릴 수 있어요 (MP4, MOV, WebM)');return}
   if(st.vurl)URL.revokeObjectURL(st.vurl);st.file=f;st.vurl=URL.createObjectURL(f);st.err='';st.said=$('said')?.value||st.said;vsStop();render();vsayFrom(f)}
