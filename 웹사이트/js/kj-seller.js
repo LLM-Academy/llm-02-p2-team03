@@ -275,9 +275,6 @@
     var who = document.querySelector('.shead .who');
     if (!who || !user) return;
     who.textContent = '';
-    var back = el('a', { 'class': 'tosite', href: '/' }); // 로그인해도 손님 화면으로 돌아가는 길은 남겨요 (2026-12-16 평가)
-    back.append(document.createTextNode('손님 화면 보기 →'));
-    who.append(back);
     window.KJ.mountLogout(who, user, '/');
   }
 

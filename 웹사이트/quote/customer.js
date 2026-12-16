@@ -86,6 +86,8 @@
 
   function push(node) { var log = $('log'); log.append(node); log.scrollTop = log.scrollHeight; return node; }
   function bot(t) { return t ? push(h('div', { class: 'msg bot' }, t)) : null; }
+  // 디자이너 권이 말하는 첫인사와 기다리는 동안 (그림은 quote.css, 2026-12-16)
+  function hello(t) { return push(h('div', { class: 'msg bot q-hello' }, t)); }
   function user(t) { return push(h('div', { class: 'msg user' }, t)); }
   function clearLog() { $('log').replaceChildren(); }
   function lockCard(card) { card.querySelectorAll('button, input, select').forEach(function (e) { e.disabled = true; }); }
@@ -96,7 +98,7 @@
   }
 
   function greet() {
-    bot('안녕하세요. 만들고 싶은 것을 말해 주시면 맞는 원단을 찾고, 필요한 양과 예상 금액을 알려 드려요.');
+    hello('안녕하세요. 만들고 싶은 것을 말해 주시면 맞는 원단을 찾고, 필요한 양과 예상 금액을 알려 드려요.');
     suggest(['아기 원피스 만들고 싶어요', '90 사이즈 아기 원피스 한 벌 만들래요', '거실 커튼 하려고요', '앞치마 만들래요']);
   }
 
@@ -118,7 +120,7 @@
     fromFabric = { id: id, name: view.name };
     push(h('div', { class: 'card' }, h('h3', null, '고른 원단'),
       h('div', { class: 'row pick' }, thumbLink(id), h('div', { class: 'pick-body' }, h('strong', null, view.name), h('div', { class: 'sub' }, [view.priceText, storeOf[id]].filter(Boolean).join(' · '))))));
-    bot('이 원단으로 무엇을 만드세요? 만들 것과 크기를 말해 주시면 필요한 양과 예상 금액을 알려 드려요.');
+    hello('이 원단으로 무엇을 만드세요? 만들 것과 크기를 말해 주시면 필요한 양과 예상 금액을 알려 드려요.');
     suggest(['아기 원피스 90 사이즈 한 벌', '창문 커튼', '앞치마 한 장', '필요한 양을 이미 알아요']);
   }
 
@@ -132,7 +134,7 @@
     if (busy) return null;
     var my = epoch;
     busy = true; setInputs(); showAlert('');
-    var wait = push(h('div', { class: 'msg bot sub' }, '확인하고 있어요…'));
+    var wait = push(h('div', { class: 'msg bot sub q-wait' }, '맞는 원단과 양을 재고 있어요…'));
     try {
       var r = await KJ.api(API + path, body);
       if (my !== epoch) return null;

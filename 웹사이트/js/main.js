@@ -292,7 +292,7 @@
       ? '<li class="sk-note" role="status">원단 500가지를 불러오는 중이에요</li>' + '<li class="sk" aria-hidden="true"><span></span><i></i><i></i></li>'.repeat(8) // 빈 화면 대신 자리부터 (2026-12-16 평가)
       : list.length
       ? (state.ids && state.byShop && state.sort === 'popular' ? shopGroupsHTML(shown) : shown.map(cardHTML).join(''))
-      : `<li class="empty"><strong>조건에 맞는 원단이 아직 없어요</strong>다른 종류를 고르거나 필터를 풀어 보세요.${state.query ? `<span class="empty-try">이런 말로 찾아보세요 ${['면 거즈', '체크', '데님', '아기 옷', '커튼', '만원대'].map((w) => `<a href="/?q=${encodeURIComponent(w)}">${w}</a>`).join('')}</span>` : '<br><br>'}<button class="btn btn-line btn-sm" type="button" data-reset>전체 원단 보기</button></li>`;
+      : `<li class="empty"><img class="empty-kwon" src="images/kwon/kwon-work.webp" alt="" width="377" height="480"><strong>조건에 맞는 원단이 아직 없어요</strong>다른 종류를 고르거나 필터를 풀어 보세요.${state.query ? `<span class="empty-try">이런 말로 찾아보세요 ${['면 거즈', '체크', '데님', '아기 옷', '커튼', '만원대'].map((w) => `<a href="/?q=${encodeURIComponent(w)}">${w}</a>`).join('')}</span>` : '<br><br>'}<button class="btn btn-line btn-sm" type="button" data-reset>전체 원단 보기</button></li>`;
 
     const rest = list.length - shown.length;
     moreBtn.hidden = list.length <= PAGE;

@@ -1711,3 +1711,8 @@ html.is-page .banner-why { display: none; }
   .hero.is-editorial.has-ad-set:not(.has-ad) .hero-inner { padding-bottom: 68px; }
   .hero.is-editorial.has-ad-set:not(.has-ad) .hero-media { height: calc(40vw + var(--ad-h, 116px) + 8px); }
 }
+
+/* 디자이너 권 새 그림 (2026-12-16 사용자가 보낸 두 장): 줄자로 재는 권은 기다리는 동안, 견본을 든 권은 안내할 때 */
+.empty .empty-kwon { display: block; width: auto; height: 150px; margin: 0 auto 12px; }
+.hero.is-loading::after { padding-top: 168px; background: url(/images/kwon/kwon-work.webp) center calc(50% - 22px) / auto 150px no-repeat; }
+@media (max-width: 760px) { .hero.is-loading { min-height: 260px; } }
