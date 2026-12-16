@@ -83,9 +83,14 @@
       '#kj-quote-fab:focus-visible{outline:3px solid #1f1a17;outline-offset:3px}' +
       '#kj-quote-fab{transition:transform .2s,background .2s,opacity .2s,visibility 0s}' +
       '#kj-quote-fab.is-tucked{opacity:0;visibility:hidden;transform:translateY(16px);transition:transform .2s,opacity .2s,visibility 0s .2s}' +
+      '#kj-quote-fab span{overflow:hidden;white-space:nowrap}' +
+      '#kj-quote-fab.is-small{width:78px;height:78px;box-sizing:border-box;padding:0;gap:0}#kj-quote-fab.is-small span{width:0;opacity:0}' +
+      '#kj-quote-fab.is-small img{left:0;bottom:0}' +
+      '@media (hover:hover){#kj-quote-fab.is-small:hover,#kj-quote-fab.is-small:focus-visible{width:auto;height:auto;padding:11px 24px 11px 88px;gap:12px}' +
+      '#kj-quote-fab.is-small:hover span,#kj-quote-fab.is-small:focus-visible span{width:auto;opacity:1}#kj-quote-fab.is-small:hover img,#kj-quote-fab.is-small:focus-visible img{left:8px;bottom:3px}}' +
       '@keyframes kj-hello{0%,100%{transform:rotate(0)}25%{transform:rotate(-9deg)}75%{transform:rotate(9deg)}}' +
       '@media (prefers-reduced-motion:no-preference){#kj-quote-fab img{animation:kj-hello .7s ease-in-out 1.2s 3}#kj-quote-fab:hover img{animation:kj-hello .7s ease-in-out infinite}}' +
-      '@media (max-width:520px){#kj-quote-fab{right:12px;bottom:12px;padding:8px 18px 8px 68px}#kj-quote-fab img{left:6px;width:56px;height:56px}#kj-quote-fab small{font-size:11.5px}#kj-quote-fab b{font-size:15.5px}}';
+      '@media (max-width:520px){#kj-quote-fab.is-small{width:62px;height:62px;padding:0}#kj-quote-fab.is-small img{left:0}#kj-quote-fab{right:12px;bottom:12px;padding:8px 18px 8px 68px}#kj-quote-fab img{left:6px;width:56px;height:56px}#kj-quote-fab small{font-size:11.5px}#kj-quote-fab b{font-size:15.5px}}';
     document.head.appendChild(style);
     var fab = document.createElement('a');
     fab.setAttribute('id', 'kj-quote-fab');
@@ -116,6 +121,15 @@
       var h = hero.getBoundingClientRect(), f = fab.getBoundingClientRect();
       fab.classList.toggle('is-tucked', h.height > 0 && h.bottom > f.top + 8 && h.top < f.bottom);
     };
+    // 원단 값과 맨 아래 링크를 가리지 않게 (2026-12-16 점검): 6초 뒤나 화면을 내리면 얼굴만 남기고, 맨 아래 칸이 보이면 그 위로 올린다
+    var foot = document.querySelector('.site-footer');
+    var shrink = function () { fab.classList.add('is-small'); };
+    window.setTimeout(shrink, 6000);
+    window.addEventListener('scroll', function () {
+      if (window.scrollY > 160) shrink();
+      var lift = foot ? window.innerHeight - foot.getBoundingClientRect().top : 0;
+      fab.style.marginBottom = lift > 0 ? Math.round(lift) + 'px' : '';
+    }, { passive: true });
     var soon = function () { if (!queued) { queued = true; window.requestAnimationFrame(check); } };
     window.addEventListener('scroll', soon, { passive: true });
     window.addEventListener('resize', soon);

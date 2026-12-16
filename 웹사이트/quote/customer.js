@@ -100,6 +100,28 @@
     suggest(['아기 원피스 만들고 싶어요', '90 사이즈 아기 원피스 한 벌 만들래요', '거실 커튼 하려고요', '앞치마 만들래요']);
   }
 
+  // ── 첫 화면 원단 창에서 온 손님 (/quote/?fabric=원단 번호, 2026-12-16 점검) ──
+  // 그 원단을 먼저 골라 두고, 만들 것만 물어요. 고른 원단이 없으면(품절·숨김) 보통 대화로 시작해요.
+  var fromFabric = null; // { id, name }: 첫 말에 원단 이름을 붙여 도우미가 다른 원단을 다시 추천하지 않게 해요
+  function fabricFromUrl() {
+    var id = new URLSearchParams(location.search).get('fabric') || '';
+    return /^[A-Za-z0-9-]{1,64}$/.test(id) ? id : null;
+  }
+  async function startWithFabric(id) {
+    newConversation();
+    var view = Q.productView(infoOf[id], storeOf[id]);
+    if (!view || view.soldOut) { showAlert('보시던 원단은 지금 살 수 없어요. 만들고 싶은 것을 말해 주시면 다른 원단을 찾아 드려요.'); return; }
+    var my = epoch;
+    clearLog(); suggest([]);
+    if (!(await call('/select', { sessionId: sessionId, productIds: [id] })) || my !== epoch) return;
+    selectedCount = 1;
+    fromFabric = { id: id, name: view.name };
+    push(h('div', { class: 'card' }, h('h3', null, '고른 원단'),
+      h('div', { class: 'row pick' }, thumbLink(id), h('div', { class: 'pick-body' }, h('strong', null, view.name), h('div', { class: 'sub' }, [view.priceText, storeOf[id]].filter(Boolean).join(' · '))))));
+    bot('이 원단으로 무엇을 만드세요? 만들 것과 크기를 말해 주시면 필요한 양과 예상 금액을 알려 드려요.');
+    suggest(['아기 원피스 90 사이즈 한 벌', '창문 커튼', '앞치마 한 장', '필요한 양을 이미 알아요']);
+  }
+
   // ── 서버 호출 ─────────────────────────────────────────────
 
   function get(path) { return KJ.api(API + path); }
@@ -190,8 +212,10 @@
     if (!text || busy || locked || !sessionId) return;
     var my = epoch;
     user(text); $('text').value = ''; suggest([]);
-    var r = await call('/chat', { sessionId: sessionId, text: text });
+    var first = fromFabric; fromFabric = null;
+    var r = await call('/chat', { sessionId: sessionId, text: first ? '이 원단으로 볼게요: ' + first.name + '. ' + text : text });
     if (my !== epoch) return;
+    if (!r && first) fromFabric = first; // 보내지 못했으면 다음 말에 다시 붙여요
     show(r);
     if (!locked) $('text').focus();
   }
@@ -567,7 +591,7 @@
   // ── 대화 열기 ─────────────────────────────────────────────
 
   function resetState() {
-    busy = false; selectedCount = 0; pendingConfirm = null; quoteCards = [];
+    busy = false; selectedCount = 0; pendingConfirm = null; fromFabric = null; quoteCards = [];
     stopWatch();
     unlockConversation();
     suggest([]);
@@ -644,7 +668,8 @@
     await loadStores();
     var fromUrl = Q.sessionIdFromUrl(location.search);
     loadList();
-    if (fromUrl) await openSession(fromUrl); else newConversation();
+    var fabric = fabricFromUrl();
+    if (fromUrl) await openSession(fromUrl); else if (fabric) await startWithFabric(fabric); else newConversation();
   }
 
   init().catch(function (e) { showAlert(msgOf(e)); });
