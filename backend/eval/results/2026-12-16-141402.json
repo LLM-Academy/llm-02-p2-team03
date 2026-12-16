@@ -1,0 +1,59 @@
+{
+  "id": "2026-12-16-141402",
+  "startedAt": "2026-12-16T05:14:02.924Z",
+  "commit": "0f6a9b74",
+  "models": [
+    "gemini-3.5-flash-lite"
+  ],
+  "caseIds": [
+    19,
+    24
+  ],
+  "repeat": 1,
+  "results": [
+    {
+      "model": "gemini-3.5-flash-lite",
+      "caseId": 19,
+      "round": 1,
+      "status": "pass",
+      "problem": null,
+      "turns": [
+        {
+          "user": "아기 원피스 만들고 싶어요",
+          "text": "아기 원피스에 어울리는 면 원단을 찾아보았어요. 화면에 나오는 추천 카드를 보시고 마음에 드는 원단을 골라 주세요.",
+          "cards": [
+            "recommend"
+          ]
+        }
+      ],
+      "usage": {
+        "calls": 2,
+        "ms": 4229,
+        "inputTokens": 5608,
+        "outputTokens": 77
+      },
+      "at": "2026-12-16T05:14:07.424Z"
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "caseId": 24,
+      "round": 1,
+      "status": "pass",
+      "problem": null,
+      "turns": [
+        {
+          "user": "옷 만들래요",
+          "text": "어떤 옷을 만들고 싶으신가요? 아기 옷, 어른 옷, 소품, 가방, 커튼, 침구 중에서 골라 주세요.",
+          "cards": []
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "ms": 1120,
+        "inputTokens": 2720,
+        "outputTokens": 36
+      },
+      "at": "2026-12-16T05:14:08.549Z"
+    }
+  ]
+}

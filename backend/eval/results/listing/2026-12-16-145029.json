@@ -1,0 +1,868 @@
+{
+  "id": "2026-12-16-145029",
+  "agent": "상품 등록 에이전트 (말로 등록)",
+  "startedAt": "2026-12-16T05:50:29.989Z",
+  "commit": "0f6a9b74 (커밋 안 한 수정 있음)",
+  "models": [
+    "gemini-3.5-flash-lite",
+    "nvidia/nemotron-3-ultra-550b-a55b",
+    "qwen/qwen4-35b-a3b",
+    "minimaxai/minimax-m3.1-flash"
+  ],
+  "caseIds": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+  ],
+  "repeat": 1,
+  "results": [
+    {
+      "model": "gemini-3.5-flash-lite",
+      "caseId": 1,
+      "round": 1,
+      "status": "pass",
+      "problem": null,
+      "turns": [
+        {
+          "user": "이십수 면이고요, 폭은 백오십, 마당 만 오천 원이에요. 한 마씩 팔아요.",
+          "text": "{\"notFabric\":false,\"materialFromSpeech\":true,\"hands\":[],\"thumbFrame\":0,\"thumbCrop\":null,\"v\":{\"material\":\"면\",\"widthCm\":150,\"sellUnitMa\":1,\"pricePerMa\":15000,\"blend\":null,\"fireproof\":null,\"wash\":null,\"yarn\":\"20수\",\"color\":null,\"pattern\":null,\"thickness\":null,\"sheer\":null,\"stretch\":null,\"touch\":null,\"uses\":[],\"name\":\"20수 면\",\"intro\":\"20수 면 원단입니다.\",\"tags\":[]}}",
+          "cards": []
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "ms": 1683,
+        "inputTokens": 710,
+        "outputTokens": 123
+      },
+      "at": "2026-12-16T05:50:31.936Z"
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "caseId": 2,
+      "round": 1,
+      "status": "pass",
+      "problem": null,
+      "turns": [
+        {
+          "user": "린넨 원단이고 폭은 백사십이요. 물빨래 하셔도 돼요.",
+          "text": "{\n  \"notFabric\": false,\n  \"materialFromSpeech\": true,\n  \"hands\": [],\n  \"thumbFrame\": 0,\n  \"thumbCrop\": null,\n  \"v\": {\n    \"material\": \"린넨\",\n    \"widthCm\": 140,\n    \"sellUnitMa\": null,\n    \"pricePerMa\": null,\n    \"blend\": null,\n    \"fireproof\": null,\n    \"wash\": \"물세탁\",\n    \"yarn\": null,\n    \"color\": null,\n    \"pattern\": null,\n    \"thickness\": null,\n    \"sheer\": null,\n    \"stretch\": null,\n    \"touch\": null,\n    \"uses\": [],\n    \"name\": \"린넨\",\n    \"intro\": \"물빨래 가능한 린넨 원단\",\n    \"tags\": []\n  }\n}",
+          "cards": []
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "ms": 3045,
+        "inputTokens": 704,
+        "outputTokens": 202
+      },
+      "at": "2026-12-16T05:50:34.985Z"
+    },
+    {
+      "model": "qwen/qwen4-35b-a3b",
+      "caseId": 1,
+      "round": 1,
+      "status": "pass",
+      "problem": null,
+      "turns": [
+        {
+          "user": "이십수 면이고요, 폭은 백오십, 마당 만 오천 원이에요. 한 마씩 팔아요.",
+          "text": "{\"notFabric\":false,\"materialFromSpeech\":true,\"hands\":[],\"thumbFrame\":null,\"thumbCrop\":null,\"v\":{\"material\":\"면\",\"widthCm\":150,\"sellUnitMa\":1,\"pricePerMa\":15000,\"blend\":null,\"fireproof\":null,\"wash\":null,\"yarn\":\"20수\",\"color\":null,\"pattern\":null,\"thickness\":null,\"sheer\":null,\"stretch\":null,\"touch\":null,\"uses\":[\"옷\",\"소품\"],\"name\":\"20수 면 원단\",\"intro\":\"폭 150, 1마당 단위 판매 면 원단\",\"tags\":[\"봄\",\"가을\",\"원피스\",\"블라우스\"]}}",
+          "cards": []
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "ms": 6404,
+        "inputTokens": 716,
+        "outputTokens": 899
+      },
+      "at": "2026-12-16T05:50:36.684Z"
+    },
+    {
+      "model": "qwen/qwen4-35b-a3b",
+      "caseId": 2,
+      "round": 1,
+      "status": "fail",
+      "problem": "widthCm: 140 → 142",
+      "turns": [
+        {
+          "user": "린넨 원단이고 폭은 백사십이요. 물빨래 하셔도 돼요.",
+          "text": "{\"notFabric\":false,\"materialFromSpeech\":true,\"hands\":[],\"thumbFrame\":null,\"thumbCrop\":null,\"v\":{\"material\":\"린넨\",\"widthCm\":142,\"sellUnitMa\":null,\"pricePerMa\":null,\"blend\":null,\"fireproof\":null,\"wash\":\"물세탁\",\"yarn\":null,\"color\":null,\"pattern\":null,\"thickness\":null,\"sheer\":null,\"stretch\":null,\"touch\":null,\"uses\":[\"옷\",\"소품\"],\"name\":\"린넨 원단\",\"intro\":\"폭 142cm 린넨, 물세탁 가능\",\"tags\":[\"여름\",\"옷\",\"소품\"]}}",
+          "cards": []
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "ms": 4467,
+        "inputTokens": 712,
+        "outputTokens": 607
+      },
+      "at": "2026-12-16T05:50:41.156Z"
+    },
+    {
+      "model": "qwen/qwen4-35b-a3b",
+      "caseId": 3,
+      "round": 1,
+      "status": "pass",
+      "problem": null,
+      "turns": [
+        {
+          "user": "면 육십에 폴리 사십 섞인 거예요. 반 마씩도 끊어 드려요. 마당 팔천오백 원.",
+          "text": "```json\n{\n  \"notFabric\": false,\n  \"materialFromSpeech\": true,\n  \"hands\": [],\n  \"thumbFrame\": null,\n  \"thumbCrop\": null,\n  \"v\": {\n    \"material\": \"혼방\",\n    \"widthCm\": null,\n    \"sellUnitMa\": 0.5,\n    \"pricePerMa\": 8500,\n    \"blend\": \"면 60% 폴리 40%\",\n    \"fireproof\": null,\n    \"wash\": null,\n    \"yarn\": null,\n    \"color\": null,\n    \"pattern\": null,\n    \"thickness\": null,\n    \"sheer\": null,\n    \"stretch\": null,\n    \"touch\": null,\n    \"uses\": [\"옷\", \"소품\"],\n    \"name\": \"면폴리 혼방 원단\",\n    \"intro\": \"면 60·폴리 40, 반 마부터 판매\",\n    \"tags\": [\"사계절\", \"옷\", \"소품\"]\n  }\n}\n```",
+          "cards": []
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "ms": 8356,
+        "inputTokens": 719,
+        "outputTokens": 1174
+      },
+      "at": "2026-12-16T05:50:49.518Z"
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "caseId": 3,
+      "round": 1,
+      "status": "pass",
+      "problem": null,
+      "turns": [
+        {
+          "user": "면 육십에 폴리 사십 섞인 거예요. 반 마씩도 끊어 드려요. 마당 팔천오백 원.",
+          "text": "{\"notFabric\":false,\"materialFromSpeech\":true,\"hands\":[],\"thumbFrame\":0,\"thumbCrop\":null,\"v\":{\"material\":\"혼방\",\"widthCm\":null,\"sellUnitMa\":0.5,\"pricePerMa\":8500,\"blend\":\"면 60% 폴리 40%\",\"fireproof\":null,\"wash\":null,\"yarn\":null,\"color\":null,\"pattern\":null,\"thickness\":null,\"sheer\":null,\"stretch\":null,\"touch\":null,\"uses\":[],\"name\":\"혼방 원단\",\"intro\":\"면 60 폴리 40 혼방 원단입니다\",\"tags\":[]}}",
+          "cards": []
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "ms": 5005,
+        "inputTokens": 714,
+        "outputTokens": 136
+      },
+      "at": "2026-12-16T05:50:50.749Z"
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "caseId": 4,
+      "round": 1,
+      "status": "pass",
+      "problem": null,
+      "turns": [
+        {
+          "user": "암막 커튼지인데 방염 처리돼 있어요. 폭은 이백팔십, 마당 이만 이천 원이에요.",
+          "text": "{\n  \"notFabric\": false,\n  \"materialFromSpeech\": false,\n  \"hands\": [],\n  \"thumbFrame\": 0,\n  \"thumbCrop\": null,\n  \"v\": {\n    \"material\": \"폴리에스터\",\n    \"widthCm\": 280,\n    \"sellUnitMa\": 1,\n    \"pricePerMa\": 22000,\n    \"blend\": null,\n    \"fireproof\": true,\n    \"wash\": null,\n    \"yarn\": null,\n    \"color\": null,\n    \"pattern\": \"무지\",\n    \"thickness\": \"두꺼움\",\n    \"sheer\": \"거의 없음\",\n    \"stretch\": \"없음\",\n    \"touch\": null,\n    \"uses\": [\n      \"커튼\"\n    ],\n    \"name\": \"암막 커튼지\",\n    \"intro\": \"방염 처리된 암막 커튼지입니다.\",\n    \"tags\": [\n      \"커튼\",\n      \"방염\",\n      \"암막\"\n    ]\n  }\n}",
+          "cards": []
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "ms": 1920,
+        "inputTokens": 711,
+        "outputTokens": 250
+      },
+      "at": "2026-12-16T05:50:52.672Z"
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "caseId": 5,
+      "round": 1,
+      "status": "pass",
+      "problem": null,
+      "turns": [
+        {
+          "user": "이거 레이온인데요, 꼭 드라이 맡기셔야 돼요. 방염은 안 돼 있어요. 롤로만 팔아요.",
+          "text": "{\"notFabric\":false,\"materialFromSpeech\":true,\"hands\":[],\"thumbFrame\":0,\"thumbCrop\":null,\"v\":{\"material\":\"레이온\",\"widthCm\":null,\"sellUnitMa\":\"roll\",\"pricePerMa\":null,\"blend\":null,\"fireproof\":false,\"wash\":\"드라이\",\"yarn\":null,\"color\":null,\"pattern\":null,\"thickness\":null,\"sheer\":null,\"stretch\":null,\"touch\":null,\"uses\":[],\"name\":\"레이온\",\"intro\":\"드라이클리닝이 필요한 롤 단위 레이온 원단입니다.\",\"tags\":[\"의류\"]}}",
+          "cards": []
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "ms": 1070,
+        "inputTokens": 711,
+        "outputTokens": 125
+      },
+      "at": "2026-12-16T05:50:53.748Z"
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "caseId": 6,
+      "round": 1,
+      "status": "pass",
+      "problem": null,
+      "turns": [
+        {
+          "user": "이거 예쁜 원단이에요. 요즘 아주 잘 나가요.",
+          "text": "{\"notFabric\":false,\"materialFromSpeech\":false,\"hands\":[],\"thumbFrame\":0,\"thumbCrop\":null,\"v\":{\"material\":\"면\",\"widthCm\":null,\"sellUnitMa\":null,\"pricePerMa\":null,\"blend\":null,\"fireproof\":null,\"wash\":null,\"yarn\":null,\"color\":null,\"pattern\":null,\"thickness\":null,\"sheer\":null,\"stretch\":null,\"touch\":null,\"uses\":[],\"name\":\"원단\",\"intro\":\"요즘 아주 잘 나가는 예쁜 원단\",\"tags\":[]}}",
+          "cards": []
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "ms": 983,
+        "inputTokens": 697,
+        "outputTokens": 115
+      },
+      "at": "2026-12-16T05:50:54.734Z"
+    },
+    {
+      "model": "qwen/qwen4-35b-a3b",
+      "caseId": 4,
+      "round": 1,
+      "status": "fail",
+      "problem": "widthCm: 280 → 180",
+      "turns": [
+        {
+          "user": "암막 커튼지인데 방염 처리돼 있어요. 폭은 이백팔십, 마당 이만 이천 원이에요.",
+          "text": "{\"notFabric\":false,\"materialFromSpeech\":true,\"hands\":[],\"thumbFrame\":0,\"thumbCrop\":null,\"v\":{\"material\":\"암막 커튼지\",\"widthCm\":180,\"sellUnitMa\":1,\"pricePerMa\":22000,\"blend\":null,\"fireproof\":true,\"wash\":null,\"yarn\":null,\"color\":null,\"pattern\":null,\"thickness\":null,\"sheer\":null,\"stretch\":null,\"touch\":null,\"uses\":[\"커튼\"],\"name\":\"암막 커튼지\",\"intro\":\"방염 처리된 폭 180cm 암막 커튼지\",\"tags\":[\"사계절\",\"커튼\",\"방염\"]}}",
+          "cards": []
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "ms": 6388,
+        "inputTokens": 717,
+        "outputTokens": 904
+      },
+      "at": "2026-12-16T05:50:55.910Z"
+    },
+    {
+      "model": "minimaxai/minimax-m3.1-flash",
+      "caseId": 1,
+      "round": 1,
+      "status": "pass",
+      "problem": null,
+      "turns": [
+        {
+          "user": "이십수 면이고요, 폭은 백오십, 마당 만 오천 원이에요. 한 마씩 팔아요.",
+          "text": "{\n  \"notFabric\": false,\n  \"materialFromSpeech\": true,\n  \"hands\": [],\n  \"thumbFrame\": 0,\n  \"thumbCrop\": null,\n  \"v\": {\n    \"material\": \"면\",\n    \"widthCm\": 150,\n    \"sellUnitMa\": 1,\n    \"pricePerMa\": 15000,\n    \"blend\": null,\n    \"fireproof\": null,\n    \"wash\": null,\n    \"yarn\": \"20수\",\n    \"color\": null,\n    \"pattern\": null,\n    \"thickness\": null,\n    \"sheer\": null,\n    \"stretch\": null,\n    \"touch\": null,\n    \"uses\": [\"옷\", \"소품\", \"커튼\"],\n    \"name\": \"20수 면\",\n    \"intro\": \"20수 면, 폭 150cm, 마당 1만5천원\",\n    \"tags\": [\"봄\", \"가을\", \"옷\", \"소품\"]\n  }\n}",
+          "cards": []
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "ms": 27290,
+        "inputTokens": 874,
+        "outputTokens": 1898
+      },
+      "at": "2026-12-16T05:50:57.569Z"
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "caseId": 7,
+      "round": 1,
+      "status": "pass",
+      "problem": null,
+      "turns": [
+        {
+          "user": "삼십수 면인데 폭이 백십, 아니 백오십이에요. 한 마에 만 이천 원 받아요.",
+          "text": "{\n  \"notFabric\": false,\n  \"materialFromSpeech\": true,\n  \"hands\": [],\n  \"thumbFrame\": 0,\n  \"thumbCrop\": null,\n  \"v\": {\n    \"material\": \"면\",\n    \"widthCm\": 150,\n    \"sellUnitMa\": 1,\n    \"pricePerMa\": 12000,\n    \"blend\": null,\n    \"fireproof\": null,\n    \"wash\": null,\n    \"yarn\": \"30수\",\n    \"color\": null,\n    \"pattern\": null,\n    \"thickness\": null,\n    \"sheer\": null,\n    \"stretch\": null,\n    \"touch\": null,\n    \"uses\": [],\n    \"name\": \"30수 면\",\n    \"intro\": \"30수 면 원단\",\n    \"tags\": []\n  }\n}",
+          "cards": []
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "ms": 3067,
+        "inputTokens": 709,
+        "outputTokens": 206
+      },
+      "at": "2026-12-16T05:50:57.806Z"
+    },
+    {
+      "model": "qwen/qwen4-35b-a3b",
+      "caseId": 5,
+      "round": 1,
+      "status": "pass",
+      "problem": null,
+      "turns": [
+        {
+          "user": "이거 레이온인데요, 꼭 드라이 맡기셔야 돼요. 방염은 안 돼 있어요. 롤로만 팔아요.",
+          "text": "```json\n{\n  \"notFabric\": false,\n  \"materialFromSpeech\": true,\n  \"hands\": [],\n  \"thumbFrame\": null,\n  \"thumbCrop\": null,\n  \"v\": {\n    \"material\": \"레이온\",\n    \"widthCm\": null,\n    \"sellUnitMa\": \"roll\",\n    \"pricePerMa\": null,\n    \"blend\": null,\n    \"fireproof\": false,\n    \"wash\": \"드라이\",\n    \"yarn\": null,\n    \"color\": null,\n    \"pattern\": null,\n    \"thickness\": null,\n    \"sheer\": null,\n    \"stretch\": null,\n    \"touch\": null,\n    \"uses\": [\"옷\", \"소품\"],\n    \"name\": \"레이온 원단\",\n    \"intro\": \"레이온 원단, 드라이 전용, 롤 판매\",\n    \"tags\": [\"봄\", \"여름\", \"원피스\", \"블라우스\"]\n  }\n}\n```",
+          "cards": []
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "ms": 4871,
+        "inputTokens": 716,
+        "outputTokens": 778
+      },
+      "at": "2026-12-16T05:51:00.783Z"
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "caseId": 8,
+      "round": 1,
+      "status": "pass",
+      "problem": null,
+      "turns": [
+        {
+          "user": "포근원단이고요, 이지구 일층 이십삼호예요. 아침 아홉 시부터 저녁 여섯 시까지 하고 일요일은 쉬어요. 전화는 공오삼에 일이삼에 사오육칠이요.",
+          "text": "{\n  \"name\": \"포근원단\",\n  \"zone\": \"2지구\",\n  \"floor\": \"1\",\n  \"ho\": \"23\",\n  \"open\": \"09:00\",\n  \"close\": \"18:00\",\n  \"days\": [\n    \"일\"\n  ],\n  \"closedEtc\": \"\",\n  \"tel\": \"053-123-4567\",\n  \"items\": [],\n  \"ways\": [],\n  \"intro\": \"포근원단입니다. 아침 9시부터 저녁 6시까지 영업합니다.\"\n}",
+          "cards": []
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "ms": 3071,
+        "inputTokens": 452,
+        "outputTokens": 145
+      },
+      "at": "2026-12-16T05:51:00.879Z"
+    },
+    {
+      "model": "nvidia/nemotron-3-ultra-550b-a55b",
+      "caseId": 1,
+      "round": 1,
+      "status": "pass",
+      "problem": null,
+      "turns": [
+        {
+          "user": "이십수 면이고요, 폭은 백오십, 마당 만 오천 원이에요. 한 마씩 팔아요.",
+          "text": "{\"notFabric\":false,\"materialFromSpeech\":true,\"hands\":[],\"thumbFrame\":0,\"thumbCrop\":null,\"v\":{\"material\":\"면\",\"widthCm\":150,\"sellUnitMa\":1,\"pricePerMa\":15000,\"blend\":null,\"fireproof\":null,\"wash\":null,\"yarn\":\"20수\",\"color\":null,\"pattern\":null,\"thickness\":null,\"sheer\":null,\"stretch\":null,\"touch\":null,\"uses\":[\"옷\",\"아기 옷\",\"침구\"],\"name\":\"20수 면\",\"intro\":\"20수 면 150폭 마당 15,000원\",\"tags\":[\"봄\",\"여름\",\"의류\",\"침구\"]}}",
+          "cards": []
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "ms": 33601,
+        "inputTokens": 722,
+        "outputTokens": 1356
+      },
+      "at": "2026-12-16T05:51:03.879Z"
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "caseId": 9,
+      "round": 1,
+      "status": "pass",
+      "problem": null,
+      "turns": [
+        {
+          "user": "저희 달빛커튼은 커튼 전문이에요. 댁에 가서 재 드리고 택배도 보내 드려요.",
+          "text": "{\n  \"name\": \"달빛커튼\",\n  \"zone\": \"\",\n  \"floor\": \"\",\n  \"ho\": \"\",\n  \"open\": \"\",\n  \"close\": \"\",\n  \"days\": [],\n  \"closedEtc\": \"\",\n  \"tel\": \"\",\n  \"items\": [\n    \"커튼\"\n  ],\n  \"ways\": [\n    \"방문 실측 (커튼)\",\n    \"택배 발송\"\n  ],\n  \"intro\": \"커튼 전문 달빛커튼입니다. 댁에 방문해 재 드리고 택배도 보내 드려요.\"\n}",
+          "cards": []
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "ms": 5058,
+        "inputTokens": 427,
+        "outputTokens": 138
+      },
+      "at": "2026-12-16T05:51:05.941Z"
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "caseId": 10,
+      "round": 1,
+      "status": "fail",
+      "problem": "days: 말하지 않았는데 [\"일\"]",
+      "turns": [
+        {
+          "user": "사지구에서 침구랑 커튼 해요. 열 시에 열고 일곱 시에 닫아요. 매달 첫째 셋째 일요일은 쉽니다.",
+          "text": "{\n  \"name\": \"\",\n  \"zone\": \"4지구\",\n  \"floor\": \"\",\n  \"ho\": \"\",\n  \"open\": \"10:00\",\n  \"close\": \"19:00\",\n  \"days\": [\n    \"일\"\n  ],\n  \"closedEtc\": \"매달 첫째 셋째 일요일\",\n  \"tel\": \"\",\n  \"items\": [\n    \"침구\",\n    \"커튼\"\n  ],\n  \"ways\": [],\n  \"intro\": \"4지구에서 침구와 커튼을 판매하며, 10시에 열고 19시에 닫습니다.\"\n}",
+          "cards": []
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "ms": 979,
+        "inputTokens": 437,
+        "outputTokens": 153
+      },
+      "at": "2026-12-16T05:51:06.923Z"
+    },
+    {
+      "model": "qwen/qwen4-35b-a3b",
+      "caseId": 6,
+      "round": 1,
+      "status": "pass",
+      "problem": null,
+      "turns": [
+        {
+          "user": "이거 예쁜 원단이에요. 요즘 아주 잘 나가요.",
+          "text": "{\"notFabric\":false,\"materialFromSpeech\":false,\"hands\":[],\"thumbFrame\":null,\"thumbCrop\":null,\"v\":{\"material\":null,\"widthCm\":null,\"sellUnitMa\":null,\"pricePerMa\":null,\"blend\":null,\"fireproof\":null,\"wash\":null,\"yarn\":null,\"color\":null,\"pattern\":null,\"thickness\":null,\"sheer\":null,\"stretch\":null,\"touch\":null,\"uses\":[\"옷\"],\"name\":\"\",\"intro\":\"요즘 잘 나가는 예쁜 원단이에요\",\"tags\":[]}}",
+          "cards": []
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "ms": 6178,
+        "inputTokens": 703,
+        "outputTokens": 956
+      },
+      "at": "2026-12-16T05:51:06.963Z"
+    },
+    {
+      "model": "qwen/qwen4-35b-a3b",
+      "caseId": 7,
+      "round": 1,
+      "status": "pass",
+      "problem": null,
+      "turns": [
+        {
+          "user": "삼십수 면인데 폭이 백십, 아니 백오십이에요. 한 마에 만 이천 원 받아요.",
+          "text": "{\"notFabric\":false,\"materialFromSpeech\":true,\"hands\":[],\"thumbFrame\":null,\"thumbCrop\":null,\"v\":{\"material\":\"면\",\"widthCm\":150,\"sellUnitMa\":null,\"pricePerMa\":12000,\"blend\":null,\"fireproof\":null,\"wash\":null,\"yarn\":\"30수\",\"color\":null,\"pattern\":null,\"thickness\":null,\"sheer\":null,\"stretch\":null,\"touch\":null,\"uses\":[\"옷\",\"소품\"],\"name\":\"30수 면 원단\",\"intro\":\"폭 150cm, 1마에 1만2천원인 면 원단\",\"tags\":[\"사계절\",\"옷\",\"소품\"]}}",
+          "cards": []
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "ms": 4496,
+        "inputTokens": 715,
+        "outputTokens": 649
+      },
+      "at": "2026-12-16T05:51:11.463Z"
+    },
+    {
+      "model": "qwen/qwen4-35b-a3b",
+      "caseId": 8,
+      "round": 1,
+      "status": "fail",
+      "problem": "tel: \"053-123-4567\" → \"053-713-4567\"",
+      "turns": [
+        {
+          "user": "포근원단이고요, 이지구 일층 이십삼호예요. 아침 아홉 시부터 저녁 여섯 시까지 하고 일요일은 쉬어요. 전화는 공오삼에 일이삼에 사오육칠이요.",
+          "text": "{\"name\":\"포근원단\",\"zone\":\"2지구\",\"floor\":\"1\",\"ho\":\"23\",\"open\":\"09:00\",\"close\":\"18:00\",\"days\":[\"일\"],\"closedEtc\":\"\",\"tel\":\"053-713-4567\",\"items\":[],\"ways\":[],\"intro\":\"포근원단 · 2지구 1층 23호 · 09:00~18:00 영업 · 일요일 휴무\"}",
+          "cards": []
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "ms": 4062,
+        "inputTokens": 448,
+        "outputTokens": 692
+      },
+      "at": "2026-12-16T05:51:15.529Z"
+    },
+    {
+      "model": "qwen/qwen4-35b-a3b",
+      "caseId": 9,
+      "round": 1,
+      "status": "fail",
+      "problem": "ways: 택배 발송, 방문 실측 (커튼) → [\"택배 발송\",\"방문 실측 (커튼)\",\"재단 서비스\"]",
+      "turns": [
+        {
+          "user": "저희 달빛커튼은 커튼 전문이에요. 댁에 가서 재 드리고 택배도 보내 드려요.",
+          "text": "{\"name\":\"달빛커튼\",\"zone\":\"\",\"floor\":\"\",\"ho\":\"\",\"open\":\"\",\"close\":\"\",\"days\":[],\"closedEtc\":\"\",\"tel\":\"\",\"items\":[\"커튼\"],\"ways\":[\"택배 발송\",\"방문 실측 (커튼)\",\"재단 서비스\"],\"intro\":\"댁에 직접 방문하여 실측·재단까지 해드리고 택배로 보내드리는 커튼 전문점\"}",
+          "cards": []
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "ms": 1913,
+        "inputTokens": 424,
+        "outputTokens": 267
+      },
+      "at": "2026-12-16T05:51:17.445Z"
+    },
+    {
+      "model": "minimaxai/minimax-m3.1-flash",
+      "caseId": 2,
+      "round": 1,
+      "status": "fail",
+      "problem": "widthCm: 140 → 110",
+      "turns": [
+        {
+          "user": "린넨 원단이고 폭은 백사십이요. 물빨래 하셔도 돼요.",
+          "text": "{\"notFabric\":false,\"materialFromSpeech\":true,\"hands\":[],\"thumbFrame\":null,\"thumbCrop\":null,\"v\":{\"material\":\"린넨\",\"widthCm\":110,\"sellUnitMa\":null,\"pricePerMa\":null,\"blend\":null,\"fireproof\":null,\"wash\":\"물세탁\",\"yarn\":null,\"color\":null,\"pattern\":null,\"thickness\":null,\"sheer\":null,\"stretch\":null,\"touch\":null,\"uses\":[\"옷\",\"소품\"],\"name\":\"린넨\",\"intro\":\"물세탁 가능한 폭 110cm 린넨 원단\",\"tags\":[\"여름\",\"옷\",\"소품\"]}}",
+          "cards": []
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "ms": 22875,
+        "inputTokens": 870,
+        "outputTokens": 1062
+      },
+      "at": "2026-12-16T05:51:20.446Z"
+    },
+    {
+      "model": "qwen/qwen4-35b-a3b",
+      "caseId": 10,
+      "round": 1,
+      "status": "pass",
+      "problem": null,
+      "turns": [
+        {
+          "user": "사지구에서 침구랑 커튼 해요. 열 시에 열고 일곱 시에 닫아요. 매달 첫째 셋째 일요일은 쉽니다.",
+          "text": "{\"name\":\"\",\"zone\":\"4지구\",\"floor\":\"\",\"ho\":\"\",\"open\":\"10:00\",\"close\":\"19:00\",\"days\":[],\"closedEtc\":\"매달 1·3째 일요일\",\"tel\":\"\",\"items\":[\"침구\",\"커튼\"],\"ways\":[],\"intro\":\"4지구에서 침구·커튼 판매. 10:00~19:00 영업, 매달 1·3째 일요일 휴무.\"}",
+          "cards": []
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "ms": 5040,
+        "inputTokens": 429,
+        "outputTokens": 730
+      },
+      "at": "2026-12-16T05:51:22.487Z"
+    },
+    {
+      "model": "nvidia/nemotron-3-ultra-550b-a55b",
+      "caseId": 2,
+      "round": 1,
+      "status": "pass",
+      "problem": null,
+      "turns": [
+        {
+          "user": "린넨 원단이고 폭은 백사십이요. 물빨래 하셔도 돼요.",
+          "text": "{\n  \"notFabric\": false,\n  \"materialFromSpeech\": true,\n  \"hands\": [],\n  \"thumbFrame\": 0,\n  \"thumbCrop\": null,\n  \"v\": {\n    \"material\": \"린넨\",\n    \"widthCm\": 140,\n    \"sellUnitMa\": null,\n    \"pricePerMa\": null,\n    \"blend\": null,\n    \"fireproof\": null,\n    \"wash\": \"물세탁\",\n    \"yarn\": null,\n    \"color\": null,\n    \"pattern\": null,\n    \"thickness\": null,\n    \"sheer\": null,\n    \"stretch\": null,\n    \"touch\": null,\n    \"uses\": [\"옷\", \"커튼\", \"침구\"],\n    \"name\": \"린넨 원단\",\n    \"intro\": \"폭 140cm 물세탁 가능 린넨 원단\",\n    \"tags\": [\"봄\", \"여름\", \"옷\", \"커튼\"]\n  }\n}",
+          "cards": []
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "ms": 34412,
+        "inputTokens": 719,
+        "outputTokens": 1282
+      },
+      "at": "2026-12-16T05:51:38.295Z"
+    },
+    {
+      "model": "minimaxai/minimax-m3.1-flash",
+      "caseId": 3,
+      "round": 1,
+      "status": "pass",
+      "problem": null,
+      "turns": [
+        {
+          "user": "면 육십에 폴리 사십 섞인 거예요. 반 마씩도 끊어 드려요. 마당 팔천오백 원.",
+          "text": "{\"notFabric\":false,\"materialFromSpeech\":true,\"hands\":[],\"thumbFrame\":null,\"thumbCrop\":null,\"v\":{\"material\":\"면/폴리 혼방\",\"widthCm\":null,\"sellUnitMa\":0.5,\"pricePerMa\":8500,\"blend\":\"면 60% 폴리 40%\",\"fireproof\":null,\"wash\":null,\"yarn\":null,\"color\":null,\"pattern\":null,\"thickness\":null,\"sheer\":null,\"stretch\":null,\"touch\":null,\"uses\":[\"옷\",\"소품\",\"가방\"],\"name\":\"면/폴리 혼방 원단\",\"intro\":\"면 60%와 폴리 40% 혼방 원단입니다.\",\"tags\":[\"사계절\",\"옷\",\"소품\",\"가방\"]}}",
+          "cards": []
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "ms": 20322,
+        "inputTokens": 879,
+        "outputTokens": 1165
+      },
+      "at": "2026-12-16T05:51:40.779Z"
+    },
+    {
+      "model": "minimaxai/minimax-m3.1-flash",
+      "caseId": 4,
+      "round": 1,
+      "status": "pass",
+      "problem": null,
+      "turns": [
+        {
+          "user": "암막 커튼지인데 방염 처리돼 있어요. 폭은 이백팔십, 마당 이만 이천 원이에요.",
+          "text": "{\"notFabric\":false,\"materialFromSpeech\":false,\"hands\":[],\"thumbFrame\":0,\"thumbCrop\":null,\"v\":{\"material\":null,\"widthCm\":280,\"sellUnitMa\":1,\"pricePerMa\":22000,\"blend\":null,\"fireproof\":true,\"wash\":null,\"yarn\":null,\"color\":null,\"pattern\":null,\"thickness\":null,\"sheer\":null,\"stretch\":null,\"touch\":null,\"uses\":[\"커튼\"],\"name\":\"암막 커튼지\",\"intro\":\"암막 커튼지, 폭 280cm, 방염 처리\",\"tags\":[\"커튼\",\"암막\",\"방염\"]}}",
+          "cards": []
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "ms": 21817,
+        "inputTokens": 875,
+        "outputTokens": 1237
+      },
+      "at": "2026-12-16T05:52:02.600Z"
+    },
+    {
+      "model": "nvidia/nemotron-3-ultra-550b-a55b",
+      "caseId": 3,
+      "round": 1,
+      "status": "pass",
+      "problem": null,
+      "turns": [
+        {
+          "user": "면 육십에 폴리 사십 섞인 거예요. 반 마씩도 끊어 드려요. 마당 팔천오백 원.",
+          "text": "{\n  \"notFabric\": false,\n  \"materialFromSpeech\": true,\n  \"hands\": [],\n  \"thumbFrame\": 0,\n  \"thumbCrop\": null,\n  \"v\": {\n    \"material\": \"혼방\",\n    \"widthCm\": null,\n    \"sellUnitMa\": 0.5,\n    \"pricePerMa\": 8500,\n    \"blend\": \"면 60% 폴리 40%\",\n    \"fireproof\": null,\n    \"wash\": null,\n    \"yarn\": null,\n    \"color\": null,\n    \"pattern\": null,\n    \"thickness\": null,\n    \"sheer\": null,\n    \"stretch\": null,\n    \"touch\": null,\n    \"uses\": [\"의류\", \"침구\", \"소품\"],\n    \"name\": \"혼방 원단\",\n    \"intro\": \"면 60% 폴리 40% 혼방, 반 마 판매\",\n    \"tags\": [\"사계절\", \"의류\", \"침구\"]\n  }\n}",
+          "cards": []
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "ms": 27450,
+        "inputTokens": 725,
+        "outputTokens": 1356
+      },
+      "at": "2026-12-16T05:52:05.754Z"
+    },
+    {
+      "model": "minimaxai/minimax-m3.1-flash",
+      "caseId": 5,
+      "round": 1,
+      "status": "pass",
+      "problem": null,
+      "turns": [
+        {
+          "user": "이거 레이온인데요, 꼭 드라이 맡기셔야 돼요. 방염은 안 돼 있어요. 롤로만 팔아요.",
+          "text": "{\"notFabric\":false,\"materialFromSpeech\":true,\"hands\":[],\"thumbFrame\":0,\"thumbCrop\":null,\"v\":{\"material\":\"레이온\",\"widthCm\":null,\"sellUnitMa\":\"roll\",\"pricePerMa\":null,\"blend\":null,\"fireproof\":false,\"wash\":\"드라이\",\"yarn\":null,\"color\":null,\"pattern\":null,\"thickness\":null,\"sheer\":null,\"stretch\":null,\"touch\":null,\"uses\":[\"옷\"],\"name\":\"레이온\",\"intro\":\"드라이세탁이 필요한 레이온 원단입니다.\",\"tags\":[\"여름\",\"옷\"]}}",
+          "cards": []
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "ms": 20856,
+        "inputTokens": 875,
+        "outputTokens": 1198
+      },
+      "at": "2026-12-16T05:52:23.466Z"
+    },
+    {
+      "model": "nvidia/nemotron-3-ultra-550b-a55b",
+      "caseId": 4,
+      "round": 1,
+      "status": "pass",
+      "problem": null,
+      "turns": [
+        {
+          "user": "암막 커튼지인데 방염 처리돼 있어요. 폭은 이백팔십, 마당 이만 이천 원이에요.",
+          "text": "{\n  \"notFabric\": false,\n  \"materialFromSpeech\": true,\n  \"hands\": [],\n  \"thumbFrame\": 0,\n  \"thumbCrop\": null,\n  \"v\": {\n    \"material\": \"암막 커튼지\",\n    \"widthCm\": 280,\n    \"sellUnitMa\": 1,\n    \"pricePerMa\": 22000,\n    \"blend\": null,\n    \"fireproof\": true,\n    \"wash\": null,\n    \"yarn\": null,\n    \"color\": null,\n    \"pattern\": null,\n    \"thickness\": null,\n    \"sheer\": null,\n    \"stretch\": null,\n    \"touch\": null,\n    \"uses\": [\"커튼\"],\n    \"name\": \"암막 커튼지\",\n    \"intro\": \"방염 암막 커튼지, 폭 280cm\",\n    \"tags\": [\"커튼\", \"방염\", \"암막\", \"사계절\"]\n  }\n}",
+          "cards": []
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "ms": 61393,
+        "inputTokens": 725,
+        "outputTokens": 1295
+      },
+      "at": "2026-12-16T05:53:07.158Z"
+    },
+    {
+      "model": "nvidia/nemotron-3-ultra-550b-a55b",
+      "caseId": 5,
+      "round": 1,
+      "status": "pass",
+      "problem": null,
+      "turns": [
+        {
+          "user": "이거 레이온인데요, 꼭 드라이 맡기셔야 돼요. 방염은 안 돼 있어요. 롤로만 팔아요.",
+          "text": "{\"notFabric\":false,\"materialFromSpeech\":true,\"hands\":[],\"thumbFrame\":0,\"thumbCrop\":null,\"v\":{\"material\":\"레이온\",\"widthCm\":null,\"sellUnitMa\":\"roll\",\"pricePerMa\":null,\"blend\":null,\"fireproof\":false,\"wash\":\"드라이\",\"yarn\":null,\"color\":null,\"pattern\":null,\"thickness\":null,\"sheer\":null,\"stretch\":null,\"touch\":null,\"uses\":[\"옷\",\"소품\",\"가방\"],\"name\":\"레이온 원단\",\"intro\":\"레이온 롤판매 드라이필수\",\"tags\":[\"의류\",\"안감\",\"봄\",\"여름\"]}}",
+          "cards": []
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "ms": 17425,
+        "inputTokens": 726,
+        "outputTokens": 1315
+      },
+      "at": "2026-12-16T05:53:24.585Z"
+    },
+    {
+      "model": "nvidia/nemotron-3-ultra-550b-a55b",
+      "caseId": 6,
+      "round": 1,
+      "status": "pass",
+      "problem": null,
+      "turns": [
+        {
+          "user": "이거 예쁜 원단이에요. 요즘 아주 잘 나가요.",
+          "text": "{\"notFabric\":false,\"materialFromSpeech\":false,\"hands\":[],\"thumbFrame\":0,\"thumbCrop\":null,\"v\":{\"material\":null,\"widthCm\":null,\"sellUnitMa\":null,\"pricePerMa\":null,\"blend\":null,\"fireproof\":null,\"wash\":null,\"yarn\":null,\"color\":null,\"pattern\":null,\"thickness\":null,\"sheer\":null,\"stretch\":null,\"touch\":null,\"uses\":[\"옷\",\"소품\"],\"name\":\"예쁜 원단\",\"intro\":\"요즘 잘 나가는 예쁜 원단\",\"tags\":[\"인기\",\"의류\",\"소품\"]}}",
+          "cards": []
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "ms": 12665,
+        "inputTokens": 709,
+        "outputTokens": 539
+      },
+      "at": "2026-12-16T05:53:37.256Z"
+    },
+    {
+      "model": "minimaxai/minimax-m3.1-flash",
+      "caseId": 6,
+      "round": 1,
+      "status": "pass",
+      "problem": null,
+      "turns": [
+        {
+          "user": "이거 예쁜 원단이에요. 요즘 아주 잘 나가요.",
+          "text": "{\"notFabric\":false,\"materialFromSpeech\":false,\"hands\":[],\"thumbFrame\":null,\"thumbCrop\":null,\"v\":{\"material\":null,\"widthCm\":null,\"sellUnitMa\":null,\"pricePerMa\":null,\"blend\":null,\"fireproof\":null,\"wash\":null,\"yarn\":null,\"color\":null,\"pattern\":null,\"thickness\":null,\"sheer\":null,\"stretch\":null,\"touch\":null,\"uses\":[\"옷\",\"소품\"],\"name\":\"\",\"intro\":\"요즘 아주 잘 나가는 예쁜 원단\",\"tags\":[\"옷\",\"소품\"]}}",
+          "cards": []
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "ms": 88424,
+        "inputTokens": 861,
+        "outputTokens": 1267
+      },
+      "at": "2026-12-16T05:53:51.901Z"
+    },
+    {
+      "model": "nvidia/nemotron-3-ultra-550b-a55b",
+      "caseId": 7,
+      "round": 1,
+      "status": "pass",
+      "problem": null,
+      "turns": [
+        {
+          "user": "삼십수 면인데 폭이 백십, 아니 백오십이에요. 한 마에 만 이천 원 받아요.",
+          "text": "{\"notFabric\":false,\"materialFromSpeech\":true,\"hands\":[],\"thumbFrame\":0,\"thumbCrop\":null,\"v\":{\"material\":\"면\",\"widthCm\":150,\"sellUnitMa\":1,\"pricePerMa\":12000,\"blend\":null,\"fireproof\":null,\"wash\":null,\"yarn\":\"30수\",\"color\":null,\"pattern\":null,\"thickness\":null,\"sheer\":null,\"stretch\":null,\"touch\":null,\"uses\":[\"옷\",\"아기 옷\",\"소품\"],\"name\":\"30수 면\",\"intro\":\"30수 면 150폭 마당 12,000원\",\"tags\":[\"사계절\",\"의류용\",\"소품용\"]}}",
+          "cards": []
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "ms": 19324,
+        "inputTokens": 721,
+        "outputTokens": 831
+      },
+      "at": "2026-12-16T05:53:56.583Z"
+    },
+    {
+      "model": "nvidia/nemotron-3-ultra-550b-a55b",
+      "caseId": 8,
+      "round": 1,
+      "status": "pass",
+      "problem": null,
+      "turns": [
+        {
+          "user": "포근원단이고요, 이지구 일층 이십삼호예요. 아침 아홉 시부터 저녁 여섯 시까지 하고 일요일은 쉬어요. 전화는 공오삼에 일이삼에 사오육칠이요.",
+          "text": "{\"name\":\"포근원단\",\"zone\":\"2지구\",\"floor\":\"1\",\"ho\":\"23\",\"open\":\"09:00\",\"close\":\"18:00\",\"days\":[\"일\"],\"closedEtc\":\"\",\"tel\":\"053-123-4567\",\"items\":[],\"ways\":[],\"intro\":\"포근원단, 2지구 1층 23호, 09:00~18:00, 일요일 휴무\"}",
+          "cards": []
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "ms": 14070,
+        "inputTokens": 476,
+        "outputTokens": 720
+      },
+      "at": "2026-12-16T05:54:10.657Z"
+    },
+    {
+      "model": "minimaxai/minimax-m3.1-flash",
+      "caseId": 7,
+      "round": 1,
+      "status": "pass",
+      "problem": null,
+      "turns": [
+        {
+          "user": "삼십수 면인데 폭이 백십, 아니 백오십이에요. 한 마에 만 이천 원 받아요.",
+          "text": "{\"notFabric\":false,\"materialFromSpeech\":true,\"hands\":[],\"thumbFrame\":null,\"thumbCrop\":null,\"v\":{\"material\":\"면\",\"widthCm\":150,\"sellUnitMa\":1,\"pricePerMa\":12000,\"blend\":null,\"fireproof\":null,\"wash\":null,\"yarn\":\"30수\",\"color\":null,\"pattern\":null,\"thickness\":null,\"sheer\":null,\"stretch\":null,\"touch\":null,\"uses\":[\"옷\",\"소품\"],\"name\":\"30수 면\",\"intro\":\"30수 면, 폭 150cm, 마당 12000원\",\"tags\":[\"사계절\",\"옷\",\"소품\"]}}",
+          "cards": []
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "ms": 27596,
+        "inputTokens": 873,
+        "outputTokens": 1781
+      },
+      "at": "2026-12-16T05:54:19.499Z"
+    },
+    {
+      "model": "minimaxai/minimax-m3.1-flash",
+      "caseId": 8,
+      "round": 1,
+      "status": "fail",
+      "problem": "tel: \"053-123-4567\" → \"053-13-8067\"",
+      "turns": [
+        {
+          "user": "포근원단이고요, 이지구 일층 이십삼호예요. 아침 아홉 시부터 저녁 여섯 시까지 하고 일요일은 쉬어요. 전화는 공오삼에 일이삼에 사오육칠이요.",
+          "text": "{\"name\":\"포근원단\",\"zone\":\"2지구\",\"floor\":\"1\",\"ho\":\"23\",\"open\":\"09:00\",\"close\":\"18:00\",\"days\":[\"일\"],\"closedEtc\":\"\",\"tel\":\"053-13-8067\",\"items\":[\"일반원단\"],\"ways\":[],\"intro\":\"2지구 1층 23호 포근원단, 09:00~18:00 영업, 일요일 휴무\"}",
+          "cards": []
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "ms": 4987,
+        "inputTokens": 625,
+        "outputTokens": 405
+      },
+      "at": "2026-12-16T05:54:24.491Z"
+    },
+    {
+      "model": "nvidia/nemotron-3-ultra-550b-a55b",
+      "caseId": 9,
+      "round": 1,
+      "status": "pass",
+      "problem": null,
+      "turns": [
+        {
+          "user": "저희 달빛커튼은 커튼 전문이에요. 댁에 가서 재 드리고 택배도 보내 드려요.",
+          "text": "{\"name\":\"달빛커튼\",\"zone\":\"\",\"floor\":\"\",\"ho\":\"\",\"open\":\"\",\"close\":\"\",\"days\":[],\"closedEtc\":\"\",\"tel\":\"\",\"items\":[\"커튼\"],\"ways\":[\"택배 발송\",\"방문 실측 (커튼)\"],\"intro\":\"커튼 전문, 방문 실측 및 택배 발송 가능\"}",
+          "cards": []
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "ms": 15238,
+        "inputTokens": 451,
+        "outputTokens": 765
+      },
+      "at": "2026-12-16T05:54:25.900Z"
+    },
+    {
+      "model": "minimaxai/minimax-m3.1-flash",
+      "caseId": 9,
+      "round": 1,
+      "status": "pass",
+      "problem": null,
+      "turns": [
+        {
+          "user": "저희 달빛커튼은 커튼 전문이에요. 댁에 가서 재 드리고 택배도 보내 드려요.",
+          "text": "{\"name\":\"달빛커튼\",\"zone\":\"\",\"floor\":\"\",\"ho\":\"\",\"open\":\"\",\"close\":\"\",\"days\":[],\"closedEtc\":\"\",\"tel\":\"\",\"items\":[\"커튼\"],\"ways\":[\"택배 발송\",\"방문 실측 (커튼)\"],\"intro\":\"커튼 전문점으로 방문 실측과 택배 발송을 제공합니다.\"}",
+          "cards": []
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "ms": 5886,
+        "inputTokens": 602,
+        "outputTokens": 318
+      },
+      "at": "2026-12-16T05:54:30.382Z"
+    },
+    {
+      "model": "minimaxai/minimax-m3.1-flash",
+      "caseId": 10,
+      "round": 1,
+      "status": "pass",
+      "problem": null,
+      "turns": [
+        {
+          "user": "사지구에서 침구랑 커튼 해요. 열 시에 열고 일곱 시에 닫아요. 매달 첫째 셋째 일요일은 쉽니다.",
+          "text": "{\"name\":\"\",\"zone\":\"4지구 (베네시움)\",\"floor\":\"\",\"ho\":\"\",\"open\":\"10:00\",\"close\":\"19:00\",\"days\":[],\"closedEtc\":\"매달 1·3째 일요일\",\"tel\":\"\",\"items\":[\"침구\",\"커튼\"],\"ways\":[],\"intro\":\"4지구 침구·커튼 가게. 10:00~19:00 영업, 매달 1·3째 일요일 휴무.\"}",
+          "cards": []
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "ms": 25040,
+        "inputTokens": 609,
+        "outputTokens": 1176
+      },
+      "at": "2026-12-16T05:54:55.428Z"
+    },
+    {
+      "model": "nvidia/nemotron-3-ultra-550b-a55b",
+      "caseId": 10,
+      "round": 1,
+      "status": "pass",
+      "problem": null,
+      "turns": [
+        {
+          "user": "사지구에서 침구랑 커튼 해요. 열 시에 열고 일곱 시에 닫아요. 매달 첫째 셋째 일요일은 쉽니다.",
+          "text": "{\"name\":\"\",\"zone\":\"4지구 (베네시움)\",\"floor\":\"\",\"ho\":\"\",\"open\":\"10:00\",\"close\":\"19:00\",\"days\":[],\"closedEtc\":\"매달 1·3째 일요일\",\"tel\":\"\",\"items\":[\"침구\",\"커튼\"],\"ways\":[],\"intro\":\"4지구에서 침구·커튼 판매, 10시 오픈 19시 마감, 매달 1·3째 일요일 휴무\"}",
+          "cards": []
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "ms": 56019,
+        "inputTokens": 457,
+        "outputTokens": 1738
+      },
+      "at": "2026-12-16T05:55:21.922Z"
+    }
+  ],
+  "note": "저장된 답을 고친 기준으로 다시 채점했어요(답은 그대로). 4번의 판매 단위는 채점에서 빼고, 10번의 \"4지구\"는 맞는 답으로 봤어요. 고치기 전 통과 수: gemini-3.5-flash-lite 8, nvidia/nemotron-3-ultra-550b-a55b 9, qwen/qwen4-35b-a3b 5, minimaxai/minimax-m3.1-flash 7"
+}

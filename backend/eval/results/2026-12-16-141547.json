@@ -1,0 +1,178 @@
+{
+  "id": "2026-12-16-141547",
+  "startedAt": "2026-12-16T05:15:47.339Z",
+  "commit": "0f6a9b74",
+  "models": [
+    "nvidia/nemotron-3-ultra-550b-a55b",
+    "qwen/qwen4-35b-a3b",
+    "minimaxai/minimax-m3.1-flash"
+  ],
+  "caseIds": [
+    1,
+    19
+  ],
+  "repeat": 1,
+  "results": [
+    {
+      "model": "qwen/qwen4-35b-a3b",
+      "caseId": 1,
+      "round": 1,
+      "status": "pass",
+      "problem": null,
+      "turns": [
+        {
+          "user": "90 사이즈 아기 원피스 한 벌",
+          "text": "아기 옷용 원단으로 20수 면 평직과 60수 면 아사 두 가지를 찾았어요. 둘 다 아기 옷 용도라 부드럽게 쓰기 좋아요. 크기 확인은 끝났으니 화면에서 원단을 골라 주시면 확인 카드를 봐 주실게요.",
+          "cards": [
+            "recommend",
+            "confirm"
+          ]
+        },
+        {
+          "user": "이 원단으로 볼게요: 20수 면 평직",
+          "text": "20수 면 평직으로 정하셨네요. 확인 카드를 봐 주시면 그 양으로 견적을 내 드릴게요.",
+          "cards": [
+            "confirm"
+          ]
+        }
+      ],
+      "usage": {
+        "calls": 4,
+        "ms": 4897,
+        "inputTokens": 11932,
+        "outputTokens": 542
+      },
+      "at": "2026-12-16T05:15:52.534Z"
+    },
+    {
+      "model": "qwen/qwen4-35b-a3b",
+      "caseId": 19,
+      "round": 1,
+      "status": "pass",
+      "problem": null,
+      "turns": [
+        {
+          "user": "아기 원피스 만들고 싶어요",
+          "text": "아기 옷으로 쓸 수 있는 원단이 두 가지 있어요. 20수 면 평직과 60수 면 아사 둘 다 아기 옷 용도예요. 화면 카드를 보고 원단을 골라 주세요. 그다음 사이즈를 알려 주시면 필요한 양을 계산해 드릴게요.",
+          "cards": [
+            "recommend"
+          ]
+        }
+      ],
+      "usage": {
+        "calls": 2,
+        "ms": 2955,
+        "inputTokens": 5661,
+        "outputTokens": 386
+      },
+      "at": "2026-12-16T05:15:55.493Z"
+    },
+    {
+      "model": "nvidia/nemotron-3-ultra-550b-a55b",
+      "caseId": 1,
+      "round": 1,
+      "status": "pass",
+      "problem": null,
+      "turns": [
+        {
+          "user": "90 사이즈 아기 원피스 한 벌",
+          "text": "아기 원피스에 어울리는 면 원단 두 가지를 찾았어요.\n\n1. **20수 면 평직** – 아기 옷용 면 원단이고 두께가 보통이에요.\n2. **60수 면 아사** – 아기 옷용 면 원단이고 두께가 얇아요.\n\n화면의 추천 카드에서 원단을 골라 주시면, 90 사이즈 한 벌 기준으로 필요한 양과 견적을 확인해 드릴게요.",
+          "cards": [
+            "recommend"
+          ]
+        },
+        {
+          "user": "이 원단으로 볼게요: 20수 면 평직",
+          "text": "확인 카드를 봐 주시고, 맞으면 확인을 눌러 주세요.",
+          "cards": [
+            "confirm"
+          ]
+        }
+      ],
+      "usage": {
+        "calls": 4,
+        "ms": 26531,
+        "inputTokens": 13542,
+        "outputTokens": 881
+      },
+      "at": "2026-12-16T05:16:14.142Z"
+    },
+    {
+      "model": "nvidia/nemotron-3-ultra-550b-a55b",
+      "caseId": 19,
+      "round": 1,
+      "status": "pass",
+      "problem": null,
+      "turns": [
+        {
+          "user": "아기 원피스 만들고 싶어요",
+          "text": "아기 원피스에 어울리는 원단 두 가지를 찾았어요.\n\n20수 면 평직은 아기 옷용 면 원단에 보통 두께라 사계절 입히기 좋아요.  \n60수 면 아사는 아기 옷용 면 원단에 얇은 두께라 여름철이나 안감으로 적당해요.\n\n화면에 뜬 카드에서 원단을 골라 주시면 크기를 물어보고 견적을 낼게요.",
+          "cards": [
+            "recommend"
+          ]
+        }
+      ],
+      "usage": {
+        "calls": 2,
+        "ms": 10524,
+        "inputTokens": 6499,
+        "outputTokens": 316
+      },
+      "at": "2026-12-16T05:16:24.669Z"
+    },
+    {
+      "model": "minimaxai/minimax-m3.1-flash",
+      "caseId": 1,
+      "round": 1,
+      "status": "pass",
+      "problem": null,
+      "turns": [
+        {
+          "user": "90 사이즈 아기 원피스 한 벌",
+          "text": "20수 면 평직은 아기 옷에 어울리는 보통 두께 면 원단이고, 60수 면 아사는 아기 옷에 어울리는 얇은 면 원단이에요. 화면에 나온 카드에서 원단을 골라 주세요. 90 사이즈 한 벌은 확인 카드에 담았으니 확인 카드도 봐 주세요.",
+          "cards": [
+            "recommend",
+            "confirm"
+          ]
+        },
+        {
+          "user": "이 원단으로 볼게요: 20수 면 평직",
+          "text": "20수 면 평직으로 90 사이즈 아기 원피스 한 벌 맞습니다. 화면의 확인 카드에 담긴 내용을 확인해 주세요.",
+          "cards": [
+            "confirm"
+          ]
+        }
+      ],
+      "usage": {
+        "calls": 4,
+        "ms": 40216,
+        "inputTokens": 13385,
+        "outputTokens": 1014
+      },
+      "at": "2026-12-16T05:16:27.855Z"
+    },
+    {
+      "model": "minimaxai/minimax-m3.1-flash",
+      "caseId": 19,
+      "round": 1,
+      "status": "pass",
+      "problem": null,
+      "turns": [
+        {
+          "user": "아기 원피스 만들고 싶어요",
+          "text": "아기 원피스에는 20수 면 평직이 어울려요. 아기 옷용 면 원단이고 두께도 보통이에요. 60수 면 아사도 아기 옷용 면 원단인데, 두께는 얇아요. 화면에서 원단을 골라 주세요.",
+          "cards": [
+            "recommend"
+          ]
+        }
+      ],
+      "usage": {
+        "calls": 2,
+        "ms": 11392,
+        "inputTokens": 6337,
+        "outputTokens": 343
+      },
+      "at": "2026-12-16T05:16:39.252Z"
+    }
+  ]
+}

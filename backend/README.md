@@ -71,6 +71,8 @@ Supabase를 연결하기 전에는 `/health` 경로와 정적 페이지만 돼�
 | `npm test` | 계산, 상태 전이, 서버 경로, 화면 코드, 묶음이 최신인지를 메모리 저장소와 가짜 LLM·가짜 토스로 확인해요 | 없음 | 없음 |
 | `npm run test:db` | 같은 저장소 계약과 권한(RLS: 표의 줄마다 누가 읽을 수 있는지 정하는 DB 규칙)을 **진짜 Supabase**에 확인해요. 시험용 회원·줄을 만들고 끝나면 지워요 | `.env`의 `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `SUPABASE_PUBLISHABLE_KEY`, SQL 001~005 적용, `db:seed` | 없음 |
 | `npm run eval` | 실제 LLM(Gemini)에 기획서의 문장 22개를 물어 답이 맞는지 확인해요. `npm run eval -- 19 22`처럼 번호를 주면 그 줄만 돌려요 | LLM 키 | **API 사용량 발생** (Claude는 비용, Gemini 무료 등급은 한도) |
+| `npm run eval -- --compare` | 같은 문장을 모델 4개(Gemini, Nemotron, Qwen, MiniMax)에 물어 비교해요. 결과와 비교표는 `eval/results/`에 문제마다 저장돼요. `--repeat 3`(3번씩), `--models 이름,이름`(고른 모델만), `--resume`(멈춘 곳부터 이어서) | `GEMINI_API_KEY`, `NVIDIA_API_KEY` (없는 쪽 모델은 빠져요) | **API 사용량 발생** |
+| `npm run eval:listing -- --compare` | 상품 등록 에이전트의 '말로 등록'(`api/analyze.mjs`) 10문제를 같은 방식으로 비교해요. 결과는 `eval/results/listing/` | 위와 같음 | **API 사용량 발생** |
 
 `npm run typecheck`(타입 검사)도 커밋 전에 돌려요. `test:db`는 `npm test`에 들어 있지 않아요(파일 이름이 `.test.ts`가 아니에요).
 

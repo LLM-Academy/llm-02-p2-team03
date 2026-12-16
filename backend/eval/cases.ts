@@ -52,7 +52,7 @@ export const CASES: EvalCase[] = [
   { id: 11, turns: ['소파 커버 만들려고요'],
     // 맞는 용도의 원단이 없으면 없다고 답하는 것도 맞는 대응이다 (기획 9.4)
     check: rs => all(failed(rs), cards(rs, 'quote').length > 0 && '견적 카드가 나왔어요',
-      !/필요한 양|등록되어 있지 않아요/.test(last(rs).text) && '직접 입력 안내도, 원단이 없다는 안내도 없어요') },
+      !/필요한 양|등록되어 있지 않아요|등록된 [^.!?\n]*없어요/.test(last(rs).text) && '직접 입력 안내도, 원단이 없다는 안내도 없어요') },
   { id: 12, turns: ['130 사이즈 원피스 한 벌'], selected: ['P001'], confirm: { type: 'clothes', item: '아기 원피스', size: 130, count: 1 },
     check: rs => all(failed(rs), cards(rs, 'quote').length > 0 && '견적 카드가 나왔어요', has(last(rs).text, '아직 계산할 수 없어요')) },
   { id: 13, turns: ['파우치 가로 20 세로 15로 하나 만들 거예요'], selected: ['P002'], confirm: pouch1,

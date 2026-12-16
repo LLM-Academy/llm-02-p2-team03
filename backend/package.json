@@ -8,6 +8,7 @@
     "dev": "node --env-file-if-exists=.env src/dev.ts",
     "build:api": "esbuild src/entry/quote.ts src/entry/products.ts src/entry/shop.ts --bundle --platform=node --format=esm --target=node22 --outdir=../api --out-extension:.js=.mjs --log-level=warning",
     "eval": "node --env-file-if-exists=.env eval/run.ts",
+    "eval:listing": "node --env-file-if-exists=.env eval/listing.ts",
     "db:seed": "node --env-file-if-exists=.env db/seed.ts",
     "db:fabrics": "node --env-file-if-exists=.env db/import-fabrics.ts",
     "test:db": "node --env-file-if-exists=.env --test test/repo.db.ts"
