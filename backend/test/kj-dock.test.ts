@@ -115,7 +115,7 @@ test('창 안: 주소에 dock=1 을 남기고 지금 대화를 창에 알려 준
   assert.equal(p.$('kwonSay').textContent, '무엇을 만드실 거예요?');
 });
 
-test('창 안: 권의 말과 표정이 할 일을 따라 바뀌고, 막히면 놀란 얼굴이 된다', async () => {
+test('창 안: 권의 말과 표정이 할 일을 따라 바뀌고, 막히면 난처한 얼굴이 된다', async () => {
   let fail = false;
   const kj = {
     ready: true, user: async () => ({ id: 'u1', role: 'customer' }), onChange: () => () => {},
@@ -135,7 +135,7 @@ test('창 안: 권의 말과 표정이 할 일을 따라 바뀌고, 막히면 �
   say('하나 더요');
   await flush();
   assert.equal(p.$('kwonSay').textContent, '앗, 잠깐 막혔어요');
-  assert.match(p.$('kwonFig').attrs.src, /kwon-alert\.webp$/);
+  assert.match(p.$('kwonFig').attrs.src, /kwon-sorry\.webp$/);
 });
 
 test('창 안: 결제는 좁은 창이 아니라 보던 화면 전체에 띄운다', async () => {
