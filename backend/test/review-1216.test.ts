@@ -119,11 +119,11 @@ test('상인 견적·주문: 상태가 카드 맨 앞에, 상태마다 다른 �
   assert.match(css, /\.kj-embed \.card h2 \.pill \{ order: -1; \}/);
 });
 
-test('장바구니 화면(마이페이지) 위쪽 메뉴에는 마이페이지 글자가 없다 (같은 화면이라서)', () => {
+test('마이페이지 화면 위쪽 메뉴도 첫 화면처럼 마이페이지라고 쓴다 (들어오면 장바구니로 바뀌지 않게)', () => {
   const html = read('cart/index.html');
   const nav = html.slice(html.indexOf('<nav class="account"'), html.indexOf('</nav>', html.indexOf('<nav class="account"')));
-  assert.doesNotMatch(nav, />마이페이지</);
-  assert.match(nav, />장바구니<\/a>/);
+  assert.match(nav, /<a href="\/cart\/#orders" data-soon>마이페이지<\/a>/);
+  assert.doesNotMatch(nav, />장바구니</);
 });
 
 test('위쪽 메뉴 여덟 개와 펼침 칸 여덟 칸이 같은 순서·같은 칸 (넓은 화면)', () => {
