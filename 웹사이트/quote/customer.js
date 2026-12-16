@@ -1,6 +1,6 @@
 /*
- * 손님 대화 화면 (quote/index.html)
- * 불러오는 순서: supabase-js → kj-config.js → kj-client.js → common.js → js/kj-pay.js → customer.js
+ * 손님 대화 화면 (quote/index.html). 첫 화면 오른쪽 견적 창(js/kj-dock.js) 안에서만 열려요.
+ * 불러오는 순서: supabase-js → kj-config.js → kj-client.js → common.js → customer.js
  * 서버에서 온 글자는 모두 textContent / DOM 만들기로만 넣어요.
  */
 (function () {
@@ -12,7 +12,6 @@
   var API = '/api/quote';
   var READ_ONLY = '견적을 요청한 대화는 이어 쓸 수 없어요';
   var QUOTE_CHANGED = '그 사이 사야 하는 양이나 금액이 바뀌었어요. 새 견적을 확인해 주세요'; // 서버(routes/quote.ts)와 같은 글
-  var NOT_FOUND = '대화를 찾지 못했어요';
   var CONFIRM_MARK = '[고객 확인 완료]'; // 서버가 넣는 안내 글이라 지난 글 다시 그리기에서는 감춰요
   var REFRESH_LIST = { '/chat': 1, '/confirm': 1, '/quotes': 1 };
   var SHOP = '/api/shop';
@@ -25,10 +24,9 @@
 
   function $(id) { return document.getElementById(id); }
 
-  // 보던 화면 오른쪽에 붙은 견적 창(js/kj-dock.js) 안이면 그 창. 전체 화면(/quote/)으로 열었으면 null
-  var DOCK = (function () {
-    try { return /[?&]dock=1(&|$)/.test(location.search) && window.parent !== window && window.parent.KJDock || null; } catch (e) { return null; }
-  })();
+  // 이 화면을 담고 있는 견적 창. 창 밖에서 열렸으면(첫 화면으로 옮겨 가는 중) 아무것도 하지 않아요
+  var DOCK = window.parent !== window && window.parent.KJDock || null;
+  if (!DOCK) return;
 
   // ── 디자이너 권 ───────────────────────────────────────────
   // 맨 위에서 지금 손님이 할 일을 한 줄로 말해요. [그림, 큰 말, 작은 말]
@@ -146,7 +144,7 @@
     suggest(['아기 원피스 만들고 싶어요', '90 사이즈 아기 원피스 한 벌 만들래요', '거실 커튼 하려고요', '앞치마 만들래요']);
   }
 
-  // ── 첫 화면 원단 창에서 온 손님 (/quote/?fabric=원단 번호, 2026-12-16 점검) ──
+  // ── 첫 화면 원단 창에서 온 손님 (주소의 fabric=원단 번호, 2026-12-16 점검) ──
   // 그 원단을 먼저 골라 두고, 만들 것만 물어요. 고른 원단이 없으면(품절·숨김) 보통 대화로 시작해요.
   var fromFabric = null; // { id, name }: 첫 말에 원단 이름을 붙여 도우미가 다른 원단을 다시 추천하지 않게 해요
   function fabricFromUrl() {
@@ -462,7 +460,7 @@
 
   // ── 결제 (토스페이먼츠 SDK v2, 시험 열쇠만) ────────────────────
 
-  // 결제창 열기(스크립트를 한 번만 불러오기 포함)는 js/kj-pay.js(KJToss)가 해요. 장바구니 화면과 같이 써요.
+  // 결제창 열기는 첫 화면이 해요 (js/kj-dock.js 의 pay → js/kj-pay.js). 좁은 창 안에 띄우지 않으려고요.
 
   function readOrder(quote) {
     return KJ.api(SHOP + '/orders').then(function (list) { return Q.orderForQuote(list, quote); });
@@ -505,7 +503,7 @@
           return;
         }
         order = fresh;
-        await (DOCK ? DOCK.pay : window.KJToss.open)({
+        await DOCK.pay({
           key: chk.key, customerKey: me.id,
           amount: fresh.totalAmount, orderId: fresh.id, orderName: Q.orderNameOf(q.productName),
         });
@@ -638,21 +636,21 @@
   }
 
   function openFromList(id) {
-    if (DOCK) $('sessionsBox').removeAttribute('open'); // 좁은 창에서는 목록이 대화를 덮어서, 고르면 접어요
+    $('sessionsBox').removeAttribute('open'); // 좁은 창에서는 목록이 대화를 덮어서, 고르면 접어요
     if (busy || id === sessionId) return;
     setUrl(id);
     return openSession(id);
   }
 
-  // 지금 대화를 주소에 적어요. 견적 창 안이면 그 창도 기억하게 해서, 다른 화면으로 옮겨도 이어져요.
+  // 지금 대화를 주소에 적고 창도 기억하게 해서, 다른 화면에 다녀와도 이어져요.
   function setUrl(id) {
-    history.replaceState(null, '', location.pathname + '?' + (DOCK ? 'dock=1&' : '') + 's=' + id);
-    if (DOCK) DOCK.remember(id);
+    history.replaceState(null, '', location.pathname + '?dock=1&s=' + id);
+    DOCK.remember(id);
   }
 
   // 견적 창을 휴대폰에서 열자마자 자판이 올라와 권의 말을 가리지 않게, 손가락으로 쓰는 화면에서는 손님이 누를 때만
   function focusText() {
-    if (DOCK && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) return;
+    if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) return;
     if ($('text').focus) $('text').focus();
   }
 
@@ -689,8 +687,8 @@
     } catch (e) {
       if (my !== epoch) return;
       newConversation();
-      // 견적 창은 아직 한마디도 안 한 대화도 이어 열어요. 서버에 없는 것이 당연하니 조용히 새로 시작해요
-      if (!(DOCK && e && e.status === 404)) showAlert(e && e.status === 404 ? NOT_FOUND : msgOf(e));
+      // 아직 한마디도 안 한 대화도 이어 열어요. 서버에 없는 것이 당연하니 조용히 새로 시작해요
+      if (!(e && e.status === 404)) showAlert(msgOf(e));
       return;
     }
     if (my !== epoch) return;
@@ -746,14 +744,11 @@
   }
 
   function wire() {
-    if (DOCK) {
-      if (KJ && KJ.ready) loginInDock();
-      document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) DOCK.close(); });
-    }
+    if (KJ && KJ.ready) loginInDock();
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) DOCK.close(); });
     $('againBtn').addEventListener('click', act(function () { if (busy) return; showAlert(''); newConversation(); }));
     $('send').addEventListener('submit', function (e) { e.preventDefault(); act(function () { return send($('text').value); })(); });
-    $('newBtn').addEventListener('click', act(function () { if (busy) return; showAlert(''); newConversation(); if (DOCK) $('sessionsBox').removeAttribute('open'); }));
-    if (DOCK || window.matchMedia && window.matchMedia('(max-width: 700px)').matches) $('sessionsBox').removeAttribute('open');
+    $('newBtn').addEventListener('click', act(function () { if (busy) return; showAlert(''); newConversation(); $('sessionsBox').removeAttribute('open'); }));
   }
 
   async function init() {
@@ -764,7 +759,7 @@
       return;
     }
     me = await KJ.requireLogin();
-    if (!me) return; // 로그인 화면으로 보내는 중이에요
+    if (!me) return; // 로그인 단추를 보여 주고 기다려요
     await loadStores();
     var fromUrl = Q.sessionIdFromUrl(location.search);
     loadList();

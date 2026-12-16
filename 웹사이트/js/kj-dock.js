@@ -1,12 +1,13 @@
 /*
  * 디자이너 권 견적 창 (전역 KJDock, 2026-12-16 사용자: 새 화면 말고 개발자 도구처럼 옆에 나란히)
  *
- * '/quote/' 로 가는 링크를 누르면 화면을 옮기지 않고 오른쪽에 견적 도우미를 붙여요. 보던 화면은 그만큼 좁아져서 계속 쓸 수 있어요.
+ * 견적 도우미는 따로 페이지가 없고, 첫 화면(index.html) 오른쪽에 붙는 이 창에서만 써요. 첫 화면은 그만큼 좁아져서 계속 쓸 수 있어요.
  *   - 넓은 화면(1100px~)      보던 화면을 왼쪽으로 좁히고 나란히. 줄자 모양 손잡이로 폭을 바꿔요
  *   - 그보다 좁은 화면         오른쪽 위에 얹어요
  *   - 휴대폰(~760px)          아래에서 올라와요
- * 다른 화면으로 옮겨도(장바구니 등) 열린 채로 대화가 이어져요. 새 탭으로 열기(Ctrl·가운데 단추)는 예전처럼 전체 화면(/quote/)이에요.
- * 창 안은 /quote/?dock=1 (quote/index.html + customer.js) 이고, 그 안에서 window.parent.KJDock 로 닫기·로그인·결제를 부탁해요.
+ * 여는 주소는 /?quote=1 (대화는 &s=, 원단은 &fabric=). 첫 화면에서 누르면 바로 열리고, 장바구니·결제 화면에서 누르면 첫 화면으로 가서 열려요.
+ * 다른 화면에 다녀와도(장바구니 등) 하던 대화가 이어져요.
+ * 창 안의 내용은 /quote/?dock=1 (quote/index.html + customer.js) 이고, 그 안에서 window.parent.KJDock 로 닫기·로그인·결제를 부탁해요.
  * 불러오는 순서: css/kj-dock.css, 그리고 js/kj-nav.js 보다 먼저 (링크를 먼저 잡아야 해요).
  */
 (function () {
@@ -21,11 +22,12 @@
 
   // ── 순수 함수 (test/kj-dock.test.ts) ────────────────────────
 
-  // 손님 견적 도우미로 가는 링크면 창 안에 열 주소, 아니면 null. 대화(s)와 원단(fabric)만 넘겨요.
+  // 견적을 묻는 주소(/?quote=1, 예전 주소 /quote/)면 창 안에 열 주소, 아니면 null. 대화(s)와 원단(fabric)만 넘겨요.
   KJDock.srcFor = function (href, base) {
     var u;
     try { u = new URL(href, base); } catch (e) { return null; }
-    if (u.origin !== new URL(base).origin || !/^\/quote\/(index\.html)?$/.test(u.pathname)) return null;
+    if (u.origin !== new URL(base).origin) return null;
+    if (!(u.pathname === '/' && u.searchParams.has('quote')) && !/^\/quote\/(index\.html)?$/.test(u.pathname)) return null;
     var out = '/quote/?dock=1';
     ['s', 'fabric'].forEach(function (k) {
       var v = u.searchParams.get(k);
@@ -280,6 +282,13 @@
   root.addEventListener('resize', function () { if (!announcing && opened) layout(); });
   root.addEventListener('load', function () { if (opened) layout(); }); // 늦게 온 모양(css)까지 맞춰요
 
-  var was = recall();
-  if (was.open && (was.login || root.innerWidth > SHEET_TO)) KJDock.open('/quote/?dock=1', true);
+  var here = root.location, was = recall();
+  var want = KJDock.srcFor(here.href, here.href);
+  if (want) {
+    // 다른 화면에서 견적을 물으러 온 손님. 새로고침할 때마다 다시 열리지 않게 주소에서는 지워요
+    var left = new URLSearchParams(here.search);
+    ['quote', 's', 'fabric'].forEach(function (k) { left.delete(k); });
+    root.history.replaceState(null, '', here.pathname + (String(left) ? '?' + left : '') + here.hash);
+    KJDock.open(want, true);
+  } else if (was.open && (was.login || root.innerWidth > SHEET_TO)) KJDock.open('/quote/?dock=1', true);
 })();

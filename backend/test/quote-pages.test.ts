@@ -24,6 +24,12 @@ function boot(page: 'customer' | 'merchant', kj: KJStub, search = '') {
   const location = { pathname: '/quote/', search, href: '', origin: 'https://shop.test' };
   const history = { replaceState: (_a: unknown, _b: unknown, url: string) => { replaced.push(url); } };
   const win: any = { KJ: kj, location };
+  if (page === 'customer') {
+    // 손님 화면은 첫 화면의 견적 창(js/kj-dock.js) 안에서만 열려요. 결제는 창이 첫 화면의 KJToss 로 넘겨요
+    win.parent = { KJDock: { remember() {}, login() {}, close() {}, pay: (o: unknown) => win.KJToss.open(o) } };
+    Object.assign(document, { addEventListener() {}, querySelector: () => null });
+    kj.user ??= kj.requireLogin;
+  }
   const ctx = vm.createContext({
     window: win, document, location, history, console, setTimeout, clearTimeout, setInterval, clearInterval,
     URLSearchParams, // customer.js 가 주소의 원단 번호를 읽을 때 써요
@@ -197,9 +203,8 @@ test('손님: 열면 로그인을 확인하고, 없는 대화(404)는 안내 후
   await flush();
   assert.equal(loginCalls, 1);
   assert.ok(paths.includes('/api/quote/sessions/' + UUID));
-  assert.equal(p.$('alert').textContent, '대화를 찾지 못했어요');
-  assert.equal(p.$('alert').hidden, false);
-  assert.deepEqual(p.replaced, ['/quote/?s=' + NEW_UUID]);
+  assert.ok(!p.$('alert').textContent, '없는 대화는 조용히 새로 시작한다');
+  assert.deepEqual(p.replaced, ['/quote/?dock=1&s=' + NEW_UUID]);
   assert.equal(p.$('text').disabled, false);
 });
 
@@ -210,7 +215,7 @@ test('손님: 주소에 ?s가 없으면 새 UUID를 주소에 넣는다', async 
   };
   const p = boot('customer', kj, '');
   await flush();
-  assert.deepEqual(p.replaced, ['/quote/?s=' + NEW_UUID]);
+  assert.deepEqual(p.replaced, ['/quote/?dock=1&s=' + NEW_UUID]);
   assert.ok(p.$('log').children.length > 0, '인사말');
 });
 
@@ -633,9 +638,10 @@ test('상인: 결제된 주문 카드에 출처(견적 주문 / 장바구니 주
   assert.equal(findAll(cards[1], e => e.tagName === 'BUTTON' && textOf(e) === '품절로 취소').length, 1);
 });
 
-test('견적 화면 HTML: kj-pay.js를 common.js 뒤, customer.js 앞에서 불러온다', () => {
+test('견적 화면 HTML: common.js 다음에 customer.js. 결제창은 첫 화면이 열어서 여기서는 kj-pay.js 를 부르지 않는다', () => {
   const at = (src: string) => QUOTE_HTML.indexOf('src="' + src + '"');
-  assert.ok(at('/quote/common.js') > 0 && at('/quote/common.js') < at('/js/kj-pay.js') && at('/js/kj-pay.js') < at('/quote/customer.js'));
+  assert.ok(at('/quote/common.js') > 0 && at('/quote/common.js') < at('/quote/customer.js'));
+  assert.equal(at('/js/kj-pay.js'), -1);
   assert.ok(!CUSTOMER.includes('js.tosspayments.com'), '결제창 불러오기는 kj-pay.js 한 곳에만 있다');
   assert.ok(MERCHANT_HTML.includes('결제된 주문'));
 });
@@ -776,7 +782,7 @@ test('결제 완료 화면: 로그인 확인 뒤 승인 요청을 한 번만 보
   assert.deepEqual(plain(calls[0]), { path: '/api/shop/payments/confirm', body: { paymentKey: 'pk_test_1', orderId: 'OAB2C3D4E5F6', amount: 10000 } });
   assert.equal(calls.filter(c => c.path === '/api/shop/payments/confirm').length, 1);
   assert.equal(p.$('resultTitle').textContent, '결제가 끝났어요');
-  assert.equal(p.$('backLink').attrs.href, '/quote/?s=' + UUID);
+  assert.equal(p.$('backLink').attrs.href, '/?quote=1&s=' + UUID);
   assert.equal(p.$('alert').textContent, '');
 });
 
@@ -791,7 +797,7 @@ test('결제 완료 화면: 주문에서 대화를 못 찾으면 /quote/ 로 돌
   const p = payPageBoot('success', GOOD, kj);
   await flush();
   assert.equal(p.$('resultTitle').textContent, '결제가 끝났어요');
-  assert.equal(p.$('backLink').attrs.href, '/quote/');
+  assert.equal(p.$('backLink').attrs.href, '/?quote=1');
 });
 
 test('결제 완료 화면: 장바구니 주문이면(승인 응답의 source) 주문 내역(/cart/#orders) 링크이고 견적을 읽지 않는다', async () => {
@@ -825,7 +831,7 @@ test('결제 완료 화면: 견적 주문이면 링크 글자는 견적 화면 �
   };
   const p = payPageBoot('success', GOOD, kj);
   await flush();
-  assert.equal(p.$('backLink').attrs.href, '/quote/?s=' + UUID);
+  assert.equal(p.$('backLink').attrs.href, '/?quote=1&s=' + UUID);
   assert.notEqual(p.$('backLink').textContent, '장바구니로 돌아가기');
 });
 
@@ -839,7 +845,7 @@ test('결제 완료 화면: 서버가 거절하면 그 문구를 보이고, 승�
   await flush();
   assert.equal(confirms, 1);
   // 주문 목록도 못 읽으면 돌아갈 곳은 기본값(/quote/)이다
-  assert.equal(p.$('backLink').attrs.href, '/quote/');
+  assert.equal(p.$('backLink').attrs.href, '/?quote=1');
   assert.equal(p.$('alert').textContent, '결제 금액이 주문과 달라요');
   assert.equal(p.$('alert').hidden, false);
   assert.notEqual(p.$('resultTitle').textContent, '결제가 끝났어요');
@@ -910,7 +916,7 @@ test('결제 실패 화면: 주문을 못 찾거나(목록에 없음·읽기 실
   for (const [search, kj] of cases) {
     const p = payPageBoot('fail', search, kj);
     await flush();
-    assert.equal(p.$('backLink').attrs.href ?? '/quote/', '/quote/', search);
+    assert.equal(p.$('backLink').attrs.href ?? '/?quote=1', '/?quote=1', search);
     assert.notEqual(p.$('backLink').textContent, '장바구니로 돌아가기', search);
   }
 });

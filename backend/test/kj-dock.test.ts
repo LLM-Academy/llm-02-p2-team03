@@ -18,6 +18,11 @@ function dock() {
 test('srcFor: 손님 견적 링크만 창으로 열고, 원단과 대화 번호를 넘긴다', () => {
   const { srcFor } = dock();
   const at = 'https://shop.test/?cat=cotton';
+  assert.equal(srcFor('/?quote=1', at), '/quote/?dock=1');
+  assert.equal(srcFor('/?quote=1&fabric=QL-059885', at), '/quote/?dock=1&fabric=QL-059885');
+  assert.equal(srcFor('/', at), null, '그냥 첫 화면');
+  assert.equal(srcFor('/cart/?quote=1', at), null, '창은 첫 화면에만 있다');
+  // 예전 주소
   assert.equal(srcFor('/quote/', at), '/quote/?dock=1');
   assert.equal(srcFor('/quote/?fabric=QL-059885', at), '/quote/?dock=1&fabric=QL-059885');
   assert.equal(srcFor('/quote/?s=' + UUID, at), '/quote/?dock=1&s=' + UUID);
@@ -42,13 +47,30 @@ test('보던 화면의 폭 조건과 vw 를 남은 폭에 맞춰 옮긴다', () 
   assert.equal(shiftVw('height: calc(100vh - 170px)'), 'height: calc(100vh - 170px)');
 });
 
-test('첫 화면과 장바구니가 견적 창을 kj-nav.js 보다 먼저 불러온다 (링크를 먼저 잡아야 한다)', () => {
-  for (const page of ['index.html', 'cart/index.html']) {
-    const html = read(page);
-    assert.match(html, /css\/kj-dock\.css/, page);
-    assert.ok(html.indexOf('js/kj-dock.js') > 0 && html.indexOf('js/kj-dock.js') < html.indexOf('js/kj-nav.js'), page);
+test('견적 창은 첫 화면에만 있고, kj-nav.js 보다 먼저 불러온다 (링크를 먼저 잡아야 한다)', () => {
+  const html = read('index.html');
+  assert.match(html, /css\/kj-dock\.css/);
+  assert.ok(html.indexOf('js/kj-dock.js') > 0 && html.indexOf('js/kj-dock.js') < html.indexOf('js/kj-nav.js'));
+  for (const page of ['cart/index.html', 'quote/index.html']) assert.doesNotMatch(read(page), /(src|href)="[^"]*kj-dock\.(js|css)"/, page);
+});
+
+// 2026-12-16 사용자: 견적 도우미 페이지는 없애고 첫 화면 오른쪽에서만
+test('견적 도우미 페이지는 따로 없다: 주소로 들어오면 첫 화면으로 보내고, 어느 화면도 그 주소로 잇지 않는다', () => {
+  const html = read('quote/index.html');
+  const script = html.match(/<script>([\s\S]*?)<\/script>/)![1];
+  const enter = (search: string, framed = false) => {
+    const went: string[] = [], root: any = {};
+    const win: any = {}; win.parent = framed ? {} : win;
+    vm.runInNewContext(script, { window: win, document: { documentElement: root }, location: { search, replace: (u: string) => went.push(u) } });
+    return { went, hidden: !!root.hidden };
+  };
+  assert.deepEqual(enter(''), { went: ['/?quote=1'], hidden: true });
+  assert.deepEqual(enter('?s=' + UUID), { went: ['/?quote=1&s=' + UUID], hidden: true });
+  assert.deepEqual(enter('?dock=1', true), { went: [], hidden: false }, '창 안에서는 그대로');
+  assert.doesNotMatch(html, /class="site-header/);
+  for (const f of ['index.html', '404.html', 'cart/index.html', 'cart/cart.js', 'pay/success.html', 'pay/fail.html', 'pay/pay.js', 'quote/index.html', 'quote/merchant.html', 'js/main.js', 'js/kj-nav.js']) {
+    assert.doesNotMatch(read(f), /['"]\/quote\/(\?[^'"]*)?['"]/, f);
   }
-  assert.doesNotMatch(read('quote/index.html'), /src="[^"]*kj-dock\.js"/); // 견적 화면 안에서 또 열지 않는다
 });
 
 // ── 창 안의 견적 화면 (quote/customer.js, ?dock=1) ───────────────

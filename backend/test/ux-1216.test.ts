@@ -57,7 +57,7 @@ test('상인: 올린 상품의 이름·값·폭을 고치고, 바뀐 것만 보�
 });
 
 test('원단 창에서 견적 묻기: 그 원단을 골라 둔 채 견적 도우미가 열린다', () => {
-  assert.match(read('js/main.js'), /class="fd-quote" href="\/quote\/\?fabric=\$\{encodeURIComponent\(f\.id\)\}"/);
+  assert.match(read('js/main.js'), /class="fd-quote" href="\/\?quote=1&fabric=\$\{encodeURIComponent\(f\.id\)\}"/);
   const q = read('quote/customer.js');
   assert.match(q, /call\('\/select', \{ sessionId: sessionId, productIds: \[id\] \}\)/);
   assert.match(q, /else if \(fabric\) await startWithFabric\(fabric\)/);

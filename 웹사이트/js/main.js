@@ -719,7 +719,7 @@
           <button class="btn btn-accent" type="button" data-fd-add${f.soldOut ? ' disabled' : ''}>${f.soldOut ? '품절이에요' : '장바구니 담기'}</button>
           <button class="btn btn-line" type="button" data-fd-like aria-pressed="false">찜하기</button>
         </div>
-        ${f.soldOut ? '' : `<a class="fd-quote" href="/quote/?fabric=${encodeURIComponent(f.id)}"><img src="images/kwon/kwon-face.webp" alt="" width="40" height="40"><span><b>이 원단, 얼마나 사야 할까요?</b><small>만들 것을 말하면 필요한 양과 값을 알려 드려요</small></span><span aria-hidden="true">→</span></a>`}
+        ${f.soldOut ? '' : `<a class="fd-quote" href="/?quote=1&fabric=${encodeURIComponent(f.id)}"><img src="images/kwon/kwon-face.webp" alt="" width="40" height="40"><span><b>이 원단, 얼마나 사야 할까요?</b><small>만들 것을 말하면 필요한 양과 값을 알려 드려요</small></span><span aria-hidden="true">→</span></a>`}
         <p class="fd-note">화면에 따라 실제 색과 조금 달라 보일 수 있어요.${f.swatch ? ' 색이 걱정되면 견본(스와치)을 먼저 받아 보세요.' : ''}</p>
         <dl class="fd-spec">${specRows(f).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
         <p class="fd-source">${f.sourceUrl ? `원단 정보: <a href="${esc(f.sourceUrl)}" target="_blank" rel="noopener">SWATCHON 공개 자료</a>` : '원단 정보: 상인이 올린 내용'} · 가게는 시연용 가상 가게예요</p>

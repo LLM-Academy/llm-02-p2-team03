@@ -81,7 +81,7 @@ test('견적 도우미 입구: 주 메뉴에는 없고, 화면 구석에 떠 있
   assert.equal(nav.children.length, 0);
   const fab = body.children.find((c: El) => c.attrs.id === 'kj-quote-fab');
   assert.ok(fab);
-  assert.equal(fab.attrs.href, '/quote/');
+  assert.equal(fab.attrs.href, '/?quote=1');
   // 디자이너 권 얼굴 + "Mr.권에게 견적 도와줘" (2026-12-15 사용자 요청). 읽어 주는 이름에는 '견적 도우미'를 남긴다
   assert.ok(String(fab.attrs['aria-label']).includes('견적 도우미'));
   const kids = fab.children;

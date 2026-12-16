@@ -1,5 +1,5 @@
 /*
- * 토스 결제창 열기 (견적 화면 customer.js, 장바구니 화면 cart.js, 상인 광고 신청 kj-seller.js가 같이 써요) → 전역 KJToss
+ * 토스 결제창 열기 (견적 창 kj-dock.js, 장바구니 화면 cart.js, 상인 광고 신청 kj-seller.js가 같이 써요) → 전역 KJToss
  * 결제창 스크립트(토스페이먼츠 SDK v2)는 처음 열 때 한 번만 불러와요. 시험 열쇠(test_)만 받아요.
  * 금액과 주문 번호는 서버가 준 주문의 값만 넣어요. 결과는 pay/success.html, pay/fail.html 로 돌아와요.
  */

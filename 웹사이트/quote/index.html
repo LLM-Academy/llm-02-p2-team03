@@ -2,6 +2,14 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
+<!-- 따로 여는 페이지가 아니라, 첫 화면 오른쪽에 붙는 견적 창(js/kj-dock.js)의 속이에요 (2026-12-16 사용자: 견적 도우미 페이지는 없애기).
+     주소로 바로 들어오면 첫 화면으로 보내서 창을 열어요. 하던 대화(s)와 원단(fabric)은 그대로 넘겨요. -->
+<script>
+if (window.parent === window) {
+  document.documentElement.hidden = true;
+  location.replace('/?quote=1' + location.search.replace(/^\?/, '&'));
+}
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>큰장이음 · 원단 견적 도우미</title>
 <link rel="icon" href="/images/favicon.png">
@@ -11,23 +19,8 @@
 <link rel="stylesheet" href="/css/style.css">
 <link rel="stylesheet" href="/quote/quote.css">
 <link rel="stylesheet" href="/quote/kwon.css">
-<!-- 보던 화면 오른쪽에 붙은 견적 창(js/kj-dock.js) 안이면 그 모양으로 -->
-<script>if (/[?&]dock=1(&|$)/.test(location.search) && window.parent !== window) document.documentElement.classList.add('is-dock');</script>
 </head>
 <body class="kq">
-<header class="site-header kj-top">
-  <div class="topbar container">
-    <p class="topbar-note">대구 서문시장 원단 상가 · <strong>큰장이음</strong></p>
-    <a class="logo" href="/" aria-label="큰장이음 첫 화면"><img class="logo-img" src="/images/logo.png" alt="큰장이음" width="720" height="162"></a>
-    <nav class="account" aria-label="계정">
-      <a href="/login/" data-soon>로그인</a>
-      <a href="/login/#signup" data-soon>회원가입</a>
-      <a href="/cart/#orders" data-soon>마이페이지</a>
-      <a href="/quote/" data-soon>견적 도우미</a>
-      <a href="/cart/" data-soon>장바구니</a>
-    </nav>
-  </div>
-</header>
 <!-- 디자이너 권이 지금 할 일을 말해요 (2026-12-16 사용자 요청). 말과 표정은 customer.js 의 KWON -->
 <header class="q-head kq-head">
   <h1>원단 견적 도우미</h1>
@@ -43,7 +36,7 @@
   <div id="alert" class="notice error" role="alert" hidden></div>
 
   <div class="layout">
-    <details class="sessions" id="sessionsBox" open>
+    <details class="sessions" id="sessionsBox">
       <summary>지난 대화</summary>
       <button type="button" id="newBtn">새 대화</button>
       <ul id="sessionList" aria-label="지난 대화"></ul>
@@ -66,9 +59,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="/js/kj-config.js"></script>
 <script src="/js/kj-client.js"></script>
-<script src="/js/kj-nav.js"></script>
 <script src="/quote/common.js"></script>
-<script src="/js/kj-pay.js"></script>
 <script src="/quote/customer.js"></script>
 </body>
 </html>

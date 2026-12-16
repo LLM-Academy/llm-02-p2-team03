@@ -1,7 +1,7 @@
 /*
  * 결제 결과 화면 (pay/success.html, pay/fail.html) → 전역 KJPay
  * 두 화면 모두 불러오는 순서: supabase-js → kj-config.js → kj-client.js → pay.js
- * 돌아갈 곳(장바구니 / 견적)은 주소가 아니라 서버의 주문(source)으로 정해요. 서버에서 주문을 찾지 못하면 기본값 /quote/ 예요.
+ * 돌아갈 곳(장바구니 / 견적)은 주소가 아니라 서버의 주문(source)으로 정해요. 서버에서 주문을 찾지 못하면 첫 화면의 견적 창(/?quote=1)이에요.
  * 주소에서 온 글자는 모두 textContent 로만 화면에 넣어요 (마크업 해석 없음).
  * 어느 화면인지는 <body data-page="success|fail"> 로 알아요.
  */
@@ -76,14 +76,14 @@
     return null;
   }
 
-  // 결제가 끝나지 않은 주문의 돌아갈 곳. 장바구니 주문이면 장바구니, 아니면(못 찾음 포함) 기본값 /quote/.
+  // 결제가 끝나지 않은 주문의 돌아갈 곳. 장바구니 주문이면 장바구니, 아니면(못 찾음 포함) 기본값 첫 화면의 견적 창.
   function setUnpaidBack(source) {
     if (source === 'cart') {
       $('backLink').setAttribute('href', '/cart/');
       $('backLink').textContent = '장바구니로 돌아가기';
       return true;
     }
-    $('backLink').setAttribute('href', '/quote/');
+    $('backLink').setAttribute('href', '/?quote=1');
     return false;
   }
 
@@ -95,15 +95,15 @@
   // 한 화면을 여는 동안 승인 요청은 한 번만 보내요 (이중 전송 막기).
   var sent = false;
 
-  // 주문이 견적에서 왔으면 그 대화로, 못 찾으면 /quote/ 로 돌아가요. (장바구니 주문은 runSuccess 에서 /cart/ 로 가요)
+  // 주문이 견적에서 왔으면 그 대화로, 못 찾으면 견적 창만 열어요 (둘 다 첫 화면). (장바구니 주문은 runSuccess 에서 /cart/ 로 가요)
   async function backHref(KJ, order) {
     var id = order && order.quoteRequestId;
-    if (typeof id !== 'string' || !QUOTE_ID.test(id)) return '/quote/';
+    if (typeof id !== 'string' || !QUOTE_ID.test(id)) return '/?quote=1';
     try {
       var q = await KJ.api('/api/quote/quotes/' + id);
-      if (q && typeof q.sessionId === 'string' && UUID.test(q.sessionId)) return '/quote/?s=' + q.sessionId;
+      if (q && typeof q.sessionId === 'string' && UUID.test(q.sessionId)) return '/?quote=1&s=' + q.sessionId;
     } catch (e) { /* 못 찾아도 돌아갈 곳은 있어요 */ }
-    return '/quote/';
+    return '/?quote=1';
   }
 
   async function runSuccess() {
@@ -181,5 +181,5 @@
 
   var page = document.body && document.body.getAttribute ? document.body.getAttribute('data-page') : null;
   if (page === 'success') runSuccess().catch(function (e) { showAlert(msgOf(e)); });
-  else if (page === 'fail') runFail().catch(function () { /* 기본 링크(/quote/)가 남아요 */ });
+  else if (page === 'fail') runFail().catch(function () { /* 기본 링크(/?quote=1)가 남아요 */ });
 })();

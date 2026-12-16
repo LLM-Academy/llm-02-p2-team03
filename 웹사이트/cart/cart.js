@@ -475,7 +475,7 @@
       })),
       o.pending ? h('div', { class: 'o-foot' },
         h('span', { class: 'sub' }, o.statusText),
-        o.quote ? h('a', { href: '/quote/' }, '견적 도우미 열기') : null,
+        o.quote ? h('a', { href: '/?quote=1' }, '견적 도우미 열기') : null,
         btn('주문 취소', 'cancel-order', o.id, function () { cancelOrder(o.id); }, { ghost: true })) : null);
   }
 
