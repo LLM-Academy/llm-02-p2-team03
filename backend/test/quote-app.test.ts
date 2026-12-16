@@ -230,6 +230,12 @@ test('사진 없는 원단은 추천에 나오지 않고 고를 수도 없다 (2
   assert.equal((await call('POST', '/select', 'c1', { sessionId: sid(), productIds: ['P001'] })).status, 400);
 });
 
+test("시험 삼아 등록한 P022('빨간색 떡볶이')는 고를 수 없다 (2026-12-16 사용자 요청)", async () => {
+  const { call } = setup({ products: [...rows(), { ...rows()[0], id: 'P022', name: '빨간색 떡볶이' }] });
+  assert.equal((await call('POST', '/select', 'c1', { sessionId: sid(), productIds: ['P022'] })).status, 400);
+  assert.equal((await call('POST', '/select', 'c1', { sessionId: sid(), productIds: ['P001'] })).status, 200);
+});
+
 test('품절(inStock false)인 상품은 추천에 나오지 않고 고를 수도 없다', async () => {
   const { call } = setup({ products: rows({ P002: { inStock: false } }) });
   const sessionId = sid();
