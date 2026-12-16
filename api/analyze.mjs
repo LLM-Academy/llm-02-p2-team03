@@ -65,9 +65,11 @@ export default async function handler(req, res) {
   if (shopMode && !said.trim()) { res.status(400).json({ error: 'no_said', message: '말한 내용이 없어요' }); return; }
   const parts = shopMode ? [{ text: buildShopPrompt(said) }] : [{ text: buildPrompt(said, images.length) }, ...images.map(data => ({ inline_data: { mime_type: 'image/jpeg', data } }))];
   let last = '';
-  for (const [i, model] of MODELS.entries()) {
+  // 가게 정보는 글만 정리하면 돼서 빠른 모델부터 부른다 (2026-12-16 사용자: 첫 모델을 9초씩 헛되이 기다렸다)
+  const models = shopMode ? [...MODELS].reverse() : MODELS;
+  for (const [i, model] of models.entries()) {
     const left = TOTAL_MS - (Date.now() - started);
-    const ms = i < MODELS.length - 1 ? Math.min(FIRST_MS[shopMode ? 'shop' : 'images'], left) : left;
+    const ms = i < models.length - 1 ? Math.min(FIRST_MS[shopMode ? 'shop' : 'images'], left) : left;
     if (ms <= 0) break;
     try {
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {

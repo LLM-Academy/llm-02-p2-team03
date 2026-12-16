@@ -26,8 +26,15 @@ async function run(hangs: (model: string) => boolean) {
   } finally { process.env = oldEnv; globalThis.fetch = oldFetch; AbortSignal.timeout = oldTimeout; }
 }
 
+test('가게 정보는 빠른 모델을 먼저 부른다', async () => {
+  const r = await run(() => false);
+  assert.equal(r.status, 200);
+  assert.match(r.body.model, /lite/);
+  assert.equal(r.waits.length, 1);
+});
+
 test('첫 모델이 멈추면 다음 모델이 가게 정보를 채운다', async () => {
-  const r = await run(u => !u.includes('lite'));
+  const r = await run(u => u.includes('lite'));
   assert.equal(r.status, 200);
   assert.equal(r.body.data.name, '한올상회');
 });
