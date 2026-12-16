@@ -2625,7 +2625,7 @@ await tt('사진 원단 고르기: 후보에 없는 원단이나 다른 칸과 �
   assert.ok(by.diy.photoFabric.id.startsWith('QL-') && by.diy.photoFabric.id !== 'QL-999999');
   // 끝내 없는 원단이면 코드가 실제 원단 후보에서 고르고 사진 주문서도 그 원단으로 (2026-12-15: 글로만 그린 가상 원단 금지)
   const baby = siteFabrics.find((x) => x.id === by.baby.photoFabric.id);
-  assert.ok(baby && by.baby.imagePrompt.includes(PF.fabricEn(baby)) && by.baby.designPrompts === undefined);
+  assert.ok(baby && by.baby.imagePrompt.includes(PF.withRealLook(PF.fabricEn(baby), baby.id)) && by.baby.designPrompts === undefined);
   assert.ok(!by.baby.ruleCopy && by.baby.title === '우리 아기 담요'); // 원단을 잘못 골랐다고 문구까지 버리지 않는다
 });
 
@@ -2635,7 +2635,7 @@ await tt('사진 원단 고르기: AI 가 안 되는 날은 코드가 칸마다 
   assert.equal(new Set(d.map((b) => b.photoFabric.id)).size, 7);
   for (const b of d) {
     const f = siteFabrics.find((x) => x.id === b.photoFabric.id);
-    assert.ok(b.imagePrompt.includes(PF.fabricEn(f)), `${b.slot}: ${b.imagePrompt}`);
+    assert.ok(b.imagePrompt.includes(PF.withRealLook(PF.fabricEn(f), f.id)), `${b.slot}: ${b.imagePrompt}`);
     assert.ok(!/[가-힣]/.test(b.imagePrompt), b.imagePrompt);
   }
 });
@@ -3291,6 +3291,20 @@ t('자료의 색과 견본 사진의 색이 다른 원단은 배너에 쓰지 �
   const all = SF.siteFabrics().items;
   assert.ok(bad.length >= 20 && bad.every((id) => all.some((f) => f.id === id)));
   assert.ok(!siteFabrics.some((f) => bad.includes(f.id)));
+});
+
+t('이름(Sherpa)과 실물 결이 다른 원단은 사진 주문서를 실물대로 바꾼다 (2026-12-16)', () => {
+  const looks = PF.photoLooks();
+  const all = SF.siteFabrics().items;
+  assert.ok(looks.length && looks.every((x) => all.some((f) => f.id === x.id && f.name === x.name) && PF.fabricRef(x.id)));
+  const look = (id) => looks.find((x) => x.id === id).look;
+  assert.equal(PF.withRealLook('ivory polyester sherpa fabric, made into a cozy winter vest, warm wool knit throw', 'QL-041377'), `${look('QL-041377')}, made into a cozy winter vest, warm wool knit throw`);
+  assert.equal(PF.withRealLook('A vest sewn from Embossed Beige Polyester Geometric Sherpa fabric, a chair', 'QL-035834'), `A vest sewn from ${look('QL-035834')}, a chair`);
+  assert.equal(PF.withRealLook('a folded blanket on a chair', 'QL-041377'), `${look('QL-041377')}. a folded blanket on a chair`);
+  const once = PF.withRealLook('sherpa vest', 'QL-041377');
+  assert.equal(PF.withRealLook(once, 'QL-041377'), once); // 두 번 거쳐도 그대로
+  assert.equal(PF.withRealLook('beige sherpa fabric vest', 'QL-027288'), 'beige sherpa fabric vest'); // 진짜 양털은 그대로
+  assert.equal(PF.withRealLook('navy tweed coat', undefined), 'navy tweed coat');
 });
 
 console.log(`\n${n}개 통과`);
