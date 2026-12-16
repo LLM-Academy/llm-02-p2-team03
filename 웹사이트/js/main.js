@@ -72,7 +72,7 @@
     pattern: new Set(), // 무늬 묶음 (patternGroups)
     use: new Set(),     // 용도 묶음 (useGroups)
     type: '',           // 종류 안의 작은 종류 (펼침 메뉴, kj-menu.js TYPES)
-    open: false,        // 첫 화면에서 조건 없이 전체 목록을 열었는지
+    open: false,        // 첫 화면에서 원단 목록을 한 번이라도 열었는지
     store: '',          // 가게 하나만 볼 때 그 가게 id
     limit: PAGE,        // 지금 몇 개까지 보여 주는지
     adIds: new Set(),   // 배너 광고 가게의 원단 (더보기 맨 앞, '광고' 표시, 2026-12-15)
@@ -306,7 +306,9 @@
     if (state.type) tags.push(['type', '', window.KJMenu.typeLabel(state.category, state.type)]);
     if (state.query) tags.push(['query', '', `‘${state.query}’ 검색`]);
     SPEC_KEYS.forEach((k) => state[k].forEach((v) => tags.push([k, v, tagText(k, v)])));
-    $('#fabrics').hidden = !NOW.page && !tags.length && !state.open; // 첫 화면은 부를 때만
+    // 첫 화면은 부를 때만. 한 번 열면 조건을 다 지워도 전체 원단을 보여 준다 (2026-12-16: 가게를 고르고 지우면 목록이 사라져 이전 화면으로 돌아간 것 같았음)
+    if (tags.length) state.open = true;
+    $('#fabrics').hidden = !NOW.page && !state.open;
     note.hidden = tags.length === 0;
     note.innerHTML = tags.length
       ? `<span class="rn-count">조건에 맞는 원단 <strong>${won(list.length)}개</strong></span>`
@@ -475,7 +477,7 @@
     else if (k === 'query') { state.query = ''; searchInput.value = ''; }
     else if (k === 'type') state.type = '';
     else if (k !== 'cat') state[k].delete(t.dataset.value);
-    state.limit = PAGE;
+    state.limit = STEP;
     if (k === 'cat') setCategory('all'); else render();
     ($('.rn-tag', note) || $('.fb-btn', fbRow)).focus();
   });
@@ -821,8 +823,7 @@
     SPEC_KEYS.forEach((k) => state[k].clear());
     closeFilter();
     state.store = ''; storeSelect.value = '';
-    state.open = false;
-    state.limit = PAGE;
+    state.limit = STEP;
     // 위쪽 메뉴에서 고른 종류(면·데님 등)는 남기고 아래에서 고른 조건만 지운다 (2026-12-16 평가: 모두 지우기 하면 위의 필터까지 지워짐)
     // 남은 것이 위 메뉴 종류뿐이면 그것까지 지운다 (kj-menu.js afterReset)
     const left = window.KJMenu.afterReset(NOW, state, extra);
