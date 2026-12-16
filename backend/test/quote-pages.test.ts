@@ -26,6 +26,7 @@ function boot(page: 'customer' | 'merchant', kj: KJStub, search = '') {
   const win: any = { KJ: kj, location };
   const ctx = vm.createContext({
     window: win, document, location, history, console, setTimeout, clearTimeout, setInterval, clearInterval,
+    URLSearchParams, // customer.js 가 주소의 원단 번호를 읽을 때 써요
     crypto: { randomUUID: () => NEW_UUID },
   });
   vm.runInContext(COMMON, ctx);
