@@ -7,6 +7,9 @@ import { requireMerchant } from './_merchant_auth.mjs';
 export const config = { maxDuration: 30 };
 
 const MODELS = [process.env.GEMINI_MODEL || 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];
+// 첫 모델이 답 없이 멈추면 다음 모델로 넘어간다. 전에는 제한이 없어 30초를 다 쓰고 504 로 끝났다 (2026-12-16 가게 정보 말로 채우기)
+const FIRST_MS = { shop: 9_000, images: 14_000 };
+const TOTAL_MS = 27_000; // 함수 제한(30초) 안에서 우리 말로 답하려고 남겨 두는 시간
 const MAX_IMAGES = 4;
 const MAX_IMAGE_B64 = 1_500_000; // 장면 한 장당 약 1.1MB까지
 
@@ -43,6 +46,7 @@ function parseJSON(text) {
 }
 
 export default async function handler(req, res) {
+  const started = Date.now();
   const key = process.env.GEMINI_API_KEY;
   if (req.method === 'GET') { res.status(200).json({ ok: true, hasKey: !!key, model: MODELS[0] }); return; }
   if (req.method !== 'POST') { res.status(405).json({ error: 'method', message: 'POST만 받아요' }); return; }
@@ -61,14 +65,18 @@ export default async function handler(req, res) {
   if (shopMode && !said.trim()) { res.status(400).json({ error: 'no_said', message: '말한 내용이 없어요' }); return; }
   const parts = shopMode ? [{ text: buildShopPrompt(said) }] : [{ text: buildPrompt(said, images.length) }, ...images.map(data => ({ inline_data: { mime_type: 'image/jpeg', data } }))];
   let last = '';
-  for (const model of MODELS) {
+  for (const [i, model] of MODELS.entries()) {
+    const left = TOTAL_MS - (Date.now() - started);
+    const ms = i < MODELS.length - 1 ? Math.min(FIRST_MS[shopMode ? 'shop' : 'images'], left) : left;
+    if (ms <= 0) break;
     try {
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: 'POST',
+        signal: AbortSignal.timeout(ms), // 답을 다 읽을 때까지 포함
         headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
         body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { responseMimeType: 'application/json', temperature: 0.2 } }),
       });
-      const j = await r.json().catch(() => ({}));
+      const j = await r.json().catch((e) => { if (e.name === 'TimeoutError' || e.name === 'AbortError') throw e; return {}; });
       if (r.status === 429 || r.status >= 500) { last = `${model}: ${r.status} ${j?.error?.message || ''}`; continue; }
       if (!r.ok) { res.status(502).json({ error: 'gemini', message: j?.error?.message || `Gemini 오류 ${r.status}` }); return; }
       const text = (j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
