@@ -395,8 +395,69 @@ body,body *{font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacS
 h1,.hero h1,.sec h2,.poster h3,.mhead h1{font-family:"Nanum Myeongjo","Noto Serif KR",AppleMyungjo,serif;letter-spacing:-.3px}
 </style>
 <link rel="stylesheet" href="/css/seller-kwon.css">
+<style id="simple">
+/* 2026-12-16 피드백으로 더한 기능의 모양. 색과 버튼은 배포본(seller-kwon.css)을 그대로 따라요.
+   상인 전용 띠 · 견적 상태 띠 · 여러 원단 한 번에 · 포스터 안에서 고치기 · 필수 빈칸 표시 */
+.sbar{position:sticky;top:0;z-index:60;display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:var(--denim,#22304d);color:#fff;padding:12px 24px;font-size:16px}
+.sbar b{font-size:19px;letter-spacing:-.01em}
+.sbar span{opacity:.85}
+.sbar-go{margin-left:auto;background:#fff;color:var(--denim,#22304d)!important;font-weight:800;border-radius:99px;padding:9px 18px;text-decoration:none;font-size:15px}
+.sbar-go:hover{background:var(--tag,#f8e9df)}
+ol.steps,.steps{grid-template-columns:repeat(5,minmax(0,1fr))!important} /* 단계가 다섯 개(포스터 추가)라 한 줄에 */
+/* 견적·주문: 상태를 카드 맨 위에 크게 */
+.qst{display:block;font-size:18px;font-weight:800;padding:8px 12px;border-radius:10px;margin:0 0 6px}
+.qst.s-new{background:#c62828;color:#fff}
+.qst.s-ok{background:#fff4d6;color:#6b4b00;border:2px solid #e0b000}
+.qst.s-ready{background:#e3f1e8;color:#1f5a35;border:2px solid #2f6b47}
+.qst.s-no{background:#eee;color:#555;border:2px solid #999}
+/* 여러 영상 한 번에 */
+.bt{display:grid;gap:10px}
+.bt-h{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+.bt-h h2{margin:0;font-size:20px}
+.bt-it{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:14px;align-items:center;border:1px solid #d8d3cc;border-radius:12px;padding:10px;background:#fff}
+.bt-it.ready{border:2px solid var(--acc)}
+.bt-it.done{background:#f3f8f4;border-color:#2f6b47}
+.bt-it.err{border-color:#c62828}
+.bt-im{width:96px;height:72px;border-radius:8px;background:#eee center/cover no-repeat;overflow:hidden}
+.bt-im video{width:100%;height:100%;object-fit:cover}
+.bt-st{font-size:15px;font-weight:800}
+.bt-st.wait{color:#6b6359}.bt-st.run{color:var(--denim,#22304d)}.bt-st.ready{color:var(--acc)}.bt-st.done{color:#2f6b47}.bt-st.err{color:#c62828}
+.bt-sub{font-size:13px;color:#6b6359;margin-top:2px}
+.bt-act{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.bt-act .btn{width:auto;min-height:42px;padding:0 16px;font-size:14px}
+.bt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:16px}
+.bt-card{border:1px solid var(--line);box-shadow:0 14px 30px -26px rgba(60,30,10,.6);border-radius:14px;padding:12px;background:#fff;display:grid;gap:10px;align-content:start}
+.bt-top{display:flex;gap:10px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap}
+.bt-card .poster{margin:0}
+.bt-bulk{position:sticky;bottom:0;z-index:5;display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#fff;border:2px solid var(--acc);border-radius:14px;padding:12px 16px;box-shadow:0 -8px 20px -12px rgba(0,0,0,.25)}
+.bt-bulk p{margin:0;font-size:15px}.bt-bulk .btn{width:auto;min-width:240px;font-size:16px}
+/* 포스터 고치기 */
+.pedit{display:grid;gap:10px;border:1px solid #d8d3cc;border-radius:12px;padding:14px;background:#fff;margin:12px 0}
+.pedit label{display:grid;gap:4px;font-size:13px;color:#6b6359}
+.pedit input,.pedit textarea{font:inherit;font-size:16px;border:1px solid #cfc9c0;border-radius:10px;padding:8px 10px;color:#1d1e20}
+.poster.editing .pe{border-bottom:2px dashed var(--acc);cursor:text;outline:none;padding:0 2px;min-width:2em;display:inline-block}
+.poster.editing .pe:hover{background:#fff7d6}
+.poster.editing .pe:focus{background:#fff7d6;border-bottom-style:solid}
+.poster.editing .pe:empty{min-width:9em;background:#fff1f1;border-bottom-color:#c62828}
+.poster.editing .pe:empty::before{content:attr(data-ph);color:#c62828;opacity:.7}
+.poster.editing .pe.num{min-width:3.5em}
+.poster.editing h3 .pe,.poster.editing .pintro .pe{display:block}
+.pcs{display:inline-flex;gap:6px;flex-wrap:wrap}
+.poster .preq{display:none;margin-left:6px;font-style:normal;font-size:11px;font-weight:800;color:#fff;background:#c62828;border-radius:99px;padding:1px 7px;vertical-align:middle}
+.poster dt.need{color:#c62828;font-weight:800}
+.poster dt.need .preq{display:inline-block}
+.poster dd.need{background:#fff1f1;outline:2px solid #c62828;outline-offset:2px;border-radius:6px}
+.poster .pneed{margin:0 0 8px;padding:8px 10px;border-radius:8px;background:#c62828;color:#fff;font-size:13px;line-height:1.45}
+.poster .pneed b{color:#fff}
+.pchip{font:inherit;font-size:13px;border:1.5px solid #cfc9c0;background:#fff;color:var(--ink);border-radius:99px;padding:4px 11px;cursor:pointer;min-height:32px}
+.pchip.on{background:var(--ind);color:#fff;border-color:var(--ind)}
+.prow{display:flex;gap:10px;flex-wrap:wrap}.prow .btn{flex:1;min-width:180px}
+.phone[data-step="p"] .body{max-width:760px;margin:0 auto}
+.phone[data-step="p"] .poster{margin:12px 0}
+</style>
 </head>
 <body>
+<div class="sbar" role="note"><b>🛠 상인 전용 페이지</b><span>사장님만 보는 화면이에요. 손님에게는 보이지 않아요.</span><a class="sbar-go" href="/">손님 화면(원단 상품) 보기 →</a></div>
 <header class="shead"><div class="tb">
   <p class="tnote"><span class="tbadge">상인 전용</span><span class="tdesc">대구 서문시장 원단 상가 · 상품 등록 센터</span></p>
   <a class="logo" href="/" aria-label="큰장이음 손님 화면(첫 화면)으로"><img class="logo-img" src="/images/logo.png" alt="큰장이음"></a>
@@ -453,7 +514,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const $=id=>document.getElementById(id);
 // 지금 화면의 사실을 디자이너 권(js/kj-seller-kwon.js)에게 알려 줘요
 const tell=(k,v)=>{(window.kjFacts=window.kjFacts||{})[k]=v;if(window.KJKwon)KJKwon.draw()};
-const tellReg=()=>tell('reg',{step:st.step,file:!!st.file,voiceOnly:!!st.voiceOnly,ex:!!st.ex,err:!!st.err,saving:!!st.saving,saved:!!((real()||st.savedDb)&&!st.ex),miss:st.step===2?missing():[]});
+const tellReg=()=>tell('reg',{step:st.step>=4?3:st.step===3?2:st.step,file:!!st.file,voiceOnly:!!st.voiceOnly,ex:!!st.ex,err:!!st.err,saving:!!st.saving,saved:!!((real()||st.savedDb)&&!st.ex),miss:st.step===2||st.step===3?missing():[]});
 // 상품 입력 기준 (기획/상품등록_입력기준.md) · 칸 이름은 시연데이터/products.json 기준
 // A 사장님 입력(필수·선택) / B AI가 영상으로 뽑는 것 / C AI가 제안하는 것
 const MATS=['면','린넨','폴리에스터','레이온','울','혼방'];
@@ -540,7 +601,7 @@ function product(){const tags=val('tags');const sources={};ALLK.forEach(k=>{if(s
     wash:val('wash')||null,yarn:String(val('yarn')||'').trim()||null,intro:String(val('intro')||'').trim()||null,
     tags:Array.isArray(tags)?tags:String(tags||'').split(',').map(x=>x.trim()).filter(Boolean),sources}}
 function json(){const el=$('json');if(!el)return;if(!st.p){el.textContent='영상을 분석하거나 예시를 고르면 여기에 결과가 나와요.';return}
-  el.textContent=JSON.stringify({...product(),said:st.said||null,media:{video:st.up?'저장소에 올림':st.ex?'예시':'없음',thumbnail:'영상 첫 구간 장면'},missingRequired:missing(),status:st.step>=3?'등록됨':'확인 중'},null,2)}
+  el.textContent=JSON.stringify({...product(),said:st.said||null,media:{video:st.up?'저장소에 올림':st.ex?'예시':'없음',thumbnail:'영상 첫 구간 장면'},missingRequired:missing(),status:st.step>=4?'등록됨':'확인 중'},null,2)}
 // AI 분석·음성 인식은 상인으로 로그인했을 때만 (서버도 로그인 토큰을 확인해요, 2026-12-15)
 async function aiHeaders(){const h={'content-type':'application/json'};try{const r=window.KJ&&KJ.sb?await KJ.sb.auth.getSession():null;const t=r&&r.data&&r.data.session&&r.data.session.access_token;if(t)h.authorization='Bearer '+t}catch(e){}return h}
 const needLogin=()=>C.role!=='live'&&(C.aiKey||C.sttKey);
@@ -555,15 +616,16 @@ function modeNote(){if(!C.ready)return '<p class="mode">AI 분석 서버를 확�
   if(needLogin())return '<p class="mode">상인 계정으로 로그인하면 AI 분석과 마이크를 쓸 수 있어요. 지금은 예시 결과로 보여 줘요. <a href="/login/?next=%2Fseller%2F">로그인하기</a></p>';
   return '<p class="mode">AI 분석 서버에 Gemini 키가 없어서 예시 결과로 보여 줘요. 새로고침하면 등록한 내용이 사라져요.</p>'}
 function view(){
+  if(st.step===0&&B.items.length)return batchView();
   if(st.step===0){const big=st.file&&st.file.size>32*1024*1024;
     return `${modeNote()}<div class="two"><section class="pane"><h2><i>1</i>영상 올리기</h2><p class="muted">15초 안팎으로, 이 순서대로 끊지 말고 찍어 주세요.</p>
     <ol class="cutline">${[['전체','펼쳐서 위에서'],['가까이','짜임과 결'],['만지기','구기고 당기기'],['빛 비추기','비침 정도']].map(c=>`<li><b>${c[0]}</b><span>${c[1]}</span></li>`).join('')}</ol>
     ${st.file?`<div class="media vwrap"><video src="${st.vurl}" controls playsinline muted></video><button type="button" class="xbtn" id="unfile" data-unfile="1" aria-label="올린 영상 취소" title="영상 취소">✕</button></div><button type="button" class="unfile2" data-unfile="1">✕ 영상 취소</button><p class="muted">${esc(st.file.name)} · ${(st.file.size/1048576).toFixed(1)}MB${big?' · <b class="bad">32MB를 넘어요. 15초 안팎으로 다시 찍거나 화질을 낮춰 주세요.</b>':''}</p>`:''}
-    <div class="drop" id="drop"><label class="btn${st.file?' ghost':''}" for="file">${st.file?'다른 영상 고르기':'영상 올리기'}</label><input type="file" id="file" accept="video/*"><p class="drophint">또는 영상 파일을 여기로 끌어다 놓으세요</p></div>
+    <div class="drop" id="drop"><label class="btn${st.file?' ghost':''}" for="file">${st.file?'+ 다른 원단 영상 추가하기':'영상 올리기'}</label><input type="file" id="file" accept="video/*" multiple><p class="drophint">${st.file?'원단이 여러 개면 영상을 <b>하나씩 계속 추가</b>하세요. 추가하면 원단마다 포스터를 만들어 <b>한 번에 등록</b>할 수 있어요. 지금 영상을 바꾸려면 ✕를 누르세요.':'또는 영상 파일을 여기로 끌어다 놓으세요 · 원단이 여러 개면 <b>여러 개 한꺼번에</b> 고르거나 <b>하나씩 추가</b>해도 돼요'}</p></div>
     <div class="gv"><b class="gv-h">촬영 예시 영상 (25초)</b><video class="hv" src="guide-video.mp4" poster="guide-poster.jpg" controls muted playsinline preload="metadata" aria-label="원단 촬영 방법 가이드 영상 (우리 팀 촬영)"></video></div></section>
     <section class="pane"><h2><i>2</i>원단 설명하기</h2><p class="muted">🎙 버튼을 누르고 말하거나 직접 적어 주세요.</p><div class="saybox merged"><label for="said" class="mg-h"><span>이것만은 꼭 넣어 주세요 (필수)</span></label><ul class="mg-req"><li>원단 종류</li><li>폭</li><li>판매 단위</li><li>가격</li><li>혼용률</li><li class="opt">커튼이면 방염</li></ul>
       <div class="tawrap"><textarea id="said" rows="3" placeholder="예) 면 100% 광목이고요, 폭은 110이에요. 한 마에 오천 원이고 한 마부터 팔아요.">${esc(st.said)}</textarea>${true?`<button type="button" class="micbtn${C.stt?'':' off'}${rec.on?' on':''}${rec.busy?' busy':''}" id="mic" aria-pressed="${rec.on}" aria-label="${rec.on?'녹음 멈추기':'말로 설명하기'}" title="${rec.on?'녹음 멈추기':'말로 설명하기'}"${rec.busy?' disabled':''}>${rec.on?STOPSVG:MICSVG}</button>`:''}</div>
-      <p class="mg-sub">세탁 방법, 번수도 알면 같이 말해 주세요.</p><p class="recst" id="recst" aria-live="polite">${rec.on?`<b class="dotred"></b>듣는 중 <span id="rect">${fmtT(rec.sec)}</span> · 다 말하면 ■ 버튼을 눌러 주세요`:rec.busy?'말한 내용을 글로 바꾸는 중이에요…':''}</p></div>
+      <p class="mg-sub">세탁 방법, 번수도 알면 같이 말해 주세요.</p><p class="recst" id="recst" aria-live="polite">${rec.on?`<b class="dotred"></b>듣는 중 <span id="rect">${fmtT(rec.sec)}</span> · 다 말하면 ■ 버튼을 눌러 주세요`:rec.busy?'말한 내용을 글로 바꾸는 중이에요…':vs.busy?'영상 속 말을 글로 바꾸는 중이에요… (몇 초 걸려요)':esc(vs.msg)}</p></div>
       ${st.err?`<p class="warn">${esc(st.err)}</p>`:''}
       ${st.file?`<button class="btn" id="go"${big||rec.on||rec.busy?' disabled':''}>${C.ai?'AI 분석 시작 (Gemini)':'예시 결과로 분석해 보기'}</button>`:`<button class="btn" id="go" disabled>${C.ai?'AI 분석 시작 (Gemini)':'예시 결과로 분석해 보기'}</button><p class="recst">영상을 올리면 누를 수 있어요.</p>`}</section></div>
     <details class="ex" data-keep="ex"${kept.ex?' open':''}><summary>영상이 없으면 예시 원단으로 해 보기</summary><div class="chips">${Object.entries(S).map(([k,v])=>`<button class="chip" data-k="${k}">${sw(v,'ch'+k)}<span><b>${esc(v.label)}</b><small>“${esc(v.said.slice(0,22))}…”</small></span></button>`).join('')}</div></details>`}
@@ -578,16 +640,32 @@ function view(){
     ${more('see','AI가 영상에서 읽은 것',GB)}${more('sug','AI가 제안한 것',GC)}
     ${st.err?`<p class="warn">${esc(st.err)}</p>`:''}
     <div class="dock"><p class="reqbox${miss.length?'':' ok'}" id="warn" role="status" aria-live="polite">${missTxt(miss)}</p>
-    <button class="btn" type="submit" id="submitBtn"${st.saving||miss.length?' disabled':''}>${st.saving?(dbMode()?'저장하는 중… (영상을 줄여서 올려요)':'저장하는 중…'):(real()||dbMode())&&!st.ex?'이대로 등록하기':'이대로 등록하기 (시연, 저장 안 됨)'}</button></div></div></form>`}
+    <button class="btn" type="submit" id="submitBtn"${miss.length?' disabled':''}>다음: 홍보 포스터 확인하기 →</button></div></div></form>`}
   const pr=product();
+  if(st.step===3)return `<h2>홍보 포스터를 확인하고 고쳐 주세요</h2><p class="muted">아직 등록 전이에요. <b>점선 밑줄이 있는 글자를 눌러 바로 고칠 수 있어요</b> (상품명, 소개, 원단 종류, 혼용률, 폭, 가격). 다 됐으면 <b>이대로 등록하기</b>를 눌러 주세요.</p>
+    <div id="poster">${posterHTML(true)}</div>
+    ${st.err?`<p class="warn">${esc(st.err)}</p>`:''}
+    <div class="prow"><button class="btn ghost" type="button" id="toCheck">← 정보 다시 고치기</button><button class="btn" type="button" id="regBtn"${st.saving?' disabled':''}>${st.saving?(dbMode()?'저장하는 중… (영상을 줄여서 올려요)':'저장하는 중…'):(real()||dbMode())&&!st.ex?'이대로 등록하기':'이대로 등록하기 (시연, 저장 안 됨)'}</button></div>`;
   return `<p class="ok">등록됐어요</p><h2>홍보 포스터도 만들었어요</h2><p class="muted">${(real()||st.savedDb)&&!st.ex?'내 상품 목록에 저장됐어요.':'시연 버전이라 새로고침하면 사라져요.'}</p>
-    <div class="poster"><div class="sw">${pic('p')}</div><div class="tx"><p class="loc">${esc(shopLoc())}</p><h3>${esc(pr.name)}</h3>${pr.intro?`<p class="pintro">${esc(pr.intro)}</p>`:''}
-    <dl><dt>원단 종류</dt><dd>${esc(pr.material||'-')}</dd><dt>혼용률</dt><dd>${esc(pr.blend||'-')}</dd><dt>폭</dt><dd>${pr.widthCm?pr.widthCm+'cm':'-'}</dd><dt>판매 단위</dt><dd>${esc(unitTxt(pr.sellUnitMa)||'-')}</dd>
-    <dt>두께·비침</dt><dd>${esc([pr.thickness,pr.sheer&&'비침 '+pr.sheer].filter(Boolean).join(' · ')||'-')}</dd><dt>추천 용도</dt><dd>${esc(pr.uses.join(', ')||'-')}</dd>
-    <dt>가격</dt><dd>${pr.pricePerMa?won(pr.pricePerMa)+' / 1마':'문의'}</dd>${pr.fireproof!=null?`<dt>방염</dt><dd>${pr.fireproof?'방염 원단':'방염 아님'}</dd>`:''}</dl>
-    <div class="shop">${esc(shopLine())}</div></div></div>
+    ${posterHTML()}
+    ${B.items.length?`<button class="btn" id="toBatch" style="margin-bottom:8px">여러 원단 목록으로 돌아가기 (${B.items.filter(x=>x.state==='ready').length}개 승인 대기)</button>`:''}
     <button class="btn" data-go="mine" style="margin-bottom:8px">내 상품에서 보기</button><button class="btn ghost" id="again">다른 원단 등록하기</button>`;
 }
+// 포스터: edit 이면 포스터 글자를 눌러 바로 고쳐요 (2026-12-16 피드백: 따로 칸 말고 포스터 안에서)
+// 필수인데 비어 있는 칸은 포스터 안에서 빨갛게 + '필수' 표시 (2026-12-16 피드백)
+const NEEDKEY={'원단 종류':'material','폭':'widthCm','판매 단위':'sellUnitMa','가격':'pricePerMa','혼용률':'blend','방염':'fireproof','색':'color','두께감':'thickness','추천 용도':'uses'};
+const needKeys=m=>m.map(l=>NEEDKEY[l]).filter(Boolean);
+const needTxt=m=>m.length?`<b>필수 칸 ${m.length}개가 비어 있어요:</b> ${esc(m.join(', '))} — 빨간 칸을 채워야 등록돼요`:'';
+function paintNeed(po,m){if(!po)return;const ks=needKeys(m);po.querySelectorAll('[data-row]').forEach(el=>el.classList.toggle('need',ks.includes(el.dataset.row)));const n=po.querySelector('.pneed');if(n){n.innerHTML=needTxt(m);n.hidden=!m.length}}
+function posterHTML(edit){const pr=product(),m=edit?missing():[],ks=needKeys(m);
+  const PC=(k,list,cur)=>`<span class="pcs">${list.map(([x,lab])=>`<button type="button" class="pchip${(k==='uses'?(cur||[]).includes(x):cur===x)?' on':''}" data-pc="${k}" data-v='${esc(JSON.stringify(x))}'>${esc(lab)}</button>`).join('')}</span>`;
+  const E=(k,txt,ph,num)=>edit?`<span class="pe${num?' num':''}" contenteditable="true" spellcheck="false" data-pe="${k}"${num?' inputmode="numeric"':''} data-ph="${esc(ph)}" role="textbox" aria-label="${esc(ph)} 고치기">${esc(txt)}</span>`:esc(txt);
+  const ROW=(k,label,val)=>{const c=edit&&ks.includes(k)?' class="need"':'';return `<dt data-row="${k}"${c}>${label}${edit?'<em class="preq">필수</em>':''}</dt><dd data-row="${k}"${c}>${val}</dd>`};
+  return `<div class="poster${edit?' editing':''}"><div class="sw">${pic('p')}</div><div class="tx"><p class="loc">${esc(shopLoc())}</p>${edit?`<p class="pneed" role="status"${m.length?'':' hidden'}>${needTxt(m)}</p>`:''}<h3>${E('name',pr.name||'','상품명')}</h3>${pr.intro||edit?`<p class="pintro">${E('intro',pr.intro||'','한 줄 소개')}</p>`:''}
+    <dl>${ROW('material','원단 종류',(E('material',pr.material||'','원단 종류')||'-')+(edit&&pr.material&&srcOf('material')==='ai'?' <button type="button" class="pchip" data-okmat="1">AI 추정 · 맞아요</button>':''))}${ROW('blend','혼용률',E('blend',pr.blend||'','혼용률 (예: 면 100%)')||'-')}${ROW('widthCm','폭',edit?E('widthCm',pr.widthCm||'','폭',1)+' cm':pr.widthCm?pr.widthCm+'cm':'-')}${ROW('sellUnitMa','판매 단위',edit?PC('sellUnitMa',[[1,'1마'],[0.5,'반마']],pr.sellUnitMa):esc(unitTxt(pr.sellUnitMa)||'-'))}
+    ${edit?ROW('color','색',E('color',pr.color||'','색 (예: 아이보리)'))+ROW('thickness','두께',PC('thickness',['얇음','보통','두꺼움'].map(x=>[x,x]),pr.thickness)):`<dt>두께·비침</dt><dd>${esc([pr.thickness,pr.sheer&&'비침 '+pr.sheer].filter(Boolean).join(' · ')||'-')}</dd>`}${ROW('uses','추천 용도',edit?PC('uses',USES.map(x=>[x,x]),pr.uses):esc(pr.uses.join(', ')||'-'))}
+    ${ROW('pricePerMa','가격',edit?E('pricePerMa',pr.pricePerMa||'','1마 가격',1)+' 원 / 1마':pr.pricePerMa?won(pr.pricePerMa)+' / 1마':'문의')}${edit&&(isCurtain()||pr.fireproof!=null)?ROW('fireproof','방염',PC('fireproof',[[true,'방염 원단'],[false,'방염 아님']],pr.fireproof)):pr.fireproof!=null?`<dt>방염</dt><dd>${pr.fireproof?'방염 원단':'방염 아님'}</dd>`:''}</dl>
+    <div class="shop">${esc(shopLine())}</div></div></div>`}
 // 접어 둔 칸을 펼쳤는지 (화면을 다시 그려도 그대로)
 const kept={};
 document.addEventListener('toggle',e=>{const k=e.target.dataset&&e.target.dataset.keep;if(k)kept[k]=e.target.open},true);
@@ -610,9 +688,9 @@ function row([k,l,type,opt]){const v=val(k),s=srcOf(k),req=reqOf(k),need=missing
   return `<div class="field2${need?' need':''}" data-row="${k}"><div class="fl"><b>${l}</b>${req?`<em class="${req==='필수'?'req':req==='커튼이면 필수'?'req2':''}">${req}</em>`:''}${tag}</div>${ctl}</div>`}
 const openNotes=new Set();
 function render(){
-  $('steps').innerHTML=['영상·설명','AI 분석','확인','등록 완료'].map((t,i)=>`<li class="${i<st.step?'done':i===st.step?'on':''}"${i===st.step?' aria-current="step"':''}><i>${i<st.step?'✓':i+1}</i>${t}</li>`).join('');
-  document.querySelector('.phone').dataset.step=st.step;
-  $('ttl').textContent=['새 원단 등록','분석 중','정보 확인','등록 완료'][st.step];
+  $('steps').innerHTML=['영상·설명','AI 분석','확인','포스터','등록 완료'].map((t,i)=>`<li class="${i<st.step?'done':i===st.step?'on':''}"${i===st.step?' aria-current="step"':''}><i>${i<st.step?'✓':i+1}</i>${t}</li>`).join('');
+  document.querySelector('.phone').dataset.step=st.step===4?3:st.step===3?'p':st.step; // 3=완료 화면 배치(seller-kwon.css), p=포스터 고치기
+  $('ttl').textContent=['새 원단 등록','분석 중','정보 확인','홍보 포스터 확인','등록 완료'][st.step];
   $('back').hidden=st.step!==2;
   $('app').innerHTML=view();
   if($('notes'))$('notes').innerHTML=NOTES.map((n,i)=>`<div class="note-card${i===st.step?' on':''}${openNotes.has(i)?' open':''}" data-n="${i}" role="button" tabindex="0" aria-expanded="${openNotes.has(i)}"><i class="no" aria-hidden="true">${i+1}</i><b>${n[0]}</b><p class="sum1">${n[1]}</p><p class="more">${n[2]}</p></div>`).join('');
@@ -623,7 +701,7 @@ let runId=0,ac=null;
 function cleanupUp(){const up=st.up;st.up=null;if(up&&C.assets)up.then(ids=>{for(const id of [ids.videoId,ids.thumbId])if(id)C.assets.delete(id).catch(()=>{})}).catch(()=>{})}
 // 분석을 멈추고 영상은 남긴 채 첫 단계로
 function backToFile(msg){if(window.KJSeller)KJSeller.dropVideo();runId++;if(ac){ac.abort();ac=null}cleanupUp();if(st.thumb){URL.revokeObjectURL(st.thumb)}st={...st,step:0,ex:null,p:null,vals:{},thumb:null,err:'',saving:false};render();if(msg)toast(msg)}
-function reset(){if(window.KJSeller)KJSeller.dropVideo();runId++;if(ac){ac.abort();ac=null}if(st.step<3)cleanupUp();if(st.vurl)URL.revokeObjectURL(st.vurl);st={step:0,file:null,vurl:null,said:'',ex:null,p:null,vals:{},thumb:null,up:null,err:'',saving:false};render()}
+function reset(){vsStop();if(window.KJSeller)KJSeller.dropVideo();runId++;if(ac){ac.abort();ac=null}if(st.step<4)cleanupUp();if(st.vurl)URL.revokeObjectURL(st.vurl);st={step:0,file:null,vurl:null,said:'',ex:null,p:null,vals:{},thumb:null,up:null,err:'',saving:false};render()}
 function mark(i,state){const li=document.querySelectorAll('#prog li')[i];if(!li)return;li.className=state;if(state==='done')li.querySelector('.dot').textContent='✓'}
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 // 예시: 미리 써 둔 결과
@@ -707,6 +785,29 @@ async function recSend(){
     const y=scrollY;render();scrollTo(0,y);toast('말한 내용을 적었어요. 틀린 글자는 고쳐 주세요');const t2=$('said');if(t2){t2.focus();t2.setSelectionRange(t2.value.length,t2.value.length)}}
   catch(e){rec.busy=false;recPaint();toast(e.message||'글로 바꾸지 못했어요')}}
 
+// 영상 속 말 → 글 (2026-12-16): 영상을 올리면 브라우저가 소리만 꺼내(16kHz 한 채널 WAV, 앞 1분) Deepgram 으로 보내요.
+// 영상을 통째로 보내지 않아서 버셀 요청 크기 제한(4.5MB)에 걸리지 않아요. 상인 로그인(C.stt)일 때만 해요.
+const vs={busy:false,id:0,msg:''};
+function wavOf(ch,rate){const n=ch.length,b=new ArrayBuffer(44+n*2),v=new DataView(b);let o=0;const W=t=>{for(let i=0;i<t.length;i++)v.setUint8(o++,t.charCodeAt(i))},U4=x=>{v.setUint32(o,x,true);o+=4},U2=x=>{v.setUint16(o,x,true);o+=2};
+  W('RIFF');U4(36+n*2);W('WAVE');W('fmt ');U4(16);U2(1);U2(1);U4(rate);U4(rate*2);U2(2);U2(16);W('data');U4(n*2);
+  for(let i=0;i<n;i++){const x=Math.max(-1,Math.min(1,ch[i]));v.setInt16(o,x<0?x*0x8000:x*0x7fff,true);o+=2}return new Blob([b],{type:'audio/wav'})}
+async function videoAudio(file){const AC=window.AudioContext||window.webkitAudioContext;if(!AC||!window.OfflineAudioContext||file.size>300e6)return null;
+  const ctx=new AC();let buf;try{buf=await ctx.decodeAudioData(await file.arrayBuffer())}catch(e){return null}finally{try{ctx.close()}catch(e){}}
+  if(!buf||!buf.length)return null;const RATE=16000,sec=Math.min(buf.duration,60);
+  const off=new OfflineAudioContext(1,Math.max(1,Math.ceil(sec*RATE)),RATE),src=off.createBufferSource();src.buffer=buf;src.connect(off.destination);src.start(0);
+  const out=await off.startRendering();return{wav:wavOf(out.getChannelData(0),RATE),cut:buf.duration>60}}
+function vsPaint(){const el=$('recst');if(el&&!rec.on&&!rec.busy)el.innerHTML=vs.busy?'영상 속 말을 글로 바꾸는 중이에요… (몇 초 걸려요)':esc(vs.msg)}
+function vsStop(){vs.id++;vs.busy=false;vs.msg=''}
+async function vsayFrom(f){if(!C.stt||!f)return;const id=++vs.id;vs.busy=true;vs.msg='';vsPaint();
+  try{const a=await videoAudio(f);if(id!==vs.id)return;if(!a)throw new Error('이 영상에서는 소리를 꺼내지 못했어요. 🎙 버튼으로 말해 주세요');
+    const r=await fetch('/api/transcribe',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({audio:await toB64(a.wav),mime:'audio/wav'})});
+    const j=await r.json().catch(()=>({}));if(id!==vs.id)return;if(!r.ok)throw new Error(j.message||('서버 오류 '+r.status));
+    if(!j.text)throw new Error('영상에서 말소리를 찾지 못했어요. 🎙 버튼으로 말하거나 직접 적어 주세요');
+    const ta=$('said');const cur=(ta?ta.value:st.said).trim();st.said=(cur?cur+' ':'')+j.text;vs.busy=false;
+    vs.msg='영상 속 말을 설명 칸에 넣었어요'+(a.cut?' (앞 1분만)':'')+'. 틀린 글자는 고쳐 주세요.';
+    const y=scrollY;render();scrollTo(0,y);toast('영상 속 말을 글로 적었어요')}
+  catch(e){if(id!==vs.id)return;vs.busy=false;vs.msg=e.message||'영상 속 말을 글로 바꾸지 못했어요';vsPaint()}}
+
 async function runGemini(){const my=++runId;ac=new AbortController();if(window.KJSeller&&KJSeller.dbOn&&st.file)KJSeller.startVideo(st.file);st={...st,voiceOnly:false,step:1,ex:null,p:null,vals:{},thumb:null,up:null,err:'',frames:null,frameUrls:null,thumbBlob:null,thumbIdx:0,thumbCropped:false,hands:null};render();
   try{mark(0,'run');const fr=await frames(st.vurl);if(my!==runId)return;st.frames=fr;st.frameUrls=fr.map(b=>URL.createObjectURL(b));st.thumbBlob=fr[0];st.thumb=st.frameUrls[0];mark(0,'done');
     mark(1,'run');const images=await Promise.all(fr.map(toB64));
@@ -739,49 +840,152 @@ async function submit(){const miss=missing();if(miss.length){$('warn').textConte
   if(window.KJSeller&&KJSeller.dbOn&&!st.ex){// 상인으로 로그인했으면 DB에 저장해요 (영상은 저장하지 않아요)
     st.saving=true;st.err='';render();
     try{const video=await KJSeller.videoReady();const m=await KJSeller.saveProduct(KJ,pr,st.thumbBlob,video);if(!m.img&&st.thumb)m.img=st.thumb;MINE.unshift(m);
-      st.savedVideo=!!m.video;if(!m.video)toast('영상은 저장하지 못했지만 상품 정보는 저장했어요');else if(video&&video.trimmed)toast('영상은 앞 30초만 저장했어요');st.saving=false;st.savedDb=true;st.step=3;render();window.scrollTo({top:0,behavior:'smooth'})}
+      st.savedVideo=!!m.video;if(!m.video)toast('영상은 저장하지 못했지만 상품 정보는 저장했어요');else if(video&&video.trimmed)toast('영상은 앞 30초만 저장했어요');st.saving=false;st.savedDb=true;afterSaved()}
     catch(e){st.saving=false;st.err='저장하지 못했어요: '+(e&&e.message||'알 수 없는 오류');render()}
     return}
-  if(!(real()&&!st.ex)){MINE.unshift({id:'ex'+Date.now(),...pr,said:st.said,status,created:Date.now(),ex:st.ex||'a',local:1,img:st.ex?null:st.thumb});st.step=3;render();return}
+  if(!(real()&&!st.ex)){MINE.unshift({id:'ex'+Date.now(),...pr,said:st.said,status,created:Date.now(),ex:st.ex||'a',local:1,img:st.ex?null:st.thumb});afterSaved();return}
   st.saving=true;st.err='';render();
   try{const ids=await (st.up||Promise.resolve({})).catch(()=>({}));if(st.thumbBlob&&C.assets){try{const th=await C.assets.upload(st.thumbBlob);ids.thumbId=th.id}catch(e){}}if(!ids.videoId)toast('영상 저장은 실패했지만 상품 정보는 저장해요');const id='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
     await C.db.doc(PATH()+'/'+id).set({...pr,said:st.said||'',status,videoId:ids.videoId||null,thumbId:ids.thumbId||null,created:Date.now()});
-    st.saving=false;st.step=3;render();window.scrollTo({top:0,behavior:'smooth'})}
+    st.saving=false;afterSaved()}
   catch(e){st.saving=false;st.err='저장하지 못했어요: '+(e&&e.message||'알 수 없는 오류')+' 다시 눌러 주세요.';render()}}
+// 등록이 끝나면 다시 상품 등록 첫 화면으로 (2026-12-16 피드백). 여러 원단 중 하나였으면 목록으로
+function afterSaved(){const nm=(product().name||'원단').trim();st.saving=false;
+  if(st.batchId){batchDone(st.batchId);backToBatch();if(batchAllDone())clearBatch()}else reset();
+  go('reg');toast(`‘${nm}’을(를) 등록했어요. 내 상품에서 볼 수 있어요`)}
+const batchAllDone=()=>B.items.length&&B.items.every(x=>x.state==='done');
+function clearBatch(){B.items.forEach(x=>URL.revokeObjectURL(x.vurl));B.items=[];render()}
+// ---------- 여러 원단 한 번에 (2026-12-16 피드백) ----------
+// 영상을 여러 개 올리면 하나씩 차례로: 영상 속 말 → 글(Deepgram) → AI 분석(Gemini)까지 해서 '등록 바로 전'에 멈춰요.
+// 사장님은 목록에서 [승인]을 누르면 등록, [확인·수정]을 누르면 평소처럼 확인 → 포스터 → 등록 화면으로 가요.
+const B={items:[],running:false};let bseq=0;
+const okVideo=f=>/^video\//.test(f.type)||/\.(mp4|mov|m4v|webm)$/i.test(f.name);
+function setFiles(list){const fs=[...(list||[])].filter(okVideo);if(!fs.length){toast('영상 파일만 올릴 수 있어요 (MP4, MOV, WebM)');return}
+  if(fs.length===1&&!B.items.length&&!st.file){setFile(fs[0]);return}
+  const add=f=>B.items.push({id:'b'+(++bseq),file:f,vurl:URL.createObjectURL(f),said:'',state:'wait',msg:'',snap:null,miss:[]});
+  if(st.file&&!B.items.length&&st.step===0){// 먼저 올린 영상과 적어 둔 설명은 그대로 첫 번째 원단으로
+    const said=(($('said')?.value)??st.said??'').trim();vsStop();add(st.file);B.items[0].said=said;URL.revokeObjectURL(B.items[0].vurl);B.items[0].vurl=st.vurl;st.file=null;st.vurl=null;st.said=''}
+  fs.forEach(add);
+  toast(`영상 ${fs.length}개를 목록에 올렸어요. 하나씩 차례로 분석해요`);if(st.step===0)render();runBatch()}
+const bDraw=()=>{if(st.step!==0||$('v-reg').hidden)return;const a=document.activeElement;if(a&&a.closest&&a.closest('[data-bpo]')){B.pending=true;return}B.pending=false;const y=scrollY;render();scrollTo(0,y)};
+const withSnap=(x,fn)=>{const save=st;st=x;try{return fn()}finally{st=save}};
+async function sayOf(f){if(!C.stt)return '';try{const a=await videoAudio(f);if(!a)return '';
+    const r=await fetch('/api/transcribe',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({audio:await toB64(a.wav),mime:'audio/wav'})});const j=await r.json().catch(()=>({}));return r.ok&&j.text?j.text:''}catch(e){return ''}}
+async function thumbOf(fr,urls,i,crop){const b=fr[i];if(!b)return {};if(!crop)return {thumbBlob:b,thumb:urls[i],thumbIdx:i,thumbCropped:false};
+  try{const img=await createImageBitmap(b);const [x,y,w,h]=crop,sx=Math.round(x*img.width),sy=Math.round(y*img.height),w2=Math.max(1,Math.round(Math.min(w,1-x)*img.width)),h2=Math.max(1,Math.round(Math.min(h,1-y)*img.height));
+    const c=document.createElement('canvas');c.width=w2;c.height=h2;c.getContext('2d').drawImage(img,sx,sy,w2,h2,0,0,w2,h2);const out=await new Promise(r=>c.toBlob(r,'image/jpeg',.85));
+    return out?{thumbBlob:out,thumb:URL.createObjectURL(out),thumbIdx:i,thumbCropped:true}:{thumbBlob:b,thumb:urls[i],thumbIdx:i,thumbCropped:false}}catch(e){return {thumbBlob:b,thumb:urls[i],thumbIdx:i,thumbCropped:false}}}
+// 목록 시연용 세 번째 예시: 빈칸이 없어서 바로 [승인]할 수 있는 원단
+const SX={said:'워싱 린넨 백프로고요, 폭은 백사십오예요. 한 마에 만 이천 원이고 반 마부터 팔아요. 물세탁 돼요.',
+  v:{material:'린넨',widthCm:145,sellUnitMa:0.5,pricePerMa:12000,priceAsk:false,blend:'린넨 100%',fireproof:null,inStock:true,wash:'물세탁',yarn:null,color:'내추럴 베이지',pattern:'무지',thickness:'보통',sheer:'조금',stretch:'없음',touch:'부드러움',uses:['옷','소품'],name:'내추럴 워싱 린넨',intro:'물빨래 되는 부드러운 워싱 린넨',tags:['사계절','원피스']},
+  src:{material:'say',widthCm:'say',sellUnitMa:'say',pricePerMa:'say',blend:'say',wash:'say',inStock:'def',color:'see',pattern:'see',thickness:'see',sheer:'see',stretch:'see',touch:'ai',uses:'sug',name:'sug',intro:'sug',tags:'sug'}};
+const missOf=x=>{const save=st;st=x;try{return missing()}finally{st=save}};
+async function prepItem(it,n){const x={step:2,file:it.file,vurl:it.vurl,said:it.said,ex:null,p:null,vals:{},thumb:null,up:null,err:'',saving:false,frames:null,frameUrls:null,thumbBlob:null,thumbIdx:0,thumbCropped:false,hands:null,batchId:it.id};
+  let fr=null;try{fr=await frames(it.vurl)}catch(e){if(C.ai)throw e}
+  if(fr){x.frames=fr;x.frameUrls=fr.map(b=>URL.createObjectURL(b));x.thumbBlob=fr[0];x.thumb=x.frameUrls[0]}
+  if(!C.ai){// 로그인 전(예시): 미리 써 둔 예시 결과로 채워요
+    const keys=[...Object.keys(S),'x'],k=keys[n%keys.length],E=k==='x'?SX:S[k];x.ex=k==='x'?'a':k;if(!x.said)x.said=E.said;x.p={v:JSON.parse(JSON.stringify(E.v)),src:{...E.src}};await wait(500);return x}
+  const r=await fetch('/api/analyze',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({said:it.said,images:await Promise.all(fr.map(toB64))})});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.message||('서버 오류 '+r.status));
+  x.p=clean(j.data,it.said);x.hands=x.p.hands;Object.assign(x,await thumbOf(fr,x.frameUrls,x.p.thumbFrame,x.p.thumbCrop));return x}
+async function runBatch(){if(B.running)return;B.running=true;
+  try{let it;while((it=B.items.find(x=>x.state==='wait'))){const n=B.items.indexOf(it);
+    try{if(C.stt&&!it.said){it.state='voice';bDraw();it.said=await sayOf(it.file)}
+      it.state='run';bDraw();it.snap=await prepItem(it,n);it.miss=missOf(it.snap);it.state='ready';it.msg=''}
+    catch(e){it.state='err';it.msg='분석하지 못했어요: '+(e&&e.message||'알 수 없는 오류')}
+    bDraw()}}
+  finally{B.running=false}}
+function batchDone(id){const it=B.items.find(x=>x.id===id);if(it){it.state='done';it.msg=''}}
+function openItem(it){st={...it.snap,step:2,err:'',saving:false};if(window.KJSeller&&KJSeller.dbOn&&!st.ex&&st.file)KJSeller.startVideo(st.file);render();window.scrollTo({top:0,behavior:'smooth'})}
+function backToBatch(){const it=B.items.find(x=>x.id===st.batchId);if(it&&it.state!=='done'){it.snap={...st,step:2};it.miss=missOf(it.snap)}st={step:0,file:null,vurl:null,said:'',ex:null,p:null,vals:{},thumb:null,up:null,err:'',saving:false};render()}
+// 목록에서 바로 승인(= 등록): 화면은 목록 그대로 두고 값만 꺼내 저장해요
+async function approveItem(it){if(it.state!=='ready')return;if(it.miss.length){openItem(it);return}
+  const save=st;st=it.snap;const pr=product(),said=st.said,ex=st.ex,tb=st.thumbBlob,th=st.thumb,file=st.file;st=save;
+  it.state='saving';bDraw();
+  try{if(window.KJSeller&&KJSeller.dbOn&&!ex){KJSeller.startVideo(file);const video=await KJSeller.videoReady();const m=await KJSeller.saveProduct(KJ,pr,tb,video);if(!m.img&&th)m.img=th;MINE.unshift(m)}
+    else MINE.unshift({id:'ex'+Date.now()+it.id,...pr,said,status:pr.inStock?'sale':'out',created:Date.now(),ex:ex||'a',local:1,img:th||null});
+    it.state='done';it.msg=''}
+  catch(e){it.state='ready';it.msg='등록하지 못했어요: '+(e&&e.message||'알 수 없는 오류')}
+  bDraw()}
+async function approveAll(){const L=B.items.filter(x=>x.state==='ready'&&!x.miss.length),skip=B.items.filter(x=>x.state==='ready'&&x.miss.length).length;if(!L.length){toast('빈칸이 없는 원단이 없어요. 포스터에서 빈칸을 채워 주세요');return}
+  B.bulk=true;bDraw();for(const it of L)await approveItem(it);B.bulk=false;if(batchAllDone()){clearBatch();go('reg')}else bDraw();toast(`${L.length}개를 한 번에 등록했어요`+(skip?` · 빈칸이 있는 ${skip}개는 남겨 뒀어요`:''))}
+function batchView(){const its=B.items,ready=its.filter(x=>x.state==='ready'),okN=ready.filter(x=>!x.miss.length).length,doneN=its.filter(x=>x.state==='done').length,busy=its.filter(x=>['wait','voice','run'].includes(x.state)).length;
+  const ST={wait:['wait','기다리는 중'],voice:['run','영상 속 말을 글로 바꾸는 중…'],run:['run','AI가 영상을 분석하는 중…'],ready:['ready','등록 준비 끝'],saving:['run','등록하는 중…'],done:['done','✓ 등록됐어요'],err:['err','분석하지 못했어요']};
+  const card=it=>{const [c,t]=ST[it.state],sn=it.snap,nm=esc((sn&&(sn.vals.name||sn.p?.v?.name))||it.file.name);
+    if(it.state==='ready')return `<div class="bt-card" id="bt-${it.id}" data-bpo="${it.id}"><div class="bt-top"><div><div class="bt-st ready" id="bt-st-${it.id}">${bMissTxt(it)}</div><div class="bt-sub">${sn&&sn.said?`사장님 말: “${esc(sn.said.slice(0,50))}${sn.said.length>50?'…':''}”`:esc(it.file.name)}</div></div>
+      <div class="bt-act"><button type="button" class="btn ghost" data-bi="${it.id}" data-ba="open">자세히 고치기</button><button type="button" class="btn ghost" data-bi="${it.id}" data-ba="rm">빼기</button></div></div>
+      ${withSnap(sn,()=>posterHTML(true))}</div>`;
+    const sub=it.state==='err'?esc(it.msg):it.msg?esc(it.msg):esc(it.file.name);
+    const act=it.state==='err'?`<button type="button" class="btn ghost" data-bi="${it.id}" data-ba="retry">다시 시도</button><button type="button" class="btn ghost" data-bi="${it.id}" data-ba="rm">빼기</button>`:it.state==='wait'?`<button type="button" class="btn ghost" data-bi="${it.id}" data-ba="rm">빼기</button>`:'';
+    return `<div class="bt-it ${c}"><div class="bt-im">${sn&&sn.thumb?`<img src="${sn.thumb}" alt="" style="width:100%;height:100%;object-fit:cover">`:`<video src="${it.vurl}" muted playsinline preload="metadata"></video>`}</div><div><div class="bt-st ${c}">${t}</div><b>${nm}</b><div class="bt-sub">${sub}</div></div><div class="bt-act">${act}</div></div>`};
+  return `${modeNote()}<div class="bt"><div class="bt-h"><h2>여러 원단 한 번에 등록 · ${its.length}개 (등록됨 ${doneN})</h2><div class="bt-act"><label class="btn ghost" for="file">+ 영상 더 올리기</label><input type="file" id="file" accept="video/*" multiple hidden><button type="button" class="btn ghost" id="btClear">목록 비우기</button></div></div>
+    <p class="muted">영상마다 <b>말 → 글</b>, <b>AI 분석</b>을 해서 포스터를 만들어 둬요. 포스터의 <b>점선 밑줄 글자를 눌러 바로 고치고</b>, 다 됐으면 맨 아래 <b>한 번에 등록</b>을 눌러 주세요.${busy?` <b>지금 ${busy}개를 분석하고 있어요.</b>`:''}</p>
+    ${its.filter(x=>!['ready'].includes(x.state)&&x.state!=='done').map(card).join('')}
+    <div class="bt-grid">${ready.map(card).join('')}</div>
+    ${ready.length?`<div class="bt-bulk"><p id="bt-bulk-txt">${bBulkTxt()}</p><button type="button" class="btn" id="btAll"${okN&&!B.bulk?'':' disabled'}>${B.bulk?'등록하는 중…':`준비된 ${okN}개 한 번에 등록`}</button></div>`:''}
+    ${doneN?`<details class="kd-more"><summary>등록된 원단 ${doneN}개</summary>${its.filter(x=>x.state==='done').map(card).join('')}</details>`:''}</div>`}
+function bMissTxt(it){return it.miss.length?`<span style="color:#c62828">빈칸 ${it.miss.length}개: ${esc(it.miss.join(', '))}</span>`:'✓ 등록 준비 끝'}
+function bBulkTxt(){const r=B.items.filter(x=>x.state==='ready'),ok=r.filter(x=>!x.miss.length).length;return `등록 준비 끝 <b>${ok}개</b>`+(r.length-ok?` · 빈칸이 있는 <b>${r.length-ok}개</b>는 빼고 등록해요 (포스터에서 채우거나 ‘자세히 고치기’로 채워 주세요)`:'')}
+
 // 마이크로 설명 받아 적기
 const app=$('app');
 app.addEventListener('click',e=>{const t=e.target;
   const ch=t.closest('.chip');if(ch){runExample(ch.dataset.k);return}
+  const okm=t.closest('[data-okmat]');if(okm){const bp=t.closest('[data-bpo]'),it=bp&&B.items.find(y=>y.id===bp.dataset.bpo),x0=it?it.snap:st;if(!x0||!x0.p)return;x0.p.src.material='edit';
+    if(it){it.miss=missOf(it.snap);const po=bp.querySelector('.poster');if(po)po.outerHTML=withSnap(it.snap,()=>posterHTML(true));const se=$('bt-st-'+it.id);if(se)se.innerHTML=bMissTxt(it);const bt=$('bt-bulk-txt');if(bt)bt.innerHTML=bBulkTxt();const ok=B.items.filter(y=>y.state==='ready'&&!y.miss.length).length,ab=$('btAll');if(ab){ab.disabled=!ok||!!B.bulk;ab.textContent=`준비된 ${ok}개 한 번에 등록`}}
+    else{const po=$('poster');if(po)po.innerHTML=posterHTML(true)}return}
+  const pcb=t.closest('[data-pc]');if(pcb){const k=pcb.dataset.pc,x=JSON.parse(pcb.dataset.v),bp=t.closest('[data-bpo]'),it=bp&&B.items.find(y=>y.id===bp.dataset.bpo),x0=it?it.snap:st;if(!x0||!x0.p)return;
+    const cur=withSnap(x0,()=>val(k));if(k==='uses'){const a=[...(cur||[])],i=a.indexOf(x);i<0?a.push(x):a.splice(i,1);x0.vals.uses=a}else x0.vals[k]=x;x0.p.src[k]='edit';
+    if(it){it.miss=missOf(it.snap);const po=bp.querySelector('.poster');if(po)po.outerHTML=withSnap(it.snap,()=>posterHTML(true));const se=$('bt-st-'+it.id);if(se)se.innerHTML=bMissTxt(it);const bt=$('bt-bulk-txt');if(bt)bt.innerHTML=bBulkTxt();const ok=B.items.filter(y=>y.state==='ready'&&!y.miss.length).length,ab=$('btAll');if(ab){ab.disabled=!ok||!!B.bulk;ab.textContent=`준비된 ${ok}개 한 번에 등록`}}
+    else{const po=$('poster');if(po)po.innerHTML=posterHTML(true)}return}
   const tfb=t.closest('[data-tf]');if(tfb&&st.step===2){const i=+tfb.dataset.tf;const y=scrollY;(i===st.p.thumbFrame&&st.p.thumbCrop?pickThumb(i,st.p.thumbCrop):pickThumb(i,null)).then(()=>{render();scrollTo(0,y)});return}
   const op=t.closest('.opt');if(op&&st.step===2){const k=op.dataset.set,x=JSON.parse(op.dataset.v);
     if(k==='uses'){const cur=[...(val('uses')||[])];const i=cur.indexOf(x);i<0?cur.push(x):cur.splice(i,1);st.vals.uses=cur}
     else st.vals[k]=(val(k)===x&&k!=='material'&&srcOf(k)==='edit'&&!['inStock','sellUnitMa'].includes(k))?null:x;
     const y=scrollY;render();scrollTo(0,y);return}
+  if(t.id==='go'&&vs.busy){toast('영상 속 말을 글로 바꾸는 중이에요. 잠깐만 기다려 주세요');return}
   if(t.id==='go'){st.said=($('said')?.value||'').trim();if(C.ai)runGemini();else runExample('a');return}
+  if(t.id==='toCheck'&&st.step===3){st.step=2;render();return}
+  if(t.id==='regBtn'&&st.step===3){const m=missing();if(m.length){toast('포스터에서 비운 칸이 있어요: '+m.join(', '));return}if(!st.saving)submit();return}
+  if(t.id==='toBatch'){backToBatch();return}
+  if(t.id==='btAll'){approveAll();return}
+  if(t.id==='btClear'){if(B.items.some(x=>['voice','run','saving'].includes(x.state))){toast('분석·등록 중인 원단이 있어요. 끝나고 비워 주세요');return}B.items.forEach(x=>URL.revokeObjectURL(x.vurl));B.items=[];render();return}
+  const bb=t.closest('[data-ba]');if(bb){const it=B.items.find(x=>x.id===bb.dataset.bi);if(!it)return;const a=bb.dataset.ba;
+    if(a==='open')openItem(it);else if(a==='ok')approveItem(it);else if(a==='retry'){it.state='wait';it.msg='';bDraw();runBatch()}else if(a==='rm'){URL.revokeObjectURL(it.vurl);B.items.splice(B.items.indexOf(it),1);render()}return}
   if(t.id==='again'||t.id==='restart'){reset();return}
   if(t.id==='cancel'){backToFile('분석을 취소했어요. 영상은 그대로 있어요');return}
-  if(t.closest('[data-unfile]')){if(st.vurl)URL.revokeObjectURL(st.vurl);st.file=null;st.vurl=null;st.err='';render();toast('영상을 뺐어요');return}
+  if(t.closest('[data-unfile]')){vsStop();if(st.vurl)URL.revokeObjectURL(st.vurl);st.file=null;st.vurl=null;st.err='';render();toast('영상을 뺐어요');return}
   if(t.closest('#mic')){if(!C.stt){micOff();return}if(rec.busy)return;if(rec.on)recStop();else recStart();return}});
 function setFile(f){if(!f)return;if(!/^video\//.test(f.type)&&!/\.(mp4|mov|m4v|webm)$/i.test(f.name)){toast('영상 파일만 올릴 수 있어요 (MP4, MOV, WebM)');return}
-  if(st.vurl)URL.revokeObjectURL(st.vurl);st.file=f;st.vurl=URL.createObjectURL(f);st.err='';st.said=$('said')?.value||st.said;render()}
-app.addEventListener('change',e=>{if(e.target.id==='file'&&e.target.files[0])setFile(e.target.files[0])});
+  if(st.vurl)URL.revokeObjectURL(st.vurl);st.file=f;st.vurl=URL.createObjectURL(f);st.err='';st.said=$('said')?.value||st.said;vsStop();render();vsayFrom(f)}
+app.addEventListener('change',e=>{if(e.target.id==='file'&&e.target.files.length){setFiles(e.target.files);e.target.value=''}});
 // 끌어다 놓기: 등록 화면 어디에 놓아도 첫 단계에서는 영상으로 받음
 const phone=document.querySelector('.phone');let dragN=0;
 const hasFile=e=>[...(e.dataTransfer?.types||[])].includes('Files');
 phone.addEventListener('dragenter',e=>{if(st.step!==0||!hasFile(e))return;e.preventDefault();dragN++;phone.classList.add('dragging')});
 phone.addEventListener('dragover',e=>{if(st.step!==0||!hasFile(e))return;e.preventDefault();e.dataTransfer.dropEffect='copy'});
 phone.addEventListener('dragleave',()=>{if(--dragN<=0){dragN=0;phone.classList.remove('dragging')}});
-phone.addEventListener('drop',e=>{if(st.step!==0||!hasFile(e))return;e.preventDefault();dragN=0;phone.classList.remove('dragging');setFile(e.dataTransfer.files[0])});
+phone.addEventListener('drop',e=>{if(st.step!==0||!hasFile(e))return;e.preventDefault();dragN=0;phone.classList.remove('dragging');setFiles(e.dataTransfer.files)});
 addEventListener('dragover',e=>{if(hasFile(e))e.preventDefault()});addEventListener('drop',e=>{if(hasFile(e))e.preventDefault()});
 app.addEventListener('input',e=>{const t=e.target;if(t.id==='said'){st.said=t.value;return}
+  {const bp=t.closest&&t.closest('[data-bpo]');if(bp&&t.dataset.pe&&st.step===0){const it=B.items.find(x=>x.id===bp.dataset.bpo);if(!it||!it.snap)return;const k=t.dataset.pe,num=t.classList.contains('num');let v=t.textContent.trim();
+    if(num){const d=v.replace(/[^\d]/g,'');if(d!==v){t.textContent=d;const r=document.createRange();r.selectNodeContents(t);r.collapse(false);const sel=getSelection();sel.removeAllRanges();sel.addRange(r)}it.snap.vals[k]=d?Number(d):null}else it.snap.vals[k]=v||null;
+    it.snap.p.src[k]='edit';it.miss=missOf(it.snap);paintNeed(bp.querySelector('.poster'),it.miss);const stEl=$('bt-st-'+it.id);if(stEl)stEl.innerHTML=bMissTxt(it);const bt=$('bt-bulk-txt');if(bt)bt.innerHTML=bBulkTxt();
+    const ok=B.items.filter(x=>x.state==='ready'&&!x.miss.length).length,ab=$('btAll');if(ab){ab.disabled=!ok||!!B.bulk;ab.textContent=`준비된 ${ok}개 한 번에 등록`}return}}
+  if(st.step===3&&t.dataset&&t.dataset.pe){const k=t.dataset.pe,num=t.classList.contains('num');let v=t.textContent.trim();
+    if(num){const d=v.replace(/[^\d]/g,'');if(d!==v){t.textContent=d;const r=document.createRange();r.selectNodeContents(t);r.collapse(false);const sel=getSelection();sel.removeAllRanges();sel.addRange(r)}st.vals[k]=d?Number(d):null}else st.vals[k]=v||null;
+    st.p.src[k]='edit';paintNeed($('poster'),missing());return}
   if(st.step!==2)return;
   if(t.dataset.ask){st.vals.priceAsk=t.checked;const y=scrollY;render();scrollTo(0,y);return}
   const k=t.dataset.k;if(!k)return;let v=t.value;
   if(t.dataset.num){v=v.replace(/[^\d]/g,'');st.vals[k]=v?Number(v):null}else if(k==='tags'){st.vals.tags=v.split(',').map(x=>x.trim()).filter(Boolean)}else st.vals[k]=v;
   const m=missing();$('warn').textContent=missTxt(m);$('warn').classList.toggle('ok',!m.length);const b=$('submitBtn');if(b)b.disabled=!!m.length||st.saving;
   document.querySelectorAll('.field2').forEach(r=>{const l=LBL[r.dataset.row];r.classList.toggle('need',m.includes(l)||(r.dataset.row==='pricePerMa'&&m.includes('가격')))});json();tellReg()});
-app.addEventListener('submit',e=>{e.preventDefault();if(!st.saving)submit()});
-$('back').addEventListener('click',()=>backToFile('등록을 취소했어요. 영상은 그대로 있어요'));
+app.addEventListener('focusout',e=>{if(B.pending&&e.target.closest&&e.target.closest('[data-bpo]'))setTimeout(()=>{const a=document.activeElement;if(!(a&&a.closest&&a.closest('[data-bpo]')))bDraw()},0)});
+app.addEventListener('paste',e=>{if(e.target.closest&&e.target.closest('[data-pe]')){e.preventDefault();document.execCommand('insertText',false,(e.clipboardData||window.clipboardData).getData('text').replace(/\s+/g,' '))}});
+app.addEventListener('keydown',e=>{if(e.target.dataset&&e.target.dataset.pe&&e.key==='Enter'){e.preventDefault();e.target.blur()}});
+app.addEventListener('submit',e=>{e.preventDefault();if(st.step!==2)return;const m=missing();if(m.length){$('warn').textContent=missTxt(m);return}st.step=3;st.err='';render();window.scrollTo({top:0,behavior:'smooth'})});
+$('back').addEventListener('click',()=>{if(st.batchId){backToBatch();return}backToFile('등록을 취소했어요. 영상은 그대로 있어요')});
 const toggleNote=e=>{const c=e.target.closest('.note-card');if(!c)return;if(e.type==='keydown'&&e.key!=='Enter'&&e.key!==' ')return;e.preventDefault();const i=+c.dataset.n;
   openNotes.has(i)?openNotes.delete(i):openNotes.add(i);c.classList.toggle('open');c.setAttribute('aria-expanded',openNotes.has(i))};
 if($('notes')){$('notes').addEventListener('click',toggleNote);$('notes').addEventListener('keydown',toggleNote)} // '에이전트가 하는 일' 칸은 2026-12-15 뺐어요
@@ -827,9 +1031,15 @@ async function act(a,id){const m=MINE.find(x=>x.id===id);if(!m)return;
     delAsk=null;if(m.local){MINE=MINE.filter(x=>x!==m);mine();return}
     try{await C.db.doc(PATH()+'/'+id).delete();for(const aid of [m.videoId,m.thumbId])if(aid)C.assets.delete(aid).catch(()=>{});toast('삭제했어요')}catch(e){toast('삭제하지 못했어요')}}}
 function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2200)}
+// 메뉴를 누르면 그 화면으로 (2026-12-16 피드백). 같은 메뉴를 다시 누르면 그 화면의 첫 상태로 돌아가요
+function menuGo(v){const here=!$('v-'+v).hidden;
+  if(v==='reg'){if(st.step===4)reset();else if(here&&st.step>=1&&st.step<=3){if(st.batchId)backToBatch();else if(st.step===1||confirm('작성 중인 원단 정보는 지워져요. 상품 등록 첫 화면으로 갈까요?'))reset()}else if(here&&st.step===0&&st.file&&!B.items.length)render()}
+  if(v==='mine'&&here){mf.f='all';mf.q=''}
+  if(v==='quote'&&here)qf='all';
+  go(v);try{history.replaceState(null,'','#'+v)}catch(e){}}
 function go(v,noTop){tell('tab',v);['dash','reg','mine','quote','shop'].forEach(k=>$('v-'+k).hidden=k!==v);if(v==='dash'&&window.KJDash)KJDash.show();if(v==='quote')quote();if(v==='shop')shop();
   document.querySelectorAll('#menu a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));if(v==='mine')mine();if(v==='quote'&&window.KJKwon)KJKwon.count();if(!noTop)window.scrollTo({top:0})}
-document.addEventListener('click',e=>{const a=e.target.closest('#menu a');if(a){e.preventDefault();if(a.dataset.v)go(a.dataset.v);else toast('아직 없는 화면이에요');return}
+document.addEventListener('click',e=>{const a=e.target.closest('#menu a');if(a){e.preventDefault();if(a.dataset.v)menuGo(a.dataset.v);else toast('아직 없는 화면이에요');return}
   const g=e.target.closest('[data-go]');if(g){e.preventDefault();if(g.dataset.go==='upload'){go('reg',true);if(st.step!==0||st.file)reset();requestAnimationFrame(()=>{const el=document.querySelector('#v-reg .sec'),z=parseFloat(document.documentElement.style.zoom)||1;window.scrollTo({top:Math.max(0,(el.getBoundingClientRect().top+scrollY)*(CSS.supports('zoom','1')&&!('currentCSSZoom' in el)?z:1)-80),behavior:'smooth'})});return}go(g.dataset.go);return}
   const f=e.target.closest('[data-f]');if(f){mf.f=f.dataset.f;mine();return}
   const b=e.target.closest('[data-a]');if(b)act(b.dataset.a,b.dataset.i)});
@@ -838,10 +1048,11 @@ document.addEventListener('change',e=>{if(e.target.id==='msort'){mf.sort=e.targe
 
 // ---------- 가게 정보 ----------
 
-// 가게 정보: 모든 칸 필수 + 말로 입력
+// 가게 정보: 말로 자유롭게 입력 (2026-12-16 피드백으로 필수 칸 없앰. 빈칸도 저장돼요)
 let SHOPSAID='';
-function shopMiss(x){const m=[];if(!x.name)m.push('가게 이름');if(!(x.zone&&x.floor&&x.ho))m.push('위치');if(!(x.open&&x.close))m.push('영업시간');if(!(x.days.length||x.closedEtc))m.push('휴무일');if(!x.tel)m.push('연락처');if(!x.items.length)m.push('주력 품목');if(!x.ways.length)m.push('판매 방식');if(!x.intro)m.push('한 줄 소개');return m}
-function shopWarn(x){const w=$('s-warn');if(!w)return;const m=shopMiss(x);tell('shop',{miss:m});w.className='reqbox'+(m.length?'':' ok');w.innerHTML=m.length?`저장하려면 필수 칸 <b>${m.length}개</b>를 채워 주세요: ${esc(m.join(', '))}`:'필수 칸을 모두 채웠어요. 저장할 수 있어요.'}
+function shopMiss(x){return []}
+function shopEmpty(x){const m=[];if(!x.name)m.push('가게 이름');if(!(x.zone&&x.floor&&x.ho))m.push('위치');if(!(x.open&&x.close))m.push('영업시간');if(!(x.days.length||x.closedEtc))m.push('휴무일');if(!x.tel)m.push('연락처');if(!x.items.length)m.push('주력 품목');if(!x.ways.length)m.push('판매 방식');if(!x.intro)m.push('한 줄 소개');return m}
+function shopWarn(x){const w=$('s-warn');if(!w)return;const m=shopEmpty(x);tell('shop',{miss:[]});w.className='reqbox ok';w.innerHTML=m.length?`비워 둔 칸 ${m.length}개(${esc(m.join(', '))})는 손님에게 '확인 필요'로 보여요. 빈칸이 있어도 저장할 수 있어요.`:'모든 칸을 채웠어요.'}
 function shopClean(r){r=r||{};const s=v=>typeof v==='string'?v.trim():(typeof v==='number'?String(v):''),arr=(v,L)=>Array.isArray(v)?v.filter(x=>L.includes(x)):[],tm=v=>{const m=/^(\d{1,2}):(\d{2})$/.exec(s(v));return m&&+m[1]<24?m[1].padStart(2,'0')+':'+m[2]:''};
   let zone=s(r.zone);if(zone&&!ZONES.includes(zone))zone=ZONES.find(z=>z.split(' ')[0]===zone.split(' ')[0])||'';
   return {name:s(r.name).slice(0,30),zone,floor:s(r.floor).replace(/[^0-9A-Za-z]/g,'').slice(0,4),ho:s(r.ho).replace(/호$/,'').slice(0,8),open:tm(r.open),close:tm(r.close),days:arr(r.days,DAYS),closedEtc:s(r.closedEtc).slice(0,40),tel:s(r.tel).replace(/[^0-9-]/g,'').slice(0,20),items:arr(r.items,ITEMS),ways:arr(r.ways,WAYS),intro:s(r.intro).slice(0,60)}}
@@ -864,17 +1075,17 @@ const locOf=x=>[x.zone&&'서문시장 '+x.zone,x.floor&&x.floor+'층',x.ho&&x.ho
 function shopLoc(){const l=locOf(SHOP);return (l||'서문시장')+(SHOP.name?' · '+SHOP.name:'')}
 function shopLine(){const c=[SHOP.days.length?SHOP.days.join('·')+'요일 휴무':'',SHOP.closedEtc].filter(Boolean).join(', ');return [SHOP.open&&SHOP.close?`영업 ${SHOP.open}~${SHOP.close}`:'',c||'휴무일 확인 필요'].filter(Boolean).join(' · ')}
 function shop(){{const ta=$('s-said');if(ta)SHOPSAID=ta.value}const x=SHOP,ck=(arr,list,name)=>`<div class="chipset">${list.map(v=>`<label><input type="checkbox" name="${name}" value="${esc(v)}"${arr.includes(v)?' checked':''}>${esc(v)}</label>`).join('')}</div>`;
-  $('sform').innerHTML=`<div class="saybox merged shopsay"><label for="s-said" class="mg-h">🎙 가게 정보 말로 입력하기 <span>말할 때 이것만은 꼭 넣어 주세요 (모두 필수)</span></label><ul class="mg-req">${['가게 이름','위치 (지구·층·호수)','영업시간','휴무일','연락처','주력 품목','판매 방식','한 줄 소개'].map(v=>`<li>${v}</li>`).join('')}</ul><div class="tawrap"><textarea id="s-said" rows="4" placeholder="예) 가나상회고요, 2지구 1층 23호예요. 아침 9시부터 저녁 6시까지 하고 일요일은 쉬어요. 번호는 053-000-0000이에요. 커튼이랑 일반원단 주로 하고, 1마부터 팔고 택배도 보내요. 3대째 하는 커튼 가게예요.">${esc(SHOPSAID)}</textarea><button type="button" class="micbtn${MICON()?'':' off'}" id="s-mic" aria-label="마이크로 말하기" title="마이크로 말하기">${MICSVG}</button></div><span class="partial" id="s-partial"></span><p class="mg-sub" id="s-recst">🎙 버튼을 누르고 말하거나 직접 적은 뒤, 아래 버튼을 누르면 칸이 채워져요. 쉬는 날이 없으면 "연중무휴"라고 말해 주세요.</p><button type="button" class="btn" id="s-fill">말한 내용으로 칸 채우기</button></div>
-  <div><label class="l" for="s-name"><b>가게 이름</b><span class="req">필수</span></label><input type="text" id="s-name" name="name" value="${esc(x.name)}" placeholder="예: 가나상회" maxlength="30"></div>
-  <div><span class="l"><b>위치</b><span class="req">필수</span> 시장 안에서 찾아오기 쉽게 지구·층·호수까지 적어 주세요</span><div class="row2">
+  $('sform').innerHTML=`<div class="saybox merged shopsay"><label for="s-said" class="mg-h">🎙 가게 정보 말로 입력하기 <span>가게를 자유롭게 말해 주세요. 아래 예시처럼 말하면 AI가 칸을 채워 줘요. 빠진 건 나중에 채워도 돼요.</span></label><div class="tawrap"><textarea id="s-said" rows="4" placeholder="예) 가나상회고요, 2지구 1층 23호예요. 아침 9시부터 저녁 6시까지 하고 일요일은 쉬어요. 번호는 053-000-0000이에요. 커튼이랑 일반원단 주로 하고, 1마부터 팔고 택배도 보내요. 3대째 하는 커튼 가게예요.">${esc(SHOPSAID)}</textarea><button type="button" class="micbtn${MICON()?'':' off'}" id="s-mic" aria-label="마이크로 말하기" title="마이크로 말하기">${MICSVG}</button></div><span class="partial" id="s-partial"></span><p class="mg-sub" id="s-recst">🎙 버튼을 누르고 말하거나 직접 적은 뒤, 아래 버튼을 누르면 칸이 채워져요. 쉬는 날이 없으면 "연중무휴"라고 말해 주세요.</p><button type="button" class="btn" id="s-fill">말한 내용으로 칸 채우기</button></div>
+  <div><label class="l" for="s-name"><b>가게 이름</b></label><input type="text" id="s-name" name="name" value="${esc(x.name)}" placeholder="예: 가나상회" maxlength="30"></div>
+  <div><span class="l"><b>위치</b> 시장 안에서 찾아오기 쉽게 지구·층·호수까지 적어 주세요</span><div class="row2">
     <select name="zone" aria-label="지구"><option value="">지구 선택</option>${ZONES.map(z=>`<option${x.zone===z?' selected':''}>${z}</option>`).join('')}</select>
     <input type="text" name="floor" value="${esc(x.floor)}" placeholder="예: 1층" aria-label="층" maxlength="4"><input type="text" name="ho" value="${esc(x.ho)}" placeholder="예: 23호" aria-label="호수" maxlength="8"></div></div>
-  <div><span class="l"><b>영업시간</b><span class="req">필수</span></span><div class="row2"><input type="time" name="open" value="${esc(x.open)}" aria-label="여는 시간"><input type="time" name="close" value="${esc(x.close)}" aria-label="닫는 시간"></div></div>
-  <div><span class="l"><b>휴무일</b><span class="req">필수</span> 고정 휴무 요일을 고르고, 그 밖의 휴무는 적어 주세요</span>${ck(x.days,DAYS,'days')}<input type="text" name="closedEtc" value="${esc(x.closedEtc)}" placeholder="예: 1·3째 일요일, 명절 당일" style="margin-top:8px" aria-label="그 밖의 휴무" maxlength="40"></div>
-  <div><label class="l" for="s-tel"><b>연락처</b><span class="req">필수</span> 손님이 문의할 번호</label><input type="tel" id="s-tel" name="tel" value="${esc(x.tel)}" placeholder="예: 053-000-0000" maxlength="20"></div>
-  <div><span class="l"><b>주력 품목</b><span class="req">필수</span></span>${ck(x.items,ITEMS,'items')}</div>
-  <div><span class="l"><b>판매 방식</b><span class="req">필수</span> 손님이 가장 많이 묻는 것들이에요</span>${ck(x.ways,WAYS,'ways')}</div>
-  <div><label class="l" for="s-intro"><b>한 줄 소개</b><span class="req">필수</span> 60자 이내</label><textarea id="s-intro" name="intro" rows="2" maxlength="60" placeholder="예: 3대째 이어 온 커튼·원단 가게, 실측부터 설치까지 해 드려요">${esc(x.intro)}</textarea></div>
+  <div><span class="l"><b>영업시간</b></span><div class="row2"><input type="time" name="open" value="${esc(x.open)}" aria-label="여는 시간"><input type="time" name="close" value="${esc(x.close)}" aria-label="닫는 시간"></div></div>
+  <div><span class="l"><b>휴무일</b> 고정 휴무 요일을 고르고, 그 밖의 휴무는 적어 주세요</span>${ck(x.days,DAYS,'days')}<input type="text" name="closedEtc" value="${esc(x.closedEtc)}" placeholder="예: 1·3째 일요일, 명절 당일" style="margin-top:8px" aria-label="그 밖의 휴무" maxlength="40"></div>
+  <div><label class="l" for="s-tel"><b>연락처</b> 손님이 문의할 번호</label><input type="tel" id="s-tel" name="tel" value="${esc(x.tel)}" placeholder="예: 053-000-0000" maxlength="20"></div>
+  <div><span class="l"><b>주력 품목</b></span>${ck(x.items,ITEMS,'items')}</div>
+  <div><span class="l"><b>판매 방식</b> 손님이 가장 많이 묻는 것들이에요</span>${ck(x.ways,WAYS,'ways')}</div>
+  <div><label class="l" for="s-intro"><b>한 줄 소개</b> 60자 이내</label><textarea id="s-intro" name="intro" rows="2" maxlength="60" placeholder="예: 3대째 이어 온 커튼·원단 가게, 실측부터 설치까지 해 드려요">${esc(x.intro)}</textarea></div>
   <div class="reqbox" id="s-warn" aria-live="polite"></div><button class="btn" type="submit" id="s-save">${real()?'가게 정보 저장':'가게 정보 저장 (시연 버전, 이 화면에서만 유지)'}</button>`;
   spreview()}
 function readShop(){const f=$('sform'),g=n=>(f.elements[n]?.value||'').trim(),m=n=>[...f.querySelectorAll(`input[name="${n}"]:checked`)].map(i=>i.value);
@@ -911,7 +1122,7 @@ $('sform').addEventListener('click',e=>{const t=e.target;
   if(t.closest('#s-fill')){shopFill();return}
   if(t.closest('#s-mic')){if(!C.stt){micOff();return}if(srec.busy)return;if(srec.on)srecStop();else srecStart()}});
 $('sform').addEventListener('input',spreview);$('sform').addEventListener('change',spreview);
-$('sform').addEventListener('submit',async e=>{e.preventDefault();SHOP=readShop();{const m=shopMiss(SHOP);if(m.length){toast(`필수 칸 ${m.length}개가 비어 있어요: ${m.join(', ')}`);$('s-warn')?.scrollIntoView({block:'center',behavior:'smooth'});return}}
+$('sform').addEventListener('submit',async e=>{e.preventDefault();SHOP=readShop();
   if(!real()){toast('예시 모드라 이 화면에서만 유지돼요');return}
   const b=$('s-save');b.disabled=true;b.textContent='저장하는 중…';
   try{await C.db.doc(SHOPDOC()).set({...SHOP,updated:Date.now()});toast('가게 정보를 저장했어요')}catch(err){toast('저장하지 못했어요. 다시 눌러 주세요')}
@@ -932,7 +1143,7 @@ function quote(){const cnt={all:QUOTES.length,new:0,ok:0,ready:0,no:0};QUOTES.fo
   const L=QUOTES.filter(q=>qf==='all'||q.st===qf);
   $('qlist').innerHTML=L.length?L.map(q=>{const lv=QS[q.st][1];
     return `<article class="qc${q.st==='new'?' new':''}"><div class="im">${sw(q,'q'+q.id)}</div>
-    <div class="bd"><span class="who2">${esc(q.who)} · 요청 ${esc(q.d)}${q.measure?'<span class="tag2">실측 필요</span>':''}</span><h3>${esc(q.item)}</h3>
+    <div class="bd"><span class="qst s-${q.st}">${{new:'● 새 요청 — 답해 주세요',ok:'확인함 — 준비해 주세요',ready:'✓ 준비 완료',no:'판매 어려움으로 답함'}[q.st]}</span><span class="who2">${esc(q.who)} · 요청 ${esc(q.d)}${q.measure?'<span class="tag2">실측 필요</span>':''}</span><h3>${esc(q.item)}</h3>
       <dl><dt>만들 것</dt><dd>${esc(q.make)}</dd><dt>필요한 양</dt><dd>${esc(q.need)}</dd><dt>판매 단위</dt><dd>${esc(q.unit)}</dd><dt>받는 방법</dt><dd>${esc(q.get)}</dd></dl>
       ${q.memo?`<div class="memo">“${esc(q.memo)}”</div>`:''}</div>
     <div class="side"><div class="stepper">${lv<0?'<span class="on">판매 어려움으로 답함</span>':`<span class="${lv>=0?'on':''}">요청</span><i class="${lv>=1?'on':''}"></i><span class="${lv>=1?'on':''}">확인</span><i class="${lv>=2?'on':''}"></i><span class="${lv>=2?'on':''}">준비 완료</span>`}</div>
@@ -948,6 +1159,7 @@ $('qlist').addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(
   if(to==='ok'&&q.measure)q.measureMsg='실측 가능 날짜를 보냈어요';
   q.st=to;quote();toast(to==='ok'?'손님에게 확인을 보냈어요 (예시)':to==='ready'?'손님에게 준비 완료를 알렸어요 (예시)':to==='no'?'판매 어려움으로 답했어요 (예시)':'요청을 다시 열었어요')});
 // 화면이 작아도(600~1180px) 데스크톱 모양을 유지하고 크기만 줄임
+{const h=location.hash.slice(1);if(['reg','mine','shop'].includes(h))setTimeout(()=>go(h),0)}
 const fit=()=>{const w=document.documentElement.clientWidth,W=1180;document.documentElement.style.zoom=w<W&&w>=600?String(Math.floor(w/W*20)/20):''};
 fit();addEventListener('resize',fit);
 render();
