@@ -34603,7 +34603,7 @@ function messagesForView(messages) {
 }
 function createQuoteApp(deps) {
   const { repo, rules } = deps;
-  const productStore = async () => createProductStore((await repo.listProducts()).filter((p) => p.inStock));
+  const productStore = async () => createProductStore((await repo.listProducts()).filter((p) => p.inStock && p.thumbPath && p.id !== "P022"));
   const loadSession = async (id, user) => {
     const s = await repo.getSession(id);
     if (s && s.userId !== user.id) throw new HttpError(404, SESSION_NOT_FOUND);

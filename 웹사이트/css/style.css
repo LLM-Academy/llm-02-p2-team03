@@ -1662,7 +1662,8 @@ html.is-page .banner-why { display: none; }
    펼침 칸의 좌우 여백은 js/kj-menu.js 가 메뉴 줄 폭에 맞춘다 */
 @media (min-width: 1200px) {
   .main-nav { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 0; justify-content: stretch; }
-  .main-nav > a { justify-self: start; margin-left: 10px; }
+  .main-nav > a { margin: 0 10px; } /* 글자만이 아니라 칸 전체가 링크 */
+  .main-nav > .nav-works { justify-self: start; margin-right: 0; }
   .mega { gap: 0; }
   .mega li a { word-break: keep-all; } /* '파우치 두 / 개'처럼 낱말 중간에서 꺾이지 않게 */
 }

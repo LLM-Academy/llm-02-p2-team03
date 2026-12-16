@@ -114,11 +114,6 @@ h1{font-size:22px;margin:0 0 4px;letter-spacing:-.01em;font-family:var(--serif)}
       <label><input type="radio" name="role" value="customer" checked> <span><b>손님</b><small>원단을 찾고 견적·주문을 해요</small></span></label>
       <label><input type="radio" name="role" value="merchant"> <span><b>상인</b><small>가게를 등록하고 견적 요청을 받아요</small></span></label>
     </fieldset>
-    <div class="field" id="store-field" hidden>
-      <label for="signup-store">가게 이름</label>
-      <input id="signup-store" name="store" type="text" maxlength="40" autocomplete="organization">
-      <p class="hint">가입하면 이 이름으로 새 가게가 만들어져요.</p>
-    </div>
     <div class="field">
       <label for="signup-name">이름</label>
       <input id="signup-name" name="name" type="text" autocomplete="name" required>
@@ -275,14 +270,13 @@ h1{font-size:22px;margin:0 0 4px;letter-spacing:-.01em;font-family:var(--serif)}
     }).catch(function () { busy(form, false); showError('로그인하지 못했어요. 잠시 후 다시 시도해 주세요'); });
   });
 
-  // 가입: 손님·상인 고르기. 상인을 고르면 가게 이름 칸이 보여요.
+  // 가입: 손님·상인 고르기. 가게 이름은 가입할 때 받지 않고, 상인 페이지 '가게 정보'에서 처음 적어요 (2026-12-16 사용자).
+  // DB(007_merchant_signup.sql)는 store_name 이 있어야 상인 가게를 만들어서, 임시 이름을 보내요. 상인 페이지는 이 이름을 빈칸으로 봐요.
+  var STORE_TBD = '가게 이름 미정';
   function roleValue() {
     var on = document.querySelector('#panel-signup input[name="role"]:checked');
     return on ? on.value : 'customer';
   }
-  function syncRole() { $('store-field').hidden = roleValue() !== 'merchant'; }
-  Array.prototype.forEach.call(document.querySelectorAll('#panel-signup input[name="role"]'), function (r) { r.addEventListener('change', syncRole); });
-  syncRole();
 
   $('panel-signup').addEventListener('submit', function (e) {
     e.preventDefault();
@@ -291,17 +285,15 @@ h1{font-size:22px;margin:0 0 4px;letter-spacing:-.01em;font-family:var(--serif)}
     var email = $('signup-email').value.trim();
     var password = $('signup-password').value;
     var asMerchant = roleValue() === 'merchant';
-    var storeName = $('signup-store').value.trim();
     if (!KJ.ready) return showError('설정이 필요해요');
     if (!name) return showError('이름을 입력해 주세요');
-    if (asMerchant && !storeName) return showError('가게 이름을 입력해 주세요');
     if (!KJ.emailLooksValid(email)) return showError('이메일 형식을 확인해 주세요');
     var pw = KJ.passwordProblem(password);
     if (pw) return showError(pw);
     if (!$('signup-agree').checked) return showError('이용약관과 개인정보처리방침에 동의해 주세요');
     var form = e.currentTarget;
     busy(form, true);
-    KJ.sb.auth.signUp({ email: email, password: password, options: { data: asMerchant ? { name: name, role: 'merchant', store_name: storeName } : { name: name } } }).then(function (r) {
+    KJ.sb.auth.signUp({ email: email, password: password, options: { data: asMerchant ? { name: name, role: 'merchant', store_name: STORE_TBD } : { name: name } } }).then(function (r) {
       if (r.error) { busy(form, false); return showError(friendly(r.error, '가입하지 못했어요. 잠시 후 다시 시도해 주세요')); }
       if (!r.data || !r.data.session) {
         busy(form, false);

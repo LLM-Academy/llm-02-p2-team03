@@ -73,9 +73,10 @@ export function messagesForView(messages: ChatMessage[]): { role: ChatMessage['r
 export function createQuoteApp(deps: Deps): App {
   const { repo, rules } = deps;
 
-  // 상품은 요청마다 새로 읽는다. 품절은 추천·선택·견적에서 모두 빠진다
+  // 상품은 요청마다 새로 읽는다. 품절과 사진 없는 원단(초기 시험용 P001~P018)은 추천·선택·견적에서 모두 빠진다 (사진: 2026-12-16 사용자 요청)
+  // P022 '빨간색 떡볶이'는 시험 삼아 등록한 상품이라 뺀다 (2026-12-16 사용자 요청)
   const productStore = async (): Promise<ProductStore> =>
-    createProductStore((await repo.listProducts()).filter(p => p.inStock));
+    createProductStore((await repo.listProducts()).filter(p => p.inStock && p.thumbPath && p.id !== 'P022'));
 
 
   /** 남의 세션은 없는 것과 같다(404) */
