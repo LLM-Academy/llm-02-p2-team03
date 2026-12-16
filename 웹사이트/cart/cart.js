@@ -512,10 +512,27 @@
         h('span', { class: 'w-marks' },
           h('span', null, w.author + '님의 작품'),
           w.liked ? h('span', { class: 'w-like' }, '♥ 하트 누름') : null,
+          w.liked ? btn('하트 취소', 'work-unlike', w.id, function () { unlikeWork(w.id); }, { ghost: true, aria: w.title + ' 작품의 하트 취소' }) : null,
           w.comments.length ? h('span', null, '내 댓글 ' + w.comments.length + '개') : null),
         w.comments.length ? h('ul', { class: 'w-said', 'aria-label': '내가 단 댓글' }, w.comments.map(function (c) {
-          return h('li', null, h('span', { class: 'sub' }, dateText(c.at)), c.body);
+          return h('li', null, h('span', { class: 'sub' }, dateText(c.at),
+            btn('삭제', 'work-uncomment', c.id, function () { uncommentWork(w.id, c.id); }, { ghost: true, aria: '내 댓글 삭제' })), c.body);
         })) : null));
+  }
+
+  // 2026-12-16 사용자 요청: 작품 하트·댓글 탭에서 바로 지우기 (서버 규칙은 api/_works.mjs: 하트는 on:false, 댓글은 쓴 사람만 uncomment)
+  function dropWork(id, fn, done) {
+    mutate(async function () {
+      await fn();
+      workRows = workRows.map(function (w) { return w.id === id ? done(w) : w; }).filter(function (w) { return w.liked || w.comments.length; });
+    }, false);
+  }
+  function unlikeWork(id) {
+    dropWork(id, function () { return api(WORKS, { action: 'like', work: id, on: false }); }, function (w) { return Object.assign({}, w, { liked: false }); });
+  }
+  function uncommentWork(id, cid) {
+    if (typeof window.confirm === 'function' && !window.confirm('이 댓글을 삭제할까요? 지운 댓글은 되돌릴 수 없어요.')) return;
+    dropWork(id, function () { return api(WORKS, { action: 'uncomment', work: id, id: cid }); }, function (w) { return Object.assign({}, w, { comments: w.comments.filter(function (c) { return c.id !== cid; }) }); });
   }
 
   function renderWorks() {
