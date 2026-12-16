@@ -95,7 +95,7 @@
 
   function sayShop(f) {
     var miss = (f.shop || { miss: [] }).miss;
-    if (miss.length) return t('basic', '가게 정보 ' + miss.length + '칸이 비어 있어요.', '마이크를 누르고 가게를 소개해 주세요. 말씀하신 내용으로 제가 칸을 채울게요.');
+    if (miss.length) return t('basic', '가게 정보 ' + miss.length + '칸이 비어 있어요.', '마이크를 누르고 가게를 소개해 주세요. 제가 칸을 채울게요. 모르는 칸은 비워 두고 저장해도 돼요.');
     return t('thanks', '가게 정보를 다 채웠어요!', '맞는지 보고 맨 아래 저장 단추를 눌러 주세요.');
   }
 
