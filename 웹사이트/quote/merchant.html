@@ -10,6 +10,37 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="/css/style.css">
 <link rel="stylesheet" href="/quote/quote.css">
+<style>
+/* 어르신 상인도 읽기 쉽게 (2026-12-17 사용자): 읽는 글자 16px 이상, 단추 48px 이상.
+   quote.css 는 손님 견적 창·장바구니도 같이 쓰므로, 상인 화면에만 걸리게 여기에 적는다 */
+:root { --muted: #544d45; }
+body { font-size: 18px; line-height: 1.55; }
+.q-head h1 { font-size: 24px; }
+.q-head .lead, .q-head nav, .notice, .empty-list { font-size: 17px; }
+#quotesBox .q-section, #ordersBox .q-section { font-size: 22px; }
+#quotesBox .q-section small, #ordersBox .q-section small { display: inline-block; font-size: 16px; }
+#quotesBox .card h2, #ordersBox .card h3 { font-size: 17px; color: #544d45; overflow-wrap: anywhere; }
+#quotesBox .card .sub, #ordersBox .card .sub { font-size: 17px; }
+#quotesBox .card .grid2, #ordersBox .card .grid2 { font-size: 18px; align-items: baseline; }
+#quotesBox .card .num, #ordersBox .card .num { font-size: 18px; overflow-wrap: anywhere; }
+#quotesBox .card .grid2 .num:nth-child(2) { font-size: 22px; }
+#quotesBox .card .pill { font-size: 18px; }
+#ordersBox .card .pill { font-size: 17px; }
+.kj-embed #ordersBox .card h3 .pill, #ordersBox .card h3 .pill { font-size: 16px; }
+#quotesBox .card.closed { opacity: 1; background: #f7f5f2; }
+#quotesBox label, #quotesBox input, #quotesBox select { font-size: 18px; }
+#quotesBox input, #quotesBox select { min-height: 48px; padding: 8px 12px; max-width: 100%; }
+#quotesBox .panel .grid2 { align-items: center; }
+#quotesBox button, #ordersBox button { min-height: 48px; padding: 8px 20px; font-size: 18px; white-space: nowrap; }
+#quotesBox .btns, #ordersBox .btns { gap: 8px; }
+/* 글자가 커진 만큼 이름표 칸도 넓게. 카드가 넓을 때만 두 줄·세 줄로 나눈다 */
+#quotesBox .card .grid2, #ordersBox .card .grid2 { grid-template-columns: 112px minmax(0, 1fr); }
+@container (min-width: 760px) { #quotesBox .card .grid2, #ordersBox .card .grid2 { grid-template-columns: repeat(2, 112px minmax(0, 1fr)); } }
+@container (min-width: 1180px) { #quotesBox .card .grid2, #ordersBox .card .grid2 { grid-template-columns: repeat(3, 112px minmax(0, 1fr)); } }
+.kj-embed #list, .kj-embed #orderList { grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); }
+/* 휴대폰: 다시 제안 칸은 이름표를 위에 올려 '사유' 글이 잘리지 않게 */
+@media (max-width: 480px) { #quotesBox .card .panel .grid2 { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
+</style>
 </head>
 <body>
 <header class="q-head">
