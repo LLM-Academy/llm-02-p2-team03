@@ -34,7 +34,7 @@ const users = [
   { id: 'm2', role: 'merchant' as const, storeId: 'S02', name: '사장2' },
 ];
 const rows = (o: Partial<Record<string, Partial<ProductRow>>> = {}): ProductRow[] => products.map(p => ({
-  ...p, inStock: true, status: 'visible', isDemo: true, createdAt: '2026-01-01T00:00:00.000Z', ...o[p.id],
+  ...p, inStock: true, status: 'visible', thumbPath: `${p.storeId}/${p.id}.jpg`, isDemo: true, createdAt: '2026-01-01T00:00:00.000Z', ...o[p.id],
 }));
 const NOW = new Date('2026-12-15T01:00:00Z');
 
@@ -220,6 +220,14 @@ test('원단은 3개까지만 고를 수 있다', async () => {
   const sessionId = sid();
   assert.equal((await call('POST', '/select', 'c1', { sessionId, productIds: [] })).status, 400);
   assert.equal((await call('POST', '/select', 'c1', { sessionId, productIds: ['P001', 'P002', 'P003', 'P001'] })).status, 400);
+});
+
+test('사진 없는 원단은 추천에 나오지 않고 고를 수도 없다 (2026-12-16 사용자 요청)', async () => {
+  const { call } = setup({ products: rows({ P001: { thumbPath: undefined } }) });
+  const r = await call('POST', '/chat', 'c1', { sessionId: sid(), text: '아기 원피스 만들고 싶어요' });
+  const ids = r.json.cards.find((c: any) => c.type === 'recommend').items.map((i: any) => i.productId);
+  assert.ok(ids.length > 0 && !ids.includes('P001'), ids.join());
+  assert.equal((await call('POST', '/select', 'c1', { sessionId: sid(), productIds: ['P001'] })).status, 400);
 });
 
 test('품절(inStock false)인 상품은 추천에 나오지 않고 고를 수도 없다', async () => {
