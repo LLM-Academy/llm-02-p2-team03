@@ -75,6 +75,15 @@ test('저장소가 없으면 조용히 넘기지 않고 저장하지 못한다�
   assert.equal(out.status, 503);
 });
 
+test('관리자에게는 지울 수 있는 남의 댓글과 직접 쓴 댓글이 구분된다', async () => {
+  const call = setup();
+  await call('a', { action: 'comment', work: 'w03', body: '손님 글' });
+  await call('adm', { action: 'comment', work: 'w03', body: '관리자 글' });
+  const seen = (await call('adm')).body.works.w03.comments;
+  assert.deepEqual(seen.map((c: any) => [c.body, c.mine, c.other]), [['손님 글', true, true], ['관리자 글', true, undefined]]);
+  assert.equal('other' in (await call('a')).body.works.w03.comments[1], false);
+});
+
 test('화면: 하트·댓글이 안내 글이 아니라 실제로 저장하는 단추다', () => {
   const js = readFileSync(new URL('../../웹사이트/js/works.js', import.meta.url), 'utf8');
   assert.doesNotMatch(js, /data-work-soon/);
