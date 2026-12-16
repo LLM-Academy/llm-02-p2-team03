@@ -141,3 +141,13 @@ test('견적 화면: 디자이너 권이 있고, 권의 그림 파일이 모두 
   assert.ok(names.length >= 4);
   for (const n of names) readFileSync(new URL(`../../웹사이트/images/kwon/${n}.webp`, import.meta.url));
 });
+
+// 상인이 손님 화면을 볼 때 맨 위에 붙는 검은 띠가, 겹쳐 열린 창의 제목과 닫기 단추를 덮었어요 (2026-12-16 실제 사이트에서 찾음)
+test('창과 뒤 가림막은 상인 안내 띠와 견적 단추보다 위에 있어요', () => {
+  const css = readFileSync(new URL('../../웹사이트/css/kj-dock.css', import.meta.url), 'utf8');
+  const nav = readFileSync(new URL('../../웹사이트/js/kj-nav.js', import.meta.url), 'utf8');
+  const below = Math.max(...[...nav.matchAll(/z-index:\s*(\d+)/g)].map((m) => Number(m[1])));
+  const ours = [...css.matchAll(/z-index:\s*(\d{3,})/g)].map((m) => Number(m[1]));
+  assert.equal(ours.length, 2);
+  for (const z of ours) assert.ok(z > below, `${z} 이 ${below} 보다 커야 해요`);
+});
