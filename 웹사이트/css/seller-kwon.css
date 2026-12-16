@@ -322,3 +322,6 @@ ol.steps li i{width:26px;height:26px;font-size:16px;color:#544d45}
 @media (max-width:1180px){body .sbar{position:static}} /* 글자가 커져 띠가 높아졌으니, 좁은 화면에서는 따라다니지 않게 (메뉴는 따라다닌다) */
 .opt,.pchip,.skchip{min-width:56px;justify-content:center;text-align:center} /* '면'처럼 한 글자여도 누르기 쉽게 */
 @media (max-width:599px){.qc{grid-template-columns:minmax(0,1fr)}.qc .im svg{height:110px;min-height:0}.qc dl{grid-template-columns:5em minmax(0,1fr)}} /* 견적 카드: 그림을 글 위에 */
+/* 로그인한 가게 이름·로그아웃: js/kj-client.js 가 글자 크기를 직접 적어 둬서 !important 로 키운다 */
+.shead .who [data-kj-who]{font-size:16px!important}
+.shead .who [data-kj-logout]{font-size:16px!important;min-height:48px;padding:4px 18px!important;white-space:nowrap}
