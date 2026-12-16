@@ -1110,7 +1110,7 @@ document.addEventListener('change',e=>{if(e.target.id==='msort'){mf.sort=e.targe
 let SHOPSAID='';
 function shopMiss(x){return []}
 function shopEmpty(x){const m=[];if(!x.name)m.push('가게 이름');if(!(x.zone&&x.floor&&x.ho))m.push('위치');if(!(x.open&&x.close))m.push('영업시간');if(!(x.days.length||x.closedEtc))m.push('휴무일');if(!x.tel)m.push('연락처');if(!x.items.length)m.push('주력 품목');if(!x.ways.length)m.push('판매 방식');if(!x.intro)m.push('한 줄 소개');return m}
-function shopWarn(x){const w=$('s-warn');if(!w)return;const m=shopEmpty(x);tell('shop',{miss:[]});w.className='reqbox ok';w.innerHTML=m.length?`비워 둔 칸 ${m.length}개(${esc(m.join(', '))})는 손님에게 '확인 필요'로 보여요. 빈칸이 있어도 저장할 수 있어요.`:'모든 칸을 채웠어요.'}
+function shopWarn(x){const w=$('s-warn');if(!w)return;const m=shopEmpty(x);tell('shop',{miss:m});w.className='reqbox ok';w.innerHTML=m.length?`비워 둔 칸 ${m.length}개(${esc(m.join(', '))})는 손님에게 '확인 필요'로 보여요. 빈칸이 있어도 저장할 수 있어요.`:'모든 칸을 채웠어요.'}
 function shopClean(r){r=r||{};const s=v=>typeof v==='string'?v.trim():(typeof v==='number'?String(v):''),arr=(v,L)=>Array.isArray(v)?v.filter(x=>L.includes(x)):[],tm=v=>{const m=/^(\d{1,2}):(\d{2})$/.exec(s(v));return m&&+m[1]<24?m[1].padStart(2,'0')+':'+m[2]:''};
   let zone=s(r.zone);if(zone&&!ZONES.includes(zone))zone=ZONES.find(z=>z.split(' ')[0]===zone.split(' ')[0])||'';
   return {name:s(r.name).slice(0,30),zone,floor:s(r.floor).replace(/[^0-9A-Za-z]/g,'').slice(0,4),ho:s(r.ho).replace(/호$/,'').slice(0,8),open:tm(r.open),close:tm(r.close),days:arr(r.days,DAYS),closedEtc:s(r.closedEtc).slice(0,40),tel:s(r.tel).replace(/[^0-9-]/g,'').slice(0,20),items:arr(r.items,ITEMS),ways:arr(r.ways,WAYS),intro:s(r.intro).slice(0,60)}}
