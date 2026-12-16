@@ -33816,6 +33816,8 @@ function needMerchant(user) {
 }
 function parse3(schema, body) {
   const r = schema.safeParse(body);
+  const said = r.success ? [] : [...new Set(r.error.issues.map((i) => i.message).filter((m) => /[가-힣]/.test(m)))];
+  if (said.length > 0) throw new HttpError(400, said.join(" "));
   if (!r.success) throw new HttpError(400, "\uC694\uCCAD \uB0B4\uC6A9\uC744 \uB2E4\uC2DC \uD655\uC778\uD574 \uC8FC\uC138\uC694: " + r.error.issues.map((i) => i.path.join(".")).join(", "));
   return r.data;
 }

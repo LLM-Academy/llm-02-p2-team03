@@ -224,10 +224,7 @@ ol.steps li i{width:26px;height:26px;font-size:13px;color:#5f574f}
   #v-mine .fbar{padding:10px 16px}
 
   /* 가게 정보: 말로 입력 | 칸 | 손님에게 보이는 카드 */
-  .sform{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,1fr);gap:20px 28px;align-items:start}
-  .sform .shopsay{grid-row:1/span 4;align-self:stretch;grid-template-rows:auto auto minmax(min-content,1fr) auto auto}
-  .sform .shopsay .tawrap,.sform .shopsay textarea{height:100%}
-  .sform>.reqbox,.sform>.btn,.sform>p{grid-column:1/-1;margin:0}
+  /* 가게 정보: 말하기 칸과 가게 카드는 .shoptwo 가 나란히 놓으니 여기서 또 나누지 않는다 (나누면 안내 띠가 한 칸을 차지해 말하기 칸이 찌그러졌음, 2026-12-16) */
 }
 
 @media (prefers-reduced-motion:reduce){.kw[data-mood="run"] .kw-fig{animation:none}}

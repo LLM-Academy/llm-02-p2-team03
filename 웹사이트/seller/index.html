@@ -461,6 +461,12 @@ ol.steps,.steps{grid-template-columns:repeat(5,minmax(0,1fr))!important} /* 단�
 /* 2026-12-16: 가게 정보 여백 없애기 — 말로 입력(왼쪽)과 가게 카드(오른쪽)를 나란히, 비어 있는 '가게 사진' 칸은 숨겨요 */
 .shoptwo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:18px;align-items:start}
 .shoptwo>.shopsay{margin:0}
+/* 넓은 화면에서 가게 정보 칸이 왼쪽 한 칸에 끼이지 않게: 말로 입력·카드는 폭 전체, 가게 사진은 그 아래 */
+.sform>.shoptwo,.sform>.shopgate,.sform>*:first-child{grid-column:1/-1}
+.sform .shoptwo>.shopsay{grid-row:auto!important;align-self:start!important}
+.sform .shoptwo>.shopsay .tawrap,.sform .shoptwo>.shopsay textarea{height:auto!important}
+.shopgrid{grid-template-columns:minmax(0,1fr)!important}
+.shopgrid>aside{max-width:520px}
 @media(max-width:899px){.shoptwo{grid-template-columns:minmax(0,1fr)}}
 .shopgrid:not(:has(#sphoto:not(:empty))){grid-template-columns:minmax(0,1fr)}
 .shopgrid:not(:has(#sphoto:not(:empty)))>aside{display:none}.shopposter .shopim img{display:block;width:100%;height:200px;object-fit:cover}
@@ -686,7 +692,7 @@ function view(){
     ${st.file?`<button class="btn" id="go"${big?' disabled':''}>${C.ai?'AI 분석 시작 (Gemini)':'예시 결과로 분석해 보기'}</button>`:`<button class="btn" id="go" disabled>${C.ai?'AI 분석 시작 (Gemini)':'예시 결과로 분석해 보기'}</button><p class="recst">영상을 올리면 누를 수 있어요.</p>`}</section>
     <section class="pane rc rc-guide"><h2><i>2</i>이렇게 찍어 주세요 (가이드 영상)</h2><p class="muted">15초 안팎, 이 순서대로 끊지 말고 찍어요.</p>
       <ol class="cutline">${[['전체','펼쳐서 위에서'],['가까이','짜임과 결'],['만지기','구기고 당기기'],['빛 비추기','비침 정도']].map(c=>`<li><b>${c[0]}</b><span>${c[1]}</span></li>`).join('')}</ol>
-      <div class="gv"><b class="gv-h">촬영 예시 영상 (25초)</b><video class="hv" src="guide-video.mp4" poster="guide-poster.jpg" controls muted playsinline preload="metadata" aria-label="원단 촬영 방법 가이드 영상 (우리 팀 촬영)"></video></div></section>
+      <div class="gv"><b class="gv-h">촬영 예시 영상 (25초)</b><video class="hv" src="guide-video.mp4#t=0.5" controls muted playsinline preload="metadata" aria-label="원단 촬영 방법 가이드 영상 (우리 팀 촬영)"></video></div></section>
     <section class="pane rc rc-text"><h2><i>3</i>글로 적어 주세요</h2><p class="muted">영상 속 말은 여기에 저절로 받아 적어요. 글이 편하면 직접 적어도 되고, 틀린 글자는 고치면 돼요.</p>
       <label class="rc-lab" for="said">✏️ 글로 적기 (영상 속 말도 여기에 적혀요)</label>
       <textarea id="said" class="rc-ta" rows="4" placeholder="예) 면 100% 광목이고요, 폭은 110이에요. 한 마에 오천 원이고 한 마부터 팔아요.">${esc(st.said)}</textarea>

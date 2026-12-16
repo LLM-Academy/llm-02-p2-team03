@@ -126,6 +126,12 @@ test('마이페이지 화면 위쪽 메뉴도 첫 화면처럼 마이페이지�
   assert.doesNotMatch(nav, />장바구니</);
 });
 
+test('첫 화면에서 연 원단 목록은 조건을 다 지워도 닫히지 않고 전체 원단을 보여 준다', () => {
+  const js = read('js/main.js');
+  assert.match(js, /if \(tags\.length\) state\.open = true;\s+\$\('#fabrics'\)\.hidden = !NOW\.page && !state\.open;/);
+  assert.doesNotMatch(js, /state\.open = false/);
+});
+
 test('위쪽 메뉴 여덟 개와 펼침 칸 여덟 칸이 같은 순서·같은 칸 (넓은 화면)', () => {
   const ORDER = ['cotton', 'knit', 'sheer', 'synthetic', 'natural', 'special'];
   const html = read('index.html');

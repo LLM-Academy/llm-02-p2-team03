@@ -420,3 +420,24 @@ test("toShop: 예시대로 '1층', '23호'로 적어도 서버에는 숫자만 �
   const b = w.KJSeller.toShop({ name: '가게', floor: 'B1', ho: '7' });
   assert.deepEqual([b.floor, b.ho], ['B1', '7']);
 });
+
+test('손님 계정으로 상인 페이지에 오면 상인 화면을 감추고 안내만 보여 준다 (2026-12-16 사용자)', async () => {
+  const document: any = fakeDom().document;
+  const parts: Record<string, any> = { '.gnb': document.createElement('nav'), '#kw': document.createElement('section'), '.wrap': document.createElement('div') };
+  document.querySelector = (s: string) => parts[s] ?? null;
+  document.body = document.createElement('body');
+  document.body.insertBefore = (n: any) => document.body.append(n);
+  for (const p of Object.values(parts)) p.style ??= {};
+  const win: any = { location: { href: '' } };
+  vm.runInNewContext(read('js/kj-seller.js'), { window: win, document: Object.assign(document, { readyState: 'loading', addEventListener() {} }) });
+  let out = 0;
+  const box = win.KJSeller.showCustomerGate({ signOut: () => { out++; return Promise.resolve(); } });
+  for (const p of Object.values(parts)) assert.equal(p.style.display, 'none');
+  assert.ok(findAll(box, (e) => e.textContent === '상인 계정으로 보는 화면이에요').length === 1);
+  const b = findAll(box, (e) => e.tagName === 'BUTTON')[0];
+  await b.listeners.click[0]({});
+  assert.equal(out, 1);
+  assert.equal(win.location.href, '/login/?next=%2Fseller%2F');
+  assert.match(read('js/kj-seller.js'), /u\.role === 'customer'\) \{ KJSeller\.showCustomerGate\(kj\); showAccount\(u\); return; \}/);
+  assert.doesNotMatch(read('index.html'), /상인 입점 신청/);
+});

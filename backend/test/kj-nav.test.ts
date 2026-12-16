@@ -49,7 +49,7 @@ test('targetFor: 메뉴 글자마다 갈 곳이 정해져 있고, 모르는 글�
   assert.equal(KJNav.targetFor(' 회원가입 '), '/login/#signup');
   assert.equal(KJNav.targetFor('마이페이지'), '/cart/#orders');
   assert.equal(KJNav.targetFor('상인 입점'), '/seller/');
-  assert.equal(KJNav.targetFor('상인 입점 신청'), '/seller/');
+  assert.equal(KJNav.targetFor('상인 입점 신청'), null, '첫 화면 아래의 입점 신청은 뺐다 (2026-12-16 사용자)');
   assert.equal(KJNav.targetFor('서문시장 상점'), null);
 });
 

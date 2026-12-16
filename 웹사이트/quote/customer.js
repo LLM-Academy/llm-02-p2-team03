@@ -19,6 +19,9 @@
   var LABEL = { size: '사이즈(키)', count: '개수', widthCm: '완성 가로(cm)', heightCm: '완성 세로(cm)', windowWidthCm: '창 가로(cm)', windowHeightCm: '창 세로(cm)', pleat: '주름 정도', needCm: '필요한 양(cm)', amount: '필요한 양', unit: '단위' };
   var REQUIRED = { clothes: ['size', 'count'], flat: ['widthCm', 'heightCm', 'count'], curtain: ['windowWidthCm', 'windowHeightCm', 'pleat'], direct: ['amount', 'unit'] };
   var SHOWN = { clothes: REQUIRED.clothes, flat: REQUIRED.flat, curtain: REQUIRED.curtain, direct: ['needCm'] };
+  // 서버(routes/quote.ts)가 받는 가장 큰 값. 넘으면 보내기 전에 알려 줘요
+  var LIMIT = { size: [1000, ''], count: [100, '개'], widthCm: [1000, 'cm'], heightCm: [1000, 'cm'], windowWidthCm: [1000, 'cm'], windowHeightCm: [1000, 'cm'] };
+  var MAX_NEED_CM = 10000;
   var STEPS = ['요청', '상인 확인', '결제', '준비 중', '준비 완료'];
   var STAGE = { requested: 0, countered: 1, awaiting_payment: 2, preparing: 3, ready: 4 };
 
@@ -51,6 +54,7 @@
     cancelled: ['kwon', '요청을 취소했어요', '다시 필요하면 언제든 물어보세요.'],
     login: ['kwon-stand', '로그인하면 바로 도와드려요', '견적과 사장님 답을 여기에 모아 둘게요.'],
     admin: ['kwon-stand', '지금은 관리자로 들어와 있어요', '견적은 손님 계정으로 물어볼 수 있어요.'],
+    merchant: ['kwon-stand', '지금은 상인 계정이에요', '견적은 손님 계정으로 물어볼 수 있어요.'],
   };
   var mood = null;
   function kwon(name) {
@@ -390,7 +394,17 @@
             fields[k].focus();
             return;
           }
+          if (!isSelect && LIMIT[k] && v > LIMIT[k][0]) {
+            err.textContent = LABEL[k] + ' 칸에는 ' + LIMIT[k][0].toLocaleString('ko-KR') + LIMIT[k][1] + '까지 넣을 수 있어요.';
+            fields[k].focus();
+            return;
+          }
           values[k] = v;
+        }
+        if (inputs.type === 'direct' && Math.ceil(values.amount * (values.unit === '마' ? 90 : 1)) > MAX_NEED_CM) {
+          err.textContent = '필요한 양은 ' + (values.unit === '마' ? '111마' : '10,000cm') + '까지 넣을 수 있어요.';
+          fields.amount.focus();
+          return;
         }
         var out = inputs.type === 'direct'
           ? { type: 'direct', item: inputs.item, needCm: Math.ceil(values.amount * (values.unit === '마' ? 90 : 1)) }
@@ -725,14 +739,14 @@
   function loginInDock() {
     KJ.requireLogin = async function (force) {
       var u = force ? null : await KJ.user();
-      if (u && u.role !== 'admin') return u;
+      if (u && u.role !== 'admin' && u.role !== 'merchant') return u;
       epoch++;
       stopWatch();
       locked = true; setInputs();
       clearLog(); suggest([]); showAlert('');
       $('sessionsBox').hidden = true;
       $('send').hidden = true;
-      kwon(u ? 'admin' : 'login');
+      kwon(!u ? 'login' : u.role === 'merchant' ? 'merchant' : 'admin');
       push(h('ol', { class: 'how' }, [['만들 것을 말하면', '맞는 원단을 골라 드려요'], ['크기를 알려 주면', '사야 할 양과 예상 금액을 알려 드려요'], ['마음에 들면', '사장님께 견적을 보내 드려요']].map(function (x) { return h('li', null, h('strong', null, x[0]), x[1]); })));
       if (!u) {
         push(h('div', { class: 'btns gate' },
