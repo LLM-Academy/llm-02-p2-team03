@@ -38,7 +38,8 @@ function readComments(raw, me) {
   return pairs.map(([id, v]) => { try { return { id, ...(typeof v === 'string' ? JSON.parse(v) : v) }; } catch { return null; } })
     .filter((c) => c && c.body)
     .sort((a, b) => (a.at < b.at ? -1 : 1))
-    .map((c) => ({ id: c.id, author: c.name, at: c.at, body: c.body, mine: Boolean(me && (c.uid === me.id || me.admin)) }));
+    .map((c) => ({ id: c.id, author: c.name, at: c.at, body: c.body, mine: Boolean(me && (c.uid === me.id || me.admin)),
+      ...(me && me.admin && c.uid !== me.id ? { other: true } : {}) })); // 관리자가 지울 수 있을 뿐 직접 쓴 것은 아닌 댓글
 }
 
 /** input = { method, body, headers }, deps = { redis(명령들) → 결과들, user(headers), now } → { status, body } */

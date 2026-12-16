@@ -1,0 +1,7 @@
+{
+ "note": "자료 이름(Sherpa)과 실물의 결이 다른 원단. 견본 사진을 눈으로 보고 적은 말로 그림 AI 주문서의 이름을 바꾼다 (2026-12-16, scripts/photo_fabric.mjs withRealLook). 진짜 곱슬 양털(QL-027051, QL-027288)은 이름이 맞아서 넣지 않는다",
+ "items": [
+  { "id": "QL-041377", "name": "아이보리 폴리에스터 뽀글이", "look": "ivory white plush faux fur fabric with a short straight silky nap" },
+  { "id": "QL-035834", "name": "베이지 기하학 무늬 폴리에스터 뽀글이", "look": "khaki beige plush fur fabric with a deep fluffy pile and no stitched pattern" }
+ ]
+}

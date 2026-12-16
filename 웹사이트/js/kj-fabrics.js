@@ -129,5 +129,31 @@
     });
   };
 
+  // ── 가게 정보 (stores 표의 info 칸, 사장님이 상인 센터 '가게 정보'에 적은 것) ──
+  var text = function (v) { return typeof v === 'string' ? v.trim() : ''; };
+  var list = function (v) { return Array.isArray(v) ? v.map(text).filter(Boolean) : []; };
+  /** stores 한 줄 → 가게 카드에 보일 글. 적지 않은 것은 '' (카드가 그 줄을 빼요) */
+  KJFabrics.storeInfo = function (row) {
+    var i = row && row.info && typeof row.info === 'object' ? row.info : {};
+    var zone = text(i.zone), floor = text(i.floor), ho = text(i.ho), open = text(i.open), close = text(i.close);
+    var days = list(i.days), etc = text(i.closedEtc);
+    return {
+      place: zone ? ['서문시장 ' + zone, floor && floor + '층', ho && ho + '호'].filter(Boolean).join(' ') : '',
+      hours: open && close ? open + ' ~ ' + close : '',
+      closed: [days.length ? days.join('·') + '요일' : '', etc].filter(Boolean).join(', '),
+      tel: text(i.tel),
+      ways: list(i.ways),
+    };
+  };
+  /** 가게 번호 → 카드에 보일 글. 못 읽으면 {} (카드는 원래 모습 그대로) */
+  KJFabrics.loadStoreInfo = async function (kj) {
+    if (!kj || !kj.sb) return {};
+    var r = await kj.sb.from('stores').select('id, info');
+    if (r.error || !r.data) return {};
+    var out = {};
+    r.data.forEach(function (row) { out[row.id] = KJFabrics.storeInfo(row); });
+    return out;
+  };
+
   window.KJFabrics = KJFabrics;
 })();

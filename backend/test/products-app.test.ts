@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createProductsApp } from '../src/routes/products.ts';
 import { memoryRepo } from '../src/repo/memory.ts';
+import { StoreInfoNotReady } from '../src/repo/repo.ts';
 import { fakeAuth } from '../src/auth/auth.ts';
 import { contractRow } from './repo.contract.ts';
 import { testDeps } from './deps.ts';
@@ -150,4 +151,47 @@ test('videoPath는 내 가게 폴더의 mp4·webm만 받고, 저장한 값을 �
   assert.equal((await call('POST', '/', 'm1', { ...draft, videoPath: 'S02/abc.mp4' })).status, 400);
   assert.equal((await call('POST', '/', 'm1', { ...draft, videoPath: 'S01/abc.mov' })).status, 400);
   assert.equal((await call('POST', '/', 'm1', { ...draft, videoPath: 'S01/../x.mp4' })).status, 400);
+});
+
+// ───────── 가게 정보 ─────────
+const shopInfo = {
+  name: '가나상회', intro: '3대째 하는 커튼 가게', zone: '2지구', floor: '1', ho: '23', open: '09:00', close: '18:00',
+  days: ['일'], closedEtc: '명절 당일', tel: '053-000-0000', items: ['커튼', '일반원단'], ways: ['택배 발송'],
+};
+test('가게 정보: 상인만 읽고 저장한다 (로그인 전 401, 손님·가게 없는 상인 403)', async () => {
+  const { call } = setup();
+  assert.equal((await call('GET', '/store', undefined)).status, 401);
+  assert.equal((await call('GET', '/store', 'c1')).status, 403);
+  assert.equal((await call('PUT', '/store', 'c1', shopInfo)).status, 403);
+  assert.equal((await call('PUT', '/store', 'm0', shopInfo)).status, 403);
+});
+test('가게 정보: 저장한 값이 그대로 다시 읽히고, 내 가게에만 들어간다', async () => {
+  const { call } = setup();
+  const saved = await call('PUT', '/store', 'm1', { ...shopInfo, id: 'S02', storeId: 'S02' });
+  assert.equal(saved.status, 200);
+  assert.deepEqual(saved.json, shopInfo, '모르는 칸(id, storeId)은 버린다');
+  assert.deepEqual((await call('GET', '/store', 'm1')).json, shopInfo);
+  assert.equal(((await call('GET', '/store', 'm2')).json as { tel: string }).tel, '', '다른 가게는 그대로');
+});
+test('가게 정보: 이름이 비었거나 시간·전화번호 모양이 틀리면 400이고 저장하지 않는다', async () => {
+  const { call } = setup();
+  for (const bad of [{ name: '  ' }, { open: '25:00' }, { close: '9시' }, { tel: '전화 주세요' }, { days: ['매일'] }, { intro: '가'.repeat(61) }, { floor: '1층' }]) {
+    assert.equal((await call('PUT', '/store', 'm1', { ...shopInfo, ...bad })).status, 400, JSON.stringify(bad));
+  }
+  const { name: _n, ...noName } = shopInfo;
+  assert.equal((await call('PUT', '/store', 'm1', noName)).status, 400);
+  assert.equal(((await call('GET', '/store', 'm1')).json as { tel: string }).tel, '');
+});
+test('가게 정보: 빈 칸은 빈 값으로 저장할 수 있다 (화면이 필수 칸을 따로 확인한다)', async () => {
+  const { call } = setup();
+  const blank = { ...shopInfo, intro: '', zone: '', floor: '', ho: '', open: '', close: '', days: [], closedEtc: '', tel: '', items: [], ways: [] };
+  assert.deepEqual((await call('PUT', '/store', 'm1', blank)).json, blank);
+});
+test('가게 정보: info 칸이 아직 없으면(db/011 전) 503으로 알려 준다', async () => {
+  const repo = memoryRepo();
+  repo.saveStore = async () => { throw new StoreInfoNotReady(); };
+  const app = createProductsApp(testDeps({ repo, auth: fakeAuth(users) }));
+  const r = await app({ method: 'PUT', path: '/store', token: 'm1', body: shopInfo });
+  assert.equal(r.status, 503);
+  assert.match((r.json as { error: string }).error, /준비되지 않았어요/);
 });

@@ -4,7 +4,8 @@
  * 첫 화면(index.html, js/main.js)은 건드리지 않고, 그 위에 얹어서
  *   1) "준비 중"이던 계정 메뉴(로그인·회원가입·마이페이지·상인 입점)를 실제 화면으로 잇고
  *   2) 장바구니 버튼을 장바구니 화면(/cart/)으로 잇고
- *   3) 견적 도우미(/quote/)로 가는 입구를 화면 구석(떠 있는 버튼)에 넣어요. (주 메뉴에서는 뺌, 2026-12-15)
+ *   3) 견적 도우미(/?quote=1)를 여는 입구를 화면 구석(떠 있는 버튼)에 넣어요. (주 메뉴에서는 뺌, 2026-12-15)
+ *      눌렀을 때 첫 화면 오른쪽에 창으로 여는 것은 js/kj-dock.js 가 해요. (2026-12-16)
  *   4) 로그인한 사람에게는 '로그인·회원가입' 자리에 이름과 '로그아웃'을 보여 줘요.
  *      (로그인 상태를 알려고 Supabase 도우미 스크립트 세 개를 여기서 직접 불러와요)
  * index.html 에서 js/main.js 다음에 불러와요: <script src="js/kj-nav.js"></script>
@@ -12,14 +13,13 @@
 (function () {
   'use strict';
 
-  var QUOTE = '/quote/';
+  var QUOTE = '/?quote=1';
   var CART = '/cart/';
   var TARGETS = {
     '로그인': '/login/',
     '회원가입': '/login/#signup',
     '마이페이지': '/cart/#orders',
     '상인 입점': '/seller/',
-    '견적 도우미': '/quote/',
     '장바구니': '/cart/',
     '상인 입점 신청': '/seller/',
   };
@@ -70,7 +70,7 @@
 
   function addQuoteEntries() {
     var nav = document.getElementById('main-nav');
-    if (!nav) return; // 첫 화면이 아닌 곳(견적 도우미·장바구니)에는 입구를 더 넣지 않아요
+    if (!nav) return; // 첫 화면이 아닌 곳(장바구니 등)에는 입구를 더 넣지 않아요
     var style = document.createElement('style');
     style.textContent =
       '#kj-quote-fab{position:fixed;right:20px;bottom:20px;z-index:900;display:flex;align-items:center;gap:12px;' +

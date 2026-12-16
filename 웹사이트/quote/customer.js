@@ -1,6 +1,6 @@
 /*
- * 손님 대화 화면 (quote/index.html)
- * 불러오는 순서: supabase-js → kj-config.js → kj-client.js → common.js → js/kj-pay.js → customer.js
+ * 손님 대화 화면 (quote/index.html). 첫 화면 오른쪽 견적 창(js/kj-dock.js) 안에서만 열려요.
+ * 불러오는 순서: supabase-js → kj-config.js → kj-client.js → common.js → customer.js
  * 서버에서 온 글자는 모두 textContent / DOM 만들기로만 넣어요.
  */
 (function () {
@@ -12,7 +12,6 @@
   var API = '/api/quote';
   var READ_ONLY = '견적을 요청한 대화는 이어 쓸 수 없어요';
   var QUOTE_CHANGED = '그 사이 사야 하는 양이나 금액이 바뀌었어요. 새 견적을 확인해 주세요'; // 서버(routes/quote.ts)와 같은 글
-  var NOT_FOUND = '대화를 찾지 못했어요';
   var CONFIRM_MARK = '[고객 확인 완료]'; // 서버가 넣는 안내 글이라 지난 글 다시 그리기에서는 감춰요
   var REFRESH_LIST = { '/chat': 1, '/confirm': 1, '/quotes': 1 };
   var SHOP = '/api/shop';
@@ -24,6 +23,45 @@
   var STAGE = { requested: 0, countered: 1, awaiting_payment: 2, preparing: 3, ready: 4 };
 
   function $(id) { return document.getElementById(id); }
+
+  // 이 화면을 담고 있는 견적 창. 창 밖에서 열렸으면(첫 화면으로 옮겨 가는 중) 아무것도 하지 않아요
+  var DOCK = window.parent !== window && window.parent.KJDock || null;
+  if (!DOCK) return;
+
+  // ── 디자이너 권 ───────────────────────────────────────────
+  // 맨 위에서 지금 손님이 할 일을 한 줄로 말해요. [그림, 큰 말, 작은 말]
+  // 그림: 안내할 때는 견본을 든 권(stand), 기다리는 동안은 줄자로 재는 권(work), 기쁜 일은 thanks, 막히거나 안 된다고 할 때는 난처한 권(sorry)
+  var KWON = {
+    hi: ['kwon-stand', '무엇을 만드실 거예요?', '만들 것과 크기만 말해 주시면, 얼마나 사야 하는지 알려 드려요.'],
+    fabric: ['kwon', '이 원단, 좋지요!', '무엇을 만들지 말해 주시면 필요한 양을 알려 드려요.'],
+    busy: ['kwon-work', '잠깐만요, 재고 있어요!', '맞는 원단과 양을 꼼꼼히 볼게요.'],
+    talk: ['kwon-stand', '편하게 답해 주세요', '잘 모르는 것은 모른다고 하셔도 괜찮아요.'],
+    recommend: ['kwon', '마음에 드는 원단을 골라 주세요', '사진을 누르면 자세히 볼 수 있어요.'],
+    confirm: ['kwon', '제가 맞게 들었나요?', '크기가 맞으면 ‘맞아요’를 눌러 주세요.'],
+    form: ['kwon-stand', '빈칸만 채워 주세요', '크기를 알아야 원단이 모자라지 않아요.'],
+    quote: ['kwon-thanks', '견적이 나왔어요!', '마음에 들면 ‘견적 요청’을 눌러 주세요. 사장님께 보내 드려요.'],
+    unsupported: ['kwon-sorry', '이건 아직 계산하지 못해요', '아래에서 계산할 수 있는 것을 봐 주세요.'],
+    error: ['kwon-sorry', '앗, 잠깐 막혔어요', '아래 빨간 글을 봐 주세요.'],
+    requested: ['kwon-work', '사장님께 전해 드렸어요', '사장님이 답하면 여기에 바로 보여 드려요.'],
+    countered: ['kwon', '사장님이 다시 제안하셨어요', '바뀐 양과 금액을 보고 정해 주세요.'],
+    awaiting_payment: ['kwon-thanks', '사장님이 좋다고 하셨어요!', '결제하면 바로 준비를 시작해요.'],
+    preparing: ['kwon-work', '원단을 준비하고 있어요', '준비가 끝나면 여기에 알려 드려요.'],
+    ready: ['kwon-thanks', '원단이 준비됐어요!', '예쁘게 만드세요. 또 필요한 게 있으면 물어보세요.'],
+    rejected: ['kwon-sorry', '이번에는 어렵다고 하세요', '다른 원단으로 다시 찾아 드릴게요.'],
+    cancelled: ['kwon', '요청을 취소했어요', '다시 필요하면 언제든 물어보세요.'],
+    login: ['kwon-stand', '로그인하면 바로 도와드려요', '견적과 사장님 답을 여기에 모아 둘게요.'],
+    admin: ['kwon-stand', '지금은 관리자로 들어와 있어요', '견적은 손님 계정으로 물어볼 수 있어요.'],
+  };
+  var mood = null;
+  function kwon(name) {
+    var k = KWON[name];
+    if (!k || mood === name) return;
+    mood = name;
+    $('kwonFig').setAttribute('src', '/images/kwon/' + k[0] + '.webp');
+    $('kwonFig').setAttribute('data-mood', name);
+    $('kwonSay').textContent = k[1];
+    $('kwonSub').textContent = k[2];
+  }
 
   var sessionId = null;
   var epoch = 0;            // 대화를 바꿀 때마다 올려서, 늦게 도착한 답이 다른 대화에 그려지지 않게 해요
@@ -57,6 +95,7 @@
     var n = $('lockNote');
     n.textContent = note;
     n.hidden = false;
+    $('againBtn').hidden = false;
     suggest([]);
     setInputs();
   }
@@ -66,11 +105,13 @@
     var n = $('lockNote');
     n.textContent = '';
     n.hidden = true;
+    $('againBtn').hidden = true;
     setInputs();
   }
 
   function onFail(e) {
     showAlert(msgOf(e));
+    kwon('error');
     if (e && e.status === 409 && e.message === READ_ONLY) lockConversation(READ_ONLY);
   }
 
@@ -86,7 +127,7 @@
 
   function push(node) { var log = $('log'); log.append(node); log.scrollTop = log.scrollHeight; return node; }
   function bot(t) { return t ? push(h('div', { class: 'msg bot' }, t)) : null; }
-  // 디자이너 권이 말하는 첫인사와 기다리는 동안 (그림은 quote.css, 2026-12-16)
+  // 디자이너 권이 말하는 첫인사와 기다리는 동안 (큰 그림은 맨 위 권의 자리에 있어서 여기는 얼굴만, kwon.css)
   function hello(t) { return push(h('div', { class: 'msg bot q-hello' }, t)); }
   function user(t) { return push(h('div', { class: 'msg user' }, t)); }
   function clearLog() { $('log').replaceChildren(); }
@@ -98,11 +139,12 @@
   }
 
   function greet() {
-    hello('안녕하세요. 만들고 싶은 것을 말해 주시면 맞는 원단을 찾고, 필요한 양과 예상 금액을 알려 드려요.');
+    kwon('hi');
+    hello('안녕하세요, 디자이너 권이에요. 만들고 싶은 것을 말해 주시면 맞는 원단을 찾고, 필요한 양과 예상 금액을 알려 드려요.');
     suggest(['아기 원피스 만들고 싶어요', '90 사이즈 아기 원피스 한 벌 만들래요', '거실 커튼 하려고요', '앞치마 만들래요']);
   }
 
-  // ── 첫 화면 원단 창에서 온 손님 (/quote/?fabric=원단 번호, 2026-12-16 점검) ──
+  // ── 첫 화면 원단 창에서 온 손님 (주소의 fabric=원단 번호, 2026-12-16 점검) ──
   // 그 원단을 먼저 골라 두고, 만들 것만 물어요. 고른 원단이 없으면(품절·숨김) 보통 대화로 시작해요.
   var fromFabric = null; // { id, name }: 첫 말에 원단 이름을 붙여 도우미가 다른 원단을 다시 추천하지 않게 해요
   function fabricFromUrl() {
@@ -117,6 +159,7 @@
     clearLog(); suggest([]);
     if (!(await call('/select', { sessionId: sessionId, productIds: [id] })) || my !== epoch) return;
     selectedCount = 1;
+    kwon('fabric');
     fromFabric = { id: id, name: view.name };
     push(h('div', { class: 'card' }, h('h3', null, '고른 원단'),
       h('div', { class: 'row pick' }, thumbLink(id), h('div', { class: 'pick-body' }, h('strong', null, view.name), h('div', { class: 'sub' }, [view.priceText, storeOf[id]].filter(Boolean).join(' · '))))));
@@ -134,6 +177,8 @@
     if (busy) return null;
     var my = epoch;
     busy = true; setInputs(); showAlert('');
+    var before = mood;
+    kwon('busy');
     var wait = push(h('div', { class: 'msg bot sub q-wait' }, '맞는 원단과 양을 재고 있어요…'));
     try {
       var r = await KJ.api(API + path, body);
@@ -146,6 +191,7 @@
     } finally {
       wait.remove();
       busy = false; setInputs();
+      if (mood === 'busy') kwon(before); // 답에 맞는 말은 show() 가 이어서 해요
     }
   }
 
@@ -205,8 +251,10 @@
 
   function show(result) {
     if (!result) return;
+    var cards = result.cards || [];
+    kwon(cards.length ? cards[cards.length - 1].type : 'talk');
     bot(result.text);
-    (result.cards || []).forEach(renderCard);
+    cards.forEach(renderCard);
   }
 
   async function send(text) {
@@ -219,13 +267,14 @@
     if (my !== epoch) return;
     if (!r && first) fromFabric = first; // 보내지 못했으면 다음 말에 다시 붙여요
     show(r);
-    if (!locked) $('text').focus();
+    if (!locked) focusText();
   }
 
   // 크기를 확인한다. 원단을 아직 안 골랐으면 값을 기억해 두고 원단을 고른 뒤에 견적을 낸다.
   async function confirmInputs(inputs) {
     if (selectedCount === 0) {
       pendingConfirm = inputs;
+      kwon('recommend');
       bot('크기는 기억해 둘게요. 원단을 고르면 바로 견적을 보여 드려요. 만들 제품을 말해 주시면 원단을 추천해 드려요.');
       return;
     }
@@ -358,7 +407,7 @@
       lockCard(c);
       if (c.className.indexOf('old') < 0) { c.className += ' old'; c.append(h('div', { class: 'fine' }, '아래에 새 견적이 있어요.')); }
     });
-    var el = push(h('div', { class: 'card' },
+    var el = push(h('div', { class: 'card quote' },
       h('h3', null, '예상 견적'),
       v.amountRange && h('div', { class: 'price num' }, '약 ' + won(v.amountRange.min) + ' ~ ' + won(v.amountRange.max)),
       v.amountRange && h('div', { class: 'fine' }, '가게가 다른 원단이라 금액은 범위로 보여 드려요. 원단을 누르면 그 원단의 금액이 보여요.'),
@@ -376,6 +425,7 @@
       if (!res) return;
       user('원단 추천으로 돌아갈게요');
       selectedCount = 0;
+      kwon('recommend');
       bot('같은 조건으로 다시 보여 드려요. 크기는 기억하고 있어요.');
       (res.cards || []).forEach(renderCard);
     }) }, '원단 추천으로 돌아가기') : null;
@@ -410,7 +460,7 @@
 
   // ── 결제 (토스페이먼츠 SDK v2, 시험 열쇠만) ────────────────────
 
-  // 결제창 열기(스크립트를 한 번만 불러오기 포함)는 js/kj-pay.js(KJToss)가 해요. 장바구니 화면과 같이 써요.
+  // 결제창 열기는 첫 화면이 해요 (js/kj-dock.js 의 pay → js/kj-pay.js). 좁은 창 안에 띄우지 않으려고요.
 
   function readOrder(quote) {
     return KJ.api(SHOP + '/orders').then(function (list) { return Q.orderForQuote(list, quote); });
@@ -453,7 +503,7 @@
           return;
         }
         order = fresh;
-        await window.KJToss.open({
+        await DOCK.pay({
           key: chk.key, customerKey: me.id,
           amount: fresh.totalAmount, orderId: fresh.id, orderName: Q.orderNameOf(q.productName),
         });
@@ -487,6 +537,7 @@
       var json = JSON.stringify([q, order === undefined ? 0 : order]);
       if (json === lastJson) return;
       lastJson = json;
+      kwon(q.status);
       var v = Q.statusView(q);
       var stage = STAGE[q.status];
       var stopped = stage === undefined;
@@ -585,9 +636,22 @@
   }
 
   function openFromList(id) {
+    $('sessionsBox').removeAttribute('open'); // 좁은 창에서는 목록이 대화를 덮어서, 고르면 접어요
     if (busy || id === sessionId) return;
-    history.replaceState(null, '', location.pathname + '?s=' + id);
+    setUrl(id);
     return openSession(id);
+  }
+
+  // 지금 대화를 주소에 적고 창도 기억하게 해서, 다른 화면에 다녀와도 이어져요.
+  function setUrl(id) {
+    history.replaceState(null, '', location.pathname + '?dock=1&s=' + id);
+    DOCK.remember(id);
+  }
+
+  // 견적 창을 휴대폰에서 열자마자 자판이 올라와 권의 말을 가리지 않게, 손가락으로 쓰는 화면에서는 손님이 누를 때만
+  function focusText() {
+    if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) return;
+    if ($('text').focus) $('text').focus();
   }
 
   // ── 대화 열기 ─────────────────────────────────────────────
@@ -603,11 +667,11 @@
     epoch++;
     resetState();
     sessionId = crypto.randomUUID();
-    history.replaceState(null, '', location.pathname + '?s=' + sessionId);
+    setUrl(sessionId);
     clearLog();
     greet();
     renderList();
-    if ($('text').focus) $('text').focus();
+    focusText();
   }
 
   async function openSession(id) {
@@ -623,7 +687,8 @@
     } catch (e) {
       if (my !== epoch) return;
       newConversation();
-      showAlert(e && e.status === 404 ? NOT_FOUND : msgOf(e));
+      // 아직 한마디도 안 한 대화도 이어 열어요. 서버에 없는 것이 당연하니 조용히 새로 시작해요
+      if (!(e && e.status === 404)) showAlert(msgOf(e));
       return;
     }
     if (my !== epoch) return;
@@ -635,7 +700,11 @@
       } else bot(m.text);
     });
     // 대화 기록에는 글만 있어서, 추천·견적 카드는 서버가 지금 상태로 다시 만들어 준 것을 그려요.
-    if (!Q.isLocked(s)) (s.cards || []).forEach(function (c) { renderCard(c, s.selectedProductIds); });
+    if (!Q.isLocked(s)) {
+      var cards = s.cards || [];
+      if ((s.messages || []).length) kwon(cards.length ? cards[cards.length - 1].type : 'talk');
+      cards.forEach(function (c) { renderCard(c, s.selectedProductIds); });
+    }
     if (Q.isLocked(s)) {
       lockConversation(READ_ONLY);
       try {
@@ -652,10 +721,34 @@
 
   // ── 시작 ──────────────────────────────────────────────────
 
+  // 견적 창 안에서는 창이 통째로 로그인 화면으로 바뀌지 않게, 로그인 단추를 보여 주고 전체 화면에서 로그인해요.
+  function loginInDock() {
+    KJ.requireLogin = async function (force) {
+      var u = force ? null : await KJ.user();
+      if (u && u.role !== 'admin') return u;
+      epoch++;
+      stopWatch();
+      locked = true; setInputs();
+      clearLog(); suggest([]); showAlert('');
+      $('sessionsBox').hidden = true;
+      $('send').hidden = true;
+      kwon(u ? 'admin' : 'login');
+      push(h('ol', { class: 'how' }, [['만들 것을 말하면', '맞는 원단을 골라 드려요'], ['크기를 알려 주면', '사야 할 양과 예상 금액을 알려 드려요'], ['마음에 들면', '사장님께 견적을 보내 드려요']].map(function (x) { return h('li', null, h('strong', null, x[0]), x[1]); })));
+      if (!u) {
+        push(h('div', { class: 'btns gate' },
+          h('button', { type: 'button', onclick: function () { DOCK.login(); } }, '로그인하고 물어보기'),
+          h('button', { type: 'button', class: 'ghost', onclick: function () { DOCK.login(true); } }, '회원가입')));
+      }
+      return null;
+    };
+  }
+
   function wire() {
+    if (KJ && KJ.ready) loginInDock();
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) DOCK.close(); });
+    $('againBtn').addEventListener('click', act(function () { if (busy) return; showAlert(''); newConversation(); }));
     $('send').addEventListener('submit', function (e) { e.preventDefault(); act(function () { return send($('text').value); })(); });
-    $('newBtn').addEventListener('click', act(function () { if (busy) return; showAlert(''); newConversation(); }));
-    if (window.matchMedia && window.matchMedia('(max-width: 700px)').matches) $('sessionsBox').removeAttribute('open');
+    $('newBtn').addEventListener('click', act(function () { if (busy) return; showAlert(''); newConversation(); $('sessionsBox').removeAttribute('open'); }));
   }
 
   async function init() {
@@ -666,7 +759,7 @@
       return;
     }
     me = await KJ.requireLogin();
-    if (!me) return; // 로그인 화면으로 보내는 중이에요
+    if (!me) return; // 로그인 단추를 보여 주고 기다려요
     await loadStores();
     var fromUrl = Q.sessionIdFromUrl(location.search);
     loadList();

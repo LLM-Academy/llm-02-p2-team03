@@ -21,8 +21,23 @@ test('위 메뉴: 상점·작품도 펼침 칸이 있고, 마우스를 올리면
   assert.match(read('js/main.js'), /KJMenu\.columns\(data\)\.concat\(window\.KJMenu\.extras\(data, menuWorks\)\)/);
 });
 
-test('모두 지우기는 위 메뉴에서 고른 종류를 남긴다', () => {
-  assert.match(read('js/main.js'), /function resetAll\(\) \{[^}]*setCategory\(NOW\.cat \|\| 'all', NOW\.cat \? NOW\.type \|\| '' : ''\);\s*\}/);
+test('모두 지우기: 아래에서 고른 조건이 있으면 위 메뉴 종류는 남기고, 종류만 남았으면 종류까지 지운다', () => {
+  const lace = { cat: 'lace', type: 'georgette' };
+  const on = (category: string, type: string) => ({ category, type });
+  assert.deepEqual(M.afterReset(lace, on('lace', 'georgette'), true), { cat: 'lace', type: 'georgette' });
+  assert.deepEqual(M.afterReset(lace, on('lace', 'georgette'), false), { cat: 'all', type: '' }); // 눌러도 아무 일이 없던 경우
+  assert.deepEqual(M.afterReset({ cat: 'lace', type: '' }, on('lace', 'georgette'), false), { cat: 'lace', type: '' }); // 세부 종류만 아래에서 고름
+  assert.deepEqual(M.afterReset({ cat: 'lace', type: '' }, on('lace', ''), false), { cat: 'all', type: '' });
+  assert.deepEqual(M.afterReset(lace, on('all', ''), true), { cat: 'all', type: '' }); // 이미 뺀 종류를 되살리지 않는다
+  assert.deepEqual(M.afterReset(lace, on('lace', ''), true), { cat: 'lace', type: '' });
+  assert.deepEqual(M.afterReset({ cat: '', type: '' }, on('cotton', ''), false), { cat: 'all', type: '' });
+  assert.match(read('js/main.js'), /KJMenu\.afterReset\(NOW, state, extra\)/);
+});
+
+test('원단 상세 창의 사진은 글을 내려도 따라 내려오지 않는다', () => {
+  const rules = read('css/style.css').match(/\.fd-media \{[^}]*\}/g) || [];
+  assert.ok(rules.length);
+  for (const r of rules) assert.doesNotMatch(r, /sticky|fixed/);
 });
 
 test('배너 번호는 큰 화면에서 어느 배너든 가운데 아래, 휴대폰에서는 장마다 높이가 같다', () => {

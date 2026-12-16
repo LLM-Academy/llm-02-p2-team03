@@ -44,6 +44,7 @@ function shop(o: { cart?: Record<string, number>; likes?: string[]; role?: strin
     ready: o.ready ?? true, showSetupNotice() {},
     requireLogin: async () => o.user === undefined ? { id: 'u1', role: o.role ?? 'customer' } : o.user,
     api: async (path: string, body?: any, method?: string) => {
+      if (path === '/api/hit?view=works') return { works: {} }; // 작품 하트·댓글: 장바구니 호출 기록에는 넣지 않는다
       const call: Call = { method: method ?? (body !== undefined ? 'POST' : 'GET'), path, body };
       calls.push(call);
       const f = o.fail?.(call);
@@ -430,6 +431,7 @@ test('상인 계정: 안내와 상인 화면 링크만 보이고 탭은 숨긴�
   assert.equal(p.$('panel-cart').hidden, true);
   assert.equal(p.$('panel-likes').hidden, true);
   assert.equal(p.$('panel-orders').hidden, true);
+  assert.equal(p.$('panel-works').hidden, true);
   assert.equal(puts(s.calls).length, 0);
 
   // 역할을 customer 로 알려 줬는데 서버가 403 이면 똑같이 처리한다
@@ -466,6 +468,57 @@ test('탭: role 과 aria-selected, #likes 로 찜 탭이 열린다', async () =>
   await flush();
   assert.equal(q.$('tab-likes').attrs['aria-selected'], 'true');
   assert.equal(q.$('panel-likes').hidden, false);
+});
+
+// ── 작품 하트·댓글 탭 (2026-12-16 사용자 요청) ─────────────────
+
+const DEMO_WORKS = ['w01', 'w02', 'w03', 'w04', 'w05'].map(id => ({ id, title: '작품 ' + id, author: '만든이', photo: 'images/' + id + '.jpg' }));
+const said = (at: string, body: string, more = {}) => ({ id: body, at, body, mine: true, ...more });
+const TALK = {
+  w01: { liked: true, comments: [] },
+  w02: { liked: false, comments: [said('2026-12-16T01:00:00Z', '먼저'), said('2026-12-16T09:00:00Z', '다른 손님 글', { mine: false })] },
+  w03: { liked: true, comments: [said('2026-12-16T02:00:00Z', '처음'), said('2026-12-16T03:00:00Z', '나중')] },
+  w04: { liked: false, comments: [said('2026-12-16T08:00:00Z', '관리자가 지울 수 있는 글', { other: true })] },
+};
+function withWorks(s: any, talk: any) {
+  const api = s.kj.api;
+  s.kj.api = async (path: string, ...rest: any[]) => {
+    if (path !== '/api/hit?view=works') return api(path, ...rest);
+    if (talk instanceof Error) throw talk;
+    return { works: talk };
+  };
+  return { fetch: async (u: string) => ({ ok: u === '/data/works.json', json: async () => ({ works: DEMO_WORKS }) }) };
+}
+
+test('작품 하트·댓글: 내 것만, 댓글을 최근에 단 작품부터 보인다', async () => {
+  const s = shop();
+  const p = boot(s.kj, '', '#works', withWorks(s, TALK));
+  await flush();
+  assert.equal(p.$('panel-works').hidden, false);
+  assert.equal(p.$('tab-works').attrs['aria-selected'], 'true');
+  assert.equal(p.$('n-works').textContent, '3');
+  const cards = findAll(p.$('works-list'), e => e.className === 'w-card');
+  assert.deepEqual(cards.map(c => c.attrs['data-work']), ['w03', 'w02', 'w01']);
+  assert.match(textOf(cards[0]), /하트 누름.*내 댓글 2개.*처음.*나중/);
+  assert.doesNotMatch(textOf(p.$('works-list')), /다른 손님 글|관리자가 지울/);
+  assert.equal(findAll(cards[0], e => e.tagName === 'A')[0].attrs.href, '/#work-w03');
+  assert.equal(p.$('works-empty').hidden, true);
+});
+
+test('작품 하트·댓글: 남긴 것이 없으면 안내, 못 읽으면 이 탭에서만 알린다', async () => {
+  const s = shop();
+  const p = boot(s.kj, '', '#works', withWorks(s, {}));
+  await flush();
+  assert.equal(p.$('works-empty').hidden, false);
+  assert.equal(p.$('n-works').textContent, '');
+
+  const s2 = shop(), more = withWorks(s2, new Error('지금은 하트·댓글을 읽지 못해요'));
+  const q = boot(s2.kj, '', '', more);
+  await flush();
+  assert.equal(q.$('cart-alert').textContent, ''); // 장바구니를 보는 중에는 조용히
+  await press(q.$('tab-works'));
+  assert.equal(q.$('cart-alert').textContent, '지금은 하트·댓글을 읽지 못해요');
+  assert.equal(q.$('works-empty').hidden, true); // 못 읽은 것을 '없어요'로 말하지 않는다
 });
 
 test('찜 목록: 보이는 상품은 정보와 담기/빼기, 숨긴 상품은 흐리게 + 찜 빼기만', async () => {
@@ -719,7 +772,7 @@ test('탭 키보드: 좌우·Home·End 로 옮기고 포커스도 따라가며, 
   const p = boot(shop().kj);
   await flush();
   const focused: string[] = [];
-  for (const n of ['cart', 'likes', 'orders']) p.$('tab-' + n).focus = () => { focused.push(n); };
+  for (const n of ['cart', 'likes', 'orders', 'works']) p.$('tab-' + n).focus = () => { focused.push(n); };
   const key = (n: string, k: string) => { let prevented = false; p.$('tab-' + n).listeners.keydown[0]({ key: k, preventDefault() { prevented = true; } }); return prevented; };
   assert.equal(p.$('tab-likes').attrs.tabindex, '-1');
   assert.equal(key('cart', 'ArrowRight'), true);
@@ -731,17 +784,22 @@ test('탭 키보드: 좌우·Home·End 로 옮기고 포커스도 따라가며, 
   assert.equal(p.$('tab-cart').attrs['aria-selected'], 'true');
   assert.deepEqual(focused, ['likes', 'cart']);
   key('cart', 'End');
-  assert.equal(p.$('tab-orders').attrs['aria-selected'], 'true');
-  key('orders', 'Home');
+  assert.equal(p.$('tab-works').attrs['aria-selected'], 'true');
+  key('works', 'Home');
   assert.equal(p.$('tab-cart').attrs['aria-selected'], 'true');
-  key('cart', 'ArrowLeft');   // 처음에서 왼쪽은 끝(주문 내역)으로 돈다
+  key('cart', 'ArrowLeft');   // 처음에서 왼쪽은 끝(작품 하트·댓글)으로 돈다
+  assert.equal(p.$('tab-works').attrs['aria-selected'], 'true');
+  assert.equal(p.$('panel-works').hidden, false);
+  key('works', 'ArrowLeft');
   assert.equal(p.$('tab-orders').attrs['aria-selected'], 'true');
   assert.equal(p.$('panel-orders').hidden, false);
   key('orders', 'ArrowLeft');
   assert.equal(p.$('tab-likes').attrs['aria-selected'], 'true');
   key('likes', 'ArrowRight');
   assert.equal(p.$('tab-orders').attrs['aria-selected'], 'true');
-  key('orders', 'ArrowRight'); // 끝에서 오른쪽은 처음으로 돈다
+  key('orders', 'ArrowRight');
+  assert.equal(p.$('tab-works').attrs['aria-selected'], 'true');
+  key('works', 'ArrowRight'); // 끝에서 오른쪽은 처음으로 돈다
   assert.equal(p.$('tab-cart').attrs['aria-selected'], 'true');
   assert.equal(key('cart', 'a'), false);
   assert.equal(p.$('tab-cart').attrs['aria-selected'], 'true');
@@ -1097,7 +1155,7 @@ test('빈 화면의 추천 원단을 못 읽거나 3개가 안 되면 조용히 
   assert.equal(p.$('cart-alert').textContent, '');
 });
 
-test('빈 화면에 쓰는 원단 사진이 실제로 있고, 세 탭 모두 같은 빈 화면 모양을 쓴다', () => {
+test('빈 화면에 쓰는 원단 사진이 실제로 있고, 네 탭 모두 같은 빈 화면 모양을 쓴다', () => {
   const { PICKS } = lib();
   const ids: string[] = Object.values(plain(PICKS)).flat() as string[];
   const storeOf = Object.fromEntries(JSON.parse(read('data/catalog.json')).fabrics.map((f: any) => [f.id, f.storeId]));
@@ -1107,8 +1165,8 @@ test('빈 화면에 쓰는 원단 사진이 실제로 있고, 세 탭 모두 같
   }
   assert.equal(new Set(ids).size, ids.length);
   for (const id of [...ids, ...[...read('cart/cart.css').matchAll(/fabrics\/(QL-\d+)\.jpg/g)].map(m => m[1])]) assert.ok(readFileSync(new URL(`images/fabrics/${id}.jpg`, webDir)).length > 1000, id);
-  assert.equal(CART_HTML.split('class="c-empty"').length - 1, 3);
-  assert.equal(CART_HTML.split('class="c-fan" aria-hidden="true"').length - 1, 3);
+  assert.equal(CART_HTML.split('class="c-empty"').length - 1, 4);
+  assert.equal(CART_HTML.split('class="c-fan" aria-hidden="true"').length - 1, 4);
 });
 
 // ── 빈 화면의 원단을 광고 가게 것으로 (2026-12-15 사용자 요청) ────────────────
@@ -1231,7 +1289,7 @@ test('원단 이름을 누르면 첫 화면으로 나가지 않고 이 화면에
     const body = p.$('fabric-pop-body');
     assert.match(textOf(body), /원단 정보를 읽고 있어요/);
     await flush();
-    assert.deepEqual(cat.seen, ['/data/catalog.json']);
+    assert.deepEqual(cat.seen.filter(u => u !== '/data/works.json'), ['/data/catalog.json']);
     const t = textOf(body);
     for (const w of ['원단 QL-041868', '한결원단', '15,200원', '/ 1마', '면 100%', '132cm (52인치)', '162g/㎡ · 보통 (0.52mm)', '무지', '스판 없음', '원피스, 블라우스']) assert.ok(t.includes(w), w + ' / ' + t);
     assert.ok(!t.includes('20,600원'), '값은 서버가 준 상품 값이 먼저');
@@ -1250,7 +1308,7 @@ test('원단 이름을 누르면 첫 화면으로 나가지 않고 이 화면에
     // 다시 열면 원단 자료를 또 읽지 않는다
     clickLink(link);
     await flush();
-    assert.equal(cat.seen.length, 1);
+    assert.equal(cat.seen.filter(u => u === '/data/catalog.json').length, 1);
     // 창 안을 누르면 그대로, 바깥(어두운 곳)을 누르면 닫힌다
     dlg.listeners.click[0]({ target: body });
     assert.equal(dlg.open, true);
@@ -1280,7 +1338,7 @@ test('주문 내역의 원단 이름도 이 화면에서 창을 열고 값·가�
   await flush();
   t = textOf(p.$('fabric-pop-body'));
   for (const w of ['화이트 면 시어서커', '한결원단', '20,600원', '면 100%']) assert.ok(t.includes(w), w + ' / ' + t);
-  assert.equal(seen.length, 2, '못 읽었으면 다음에 열 때 다시 읽는다');
+  assert.equal(seen.filter(u => u === '/data/catalog.json').length, 2, '못 읽었으면 다음에 열 때 다시 읽는다');
 });
 
 test('창을 못 여는 브라우저이거나 새 탭으로 열면(Ctrl·가운데 단추 등) 예전처럼 링크대로 가고, 색 고르기 링크는 그대로다', async () => {

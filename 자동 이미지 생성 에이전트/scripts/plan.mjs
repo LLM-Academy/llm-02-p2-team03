@@ -2,7 +2,7 @@
 // 실행: '자동 이미지 생성 에이전트' 폴더에서 `npm run plan -- 2026-12-21` (트렌드 → 배너 7장 → '더보기' 원단까지 한 번에)
 import fs from 'node:fs';
 import { loadRedo, describeNotes, mergeKept, keepWordsForColor, noteMode, lookOldPhotos, fabricPlan } from './redo.mjs';
-import { loadPhotoFabrics, photoCandidates, recentPhotoFabrics, describeFabric, fabricEn, matchOf, themeMatches, themeWords, looseMatches, previousAdSlots, copyMismatch } from './photo_fabric.mjs';
+import { loadPhotoFabrics, photoCandidates, recentPhotoFabrics, describeFabric, fabricEn, matchOf, themeMatches, themeWords, looseMatches, previousAdSlots, copyMismatch, withRealLook } from './photo_fabric.mjs';
 import { loadAds, adStores } from './ad_photo.mjs';
 import { siteFabrics } from './site_fabrics.mjs';
 import { LIMITS, BANNED, ENGLISH_BANNED, bannedWords, fixTypos } from './text_rules.mjs';
@@ -604,10 +604,10 @@ export async function planBanners({ ai, week, themes, trends, searchWord, search
     // 마지막 안전장치: 사진 주문서에 판촉 말이 남아 있으면 지우고 그린다
     // 원단 무늬가 주인공인 카탈로그 연출이 빠졌으면 붙인다 (기리는 날 배너는 빼고)
     // 그 칸 배치의 글 자리 문장을 꼭 넣는다 (AI 가 빠뜨리거나 다른 문장을 써도 웹사이트 배치와 맞게, 2026-12-13 밤)
-    imagePrompt: slotThemes[slot].memorial ? cleanImagePrompt(chosen[slot].imagePrompt) : withTextRoom(withCatalogLook(cleanImagePrompt(chosen[slot].imagePrompt)), looks[slot]),
+    imagePrompt: slotThemes[slot].memorial ? withRealLook(cleanImagePrompt(chosen[slot].imagePrompt), chosen[slot].photoFabric?.id) : withTextRoom(withCatalogLook(withRealLook(cleanImagePrompt(chosen[slot].imagePrompt), chosen[slot].photoFabric?.id)), looks[slot]),
     // 웹사이트 배치 (기리는 날은 조용한 기본 모양)
     look: slotThemes[slot].memorial ? '' : looks[slot],
-    ...(Array.isArray(chosen[slot].designPrompts) ? { designPrompts: chosen[slot].designPrompts.map((x) => (slotThemes[slot].memorial ? cleanImagePrompt(x) : withCatalogLook(cleanImagePrompt(x)))) } : {}),
+    ...(Array.isArray(chosen[slot].designPrompts) ? { designPrompts: chosen[slot].designPrompts.map((x) => (slotThemes[slot].memorial ? withRealLook(cleanImagePrompt(x), chosen[slot].photoFabric?.id) : withCatalogLook(withRealLook(cleanImagePrompt(x), chosen[slot].photoFabric?.id)))) } : {}),
     label: slotThemes[slot].label ?? label[slot],
     ...(slot === 'new' ? { newIds: slotThemes.new.fabricIds } : {}),
     // ④ 아기 칸: 아기 피부에 닿기 거친 원단은 '더보기'에서 뺀다 (2026-12-13)

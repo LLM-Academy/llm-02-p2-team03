@@ -665,3 +665,19 @@ test('toRow·fromRow: videoPath ↔ video_path', () => {
   assert.equal(toRow({ videoPath: 'S01/a.mp4' }).video_path, 'S01/a.mp4');
   assert.equal(fromRow({ id: 'P1', video_path: 'S01/a.mp4' }).videoPath, 'S01/a.mp4');
 });
+
+test('storeFromRow·storeToRow: 이름·소개는 제 칸, 나머지는 info 한 덩어리. info가 없거나 이상하면 빈 값', async () => {
+  const { storeFromRow, storeToRow } = await import('../src/repo/supabase.ts');
+  const info = {
+    name: '가나상회', intro: '소개', zone: '2지구', floor: '1', ho: '23', open: '09:00', close: '18:00',
+    days: ['일'], closedEtc: '', tel: '053-000-0000', items: ['커튼'], ways: ['택배 발송'],
+  };
+  const row = storeToRow(info);
+  assert.deepEqual(Object.keys(row).sort(), ['info', 'intro', 'name']);
+  assert.deepEqual(storeFromRow({ id: 'S01', is_demo: false, main_materials: [], ...row }), info);
+  // db/011 전: info 칸이 없다
+  const old = storeFromRow({ id: 'S01', name: '가나상회', intro: '소개' });
+  assert.deepEqual([old.name, old.intro, old.tel, old.days, old.items], ['가나상회', '소개', '', [], []]);
+  const odd = storeFromRow({ name: '가', intro: null, info: { tel: 5, days: ['일', 3], zone: null } });
+  assert.deepEqual([odd.intro, odd.tel, odd.days, odd.zone], ['', '', ['일'], '']);
+});
