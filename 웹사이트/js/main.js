@@ -815,6 +815,7 @@
   });
 
   function resetAll() {
+    const extra = Boolean(state.query || state.ids || state.store || SPEC_KEYS.some((k) => state[k].size)); // 종류 말고 고른 조건
     state.query = ''; searchInput.value = '';
     clearIds();
     SPEC_KEYS.forEach((k) => state[k].clear());
@@ -823,7 +824,9 @@
     state.open = false;
     state.limit = PAGE;
     // 위쪽 메뉴에서 고른 종류(면·데님 등)는 남기고 아래에서 고른 조건만 지운다 (2026-12-16 평가: 모두 지우기 하면 위의 필터까지 지워짐)
-    setCategory(NOW.cat || 'all', NOW.cat ? NOW.type || '' : '');
+    // 남은 것이 위 메뉴 종류뿐이면 그것까지 지운다 (kj-menu.js afterReset)
+    const left = window.KJMenu.afterReset(NOW, state, extra);
+    setCategory(left.cat, left.type);
   }
   document.addEventListener('click', (e) => {
     if (e.target.closest('[data-reset]')) resetAll();

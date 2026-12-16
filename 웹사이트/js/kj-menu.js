@@ -137,7 +137,19 @@
     });
   }
 
-  var KJMenu = { TYPES: TYPES, matches: matches, typeLabel: typeLabel, columns: columns, extras: extras, parse: parse, href: href, panelHTML: panelHTML, wire: wire };
+  /**
+   * '모두 지우기'를 누른 뒤 남길 종류. 아래에서 고른 조건(extra)이 있으면 그것만 지우고 위 메뉴에서 고른 종류(now)는 남긴다.
+   * 지울 것이 위 메뉴 종류뿐이면 그것까지 지운다: 남기면 단추를 눌러도 아무 일이 없었다 (2026-12-16)
+   */
+  function afterReset(now, state, extra) {
+    if (!now.cat || state.category !== now.cat) return { cat: 'all', type: '' };
+    var nowType = now.type || '';
+    var picked = state.type !== nowType && Boolean(state.type); // 세부 종류를 아래에서 따로 고름
+    if (!extra && !picked) return { cat: 'all', type: '' };
+    return { cat: now.cat, type: state.type ? nowType : '' }; // × 로 뺀 세부 종류는 되살리지 않는다
+  }
+
+  var KJMenu = { afterReset: afterReset, TYPES: TYPES, matches: matches, typeLabel: typeLabel, columns: columns, extras: extras, parse: parse, href: href, panelHTML: panelHTML, wire: wire };
   if (typeof module !== 'undefined' && module.exports) { module.exports = KJMenu; return; }
   root.KJMenu = KJMenu;
   // 배너가 잠깐 보였다 사라지지 않게 화면을 그리기 전에 정한다 (index.html 머리에서 불러옴)
