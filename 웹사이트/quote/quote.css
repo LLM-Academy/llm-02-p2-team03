@@ -147,3 +147,7 @@ form#send input { flex: 1; }
 .p-facts { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; font-size: 13px; }
 .p-facts dt { color: var(--muted); }
 .p-facts dd { margin: 0; }
+
+/* 2026-12-16 피드백: 견적·주문 상태가 눈에 안 보임 → 상태 표시를 크게 */
+.kj-embed .pill { display: inline-block; font-size: 17px; font-weight: 800; padding: 8px 14px; border-radius: 10px; }
+.kj-embed .pill.st-requested { background: #c62828; }
