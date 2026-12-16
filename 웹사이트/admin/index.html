@@ -170,6 +170,11 @@ main[hidden]{display:none}
 .branch .yes{background:var(--okbg)}.branch .no2{background:var(--warnbg)}
 .flowhead{margin:0 0 4px;font-size:14px}
 .fix{border:1px solid var(--bad);background:#fff6f5;border-radius:10px;padding:12px 14px;margin:0 0 12px}
+.fix:has(.fix-kwon){display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:14px;align-items:start}.fix>*:not(.fix-kwon){grid-column:2}
+.fix-kwon{grid-column:1;grid-row:1/span 3;width:62px;height:auto;align-self:end}
+/* 배너를 바꾸다 문제가 생기면 맨 위 권의 말풍선이 빨갛게 (2026-12-16 사용자: 비상 권이 문제를 알리고 해결하라고) */
+.stage[data-mood="alert"] .bubble{box-shadow:0 0 0 3px var(--bad)}.stage[data-mood="alert"] .bubble b{color:var(--bad)}
+.stage[data-mood="alert"] .bubble::before{border-right-color:#fff}
 .fix b{color:var(--bad)}.fix p{margin:6px 0;font-size:13px}
 .cmp-actions{position:sticky;bottom:0;background:#fff;padding:14px 0 4px;border-top:1px solid var(--line);display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 #decideMsg{grid-column:1/-1;margin:0}#decideMsg:empty{display:none}
@@ -361,7 +366,7 @@ details.adhow summary{cursor:pointer;font-weight:700;color:var(--ink)}details.ad
       <div id="runs"></div>
     </section>
   </div>
-  <section class="card" aria-labelledby="h-flow">
+  <section class="card" aria-labelledby="h-flow" id="flow-card">
     <h2 id="h-flow">에이전트는 이렇게 움직여요</h2>
     <p class="lead">3일마다 새 배너를 혼자 만들고 검사까지 해요. 사이트에 올리는 건 관리자가 [승인]했을 때만이에요. 아래 칸 색이 가장 최근 실행이 어디까지 왔는지 보여 줘요.</p>
     <div id="flow"></div>
@@ -601,14 +606,8 @@ details.adhow summary{cursor:pointer;font-weight:700;color:var(--ink)}details.ad
     return '';
   }
   // 빨간 칸(멈춤): 쉬운 이유 (30분 뒤 예약이 자동으로 다시 해 본다)
-  function fixHint(n = '') {
-    if (n.startsWith('자동 검사')) return ['자동 검사에서 문제를 찾았어요 (글 길이·판촉 말·연락처, 깨진 사진, 빠진 칸 중 하나)', '승인 전에 위 비교표에서 오른쪽 배너를 꼭 확인하고, 이상한 칸은 [다시 만들기] 해 주세요'];
-    if (n === '승인 뒤 올리기') return ['승인했는데 사이트 서버(Cloudflare)에 올리다 실패했어요. 사이트는 그대로예요', '잠시 뒤 위에서 다시 [승인]을 눌러 주세요. 계속 실패하면 배너 담당에게 알려 주세요'];
-    if (n.startsWith('배너 만들기')) return ['배너 글이나 사진을 만들다 멈췄어요. 대부분 제미나이·사진 AI 무료 양이 잠깐 모자라거나 인터넷이 끊긴 거예요', '무료 양이 바닥났으면 오전 9시(사진)·오후 4~5시(제미나이)에 다시 채워져요'];
-    if (n.startsWith('미리보기') || n.startsWith('자동으로 웹에 올리기')) return ['배너는 다 만들었는데 사이트 서버(Cloudflare)에 올리다 멈췄어요', '보통 다음 번에 풀려요'];
-    if (n.startsWith('준비') || n.startsWith('새로 만들어도') || n.startsWith('Set up') || n.startsWith('Run actions')) return ['시작 준비(프로그램 받기)에서 멈췄어요. 배너를 만드는 자동 서버가 잠깐 느린 거예요', '보통 다음 번에 풀려요'];
-    return [`'${n || '알 수 없는 단계'}' 에서 멈췄어요`, '계속 멈추면 배너 담당에게 실행 번호를 알려 주세요'];
-  }
+  function fixHint(n = '') { return KJAdminKwon.hint(n); } // 이유와 푸는 법은 디자이너 권도 같이 쓴다 (js/kj-admin-kwon.js)
+
   // 실제로 문제가 생기면(어느 단계든 실패, 승인 뒤 올리기 실패) 빨간 상자로 이유를 보여 준다 (2026-12-14 사용자 요청)
   function fixBox(p, steps, pubFailed) {
     const bad = steps.find((x) => x.conclusion === 'failure');
@@ -616,7 +615,7 @@ details.adhow summary{cursor:pointer;font-weight:700;color:var(--ink)}details.ad
     const name = bad ? bad.name : '승인 뒤 올리기';
     const [why, how] = fixHint(name);
     const retry = !bad || name.startsWith('자동 검사') ? '' : '30분 뒤 자동으로 다시 해 봐요. ';
-    return `<div class="fix"><b>빨간 칸: 문제가 생겼어요</b><p>${esc(why)}</p><p class="note">${retry}${esc(how)}</p></div>`;
+    return `<div class="fix"><img class="fix-kwon" src="${KJAdminKwon.FACES.alert.src}" alt="${KJAdminKwon.FACES.alert.alt}" width="377" height="480"><b>비상, 비상! 빨간 칸에서 문제가 생겼어요</b><p>${esc(why)}</p><p class="note">${retry}${esc(how)}</p></div>`;
   }
   function renderFlow(b) {
     const p = b.progress;
@@ -628,7 +627,7 @@ details.adhow summary{cursor:pointer;font-weight:700;color:var(--ink)}details.ad
     const rested = step('배너 만들기')?.conclusion === 'skipped';
     const checkBad = step('자동 검사')?.conclusion === 'failure';
     // 관리자가 승인해서 따로 돈 '배너 올리기' (이 실행 뒤에 시작한 것)
-    const pub = b.lastPublish && p && Date.parse(b.lastPublish.createdAt) >= Date.parse(p.createdAt) - 60_000 && /^배너 승인/.test(b.lastPublish.title) ? b.lastPublish : null;
+    const pub = KJAdminKwon.publishOf(b); // 디자이너 권이 문제를 알아차리는 규칙과 같게
     const pubRunning = pub && pub.status !== 'completed';
     const pubFailed = pub && !pubRunning && pub.conclusion !== 'success';
     const fillMade = () => [1, 2, 3, 4].forEach((i) => { if (!states[i] || states[i] === 'skip') states[i] = 'done'; });
@@ -675,13 +674,14 @@ details.adhow summary{cursor:pointer;font-weight:700;color:var(--ink)}details.ad
   }
 
   // 디자이너 권이 할 일을 말해 준다 (규칙은 js/kj-admin-kwon.js). now 를 주면 그 말부터 (승인한 바로 뒤)
-  const kwonKnows = { banner: undefined, requests: undefined, extend: [] }; // undefined = 아직 읽는 중, null = 못 읽음
+  const kwonKnows = { banner: undefined, requests: undefined, extend: [], trouble: null }; // undefined = 아직 읽는 중, null = 못 읽음
   let kwonHold = 0; // 방금 한 일을 축하하는 말은 20초 동안 그대로 둔다
   function drawKwon(now) {
     if (now) { kwonHold = Date.now() + 20_000; setTimeout(drawKwon, 20_100); }
     else if (Date.now() < kwonHold || kwonKnows.banner === undefined || kwonKnows.requests === undefined) return;
     const t = now || KJAdminKwon.say(kwonKnows), face = KJAdminKwon.FACES[t.mood], img = $('#kwon img');
     if (img.getAttribute('src') !== face.src) { img.src = face.src; img.alt = face.alt; }
+    $('#kwon').dataset.mood = t.mood; // 비상이면 말풍선이 빨갛게 (배너를 바꾸다 생긴 문제, 2026-12-16 사용자)
     $('#kwon .bubble b').textContent = t.title; $('#kwon .bubble p').textContent = t.text;
     $('#kwon .go').innerHTML = (t.links || []).map((l) => `<a href="${l.href}">${esc(l.label)}</a>`).join('');
   }
@@ -733,6 +733,7 @@ details.adhow summary{cursor:pointer;font-weight:700;color:var(--ink)}details.ad
       const s = await api('/api/admin/status');
       showApp();
       kwonKnows.banner = s.banner.ok ? s.banner.data : null;
+      kwonKnows.trouble = KJAdminKwon.trouble(kwonKnows.banner, s.canAct !== false); // 문제가 있으면 권이 비상 얼굴로 먼저 알린다
       stepJobs(kwonKnows.banner);
       drawKwon();
       if (s.banner.ok) drawTape(s.banner.data);

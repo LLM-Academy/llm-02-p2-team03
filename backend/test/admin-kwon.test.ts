@@ -161,3 +161,47 @@ test('관리자 화면: 배너 실행 기록은 번호만 글로 보여 주고 �
   const shown = html.split(/\r?\n/).filter((l) => /깃허브/.test(l) && !/^\s*\/\/|BANNER_ADMIN_TOKEN|let canAct/.test(l));
   assert.deepEqual(shown, []);
 });
+
+// 2026-12-16 사용자: 배너를 바꾸다가 문제가 생기면 디자이너 권이 '비상비상' 얼굴로 무엇이 문제고 어떻게 풀지 말해 준다
+const run = (steps: any[], extra: any = {}) => ({ ...idle.banner, progress: { number: 41, createdAt: '2026-12-16T00:00:00Z', status: 'completed', conclusion: 'failure', steps }, ...extra });
+test('배너를 만들다 멈춘 단계가 있으면 비상 권이 문제와 푸는 법을 말하고 그 칸으로 데려간다', () => {
+  const tr = K.trouble(run([{ name: '준비', conclusion: 'success' }, { name: '배너 만들기 (글·사진)', conclusion: 'failure' }]), true);
+  assert.equal(tr.step, '배너 만들기 (글·사진)');
+  assert.equal(tr.retry, true);
+  const t = K.say({ ...idle, trouble: tr });
+  assert.equal(t.mood, 'alert');
+  assert.equal(K.FACES[t.mood].src, '/images/kwon/kwon-alert.webp');
+  assert.match(t.title, /^비상, 비상! 배너를 바꾸다가 문제가 생겼어요/);
+  assert.match(t.text, /무료 양이 잠깐 모자라거나[^]*이렇게 풀어 주세요: 무료 양이 바닥났으면[^]*채워져요\. 30분 뒤에는 제가 자동으로 다시 해 볼게요\./);
+  assert.deepEqual(hrefs(t), ['#flow-card']);
+});
+
+test('승인 뒤 올리기가 실패해도 비상, 할 일이 같이 있으면 그 칸 링크도 같이 준다', () => {
+  const b = run([{ name: '자동으로 웹에 올리기', conclusion: 'skipped' }], { progress: { number: 41, createdAt: '2026-12-16T00:00:00Z', status: 'completed', conclusion: 'success', steps: [] }, lastPublish: { title: '배너 승인 #41', createdAt: '2026-12-16T01:00:00Z', status: 'completed', conclusion: 'failure' } });
+  const tr = K.trouble(b, true);
+  assert.equal(tr.step, '승인 뒤 올리기');
+  assert.equal(tr.retry, false);
+  const t = K.say({ ...idle, banner: b, requests: ['한올상회 (가상)'], trouble: tr });
+  assert.match(t.text, /사이트는 그대로예요\. 이렇게 풀어 주세요: 잠시 뒤 위에서 다시 \[승인\]을 눌러 주세요[^]* 할 일도 1가지 더 있어요\.$/);
+  assert.deepEqual(hrefs(t), ['#flow-card', '#ads-card']);
+});
+
+test('문제가 없으면 비상이 아니고, 승인 열쇠가 없으면 그것부터 알린다', () => {
+  assert.equal(K.trouble(run([{ name: '배너 만들기', conclusion: 'success' }]), true), null);
+  assert.equal(K.trouble(null, true), null);
+  assert.equal(K.trouble({ ...idle.banner, progress: { createdAt: '2026-12-16T00:00:00Z', steps: [] }, lastPublish: { title: '배너 승인 #1', createdAt: '2026-12-10T00:00:00Z', status: 'completed', conclusion: 'failure' } }, true), null); // 지난 실행의 올리기 실패는 지나간 일
+  const key = K.trouble(null, false);
+  assert.equal(key.href, '#wait-card');
+  assert.match(K.say({ ...idle, trouble: key }).text, /배포 담당에게/);
+  assert.equal(K.say(idle).mood, 'basic');
+});
+
+test('관리자 화면: 빨간 상자와 권이 같은 규칙을 쓰고, 문제를 찾으면 권에게 알린다', () => {
+  const html = readFileSync(new URL('admin/index.html', root), 'utf8');
+  assert.match(html, /function fixHint\(n = ''\) \{ return KJAdminKwon\.hint\(n\); \}/);
+  assert.match(html, /const pub = KJAdminKwon\.publishOf\(b\);/);
+  assert.match(html, /kwonKnows\.trouble = KJAdminKwon\.trouble\(kwonKnows\.banner, s\.canAct !== false\);/);
+  assert.match(html, /id="flow-card"/);
+  assert.match(html, /<img class="fix-kwon" src="\$\{KJAdminKwon\.FACES\.alert\.src\}"/);
+  assert.match(html, /\$\('#kwon'\)\.dataset\.mood = t\.mood;/);
+});
