@@ -143,6 +143,11 @@
     return n === null ? '담아 둔 원단을 여기에 모아 둬요' : n ? '원단을 ' + n + '가지 담으셨네요. 양이 헷갈리면 제가 계산해 드릴게요' : '아직 담은 원단이 없네요. 뭘 만들지 알려 주시면 제가 골라 드릴게요';
   }
 
+  // 말에 맞는 권의 그림 (2026-12-16 사용자가 보낸 그림): 주문이 있으면 원단을 재는 권, 찜은 견본을 든 권
+  function kwonFace(name, n) {
+    return '/images/kwon/' + (name === 'orders' && n ? 'kwon-work' : name === 'cart' && n ? 'kwon' : 'kwon-stand') + '.webp';
+  }
+
   // 가게마다 살 수 있는 첫 원단 하나씩. rows 는 공개 읽기 결과(숨긴 상품은 없음)
   function pickPerStore(groups, rows) {
     return groups.map(function (ids) {
@@ -496,6 +501,8 @@
     $('cart-count').textContent = (n.cart || 0) + '가지';
     $('page-title').textContent = TITLES[tab];
     $('kwon-say').textContent = kwonSay(tab, n[tab]);
+    var fig = $('kwon').querySelector && $('kwon').querySelector('img'), face = kwonFace(tab, n[tab]);
+    if (fig && fig.getAttribute('src') !== face) fig.setAttribute('src', face);
     renderPicks(n[tab] === 0);
   }
 

@@ -53,6 +53,7 @@ test('상인: 올린 상품의 이름·값·폭을 고치고, 바뀐 것만 보�
   assert.deepEqual(plain(sent[0]), ['/api/products/QL-1', { pricePerMa: 5500 }, 'PATCH']);
   assert.equal(m.pricePerMa, 5500);
   assert.match(read('seller/index.html'), /data-a="edit"/);
+  assert.doesNotMatch(read('css/seller-kwon.css'), /\.pe[\s{:-]/); // .pe 는 포스터 글자 고치기(seller/index.html)가 쓰는 이름. 겹쳐서 포스터가 깨졌었다
 });
 
 test('원단 창에서 견적 묻기: 그 원단을 골라 둔 채 견적 도우미가 열린다', () => {
@@ -70,4 +71,17 @@ test('떠 있는 견적 단추는 얼굴만 남아 작아지고 맨 아래 글 �
   const css = read('css/style.css');
   assert.match(css, /\.main-nav:has\(\.mega-col\[data-col="stores"\]\) > \[data-page\] \{ display: none; \}/);
   assert.match(css, /\.hero\.is-editorial\.has-ad-set:not\(\.has-ad\) \.hero-media \{ height: calc\(62vw \+ var\(--ad-h, 116px\) \+ 8px\); \}/);
+});
+
+test('디자이너 권 새 그림 두 장: 기다리는 동안은 줄자로 재는 권, 안내할 때는 견본을 든 권 (2026-12-16 사용자)', () => {
+  const size = (n: string) => { const b = readFileSync(new URL(`images/kwon/${n}.webp`, site)); return b.length; };
+  for (const n of ['kwon-work', 'kwon-stand']) assert.ok(size(n) > 5000 && size(n) < 120000, n);
+  assert.match(read('index.html'), /kwon-stand\.webp/);
+  assert.match(read('css/style.css'), /\.hero\.is-loading::after \{[^}]*kwon-work\.webp/);
+  assert.match(read('js/main.js'), /class="empty-kwon" src="images\/kwon\/kwon-work\.webp"/);
+  assert.match(read('quote/quote.css'), /\.msg\.q-wait::before \{ background-image: url\(\/images\/kwon\/kwon-work\.webp\)/);
+  assert.match(read('quote/customer.js'), /q-hello/);
+  for (const p of ['login/index.html', '404.html', 'admin/index.html']) assert.match(read(p), /kwon-stand\.webp/, p);
+  assert.match(read('cart/cart.js'), /function kwonFace/);
+  assert.match(read('js/kj-admin-kwon.js'), /mood: b\.making \? 'work' : 'basic'/);
 });

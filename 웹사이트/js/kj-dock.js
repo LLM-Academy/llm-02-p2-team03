@@ -154,9 +154,9 @@
     x.textContent = '✕';
     x.addEventListener('click', function () { KJDock.close(); });
     var wait = el('div', { class: 'kj-dock-wait', role: 'status' });
-    var run = el('img', { src: '/images/kwon/kwon-run.webp', alt: '', width: '140', height: '182' });
+    var run = el('img', { src: '/images/kwon/kwon-work.webp', alt: '', width: '377', height: '480' });
     var say = el('p', {});
-    say.textContent = '디자이너 권이 오고 있어요';
+    say.textContent = '디자이너 권이 준비하고 있어요';
     wait.append(run, say);
     frame = el('iframe', { title: '원단 견적 도우미' });
     frame.addEventListener('load', function () { box.classList.add('is-ready'); });

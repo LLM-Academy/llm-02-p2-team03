@@ -31,27 +31,28 @@
   })();
 
   // ── 디자이너 권 ───────────────────────────────────────────
-  // 맨 위에서 지금 손님이 할 일을 한 줄로 말해요. [표정, 큰 말, 작은 말]
+  // 맨 위에서 지금 손님이 할 일을 한 줄로 말해요. [그림, 큰 말, 작은 말]
+  // 그림: 안내할 때는 견본을 든 권(stand), 기다리는 동안은 줄자로 재는 권(work), 기쁜 일은 thanks, 막히면 alert
   var KWON = {
-    hi: ['kwon', '무엇을 만드실 거예요?', '만들 것과 크기만 말해 주시면, 얼마나 사야 하는지 알려 드려요.'],
+    hi: ['kwon-stand', '무엇을 만드실 거예요?', '만들 것과 크기만 말해 주시면, 얼마나 사야 하는지 알려 드려요.'],
     fabric: ['kwon', '이 원단, 좋지요!', '무엇을 만들지 말해 주시면 필요한 양을 알려 드려요.'],
-    busy: ['kwon-run', '잠깐만요, 보고 올게요!', '원단과 치수를 확인하고 있어요.'],
-    talk: ['kwon', '편하게 답해 주세요', '잘 모르는 것은 모른다고 하셔도 괜찮아요.'],
+    busy: ['kwon-work', '잠깐만요, 재고 있어요!', '맞는 원단과 양을 꼼꼼히 볼게요.'],
+    talk: ['kwon-stand', '편하게 답해 주세요', '잘 모르는 것은 모른다고 하셔도 괜찮아요.'],
     recommend: ['kwon', '마음에 드는 원단을 골라 주세요', '사진을 누르면 자세히 볼 수 있어요.'],
     confirm: ['kwon', '제가 맞게 들었나요?', '크기가 맞으면 ‘맞아요’를 눌러 주세요.'],
-    form: ['kwon', '빈칸만 채워 주세요', '크기를 알아야 원단이 모자라지 않아요.'],
+    form: ['kwon-stand', '빈칸만 채워 주세요', '크기를 알아야 원단이 모자라지 않아요.'],
     quote: ['kwon-thanks', '견적이 나왔어요!', '마음에 들면 ‘견적 요청’을 눌러 주세요. 사장님께 보내 드려요.'],
-    unsupported: ['kwon', '이건 아직 계산하지 못해요', '아래에서 계산할 수 있는 것을 봐 주세요.'],
+    unsupported: ['kwon-stand', '이건 아직 계산하지 못해요', '아래에서 계산할 수 있는 것을 봐 주세요.'],
     error: ['kwon-alert', '앗, 잠깐 막혔어요', '아래 빨간 글을 봐 주세요.'],
-    requested: ['kwon', '사장님께 전해 드렸어요', '사장님이 답하면 여기에 바로 보여 드려요.'],
+    requested: ['kwon-work', '사장님께 전해 드렸어요', '사장님이 답하면 여기에 바로 보여 드려요.'],
     countered: ['kwon', '사장님이 다시 제안하셨어요', '바뀐 양과 금액을 보고 정해 주세요.'],
     awaiting_payment: ['kwon-thanks', '사장님이 좋다고 하셨어요!', '결제하면 바로 준비를 시작해요.'],
-    preparing: ['kwon-run', '원단을 준비하고 있어요', '준비가 끝나면 여기에 알려 드려요.'],
-    ready: ['kwon-thanks', '원단이 준비됐어요!', '예쁘게 만드세요. 완성하면 손님 작품에 자랑해 주세요.'],
+    preparing: ['kwon-work', '원단을 준비하고 있어요', '준비가 끝나면 여기에 알려 드려요.'],
+    ready: ['kwon-thanks', '원단이 준비됐어요!', '예쁘게 만드세요. 또 필요한 게 있으면 물어보세요.'],
     rejected: ['kwon-alert', '이번에는 어렵다고 하세요', '다른 원단으로 다시 찾아 드릴게요.'],
     cancelled: ['kwon', '요청을 취소했어요', '다시 필요하면 언제든 물어보세요.'],
-    login: ['kwon', '로그인하면 바로 도와드려요', '견적과 사장님 답을 여기에 모아 둘게요.'],
-    admin: ['kwon', '지금은 관리자로 들어와 있어요', '견적은 손님 계정으로 물어볼 수 있어요.'],
+    login: ['kwon-stand', '로그인하면 바로 도와드려요', '견적과 사장님 답을 여기에 모아 둘게요.'],
+    admin: ['kwon-stand', '지금은 관리자로 들어와 있어요', '견적은 손님 계정으로 물어볼 수 있어요.'],
   };
   var mood = null;
   function kwon(name) {
@@ -128,6 +129,8 @@
 
   function push(node) { var log = $('log'); log.append(node); log.scrollTop = log.scrollHeight; return node; }
   function bot(t) { return t ? push(h('div', { class: 'msg bot' }, t)) : null; }
+  // 디자이너 권이 말하는 첫인사와 기다리는 동안 (큰 그림은 맨 위 권의 자리에 있어서 여기는 얼굴만, kwon.css)
+  function hello(t) { return push(h('div', { class: 'msg bot q-hello' }, t)); }
   function user(t) { return push(h('div', { class: 'msg user' }, t)); }
   function clearLog() { $('log').replaceChildren(); }
   function lockCard(card) { card.querySelectorAll('button, input, select').forEach(function (e) { e.disabled = true; }); }
@@ -139,7 +142,7 @@
 
   function greet() {
     kwon('hi');
-    bot('안녕하세요, 디자이너 권이에요. 만들고 싶은 것을 말해 주시면 맞는 원단을 찾고, 필요한 양과 예상 금액을 알려 드려요.');
+    hello('안녕하세요, 디자이너 권이에요. 만들고 싶은 것을 말해 주시면 맞는 원단을 찾고, 필요한 양과 예상 금액을 알려 드려요.');
     suggest(['아기 원피스 만들고 싶어요', '90 사이즈 아기 원피스 한 벌 만들래요', '거실 커튼 하려고요', '앞치마 만들래요']);
   }
 
@@ -162,7 +165,7 @@
     fromFabric = { id: id, name: view.name };
     push(h('div', { class: 'card' }, h('h3', null, '고른 원단'),
       h('div', { class: 'row pick' }, thumbLink(id), h('div', { class: 'pick-body' }, h('strong', null, view.name), h('div', { class: 'sub' }, [view.priceText, storeOf[id]].filter(Boolean).join(' · '))))));
-    bot('이 원단으로 무엇을 만드세요? 만들 것과 크기를 말해 주시면 필요한 양과 예상 금액을 알려 드려요.');
+    hello('이 원단으로 무엇을 만드세요? 만들 것과 크기를 말해 주시면 필요한 양과 예상 금액을 알려 드려요.');
     suggest(['아기 원피스 90 사이즈 한 벌', '창문 커튼', '앞치마 한 장', '필요한 양을 이미 알아요']);
   }
 
@@ -178,7 +181,7 @@
     busy = true; setInputs(); showAlert('');
     var before = mood;
     kwon('busy');
-    var wait = push(h('div', { class: 'msg bot sub' }, '확인하고 있어요…'));
+    var wait = push(h('div', { class: 'msg bot sub q-wait' }, '맞는 원단과 양을 재고 있어요…'));
     try {
       var r = await KJ.api(API + path, body);
       if (my !== epoch) return null;

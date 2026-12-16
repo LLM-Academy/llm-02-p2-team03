@@ -90,3 +90,44 @@ test('등록 확인 칸: 가격 안내 글이 다 보이고, 휴대폰에서는 
   assert.match(css, /\.fgrid \.mini\.num\{width:100%;max-width:220px\}/);
   assert.match(css, /@media \(max-width:480px\)\{\.fgrid\{grid-template-columns:minmax\(0,1fr\)\}/);
 });
+
+// 2026-12-16 사용자: 완료되면 권의 얼굴도 말도 바뀌어야 한다 (등록이 끝나면 곧바로 첫 단계로 돌아가서 기본 얼굴로 처음 말만 했음)
+test('한 가지를 끝내면 두 팔을 든 권이 무엇이 끝났는지 말하고, 광고 비상보다도 먼저다', () => {
+  const f = { ...reg(), done: { tab: 'reg', title: '새 원단을 등록했어요!', text: '면 평직', links: [{ label: '내 상품 보기', go: 'mine' }] } };
+  const s = K.say(f);
+  assert.equal(s.title, '새 원단을 등록했어요!');
+  assert.equal(K.mood(s, 'alert'), 'thanks');
+  assert.notEqual(K.say({ ...f, tab: 'quote', role: 'live', jobs: jobs({ new: 1 }) }).title, s.title); // 다른 칸에서는 그 칸의 말
+});
+
+test('견적·주문: 누른 것만으로는 끝났다고 하지 않고, 건수가 정말 줄었을 때만 무엇이 끝났는지 말한다', () => {
+  assert.equal(K.ended('수락 확정', jobs({ new: 1 }), jobs({ new: 1 })), null);
+  assert.equal(K.ended('수락', jobs({ new: 1 }), jobs({ new: 0 })), null); // 아직 확정하지 않은 단추
+  assert.match(K.ended('수락 확정', jobs({ new: 2 }), jobs({ new: 1, pay: 1 })).join(' '), /수락했어요.*남은 할 일은 1건/);
+  assert.match(K.ended('준비 완료', jobs({ prep: 1 }), jobs()).join(' '), /준비 완료를 알렸어요.*밀린 일이 없어요/);
+  // 단추 이름이 바뀌면 권이 못 알아차리므로 견적 화면의 글자와 같은지 본다
+  const m = read('quote/merchant.js');
+  for (const label of ['수락 확정', '다시 제안 보내기', '불가 확정', '준비 완료', '품절로 취소']) assert.ok(m.includes(`'${label}'`), label);
+});
+
+test('여러 원단 한 번에: 보는 중·빈칸·준비 끝·실패를 나눠 말한다', () => {
+  const b = (x: object) => K.say({ ...reg({ batch: { total: 3, busy: 0, ready: 0, ok: 0, err: 0, fail: 0, done: 0, saving: false, ...x } }) });
+  assert.equal(b({ busy: 2, ready: 1 }).mood, 'work');
+  assert.match(b({ ready: 3, ok: 1 }).title, /2개에 빈칸/);
+  assert.deepEqual([b({ ready: 3, ok: 3 }).mood, b({ ready: 2, ok: 2, err: 1 }).mood, b({ ready: 1, ok: 1, fail: 1 }).mood, b({ ready: 3, ok: 3, saving: true }).mood], ['thanks', 'alert', 'alert', 'run']);
+});
+
+test('그림: 영상을 보는 동안은 줄자로 재는 권, 확인할 차례면 견본을 들고 선 권 (2026-12-16 사용자가 보낸 그림)', () => {
+  assert.equal(K.say(reg({ step: 1 })).mood, 'work');
+  assert.equal(K.say(reg({ step: 2, miss: ['가격'] })).mood, 'check');
+  assert.match(K.FACES.work.src, /kwon-work/); assert.match(K.FACES.check.src, /kwon-stand/);
+});
+
+test('등록 단계: 포스터가 나오면 말이 바뀌고, 저장하지 못하면 비상이다. 화면이 끝난 일을 권에게 알린다', () => {
+  assert.equal(K.say(reg({ step: 2, poster: true })).mood, 'thanks');
+  assert.equal(K.say(reg({ step: 2, poster: true, err: true })).mood, 'alert');
+  const html = read('seller/index.html');
+  for (const w of ['새 원단을 등록했어요!', '상품을 고쳤어요!', '가게 정보를 저장했어요!']) assert.ok(html.includes(`cheer('${w}'`), w);
+  assert.match(html, /cheer\(`원단 \$\{okN\}개를 등록했어요!`/);
+  assert.match(html, /const bDraw=\(\)=>\{tellReg\(\);/);
+});

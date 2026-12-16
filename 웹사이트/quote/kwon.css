@@ -20,8 +20,8 @@
 .kq-say p { margin: 0; }
 .kq-big { font-family: var(--serif); font-size: 23px; font-weight: 800; line-height: 1.35; letter-spacing: -.03em; color: var(--navy); text-wrap: balance; }
 .kq-say .kq-sub { margin-top: 4px; font-size: 14px; line-height: 1.5; color: var(--muted); text-wrap: pretty; }
-@keyframes kq-run { 50% { transform: translateY(-6px) rotate(2deg); } }
-@media (prefers-reduced-motion: no-preference) { .kq-fig[data-mood="busy"] { animation: kq-run .55s ease-in-out infinite; } }
+@keyframes kq-work { 50% { transform: rotate(-2.5deg) translateY(-2px); } }
+@media (prefers-reduced-motion: no-preference) { .kq-fig[data-mood="busy"] { transform-origin: 50% 100%; animation: kq-work 1.1s ease-in-out infinite; } }
 
 /* ── 대화 ── */
 .kq .pane { border-radius: 0 0 16px 16px; height: calc(100vh - 290px); }
@@ -32,6 +32,9 @@
 .kq .msg.bot::before { content: ""; position: absolute; left: -44px; top: -2px; width: 36px; height: 36px; border-radius: 50%; background: var(--peach) url("/images/kwon/kwon-face.webp") center / cover; }
 .kq .msg.bot + .msg.bot::before { display: none; }
 .kq .msg.bot.sub { color: var(--muted); }
+/* 첫인사·기다림의 큰 그림(quote.css)은 맨 위 권의 자리로 옮겼으니, 대화에서는 얼굴만 (권이 두 번 나오지 않게) */
+.kq .msg.q-hello, .kq .msg.q-wait { display: block; min-height: 0; }
+.kq .msg.bot.q-hello::before, .kq .msg.bot.q-wait::before { right: auto; bottom: auto; animation: none; }
 
 /* ── 카드 ── */
 .kq .card { border: 1px solid #e0dad2; border-radius: 16px; padding: 16px; gap: 10px; }

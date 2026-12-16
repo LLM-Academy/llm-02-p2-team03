@@ -256,15 +256,15 @@ ol.steps li i{width:26px;height:26px;font-size:13px;color:#5f574f}
 /* 올린 상품 고치기 창 (2026-12-16 점검: 올린 뒤 값·이름을 고칠 수 없었음) */
 .pc .act{flex-wrap:wrap}.pc .act button{white-space:nowrap;padding:0 8px;min-height:40px}
 .pc .act button.pri{flex:1 0 100%;background:var(--denim);border-color:var(--denim);color:#fff;font-weight:700}
-.pe{width:min(440px,calc(100vw - 32px));box-sizing:border-box;padding:0;border:0;border-radius:18px;color:var(--ink)}
-.pe::backdrop{background:rgba(29,27,25,.55)}
-.pe form{display:grid;gap:14px;padding:24px}
-.pe h2{margin:0;font-size:21px;color:var(--denim)}.pe-s{margin:-6px 0 0;font-size:14px;line-height:1.6;color:#5f574f}
-.pe label{display:grid;gap:6px;font-size:14px;font-weight:700}
-.pe input{width:100%;box-sizing:border-box;min-height:46px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;font-size:16px;font-weight:400;color:var(--ink)}
-.pe input:focus-visible{outline:3px solid var(--thread);outline-offset:1px}
-.pe-2{display:grid;grid-template-columns:1.3fr 1fr;gap:12px}
-.pe-e{margin:0;font-size:14px;font-weight:600;color:#a02a1c}.pe-e:empty{display:none}
-.pe-b{display:grid;grid-template-columns:1fr 1.6fr;gap:8px}
-.pe-b button{min-height:48px;border-radius:999px;border:1px solid var(--line);background:#fff;font:inherit;font-size:15px;font-weight:700;color:var(--ink);cursor:pointer}
-.pe-b .pe-ok{border-color:var(--acc);background:var(--acc);color:#fff}.pe-b button:disabled{opacity:.6}
+.med{width:min(440px,calc(100vw - 32px));box-sizing:border-box;padding:0;border:0;border-radius:18px;color:var(--ink)}
+.med::backdrop{background:rgba(29,27,25,.55)}
+.med form{display:grid;gap:14px;padding:24px}
+.med h2{margin:0;font-size:21px;color:var(--denim)}.med-s{margin:-6px 0 0;font-size:14px;line-height:1.6;color:#5f574f}
+.med label{display:grid;gap:6px;font-size:14px;font-weight:700}
+.med input{width:100%;box-sizing:border-box;min-height:46px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;font-size:16px;font-weight:400;color:var(--ink)}
+.med input:focus-visible{outline:3px solid var(--thread);outline-offset:1px}
+.med-2{display:grid;grid-template-columns:1.3fr 1fr;gap:12px}
+.med-e{margin:0;font-size:14px;font-weight:600;color:#a02a1c}.med-e:empty{display:none}
+.med-b{display:grid;grid-template-columns:1fr 1.6fr;gap:8px}
+.med-b button{min-height:48px;border-radius:999px;border:1px solid var(--line);background:#fff;font:inherit;font-size:15px;font-weight:700;color:var(--ink);cursor:pointer}
+.med-b .med-ok{border-color:var(--acc);background:var(--acc);color:#fff}.med-b button:disabled{opacity:.6}
