@@ -118,12 +118,22 @@ ol.steps li i{width:26px;height:26px;font-size:13px;color:#5f574f}
 .sform label.l,.sform span.l{font-size:14px;color:#5f574f}
 .sform label.l b,.sform span.l b{font-size:15.5px;color:var(--denim)}
 .sform .req{border-radius:6px;background:#fff;color:var(--acc);border:1px solid #e3b79e}
-.sform .row2:has(select){grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,1fr)}
+/* 위치(지구·층·호수)와 영업시간 칸 (2026-12-16 점검: 휴대폰에서 세 칸이 한 줄에 끼어 '층'·'호수' 안내 글이 잘렸음) */
+@media (min-width:600px){.sform .row2:has(select){grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr)}}
+@media (max-width:599px){.sform .row2:has(select){grid-template-columns:repeat(2,minmax(0,1fr))}.sform .row2:has(select) select{grid-column:1/-1}}
 .sform .row2:has(input[type=time]){grid-template-columns:repeat(2,minmax(0,1fr))} /* '오전 09:00' 이 잘리지 않게 */
 .sform .saybox.merged{border:0;background:var(--tag);padding:18px}
 .shopgrid aside>h2{font-size:21px;margin:0 0 12px;color:var(--denim)}
 
-.pc .act{margin-top:auto;padding-top:10px} /* 이름 길이가 달라도 단추 줄을 맞춘다 */
+.pc .act{margin-top:auto;padding-top:10px}
+/* 등록 확인 칸: 가격 안내 글이 잘리지 않게 칸을 넓히고, 휴대폰에서는 한 칸씩 (2026-12-16 점검) */
+.fgrid .mini.num{width:100%;max-width:220px}
+@media (max-width:480px){.fgrid{grid-template-columns:minmax(0,1fr)}.fgrid .mini.num{max-width:none}}
+/* 대시보드 아래 상자: 좁아져도 금액·단추 글자가 칸을 넘거나 꺾이지 않게 (2026-12-16 점검) */
+#v-dash .kd-big{grid-template-columns:repeat(auto-fit,minmax(min(100%,118px),1fr))}
+#v-dash .kd-big b{white-space:nowrap}
+#v-dash .kd-row>span{min-width:0;overflow-wrap:anywhere}
+#v-dash .kd-row .btn{flex:none;white-space:nowrap} /* 이름 길이가 달라도 단추 줄을 맞춘다 */
 
 .foot{background-color:var(--denim)}
 
