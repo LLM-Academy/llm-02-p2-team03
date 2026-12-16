@@ -396,40 +396,14 @@ h1,.hero h1,.sec h2,.poster h3,.mhead h1{font-family:"Nanum Myeongjo","Noto Seri
 </style>
 <link rel="stylesheet" href="/css/seller-kwon.css">
 <style id="simple">
-/* 2026-12-16 피드백: 색이 많아 정신없음 · 버튼끼리 구분이 안 됨 · 더 간소화.
-   규칙: 바탕은 흰색·연회색만, 누르는 버튼은 검정(주 버튼)과 검정 테두리(보조 버튼) 두 가지, 색은 '상태'에만 씀(빨강=필수·늦음, 초록=완료) */
-.sbar{position:sticky;top:0;z-index:60;display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:#1d1e20;color:#fff;padding:12px 24px;font-size:16px}
+/* 2026-12-16 피드백으로 더한 기능의 모양. 색과 버튼은 배포본(seller-kwon.css)을 그대로 따라요.
+   상인 전용 띠 · 견적 상태 띠 · 여러 원단 한 번에 · 포스터 안에서 고치기 · 필수 빈칸 표시 */
+.sbar{position:sticky;top:0;z-index:60;display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:var(--denim,#22304d);color:#fff;padding:12px 24px;font-size:16px}
 .sbar b{font-size:19px;letter-spacing:-.01em}
 .sbar span{opacity:.85}
-.sbar-go{margin-left:auto;background:#fff;color:#1d1e20!important;font-weight:800;border-radius:99px;padding:9px 18px;text-decoration:none;font-size:15px}
-.sbar-go:hover{background:#ffe7a8}
-.shead .tbadge,.shead .tosite{display:none!important}
-.kw{background:#f4f3f0!important;min-height:0!important}
-.kw::before,.kw::after{display:none!important}
-.kw-fig,.kw-facts,.kb-fig{display:none!important}
-.kw-in{padding:14px 24px!important;min-height:0!important}
-.kw-say{background:#fff!important;border:1px solid #d8d3cc!important;box-shadow:none!important}
-.kw-say::before{display:none!important}
-.kw-go a{background:#1d1e20!important;color:#fff!important;border-color:#1d1e20!important}
-.btn{background:#1d1e20!important;color:#fff!important;border:2px solid #1d1e20!important}
-.btn:hover{background:#000!important}
-.btn.ghost,.btn.sm.ghost,.kd-row .btn.ghost{background:#fff!important;color:#1d1e20!important;border:2px solid #1d1e20!important}
-.btn.ghost:hover{background:#f1efea!important}
-.btn[disabled],.btn:disabled{background:#e4e1dc!important;color:#8a847b!important;border-color:#e4e1dc!important;opacity:1!important;cursor:not-allowed}
-.saybox.merged,.saybox.merged.shopsay{background:#fff!important;border:1px solid #d8d3cc!important}
-.saybox .mg-req li{background:#fff!important;color:#c62828!important;border:1.5px solid #c62828!important}
-.saybox .mg-req li.opt{color:#6b6359!important;border-color:#b9b2a8!important;border-style:dashed!important}
-.cutline li,.pane,.two .pane{background:#fff!important}
-.tag.t-say,.tag.t-see,.tag.t-ai{background:#fff!important;color:#4a4540!important;border:1px solid #b9b2a8!important}
-.opt{background:#fff!important;color:#1d1e20!important;border:1.5px solid #cfc9c0!important}
-.opt.on{background:#1d1e20!important;color:#fff!important;border-color:#1d1e20!important}
-ol.steps li.on,ol.steps li.done,.steps li.on,.steps li.done{color:#1d1e20!important;border-color:#1d1e20!important}
-ol.steps li.on i,ol.steps li.done i{background:#1d1e20!important;color:#fff!important}
-.fchip.on{background:#1d1e20!important;border-color:#1d1e20!important}
-ol.steps,.steps{grid-template-columns:repeat(5,minmax(0,1fr))!important}
-.micbtn{border-color:#1d1e20!important;color:#1d1e20!important}
-.micbtn.on{background:#c62828!important;border-color:#c62828!important;color:#fff!important}
-.mode.ok2{background:#f4f3f0!important;color:#4a4540!important}
+.sbar-go{margin-left:auto;background:#fff;color:var(--denim,#22304d)!important;font-weight:800;border-radius:99px;padding:9px 18px;text-decoration:none;font-size:15px}
+.sbar-go:hover{background:var(--tag,#f8e9df)}
+ol.steps,.steps{grid-template-columns:repeat(5,minmax(0,1fr))!important} /* 단계가 다섯 개(포스터 추가)라 한 줄에 */
 /* 견적·주문: 상태를 카드 맨 위에 크게 */
 .qst{display:block;font-size:18px;font-weight:800;padding:8px 12px;border-radius:10px;margin:0 0 6px}
 .qst.s-new{background:#c62828;color:#fff}
@@ -441,27 +415,27 @@ ol.steps,.steps{grid-template-columns:repeat(5,minmax(0,1fr))!important}
 .bt-h{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between}
 .bt-h h2{margin:0;font-size:20px}
 .bt-it{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:14px;align-items:center;border:1px solid #d8d3cc;border-radius:12px;padding:10px;background:#fff}
-.bt-it.ready{border:2px solid #1d1e20}
+.bt-it.ready{border:2px solid var(--acc)}
 .bt-it.done{background:#f3f8f4;border-color:#2f6b47}
 .bt-it.err{border-color:#c62828}
 .bt-im{width:96px;height:72px;border-radius:8px;background:#eee center/cover no-repeat;overflow:hidden}
 .bt-im video{width:100%;height:100%;object-fit:cover}
 .bt-st{font-size:15px;font-weight:800}
-.bt-st.wait{color:#6b6359}.bt-st.run{color:#1d1e20}.bt-st.ready{color:#1d1e20}.bt-st.done{color:#2f6b47}.bt-st.err{color:#c62828}
+.bt-st.wait{color:#6b6359}.bt-st.run{color:var(--denim,#22304d)}.bt-st.ready{color:var(--acc)}.bt-st.done{color:#2f6b47}.bt-st.err{color:#c62828}
 .bt-sub{font-size:13px;color:#6b6359;margin-top:2px}
 .bt-act{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .bt-act .btn{width:auto;min-height:42px;padding:0 16px;font-size:14px}
 .bt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:16px}
-.bt-card{border:2px solid #1d1e20;border-radius:14px;padding:12px;background:#fff;display:grid;gap:10px;align-content:start}
+.bt-card{border:1px solid var(--line);box-shadow:0 14px 30px -26px rgba(60,30,10,.6);border-radius:14px;padding:12px;background:#fff;display:grid;gap:10px;align-content:start}
 .bt-top{display:flex;gap:10px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap}
 .bt-card .poster{margin:0}
-.bt-bulk{position:sticky;bottom:0;z-index:5;display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#fff;border:2px solid #1d1e20;border-radius:14px;padding:12px 16px;box-shadow:0 -8px 20px -12px rgba(0,0,0,.25)}
+.bt-bulk{position:sticky;bottom:0;z-index:5;display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#fff;border:2px solid var(--acc);border-radius:14px;padding:12px 16px;box-shadow:0 -8px 20px -12px rgba(0,0,0,.25)}
 .bt-bulk p{margin:0;font-size:15px}.bt-bulk .btn{width:auto;min-width:240px;font-size:16px}
 /* 포스터 고치기 */
 .pedit{display:grid;gap:10px;border:1px solid #d8d3cc;border-radius:12px;padding:14px;background:#fff;margin:12px 0}
 .pedit label{display:grid;gap:4px;font-size:13px;color:#6b6359}
 .pedit input,.pedit textarea{font:inherit;font-size:16px;border:1px solid #cfc9c0;border-radius:10px;padding:8px 10px;color:#1d1e20}
-.poster.editing .pe{border-bottom:2px dashed #1d1e20;cursor:text;outline:none;padding:0 2px;min-width:2em;display:inline-block}
+.poster.editing .pe{border-bottom:2px dashed var(--acc);cursor:text;outline:none;padding:0 2px;min-width:2em;display:inline-block}
 .poster.editing .pe:hover{background:#fff7d6}
 .poster.editing .pe:focus{background:#fff7d6;border-bottom-style:solid}
 .poster.editing .pe:empty{min-width:9em;background:#fff1f1;border-bottom-color:#c62828}
@@ -475,8 +449,8 @@ ol.steps,.steps{grid-template-columns:repeat(5,minmax(0,1fr))!important}
 .poster dd.need{background:#fff1f1;outline:2px solid #c62828;outline-offset:2px;border-radius:6px}
 .poster .pneed{margin:0 0 8px;padding:8px 10px;border-radius:8px;background:#c62828;color:#fff;font-size:13px;line-height:1.45}
 .poster .pneed b{color:#fff}
-.pchip{font:inherit;font-size:13px;border:1.5px solid #cfc9c0;background:#fff;color:#1d1e20;border-radius:99px;padding:4px 11px;cursor:pointer;min-height:32px}
-.pchip.on{background:#1d1e20;color:#fff;border-color:#1d1e20}
+.pchip{font:inherit;font-size:13px;border:1.5px solid #cfc9c0;background:#fff;color:var(--ink);border-radius:99px;padding:4px 11px;cursor:pointer;min-height:32px}
+.pchip.on{background:var(--ind);color:#fff;border-color:var(--ind)}
 .prow{display:flex;gap:10px;flex-wrap:wrap}.prow .btn{flex:1;min-width:180px}
 .phone[data-step="p"] .body{max-width:760px;margin:0 auto}
 .phone[data-step="p"] .poster{margin:12px 0}
