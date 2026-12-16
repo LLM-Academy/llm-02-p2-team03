@@ -160,3 +160,15 @@ form#send input { flex: 1; }
 .msg.q-wait::before { background-image: url(/images/kwon/kwon-work.webp); }
 @media (prefers-reduced-motion: no-preference) { .msg.q-wait::before { animation: q-nod 1.4s ease-in-out infinite; transform-origin: 50% 100%; } }
 @keyframes q-nod { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-2.5deg) translateY(-2px); } }
+
+/* 상인: 견적 요청과 결제된 주문을 나눠서, 한 건은 한 곳에만 (2026-12-16 사용자) */
+.q-section small { margin-left: 8px; font-size: 13px; font-weight: 500; color: var(--muted); }
+.kj-embed #quotesBox { min-width: 0; padding-top: 16px; }
+.kj-embed .card .order-facts { gap: 4px 12px; }
+.kj-embed .card .order-facts .num, .kj-embed .card .order-facts .num:nth-child(2) { font-size: 15px; font-weight: 600; line-height: 1.5; color: var(--ink); }
+.kj-embed #ordersBox .card h3 .pill { padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; } /* 어디서 온 주문인지는 작게, 상태는 크게 */
+/* 넓은 화면: 두 칸을 비슷하게 나누고 주문도 두 줄로 (한쪽만 길어져 빈칸이 생기지 않게) */
+@media (min-width: 1400px) {
+  .kj-embed .q-main { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .kj-embed #orderList { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); align-items: start; }
+}
