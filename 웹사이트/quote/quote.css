@@ -150,7 +150,7 @@ form#send input { flex: 1; }
 
 /* 2026-12-16 피드백: 견적·주문 상태가 눈에 안 보임 → 상태 표시를 크게 */
 .kj-embed .pill { display: inline-block; font-size: 17px; font-weight: 800; padding: 8px 14px; border-radius: 10px; }
-.kj-embed .pill.st-requested { background: #c62828; }
+.kj-embed .pill.st-requested { background: #fbeae6; color: #a33b2c; border: 1.5px solid #e2a497; }
 
 /* 디자이너 권 (2026-12-16 사용자가 보낸 그림): 첫인사는 견본을 든 권, 답을 준비하는 동안은 줄자로 재는 권 */
 .msg.q-hello, .msg.q-wait { position: relative; display: flex; align-items: center; margin-left: 92px; padding: 12px 16px; border-radius: 14px; font-size: 15px; line-height: 1.6; }
