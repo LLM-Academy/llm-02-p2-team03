@@ -126,7 +126,8 @@ ol.steps li i{width:26px;height:26px;font-size:13px;color:#5f574f}
 /* 가게 정보 말로 입력: 예시 글이 칸 안에서 잘리지 않게, 칸이 글 길이만큼 커진다 (2026-12-16).
    field-sizing 을 모르는 브라우저는 아래 최소 높이로 다 보인다 */
 #s-said{min-height:150px;field-sizing:content}
-@supports not (field-sizing:content){#s-said{min-height:190px}@media (max-width:599px){#s-said{min-height:350px}}@media (min-width:1700px){#s-said{min-height:260px}}}
+@media (max-width:599px){.shopsay .tawrap #s-said{padding-right:12px!important;padding-bottom:84px}} /* 좁은 화면: 마이크를 글 옆이 아니라 아래에 */
+@supports not (field-sizing:content){#s-said{min-height:190px}@media (max-width:599px){#s-said{min-height:370px}}@media (min-width:1700px){#s-said{min-height:260px}}}
 .shopgrid aside>h2{font-size:21px;margin:0 0 12px;color:var(--denim)}
 
 .pc .act{margin-top:auto;padding-top:10px}
