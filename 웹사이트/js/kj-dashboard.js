@@ -226,12 +226,12 @@
   var STYLE = [
     // 상인 페이지(견적·주문·내 상품)의 숫자 칸·회색 바탕 칸·카드 모양을 그대로 따라요
     '.kd-sec{margin-bottom:30px}',
-    '.kd-sec>h2{font-size:24px;margin:0 0 14px;font-weight:700;letter-spacing:-.01em}',
+    '.kd-sec>h2{font-size:27px;margin:0 0 14px;font-weight:700;letter-spacing:-.01em}',
     '.kd-sum{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}',
-    '.kd-sum button{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;text-align:left;font:inherit;color:var(--ink);cursor:pointer;min-height:44px}',
+    '.kd-sum button{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;text-align:left;font:inherit;color:var(--ink);cursor:pointer;min-height:48px}',
     '.kd-sum button:hover{border-color:var(--acc)}',
-    '.kd-sum b{display:block;font-size:24px;font-weight:800;line-height:1.2}',
-    '.kd-sum span{font-size:12px;color:var(--sub)}',
+    '.kd-sum b{display:block;font-size:27px;font-weight:800;line-height:1.2}',
+    '.kd-sum span{font-size:16px;color:var(--sub)}',
     '.kd-sum .r b{color:var(--red)}',
     '.kd-cols{display:grid;grid-template-columns:1.2fr 1fr;gap:18px}',
     '.kd-col{background:var(--bg2);border-radius:14px;padding:10px}',
@@ -240,56 +240,56 @@
     '.kd-c:last-child{margin-bottom:0}',
     '.kd-c.act{border-color:var(--acc)}',
     '.kd-c.late{border:2px solid var(--red)}',
-    '.kd-c .who2{font-size:12px;color:var(--sub)}',
-    '.kd-c h3{font-size:17px;margin:2px 0 4px;line-height:1.35}',
-    '.kd-c .meta{font-size:13px;color:#4a413a}',
-    '.kd-c .st{font-size:13px;font-weight:700;color:var(--acc);margin-top:4px}',
+    '.kd-c .who2{font-size:16px;color:var(--sub)}',
+    '.kd-c h3{font-size:19px;margin:2px 0 4px;line-height:1.35}',
+    '.kd-c .meta{font-size:16px;color:#4a413a}',
+    '.kd-c .st{font-size:16px;font-weight:700;color:var(--acc);margin-top:4px}',
     '.kd-c .st.wait{color:var(--sub)}',
     '.kd-c .st.done{color:var(--ok)}',
     '.kd-c .st.off{color:var(--sub);font-weight:400}',
-    '.kd-c .btn{min-height:42px;font-size:14px;white-space:nowrap}',
-    '.kd-empty{color:var(--sub);font-size:14px;padding:14px 6px;margin:0}',
-    '.kd-more{font-size:13px;color:var(--sub);margin:10px 4px 0}',
+    '.kd-c .btn{min-height:48px;font-size:17px;white-space:nowrap}',
+    '.kd-empty{color:var(--sub);font-size:17px;padding:14px 6px;margin:0}',
+    '.kd-more{font-size:16px;color:var(--sub);margin:10px 4px 0}',
     '.kd-more summary{cursor:pointer;padding:6px 0}',
     '.kd-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-bottom:40px}',
     '.kd-box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:0 14px 30px -26px rgba(60,30,10,.6)}',
     '.kd-box .eyebrow{margin-bottom:6px}',
-    '.kd-box h2{font-size:20px;margin:0 0 4px;font-weight:700}',
-    '.kd-box .sub{font-size:13px;color:var(--sub);margin:0 0 12px}',
-    '.kd-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:15px}',
+    '.kd-box h2{font-size:22px;margin:0 0 4px;font-weight:700}',
+    '.kd-box .sub{font-size:16px;color:var(--sub);margin:0 0 12px}',
+    '.kd-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:18px}',
     '.kd-row:first-of-type{border-top:0}',
-    '.kd-row .btn{min-height:40px;font-size:13px;padding:0 16px}',
+    '.kd-row .btn{min-height:48px;font-size:16px;padding:0 16px}',
     '.kd-big{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}',
     '.kd-big div{background:var(--bg2);border-radius:10px;padding:10px 12px}',
-    '.kd-big b{display:block;font-size:22px;font-weight:800}',
-    '.kd-big span{font-size:12px;color:var(--sub)}',
-    '.kd-rank{display:inline-flex;width:22px;height:22px;border-radius:50%;background:var(--indbg);color:var(--acc);font-size:12px;font-weight:800;align-items:center;justify-content:center;margin-right:8px}',
-    '.kd-note{font-size:13px;color:var(--sub);background:var(--bg2);border-radius:10px;padding:8px 12px;margin:0}',
+    '.kd-big b{display:block;font-size:24px;font-weight:800}',
+    '.kd-big span{font-size:16px;color:var(--sub)}',
+    '.kd-rank{display:inline-flex;width:22px;height:22px;border-radius:50%;background:var(--indbg);color:var(--acc);font-size:16px;font-weight:800;align-items:center;justify-content:center;margin-right:8px}',
+    '.kd-note{font-size:16px;color:var(--sub);background:var(--bg2);border-radius:10px;padding:8px 12px;margin:0}',
     '.kd-chart{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:30px;position:relative;box-shadow:0 14px 30px -26px rgba(60,30,10,.6)}',
     '.kd-chart .hd{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:6px}',
     '.kd-chart .eyebrow{margin-bottom:6px}',
-    '.kd-chart h2{font-size:20px;margin:0 0 4px;font-weight:700}',
-    '.kd-chart .tot{font-size:13px;color:var(--sub);margin:0}',
-    '.kd-chart .tot b{color:var(--ink);font-size:22px;font-weight:800;margin-right:6px}',
+    '.kd-chart h2{font-size:22px;margin:0 0 4px;font-weight:700}',
+    '.kd-chart .tot{font-size:16px;color:var(--sub);margin:0}',
+    '.kd-chart .tot b{color:var(--ink);font-size:24px;font-weight:800;margin-right:6px}',
     '.kd-seg{display:flex;gap:6px;background:var(--bg2);border-radius:14px;padding:6px}',
-    '.kd-seg .fchip{min-height:40px}',
+    '.kd-seg .fchip{min-height:48px}',
     '.kd-svg{display:block;width:100%;height:auto;overflow:visible}',
-    '.kd-svg text{font-size:12px;fill:var(--sub);pointer-events:none}',
+    '.kd-svg text{font-size:16px;fill:var(--sub);pointer-events:none}',
     '.kd-svg .cross,.kd-svg .dot{opacity:0;pointer-events:none}',
     '.kd-svg g:hover .cross,.kd-svg g:hover .dot,.kd-svg .hit:focus-visible~.cross,.kd-svg .hit:focus-visible~.dot{opacity:1}',
-    '.kd-svg .mk{fill:var(--ink);font-weight:700;font-size:13px}',
+    '.kd-svg .mk{stroke:#fff;stroke-width:4px;paint-order:stroke;fill:var(--ink);font-weight:700;font-size:16px}',
     '.kd-svg .hit{fill:transparent;cursor:pointer}',
     '.kd-svg .hit:focus{outline:none}',
-    '.kd-ex{font-size:13px;color:var(--sub);margin:6px 0 0}',
+    '.kd-ex{font-size:16px;color:var(--sub);margin:6px 0 0}',
     '.kd-ex b{color:var(--ink)}',
     '.kd-ex .hi,.kd-ex .lo{font-weight:700;color:var(--acc)}',
     '.kd-ex .sep{margin:0 8px}',
-    '.kd-tip{position:absolute;pointer-events:none;background:var(--dark);color:#fff;border-radius:10px;padding:8px 12px;font-size:13px;line-height:1.5;white-space:nowrap;transform:translate(-50%,-100%);z-index:2}',
-    '.kd-tip b{font-size:15px}',
-    '.kd-table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}',
+    '.kd-tip{position:absolute;pointer-events:none;background:var(--dark);color:#fff;border-radius:10px;padding:8px 12px;font-size:16px;line-height:1.5;white-space:nowrap;transform:translate(-50%,-100%);z-index:2}',
+    '.kd-tip b{font-size:18px}',
+    '.kd-table{width:100%;border-collapse:collapse;font-size:17px;margin-top:8px}',
     '.kd-table th,.kd-table td{text-align:right;padding:6px 8px;border-top:1px solid var(--line)}',
     '.kd-table th:first-child,.kd-table td:first-child{text-align:left}',
-    '@media(max-width:820px){.kd-cols,.kd-grid{grid-template-columns:1fr}.kd-sum{grid-template-columns:1fr 1fr}}',
+    '@media(max-width:1180px){.kd-cols,.kd-grid{grid-template-columns:minmax(0,1fr)}.kd-sum{grid-template-columns:1fr 1fr}}',
   ].join('');
 
   function esc(s) {
@@ -378,6 +378,18 @@
             return '<div class="kd-row"><span><span class="kd-rank">' + (i + 1) + '</span>' + esc(r.name) + '</span><span>♥ ' + r.likes + ' · 🛒 ' + r.carts + '</span></div>';
           }).join('') : '<p class="kd-note">손님 찜·장바구니 수는 서버에 가게별 집계가 생기면 보여요.</p>') + '</section>' +
       '</div>';
+    sizeChart();
+  }
+  /** 그래프 칸의 실제 폭을 재서, 달라졌으면 그 폭으로 다시 그려요 */
+  function sizeChart() {
+    var el = document.querySelector('#v-dash .kd-chart'), svg = el && el.querySelector('.kd-svg');
+    if (!svg || !S.data) return;
+    var w = Math.round(svg.parentNode.clientWidth - 2 * parseFloat(window.getComputedStyle(el).paddingLeft));
+    if (w < 200 || Math.abs(w - (S.cw || 760)) < 2) return;
+    var open = !!el.querySelector('details[open]');
+    S.cw = w;
+    el.outerHTML = chart(S.data.orders, Date.now());
+    if (open) document.querySelector('#v-dash .kd-chart details').open = true;
   }
 
   function niceMax(v) {
@@ -399,7 +411,8 @@
   function chart(orders, now) {
     var rows = KJDash.series(orders, S.chart, now), ex = KJDash.extremes(rows);
     var total = rows.reduce(function (a, r) { return a + r.sales; }, 0), cnt = rows.reduce(function (a, r) { return a + r.count; }, 0);
-    var W = 760, H = 230, L = 44, R = 20, T = 30, B = 26, pw = W - L - R, ph = H - T - B;
+    // 그래프는 보이는 폭 그대로 그려요. 줄여서 보여 주면 글자까지 작아져서 어르신이 못 읽어요 (2026-12-17)
+    var W = S.cw || 760, H = 260, L = 62, R = 24, T = 36, B = 34, pw = W - L - R, ph = H - T - B;
     var max = niceMax(Math.max.apply(null, rows.map(function (r) { return r.sales; })) || 0);
     var step = rows.length > 1 ? pw / (rows.length - 1) : 0;
     var X = function (i) { return L + step * i; }, Y = function (v) { return T + ph - (v / max) * ph; };
@@ -407,15 +420,15 @@
     var grid = [0, 0.5, 1].map(function (f) {
       var v = max * f, yy = f1(Y(v));
       return '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + yy + '" y2="' + yy + '" stroke="' + (f ? '#e7e3dd' : '#cfc9c0') + '" stroke-width="1"/>' +
-        '<text x="' + (L - 8) + '" y="' + (Number(yy) + 4) + '" text-anchor="end">' + manwon(v) + '</text>';
+        '<text x="' + (L - 8) + '" y="' + (Number(yy) + 6) + '" text-anchor="end">' + manwon(v) + '</text>';
     }).join('');
     var pts = rows.map(function (r, i) { return f1(X(i)) + ',' + f1(Y(r.sales)); });
     var line = '<polyline points="' + pts.join(' ') + '" fill="none" stroke="#b4552c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
     var area = '<polygon points="' + f1(X(0)) + ',' + f1(T + ph) + ' ' + pts.join(' ') + ' ' + f1(X(rows.length - 1)) + ',' + f1(T + ph) + '" fill="#b4552c" fill-opacity=".1"/>';
-    var every = rows.length > 8 ? 2 : 1;
+    var every = Math.max(1, Math.ceil(58 / (step || 58)));
     var cols = rows.map(function (r, i) {
       var x = X(i), y = Y(r.sales), x0 = i ? x - step / 2 : L - 10, x1 = i < rows.length - 1 ? x + step / 2 : W - R + 10;
-      var lab = (rows.length - 1 - i) % every === 0 ? '<text x="' + f1(x) + '" y="' + (H - 6) + '" text-anchor="middle">' + esc(r.label) + '</text>' : '';
+      var lab = (rows.length - 1 - i) % every === 0 ? '<text x="' + f1(x) + '" y="' + (H - 8) + '" text-anchor="middle">' + esc(r.label) + '</text>' : '';
       return '<g><rect class="hit" tabindex="0" data-i="' + i + '" x="' + f1(x0) + '" y="' + T + '" width="' + f1(x1 - x0) + '" height="' + ph + '" aria-label="' +
         esc(r.full + ' 매출 ' + (r.sales ? won(r.sales) : '0원') + ', 주문 ' + r.count + '건') + '"/>' +
         '<line class="cross" x1="' + f1(x) + '" x2="' + f1(x) + '" y1="' + T + '" y2="' + (T + ph) + '" stroke="#cfc9c0" stroke-width="1"/>' +
@@ -423,9 +436,9 @@
     }).join('');
     // 최고·최저: 점과 이름표 (글자는 글자색, 점만 그래프 색)
     var mark = function (i, kind) {
-      var x = X(i), y = Y(rows[i].sales), up = kind === 'hi' || y > T + ph - 22;
-      var anchor = x < L + 50 ? 'start' : x > W - R - 50 ? 'end' : 'middle';
-      var ty = up ? y - 12 : y + 20;
+      var x = X(i), y = Y(rows[i].sales), up = kind === 'hi' || y > T + ph - 28;
+      var anchor = x < L + 75 ? 'start' : x > W - R - 75 ? 'end' : 'middle';
+      var ty = up ? y - 13 : y + 24;
       return '<circle cx="' + f1(x) + '" cy="' + f1(y) + '" r="5" fill="' + (kind === 'hi' ? '#b4552c' : '#fff') + '" stroke="#b4552c" stroke-width="2"/>' +
         '<text class="mk" x="' + f1(x) + '" y="' + f1(ty) + '" text-anchor="' + anchor + '">' + (kind === 'hi' ? '최고 ' : '최저 ') + esc(rows[i].sales ? won(rows[i].sales) : '0원') + '</text>';
     };
@@ -550,6 +563,7 @@
     host.addEventListener('click', onClick);
     ['mouseover', 'focusin'].forEach(function (ev) { host.addEventListener(ev, tip); });
     host.addEventListener('mouseleave', function () { var t = document.getElementById('kd-tip'); if (t) t.hidden = true; });
+    window.addEventListener('resize', sizeChart);
     if (window.location.hash === '#dash') { var a = document.querySelector('#menu a[data-v="dash"]'); if (a) a.click(); }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);

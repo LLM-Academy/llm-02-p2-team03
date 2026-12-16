@@ -308,8 +308,8 @@
     });
     var box = el('section', { id: 'kj-customer-gate', role: 'status', style: 'box-sizing:border-box;width:100%;max-width:560px;margin:56px auto 96px;padding:0 20px;text-align:center' });
     box.append(el('img', { src: '/images/kwon/kwon-sorry.webp', alt: '', style: 'height:180px;width:auto;margin:0 auto 18px;display:block' }));
-    box.append(el('h1', { style: 'font-size:24px;margin:0 0 8px' }, '상인 계정으로 보는 화면이에요'));
-    box.append(el('p', { style: 'font-size:16px;line-height:1.6;margin:0 0 22px;word-break:keep-all;text-wrap:balance' }, '지금은 손님 계정으로 로그인돼 있어요. 가게를 등록하려면 상인 계정으로 로그인해 주세요.'));
+    box.append(el('h1', { style: 'font-size:27px;margin:0 0 8px' }, '상인 계정으로 보는 화면이에요'));
+    box.append(el('p', { style: 'font-size:18px;line-height:1.6;margin:0 0 22px;word-break:keep-all;text-wrap:balance' }, '지금은 손님 계정으로 로그인돼 있어요. 가게를 등록하려면 상인 계정으로 로그인해 주세요.'));
     var row = el('div', { style: 'display:flex;gap:10px;justify-content:center;flex-wrap:wrap' });
     row.append(el('a', { href: '/', class: 'btn', style: 'width:auto;padding:12px 22px;text-decoration:none' }, '손님 화면으로 가기'));
     var sw = el('button', { type: 'button', class: 'btn ghost', style: 'width:auto;padding:12px 22px' }, '로그아웃하고 상인으로 로그인');
@@ -409,7 +409,7 @@
     d.append.apply(d, arguments);
     return d;
   }
-  var warn = function (t) { return line(t, '', 'margin:8px 0 0;font-size:14px;font-weight:600;color:#a02a1c'); };
+  var warn = function (t) { return line(t, '', 'margin:8px 0 0;font-size:17px;font-weight:600;color:#a02a1c'); };
 
   // 끝나기 7일 안: 권이 깜짝 놀라 뛰어와서 연장할지 물어요. send(action, id) 는 서버에 'ask-extend' 나 'dismiss' 를 보내는 약속(Promise)
   KJSeller.mountAdNotice = function (host, n, send, onDismiss) {
@@ -528,9 +528,9 @@
       var tel = field('사장님 전화번호', { type: 'tel', name: 'phone', maxlength: '20', autocomplete: 'tel', inputmode: 'tel', placeholder: '예: 010-1234-5678', required: '' });
       name.input.value = bare(d.storeName);
       var msg = el('div', { role: 'alert' }), done = pill('결제하기', 'submit'), f = el('form', { novalidate: '' });
-      var p = d.price, small = 'margin:4px 0 0;font-size:13px;color:#6b5a4f';
+      var p = d.price, small = 'margin:4px 0 0;font-size:16px;color:#544d45';
       f.append(name.label, tel.label, line('전화번호는 광고 안내에만 쓰고 관리자만 볼 수 있어요.', '', small),
-        line('한 달 광고비 ' + won(p.total), '', 'margin:14px 0 0;font-size:17px;font-weight:700'),
+        line('한 달 광고비 ' + won(p.total), '', 'margin:14px 0 0;font-size:19px;font-weight:700'),
         line('광고비 ' + won(p.supply) + ' + 부가세 ' + won(p.vat) + ' · 지금은 시험 결제라 실제 돈은 빠져나가지 않아요.', '', small), msg, row(done, pill('취소', false, invite)));
       f.addEventListener('submit', function (e) {
         e.preventDefault();

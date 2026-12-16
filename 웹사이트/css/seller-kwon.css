@@ -20,12 +20,12 @@
 .kw-say,.kw[data-ad="alert"] .kb-bubble{position:relative;margin:0 0 34px;padding:20px 26px 22px;border-radius:20px;background:var(--paper);color:var(--denim);word-break:keep-all}
 .kw-say{grid-area:say}
 .kw-say::before,.kw[data-ad="alert"] .kb-bubble::before{content:"";position:absolute;left:-13px;bottom:38px;border:9px solid transparent;border-left:0;border-right:14px solid var(--paper)}
-.kw .kw-tab{margin:0 0 4px;font-family:"Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif;font-size:15px;font-weight:700;letter-spacing:0;color:var(--acc)}
-.kw-title,.kw[data-ad="alert"] .kb-t{margin:0;font-size:26px;font-weight:800;line-height:1.35;letter-spacing:-.02em;text-wrap:balance}
-.kw-text,.kw[data-ad="alert"] .kb-p{margin:6px 0 0;font-size:16px;line-height:1.6;color:#46506a;text-wrap:pretty}
+.kw .kw-tab{margin:0 0 4px;font-family:"Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif;font-size:18px;font-weight:700;letter-spacing:0;color:var(--acc)}
+.kw-title,.kw[data-ad="alert"] .kb-t{margin:0;font-size:28px;font-weight:800;line-height:1.35;letter-spacing:-.02em;text-wrap:balance}
+.kw-text,.kw[data-ad="alert"] .kb-p{margin:6px 0 0;font-size:18px;line-height:1.6;color:#46506a;text-wrap:pretty}
 .kw-go{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .kw-go:empty{display:none}
-.kw-go a{display:inline-flex;align-items:center;min-height:44px;padding:0 20px;border-radius:999px;background:var(--acc);color:#fff;font-size:15px;font-weight:700;text-decoration:none}
+.kw-go a{display:inline-flex;align-items:center;min-height:48px;padding:0 20px;border-radius:999px;background:var(--acc);color:#fff;font-size:18px;font-weight:700;text-decoration:none}
 .kw-go a:hover{background:#97431f}
 .kw-go a:focus-visible{outline:3px solid var(--thread);outline-offset:3px}
 
@@ -35,15 +35,15 @@
 .kb[hidden]{display:none}
 .kb-bubble{padding:20px 20px 22px;background:var(--tag);color:#2b241f;word-break:keep-all;
   --z:conic-gradient(from 135deg at top,#0000,#000 1deg 89deg,#0000 90deg) top/12px 51% repeat-x,conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) bottom/12px 51% repeat-x;-webkit-mask:var(--z);mask:var(--z)}
-.kb-t{margin:0;font-size:17px;font-weight:800;line-height:1.45;letter-spacing:-.01em}
-.kb-p{margin:6px 0 0;font-size:14px;line-height:1.6;color:#5a4c43}
+.kb-t{margin:0;font-size:19px;font-weight:800;line-height:1.45;letter-spacing:-.01em}
+.kb-p{margin:6px 0 0;font-size:17px;line-height:1.6;color:#5a4c43}
 .kb-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.kb-btn{min-height:40px;padding:0 16px;border-radius:999px;border:1px solid #d9c3b5;background:#fff;color:#2b241f;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.kb-btn{min-height:48px;padding:0 16px;border-radius:999px;border:1px solid #d9c3b5;background:#fff;color:#2b241f;font:inherit;font-size:17px;font-weight:700;cursor:pointer}
 .kb-btn.main{border-color:var(--acc);background:var(--acc);color:#fff}.kb-btn.main:hover{background:#97431f}
 .kb-btn:disabled{opacity:.6;cursor:default}
 .kb-btn:focus-visible{outline:3px solid color-mix(in srgb,var(--acc) 50%,transparent);outline-offset:2px}
-.kb-field{display:block;margin-top:10px;font-size:13px;font-weight:700}
-.kb-field input{display:block;width:100%;max-width:360px;margin-top:4px;padding:10px 12px;border:1px solid #d9c3b5;border-radius:10px;background:#fff;color:#2b241f;font:inherit;font-size:16px;font-weight:400}
+.kb-field{display:block;margin-top:10px;font-size:16px;font-weight:700}
+.kb-field input{display:block;width:100%;max-width:360px;margin-top:4px;padding:10px 12px;border:1px solid #d9c3b5;border-radius:10px;background:#fff;color:#2b241f;font:inherit;font-size:18px;font-weight:400}
 
 /* 광고가 1주일 안에 끝날 때: 광고 이야기가 큰 말풍선으로, 할 일은 옆으로 */
 .kw[data-ad="alert"] .kw-in{grid-template-areas:"fig ad say"}
@@ -51,13 +51,13 @@
 .kw[data-ad="alert"] .kb-bubble{-webkit-mask:none;mask:none;box-shadow:0 0 0 3px #e2543d}
 .kw[data-ad="alert"] .kw-say{padding:16px 20px 18px;border-radius:14px;background:rgba(255,255,255,.12);color:#fff}
 .kw[data-ad="alert"] .kw-say::before{display:none}
-.kw[data-ad="alert"] .kw-tab{color:#f3b48b;font-size:14px}
-.kw[data-ad="alert"] .kw-title{font-size:18px}
-.kw[data-ad="alert"] .kw-text{font-size:14px;color:#dfe4ef}
+.kw[data-ad="alert"] .kw-tab{color:#f3b48b;font-size:17px}
+.kw[data-ad="alert"] .kw-title{font-size:20px}
+.kw[data-ad="alert"] .kw-text{font-size:17px;color:#dfe4ef}
 
 /* 메뉴 옆 할 일 숫자 */
-#menu.menu a em{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-left:6px;padding:0 6px;border-radius:999px;background:var(--acc);color:#fff;font-style:normal;font-size:12px;font-weight:800;line-height:1;vertical-align:1px}
-#menu.menu{font-size:15px}
+#menu.menu a em{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-left:6px;padding:0 6px;border-radius:999px;background:var(--acc);color:#fff;font-style:normal;font-size:16px;font-weight:800;line-height:1;vertical-align:1px}
+#menu.menu{font-size:18px}
 
 /* 주머니 숫자: 넓은 화면에서만 (좁으면 메뉴 옆 숫자와 대시보드가 맡는다) */
 .kw-facts{display:none;grid-area:facts}
@@ -66,12 +66,12 @@
 .wrap{max-width:none;padding:26px var(--side) 48px} /* 화면 끝까지 쓴다 (2026-12-15 사용자: 옆에 빈칸이 너무 많아) */
 .tb,.foot div{max-width:none;padding-left:var(--side);padding-right:var(--side)}
 .view .eyebrow{display:none}
-.mode{font-size:14px}
+.mode{font-size:17px}
 
 /* 숫자 칸: 크게, 할 일이 있는 칸만 벽돌색 실밥 */
 .sum div,.kd-sum button{padding:16px 18px;border-radius:14px}
 .sum b,.kd-sum b{font-size:32px;line-height:1.15;letter-spacing:-.02em;color:var(--denim)}
-.sum span,.kd-sum span{font-size:14px;color:#5f574f}
+.sum span,.kd-sum span{font-size:17px;color:#544d45}
 .sum .r,.kd-sum .r{border-color:transparent;background:repeating-linear-gradient(90deg,var(--acc) 0 11px,transparent 11px 16px) 14px calc(100% - 7px)/calc(100% - 28px) 2px no-repeat,var(--tag)}
 .sum .r b,.kd-sum .r b{color:var(--acc)}
 
@@ -80,43 +80,43 @@
 #v-reg .bar:has(.back[hidden]){display:none}
 /* 단계: 바늘땀으로 이어진다 */
 ol.steps{padding-top:20px}
-ol.steps li{padding-bottom:15px;border-bottom:0;font-size:15px;background:repeating-linear-gradient(90deg,#d8d2c9 0 11px,transparent 11px 16px) left bottom/100% 2px no-repeat}
+ol.steps li{padding-bottom:15px;border-bottom:0;font-size:18px;background:repeating-linear-gradient(90deg,#d8d2c9 0 11px,transparent 11px 16px) left bottom/100% 2px no-repeat}
 ol.steps li.on,ol.steps li.done{border:0;background-image:repeating-linear-gradient(90deg,var(--acc) 0 11px,transparent 11px 16px)}
-ol.steps li i{width:26px;height:26px;font-size:13px;color:#5f574f}
+ol.steps li i{width:26px;height:26px;font-size:16px;color:#544d45}
 /* 왼쪽(영상)과 오른쪽(설명)의 키를 맞춰 빈 곳이 남지 않게 */
 .two{align-items:stretch}
 .pane{display:flex;flex-direction:column}
 .pane>*{flex:none}
-.pane .muted{font-size:15px;color:#5f574f}
+.pane .muted{font-size:18px;color:#544d45}
 .pane h2 i{background:var(--denim)}
 .pane .saybox.merged{flex:1 1 auto;grid-template-rows:auto auto minmax(96px,1fr) auto auto;padding:18px;border:0;border-radius:16px;background:var(--tag)}
 .pane .tawrap,.pane .tawrap textarea{height:100%}
-.cutline li{font-size:13.5px;color:#5f574f;background:#f1f3f8}
-.cutline b{font-size:15px;color:var(--denim)}.cutline b::before{color:var(--acc)}
-.drophint,.recst{font-size:14px;color:#5f574f}
+.cutline li{font-size:16px;color:#544d45;background:#f1f3f8}
+.cutline b{font-size:18px;color:var(--denim)}.cutline b::before{color:var(--acc)}
+.drophint,.recst{font-size:17px;color:#544d45}
 /* 꼭 말할 것: 단추처럼 보이지 않게 이름표로 */
-.saybox.merged .mg-h span{margin:0;font-size:15px;color:var(--denim)}
-.saybox .mg-req li{padding:5px 12px;border:1px solid #e3b79e;border-radius:6px;background:#fff;color:#8c3d1b;font-size:14px}
-.saybox .mg-req li.opt{border-style:dashed;background:transparent;color:#6b5a4f}
-.saybox.merged .mg-sub{font-size:14px;color:#6b5a4f}
+.saybox.merged .mg-h span{margin:0;font-size:18px;color:var(--denim)}
+.saybox .mg-req li{padding:5px 12px;border:1px solid #e3b79e;border-radius:6px;background:#fff;color:#8c3d1b;font-size:17px}
+.saybox .mg-req li.opt{border-style:dashed;background:transparent;color:#544d45}
+.saybox.merged .mg-sub{font-size:17px;color:#544d45}
 .saybox .recst:empty{margin:0;min-height:0}
-.saybox textarea{font-size:17px;line-height:1.6}
+.saybox textarea{font-size:19px;line-height:1.6}
 
 /* ── 대시보드 ──────────────────────────────────────────── */
 .kd-cols{align-items:start}
 .kd-sec>h2,.kd-box h2,.kd-chart h2{color:var(--denim)}
-.kd-c .who2,.kd-box .sub,.kd-big span,.kd-chart .tot,.kd-ex{font-size:14px;color:#5f574f}
-.kd-c .meta,.kd-c .st{font-size:14.5px}
+.kd-c .who2,.kd-box .sub,.kd-big span,.kd-chart .tot,.kd-ex{font-size:17px;color:#544d45}
+.kd-c .meta,.kd-c .st{font-size:17px}
 .fchip.on{background:var(--denim);border-color:var(--denim)}
 
 /* ── 내 상품·가게 정보 ─────────────────────────────────── */
 #v-mine .mode{margin-bottom:14px}
-.pc .loc,.pc .spec{font-size:13.5px;color:#5f574f}
-.pc h3{font-size:17px;color:var(--denim)}
-.pc .act button{min-height:42px;font-size:14px}
+.pc .loc,.pc .spec{font-size:16px;color:#544d45}
+.pc h3{font-size:19px;color:var(--denim)}
+.pc .act button{min-height:48px;font-size:17px}
 .badge{border-radius:6px}
-.sform label.l,.sform span.l{font-size:14px;color:#5f574f}
-.sform label.l b,.sform span.l b{font-size:15.5px;color:var(--denim)}
+.sform label.l,.sform span.l{font-size:17px;color:#544d45}
+.sform label.l b,.sform span.l b{font-size:18px;color:var(--denim)}
 .sform .req{border-radius:6px;background:#fff;color:var(--acc);border:1px solid #e3b79e}
 /* 위치(지구·층·호수)와 영업시간 칸 (2026-12-16 점검: 휴대폰에서 세 칸이 한 줄에 끼어 '층'·'호수' 안내 글이 잘렸음) */
 @media (min-width:600px){.sform .row2:has(select){grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr)}}
@@ -128,16 +128,18 @@ ol.steps li i{width:26px;height:26px;font-size:13px;color:#5f574f}
 #s-said{min-height:150px;field-sizing:content}
 @media (max-width:599px){.shopsay .tawrap #s-said{padding-right:12px!important;padding-bottom:84px}} /* 좁은 화면: 마이크를 글 옆이 아니라 아래에 */
 @supports not (field-sizing:content){#s-said{min-height:190px}@media (max-width:599px){#s-said{min-height:370px}}@media (min-width:1700px){#s-said{min-height:260px}}}
-.shopgrid aside>h2{font-size:21px;margin:0 0 12px;color:var(--denim)}
+.shopgrid aside>h2{font-size:24px;margin:0 0 12px;color:var(--denim)}
 
 .pc .act{margin-top:auto;padding-top:10px}
 /* 등록 확인 칸: 가격 안내 글이 잘리지 않게 칸을 넓히고, 휴대폰에서는 한 칸씩 (2026-12-16 점검) */
 .fgrid .mini.num{width:100%;max-width:220px}
 @media (max-width:480px){.fgrid{grid-template-columns:minmax(0,1fr)}.fgrid .mini.num{max-width:none}}
 /* 대시보드 아래 상자: 좁아져도 금액·단추 글자가 칸을 넘거나 꺾이지 않게 (2026-12-16 점검) */
-#v-dash .kd-big{grid-template-columns:repeat(auto-fit,minmax(min(100%,118px),1fr))}
+#v-dash .kd-big{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
 #v-dash .kd-big b{white-space:nowrap}
 #v-dash .kd-row>span{min-width:0;overflow-wrap:anywhere}
+#v-dash .kd-row>b{flex:none;white-space:nowrap}
+#v-dash .kd-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))} /* 글자가 커져서, 좁으면 상자를 아래로 내린다 */
 #v-dash .kd-row .btn{flex:none;white-space:nowrap} /* 이름 길이가 달라도 단추 줄을 맞춘다 */
 
 .foot{background-color:var(--denim)}
@@ -150,14 +152,14 @@ ol.steps li i{width:26px;height:26px;font-size:13px;color:#5f574f}
 .wait video{display:block;width:100%;max-height:420px;object-fit:contain;border-radius:16px;background:#1b2233}
 .phone[data-step="1"] .body{max-width:none}
 .phone[data-step="1"] .wait:not(:has(video)){max-width:640px;margin:0 auto}
-.prog li{font-size:17px}
+.prog li{font-size:19px}
 
 /* 등록 완료: 포스터는 크게, 다음에 할 일은 옆에 */
 .phone[data-step="3"] .body{max-width:none;display:grid;grid-template-columns:minmax(0,2fr) minmax(280px,1fr);grid-template-rows:repeat(5,auto) 1fr;column-gap:36px;align-items:start}
 .phone[data-step="3"] .body>*{grid-column:2}
 .phone[data-step="3"] .poster{grid-column:1;grid-row:1/span 6;margin:0;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
 .phone[data-step="3"] .poster .sw img,.phone[data-step="3"] .poster .sw svg{height:100%;min-height:340px}
-.phone[data-step="3"] .poster dl{font-size:15px;gap:6px 14px}
+.phone[data-step="3"] .poster dl{font-size:18px;gap:6px 14px}
 
 /* ── 넓은 화면: 나란히 펼쳐서 한눈에 ───────────────────── */
 @media (min-width:1400px){
@@ -169,12 +171,12 @@ ol.steps li i{width:26px;height:26px;font-size:13px;color:#5f574f}
   .kw[data-ad="none"]:has(.kw-facts:empty) .kw-in{grid-template-columns:184px minmax(0,1fr);grid-template-areas:"fig say"}
   .kw-fig{width:184px}
   .kw-say{align-self:stretch;display:flex;flex-direction:column;justify-content:center}
-  .kw-title,.kw[data-ad="alert"] .kb-t{font-size:30px}
-  .kw-text,.kw[data-ad="alert"] .kb-p{font-size:17px}
+  .kw-title,.kw[data-ad="alert"] .kb-t{font-size:32px}
+  .kw-text,.kw[data-ad="alert"] .kb-p{font-size:19px}
   /* 청바지 뒷주머니 */
   .kw-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-self:stretch;margin-bottom:34px}
   .kw-facts:empty{display:none}
-  .kw-facts a{position:relative;display:grid;justify-items:center;align-content:center;min-height:82px;padding:8px 6px 12px;border-radius:8px 8px 22px 22px;background:rgba(255,255,255,.09);color:#d6dcea;font-size:16px;font-weight:600;line-height:1.3;text-decoration:none}
+  .kw-facts a{position:relative;display:grid;justify-items:center;align-content:center;min-height:82px;padding:8px 6px 12px;border-radius:8px 8px 22px 22px;background:rgba(255,255,255,.09);color:#d6dcea;font-size:18px;font-weight:600;line-height:1.3;text-decoration:none}
   .kw-facts a::after{content:"";position:absolute;inset:5px;border:1.5px dashed rgba(232,147,90,.75);border-radius:5px 5px 18px 18px;pointer-events:none}
   .kw-facts a:hover{background:rgba(255,255,255,.16)}
   .kw-facts a:focus-visible{outline:3px solid var(--thread);outline-offset:2px}
@@ -207,7 +209,7 @@ ol.steps li i{width:26px;height:26px;font-size:13px;color:#5f574f}
   #v-dash>.kd-chart{grid-column:2;grid-row:2;margin-bottom:20px}
   #v-dash>.kd-grid{grid-column:2;grid-row:3;margin:0}
 }
-@media (min-width:1400px) and (max-width:1699px){.kw-in{grid-template-columns:168px minmax(0,1.35fr) minmax(0,1fr) 350px;column-gap:22px}.kw-facts{grid-template-columns:repeat(2,minmax(0,1fr))}.kw-title{font-size:25px}.kw-facts a{font-size:14.5px}}
+@media (min-width:1400px) and (max-width:1699px){.kw-in{grid-template-columns:168px minmax(0,1.35fr) minmax(0,1fr) 350px;column-gap:22px}.kw-facts{grid-template-columns:repeat(2,minmax(0,1fr))}.kw-title{font-size:27px}.kw-facts a{font-size:17px}}
 
 @media (min-width:1700px){ /* 할 일 단추는 말 옆에 두어 띠를 낮춘다 */
   .kw-in{padding-top:20px}
@@ -239,8 +241,8 @@ ol.steps li i{width:26px;height:26px;font-size:13px;color:#5f574f}
   .kw[data-ad="none"] .kw-say{margin-bottom:30px}
   .kw-say,.kw[data-ad="alert"] .kb-bubble{margin-bottom:14px;padding:13px 15px 15px;border-radius:15px}
   .kw-say::before,.kw[data-ad="alert"] .kb-bubble::before{left:-10px;bottom:26px;border-width:7px 11px 7px 0}
-  .kw-title,.kw[data-ad="alert"] .kb-t{font-size:19px}
-  .kw-text,.kw[data-ad="alert"] .kb-p{font-size:15px;line-height:1.5}
+  .kw-title,.kw[data-ad="alert"] .kb-t{font-size:21px}
+  .kw-text,.kw[data-ad="alert"] .kb-p{font-size:18px;line-height:1.5}
   .kw-go{margin-top:10px}
   .kw-ad,.kw[data-ad="alert"] .kw-say{margin-bottom:32px}
   .kb-bubble{padding:16px 16px 18px}
@@ -249,24 +251,58 @@ ol.steps li i{width:26px;height:26px;font-size:13px;color:#5f574f}
   .phone[data-step="3"] .body>*,.phone[data-step="3"] .poster{grid-column:1;grid-row:auto}
   .phone[data-step="3"] .poster{margin:14px 0}.phone[data-step="3"] .poster .sw img,.phone[data-step="3"] .poster .sw svg{height:200px;min-height:0}
   #menu.menu a em{margin-left:4px}
-  ol.steps li{font-size:13px}
+  ol.steps li{font-size:16px}
 }
 
-/* 아주 작은 휴대폰: 메뉴 숫자 때문에 옆으로 넘치지 않게 */
-@media (max-width:359px){#menu.menu{gap:9px;font-size:13px;max-width:100%;overflow-x:auto}#menu.menu a{flex:none}}
-
 /* 올린 상품 고치기 창 (2026-12-16 점검: 올린 뒤 값·이름을 고칠 수 없었음) */
-.pc .act{flex-wrap:wrap}.pc .act button{white-space:nowrap;padding:0 8px;min-height:40px}
+.pc .act{flex-wrap:wrap}.pc .act button{white-space:nowrap;padding:0 8px;min-height:48px}
 .pc .act button.pri{flex:1 0 100%;background:var(--denim);border-color:var(--denim);color:#fff;font-weight:700}
 .med{width:min(440px,calc(100vw - 32px));box-sizing:border-box;padding:0;border:0;border-radius:18px;color:var(--ink)}
 .med::backdrop{background:rgba(29,27,25,.55)}
 .med form{display:grid;gap:14px;padding:24px}
-.med h2{margin:0;font-size:21px;color:var(--denim)}.med-s{margin:-6px 0 0;font-size:14px;line-height:1.6;color:#5f574f}
-.med label{display:grid;gap:6px;font-size:14px;font-weight:700}
-.med input{width:100%;box-sizing:border-box;min-height:46px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;font-size:16px;font-weight:400;color:var(--ink)}
+.med h2{margin:0;font-size:24px;color:var(--denim)}.med-s{margin:-6px 0 0;font-size:17px;line-height:1.6;color:#544d45}
+.med label{display:grid;gap:6px;font-size:17px;font-weight:700}
+.med input{width:100%;box-sizing:border-box;min-height:48px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;font-size:18px;font-weight:400;color:var(--ink)}
 .med input:focus-visible{outline:3px solid var(--thread);outline-offset:1px}
 .med-2{display:grid;grid-template-columns:1.3fr 1fr;gap:12px}
-.med-e{margin:0;font-size:14px;font-weight:600;color:#a02a1c}.med-e:empty{display:none}
+.med-e{margin:0;font-size:17px;font-weight:600;color:#a02a1c}.med-e:empty{display:none}
 .med-b{display:grid;grid-template-columns:1fr 1.6fr;gap:8px}
-.med-b button{min-height:48px;border-radius:999px;border:1px solid var(--line);background:#fff;font:inherit;font-size:15px;font-weight:700;color:var(--ink);cursor:pointer}
+.med-b button{min-height:48px;border-radius:999px;border:1px solid var(--line);background:#fff;font:inherit;font-size:18px;font-weight:700;color:var(--ink);cursor:pointer}
 .med-b .med-ok{border-color:var(--acc);background:var(--acc);color:#fff}.med-b button:disabled{opacity:.6}
+
+/* ── 어르신도 읽기 쉽게 (2026-12-17 사용자: 상인 페이지 글자 더 키우기) ──
+   읽는 글자는 16px 보다 작게 쓰지 않는다. 좁은 화면에서는 글자를 줄이지 말고 칸을 아래로 내린다.
+   아래쪽 body 는 seller/index.html 의 #simple 모양보다 먼저 쓰이게 하려고 붙였다. (예전에는 600~1180px 에서 화면 전체를 줄여서 글자가 더 작아졌음) */
+@media (min-width:600px) and (max-width:1180px){
+  .kw-in,.kw[data-ad="none"] .kw-in{grid-template-columns:150px minmax(0,1fr)}
+  .kw-in{grid-template-areas:"fig say" "ad ad"}
+  .kw[data-ad="alert"] .kw-in{grid-template-areas:"fig ad" "say say"}
+  .kw-fig{width:150px}
+  body .regcards{grid-template-columns:repeat(2,minmax(0,1fr))}
+  body .regcards>.rc-guide{grid-column:1/-1}
+  .sum{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .qc{grid-template-columns:150px minmax(0,1fr)}
+  .qc .side{grid-column:1/-1;border-left:0;border-top:1px solid var(--line)}
+  body .shoptwo{grid-template-columns:minmax(0,1fr)}
+  .fgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:599px){
+  body .sbar{padding:12px 16px;gap:8px 14px}
+  body .shopposter .sloc select{flex:1 1 calc(100% - 100px)} /* 층·호는 다음 줄에 나란히 */
+  /* 메뉴 다섯 개가 옆으로 잘리지 않게 두 줄로 */
+  .gnb div.in{height:auto;padding:6px 12px}
+  #menu.menu{width:100%;display:grid;grid-template-columns:repeat(3,auto);justify-content:space-around;gap:0 10px;overflow:visible}
+  #menu.menu a{padding:11px 0;white-space:nowrap}
+  #menu.menu a.on::after{bottom:5px}
+  /* 가게 카드·포스터의 이름표는 칸 위에 올려서, 시간·휴무일 칸이 넓게 */
+  body .poster.editing dl{grid-template-columns:minmax(0,1fr);gap:2px 0}
+  body .poster.editing dd{margin-bottom:8px}
+  ol.steps{padding-left:8px;padding-right:8px}
+  ol.steps li{white-space:normal;text-align:center;line-height:1.25;letter-spacing:-.06em;background-size:100% 2px}
+}
+.toast{width:max-content;max-width:calc(100vw - 32px);border-radius:22px;text-align:center}
+.fgrid .field2:has([data-k=intro]){grid-column:1/-1} /* 한 줄 소개는 길어서 한 줄을 다 쓴다 */
+@media (max-width:399px){.fgrid .mini.wide{font-size:16px;padding:7px 8px}}
+@media (max-width:1180px){body .sbar{position:static}} /* 글자가 커져 띠가 높아졌으니, 좁은 화면에서는 따라다니지 않게 (메뉴는 따라다닌다) */
+.opt,.pchip,.skchip{min-width:56px;justify-content:center;text-align:center} /* '면'처럼 한 글자여도 누르기 쉽게 */
+@media (max-width:599px){.qc{grid-template-columns:minmax(0,1fr)}.qc .im svg{height:110px;min-height:0}.qc dl{grid-template-columns:5em minmax(0,1fr)}} /* 견적 카드: 그림을 글 위에 */
