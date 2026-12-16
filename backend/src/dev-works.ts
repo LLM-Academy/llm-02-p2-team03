@@ -4,12 +4,15 @@
 import { handleWorks, supabaseUser } from '../../api/_works.mjs';
 // @ts-ignore 타입 선언이 없는 .mjs
 import { redis, hasRedis } from '../../api/_redis.mjs';
+// @ts-ignore 타입 선언이 없는 .mjs
+import { supabasePhotos } from '../../api/ads.mjs';
 
 /** _works.mjs 가 쓰는 명령만 아는 작은 Redis */
 export function memoryRedis() {
   const sets = new Map<string, Set<string>>();
   const hashes = new Map<string, Map<string, string>>();
   const nums = new Map<string, { n: number; until: number }>();
+  const texts = new Map<string, string>();
   const S = (k: string) => sets.get(k) ?? sets.set(k, new Set()).get(k)!;
   const H = (k: string) => hashes.get(k) ?? hashes.set(k, new Map()).get(k)!;
   const run: Record<string, (...a: string[]) => unknown> = {
@@ -23,8 +26,11 @@ export function memoryRedis() {
     HDEL: (k, f) => (H(k).delete(f) ? 1 : 0),
     HLEN: k => H(k).size,
     HGETALL: k => [...H(k)].flat(),
-    // SET 키 값 EX 초 NX 모양만
-    SET: (k, v, _ex, sec) => {
+    GET: k => texts.get(k) ?? null,
+    DEL: k => [texts, sets, hashes, nums].map(m => m.delete(k)).some(Boolean) ? 1 : 0,
+    // SET 키 값, 또는 SET 키 값 EX 초 NX 모양만
+    SET: (k, v, ex, sec) => {
+      if (!ex) { texts.set(k, v); return 'OK'; }
       const old = nums.get(k);
       if (old && old.until > Date.now()) return null;
       nums.set(k, { n: Number(v), until: Date.now() + Number(sec) * 1000 });
@@ -41,7 +47,7 @@ export async function devHit(req: any, res: any) {
   if (req.query.view !== 'works') { res.status(204).end(); return; }
   res.setHeader('Cache-Control', 'no-store');
   try {
-    const out = await handleWorks({ method: req.method, body: req.body, headers: req.headers }, { redis: hasRedis() ? redis : memory, user: supabaseUser });
+    const out = await handleWorks({ method: req.method, body: req.body, headers: req.headers }, { redis: hasRedis() ? redis : memory, user: supabaseUser, photos: supabasePhotos({ folder: 'works' }) });
     res.status(out.status).json(out.body);
   } catch { res.status(503).json({ error: '지금은 하트·댓글을 저장하지 못해요. 잠시 뒤 다시 해 주세요' }); }
 }

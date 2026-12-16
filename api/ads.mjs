@@ -44,8 +44,8 @@ export function supabaseStore({ env = process.env, fetch: fetchFn = fetch } = {}
   };
 }
 
-/** 가게 사진: 저장소 thumbs 통의 stores/ 폴더 (비밀 열쇠로만 자리를 내주고 지운다) */
-export function supabasePhotos({ env = process.env, fetch: fetchFn = fetch } = {}) {
+/** 사진: 저장소 thumbs 통의 stores/ 폴더(가게 사진) 또는 works/ 폴더(손님 작품, api/hit.mjs) (비밀 열쇠로만 자리를 내주고 지운다) */
+export function supabasePhotos({ env = process.env, fetch: fetchFn = fetch, folder = 'stores' } = {}) {
   const { url, key } = settings(env);
   const call = async (method, path, body) => {
     if (!url || !key) throw noConfig();
@@ -54,14 +54,19 @@ export function supabasePhotos({ env = process.env, fetch: fetchFn = fetch } = {
     return r.json();
   };
   return {
-    list: async () => (await call('POST', 'list/thumbs', { prefix: 'stores', limit: 1000, sortBy: { column: 'created_at', order: 'desc' } }))
+    /** 이름이 꼭 같은 사진 하나 → { name, type, size } | null */
+    find: async (name) => {
+      const f = (await call('POST', 'list/thumbs', { prefix: folder, search: name, limit: 10 })).find((x) => x.name === name);
+      return f ? { name, type: f.metadata && f.metadata.mimetype, size: f.metadata && f.metadata.size } : null;
+    },
+    list: async () => (await call('POST', 'list/thumbs', { prefix: folder, limit: 1000, sortBy: { column: 'created_at', order: 'desc' } }))
       .map((f) => ({ name: f.name, type: f.metadata && f.metadata.mimetype, size: f.metadata && f.metadata.size })),
     sign: async (name) => {
-      const d = await call('POST', `upload/sign/thumbs/stores/${name}`, {});
-      return { path: `stores/${name}`, token: new URL(d.url, 'http://x').searchParams.get('token') };
+      const d = await call('POST', `upload/sign/thumbs/${folder}/${name}`, {});
+      return { path: `${folder}/${name}`, token: new URL(d.url, 'http://x').searchParams.get('token') };
     },
-    remove: (names) => call('DELETE', 'thumbs', { prefixes: names.map((n) => `stores/${n}`) }),
-    url: (name) => `${url}/storage/v1/object/public/thumbs/stores/${name}`,
+    remove: (names) => call('DELETE', 'thumbs', { prefixes: names.map((n) => `${folder}/${n}`) }),
+    url: (name) => `${url}/storage/v1/object/public/thumbs/${folder}/${name}`,
   };
 }
 

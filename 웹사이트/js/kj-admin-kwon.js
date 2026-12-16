@@ -50,7 +50,7 @@
     return { step: name, why: h[0], how: h[1], retry: Boolean(bad) && name.indexOf('자동 검사') !== 0, href: '#flow-card' };
   }
 
-  /** s = { banner: 배너 상태(못 읽었으면 null), requests: 신청한 가게 이름들(못 읽었으면 null), extend: 연장 신청한 가게 이름들,
+  /** s = { banner: 배너 상태(못 읽었으면 null), requests: 신청한 가게 이름들(못 읽었으면 null), extend: 연장 신청한 가게 이름들, works: 확인을 기다리는 손님 작품 수,
    *        trouble: 배너를 바꾸다 생긴 문제(trouble() 의 결과, 없으면 null) }
    *  → { mood, title, text, links: [{ label, href }] } */
   function say(s) {
@@ -63,6 +63,7 @@
     else if (b && b.missing && !b.making) add(md(b.period) + ' 회차 배너가 아직 없어요.', '새로 만들러 가기', '#wait-card');
     if (s.requests && s.requests.length) add(from(s.requests) + ' 광고를 신청했어요.', '신청 보러 가기', '#ads-card');
     if (s.extend && s.extend.length) add(from(s.extend) + ' 광고 연장을 신청했어요.', '연장 신청 보러 가기', '#ads-card');
+    if (s.works) add('손님 작품 ' + s.works + '개가 확인을 기다려요.', '작품 보러 가기', '#works-card');
     var tr = s.trouble;
     if (tr) {
       var end = /[.!?]$/.test(tr.how) ? '' : '.';

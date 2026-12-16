@@ -1722,3 +1722,39 @@ html.is-page .banner-why { display: none; }
 .empty .empty-kwon { display: block; width: auto; height: 150px; margin: 0 auto 12px; }
 .hero.is-loading::after { padding-top: 168px; background: url(/images/kwon/kwon-work.webp) center calc(50% - 22px) / auto 150px no-repeat; }
 @media (max-width: 760px) { .hero.is-loading { min-height: 260px; } }
+
+/* 작품 올리기 창 (2026-12-17, js/work-post.js) */
+.wd-media.is-real img { object-fit: contain; }
+.post-dialog { width: min(560px, calc(100vw - 24px)); }
+.wp { display: grid; gap: 18px; max-height: calc(100vh - 48px); padding: 28px 28px 26px; overflow: auto; overscroll-behavior: contain; }
+.wp-title { margin: 0; padding-right: 44px; font-size: 24px; font-weight: 800; letter-spacing: -.02em; outline: none; }
+.wp-lead { margin: -10px 0 0; font-size: 15px; line-height: 1.6; color: var(--ink-2); }
+.wp-field { display: grid; gap: 8px; min-width: 0; }
+.wp-label { font-size: 16px; font-weight: 800; }
+.wp-label small { margin-left: 4px; font-size: 13.5px; font-weight: 500; color: var(--muted); }
+.wp-field input:not([type=file]), .wp-field textarea { width: 100%; box-sizing: border-box; min-height: 48px; padding: 11px 14px; border: 1px solid #cfc6bb; border-radius: 10px; background: #fff; font: inherit; font-size: 16px; line-height: 1.5; color: var(--ink); resize: vertical; }
+.wp-field [hidden] { display: none; }
+.wp-photo { display: grid; place-items: center; width: 100%; min-height: 150px; padding: 12px; border: 2px dashed #d8b9a6; border-radius: 14px; background: var(--accent-soft); font: inherit; font-size: 16px; font-weight: 700; color: var(--accent-dark); cursor: pointer; }
+.wp-photo:hover { border-color: var(--accent-dark); }
+.wp-photo.has { gap: 10px; }
+.wp-photo img { max-width: 100%; max-height: 260px; width: auto; height: auto; border-radius: 10px; }
+.wp-picked, .wp-found { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.wp-picked:empty, .wp-found:empty { display: none; }
+.wp-picked li, .wp-found button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 5px 12px 5px 6px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font: inherit; font-size: 15px; text-align: left; color: var(--ink); }
+.wp-picked li { border-color: rgba(168,70,31,.45); background: #fffaf6; font-weight: 700; }
+.wp-found button { cursor: pointer; }
+.wp-found button:hover { border-color: var(--ink); }
+.wp-found b { flex: none; font-size: 14px; color: var(--accent-dark); }
+.wp-picked span, .wp-found span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wp-picked img, .wp-found img, .wp-picked i, .wp-found i { flex: none; width: 44px; height: 44px; border-radius: 8px; object-fit: cover; background: var(--bg-soft); }
+.wp-picked button { flex: none; min-height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 99px; background: #fff; font: inherit; font-size: 14px; font-weight: 600; color: var(--ink-2); cursor: pointer; }
+.wp-none { padding: 8px 2px; font-size: 14.5px; color: var(--muted); }
+.wp-msg { margin: 0; font-size: 15px; font-weight: 700; color: #a43322; }
+.wp-msg:empty { display: none; }
+.wp-send { min-height: 52px; font-size: 17px; }
+.wp-done { display: grid; justify-items: center; gap: 12px; padding: 10px 0 4px; text-align: center; }
+.wp-done img { width: auto; height: 150px; }
+.wp-done .wp-title { padding: 0; }
+.wp-done p { margin: 0; font-size: 16px; line-height: 1.6; }
+.wp-done-go { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 6px; }
+@media (max-width: 520px) { .wp { padding: 22px 18px 20px; } }

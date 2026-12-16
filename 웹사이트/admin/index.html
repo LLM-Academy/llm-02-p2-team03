@@ -208,6 +208,12 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
 .adform{display:grid;grid-template-columns:minmax(0,1.3fr) repeat(2,minmax(0,1fr)) minmax(0,1.6fr) auto;gap:10px;align-items:end;margin:0 0 6px}
 .adform label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:var(--sub)}
 .adform select,.adform input{border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;font-size:14px;color:var(--ink);background:#fff}
+.works{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px;margin-top:12px}
+.workcard{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+.workcard img{display:block;width:100%;height:230px;object-fit:contain;background:var(--bg2)}
+.workcard .in{display:flex;flex-direction:column;flex:1;gap:6px;padding:14px}.workcard b{font-size:17px}.workcard p{margin:0;white-space:pre-line;overflow-wrap:anywhere}
+.workcard .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:6px}.workcard .acts .btn{flex:1 1 auto;padding:10px 12px}
+.workcard .why[hidden]{display:none}.workcard .why input{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:10px;border:1px solid var(--line);border-radius:8px;font:inherit}
 @media (max-width:900px){.adform{grid-template-columns:1fr 1fr}.adform .wide,.adform button{grid-column:1/-1}}
 .adtable td{vertical-align:top}
 .adtable .seat-no{font-weight:800;font-variant-numeric:tabular-nums}
@@ -297,7 +303,7 @@ details.adhow summary{cursor:pointer;font-weight:700;color:var(--ink)}details.ad
   <div class="acct"><a href="/">사이트 보기</a><button id="logout" type="button" hidden>로그아웃</button></div>
 </div></header>
 <nav class="gnb" id="gnb" aria-label="관리자 메뉴" hidden><div>
-  <a href="#wait-card">배너 승인</a><a href="#ads-card">광고 가게<i id="navReq" hidden></i></a><a href="#visit-card">방문자</a><a href="#runs-card">배너 만들기 기록</a>
+  <a href="#wait-card">배너 승인</a><a href="#ads-card">광고 가게<i id="navReq" hidden></i></a><a href="#works-card">손님 작품<i id="navWorks" hidden></i></a><a href="#visit-card">방문자</a><a href="#runs-card">배너 만들기 기록</a>
 </div></nav>
 
 <!-- 로그인: 사이트 로그인(/login/)으로 들어온 관리자 계정만 볼 수 있어요 (api/_admin_auth.mjs 참고) -->
@@ -352,6 +358,13 @@ details.adhow summary{cursor:pointer;font-weight:700;color:var(--ink)}details.ad
       <p>그 칸 주제에 맞는 원단이 없으면 맞는 다른 칸으로, 어디에도 없으면 '가게 둘러보기' 맨 앞에 나와요. 손님 작품에 그 가게 원단이 쓰였으면 디자이너 권이 댓글을 달아요.</p>
       <p>끝나는 날이 지나거나 [광고 끝내기]를 누르면 모두 바로 빠져요. 끝나기 7일 전에는 상인 화면에 연장할지 묻고, 사장님이 [연장 신청하기]를 누르면 그 자리에 '연장 신청 있음'이 보여요.</p>
     </details>
+  </section>
+
+  <section class="card" aria-labelledby="h-works" id="works-card">
+    <h2 id="h-works">손님 작품</h2>
+    <p class="lead">손님이 올린 작품이에요. [보여 주기]를 눌러야 첫 화면 '손님 작품'에 나와요.</p>
+    <p class="msg" id="workMsg" role="status"></p>
+    <div id="workList"><div class="empty">불러오는 중…</div></div>
   </section>
 
   <div class="logs">
@@ -741,6 +754,7 @@ details.adhow summary{cursor:pointer;font-weight:700;color:var(--ink)}details.ad
       drawFacts();
       bannerVersion = ((s.banner.data || s.banner.sites || {}).live || {}).updatedAt || '';
       if (!document.querySelector('[data-ad-box]:not([hidden])')) loadAds(); // 끝 날을 고르는 중이면 그대로
+      if (!document.querySelector('[data-work-why]:not([hidden])')) loadWorks(); // 이유를 적는 중이면 그대로
       if (canAct !== (s.canAct !== false)) { canAct = s.canAct !== false; lastKey = null; } // 열쇠 상태가 바뀌면 승인 칸을 다시 그림
       if (s.banner.ok) {
         // 칸을 고르거나 글을 적는 중이면, 또는 상태가 그대로면 비교 화면을 다시 그리지 않는다 (적은 글이 지워지지 않게, 화면을 다시 읽지 않게)
@@ -912,6 +926,37 @@ details.adhow summary{cursor:pointer;font-weight:700;color:var(--ink)}details.ad
   let adOptions = ''; // 지금 '가게 고르기'에 그려 둔 목록
   let adDrawn = 0; // 가장 최근에 그린 표만 위치를 채운다
   let adToday = ''; // 서버가 알려 준 오늘 (한국 시간)
+  // 손님 작품 확인 (2026-12-17, 규칙은 api/_works_posts.mjs). 사진은 잘리지 않게 전체를 보여 준다
+  const WORKS_API = '/api/hit?view=works';
+  async function loadWorks() {
+    try {
+      const d = await api(WORKS_API), wait = d.waiting || [], shown = d.posts || [];
+      kwonKnows.works = wait.length; drawKwon();
+      $('#navWorks').textContent = wait.length; $('#navWorks').hidden = !wait.length;
+      const card = (w, acts) => `<article class="workcard"><a href="${esc(w.photo)}" target="_blank" rel="noopener"><img src="${esc(w.photo)}" alt="${esc(w.title)} 사진 크게 보기" loading="lazy"></a><div class="in"><b>${esc(w.title)}</b><span class="sub">${esc(w.author)} · ${md(w.date)}${w.fabrics.length ? ` · 원단 ${w.fabrics.length}개` : ''}</span>${w.body ? `<p>${esc(w.body)}</p>` : ''}${acts}</div></article>`;
+      $('#workList').innerHTML = (wait.length ? `<div class="works">${wait.map((w) => card(w, `<div class="acts"><button class="btn ok" type="button" data-work-do="approve" data-id="${esc(w.id)}" data-rev="${w.rev}">보여 주기</button><button class="btn no" type="button" data-work-no>돌려보내기</button></div>
+          <div class="why" data-work-why hidden><label>손님에게 보일 이유 <input maxlength="100" placeholder="예: 사진이 흐려요"></label><div class="acts"><button class="btn no" type="button" data-work-do="reject" data-id="${esc(w.id)}" data-rev="${w.rev}">이 이유로 돌려보내기</button><button class="btn plain" type="button" data-work-back>취소</button></div></div>`)).join('')}</div>` : '<div class="empty">지금 확인할 작품이 없어요.</div>')
+        + (shown.length ? `<details class="adhow"><summary>지금 보이는 손님 작품 ${shown.length}개</summary><div class="works">${shown.map((w) => card(w, `<div class="acts"><button class="btn no" type="button" data-work-do="delete" data-id="${esc(w.id)}" data-title="${esc(w.title)}">지우기</button></div>`)).join('')}</div></details>` : '');
+    } catch (err) { $('#workList').innerHTML = `<div class="empty">손님 작품을 읽지 못했어요: ${esc(err.message)}</div>`; }
+  }
+  $('#works-card').addEventListener('click', async (e) => {
+    const box = e.target.closest('.workcard');
+    if (box && e.target.closest('[data-work-no]')) { const w = box.querySelector('[data-work-why]'); w.hidden = false; w.querySelector('input').focus(); return; }
+    if (box && e.target.closest('[data-work-back]')) { box.querySelector('[data-work-why]').hidden = true; return; }
+    const b = e.target.closest('[data-work-do]');
+    if (!b) return;
+    const action = b.dataset.workDo, reason = action === 'reject' ? box.querySelector('[data-work-why] input').value.trim() : undefined;
+    if (action === 'reject' && !reason) { box.querySelector('[data-work-why] input').focus(); return; }
+    if (action === 'delete' && !confirm(`'${b.dataset.title}' 작품을 지울까요? 하트와 댓글도 함께 지워지고, 되돌릴 수 없어요.`)) return;
+    const tell = (t, k) => { const m = $('#workMsg'); m.className = `msg ${k}`; m.textContent = t; };
+    b.disabled = true;
+    try {
+      await api(WORKS_API, { method: 'POST', body: JSON.stringify({ action, work: b.dataset.id, rev: Number(b.dataset.rev), reason }) });
+      tell({ approve: '손님 작품에 올렸어요. 첫 화면에 바로 보여요.', reject: '돌려보냈어요. 손님 마이페이지에 이유가 보여요.', delete: '지웠어요.' }[action], 'ok');
+    } catch (err) { tell(err.message, 'bad'); }
+    loadWorks();
+  });
+
   async function loadAds() {
     const box = $('#adList');
     try {
