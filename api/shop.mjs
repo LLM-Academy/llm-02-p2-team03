@@ -33844,11 +33844,16 @@ function route(auth, routes, opts = {}) {
     }
   };
 }
+function needCustomer(user) {
+  if (user.role !== "customer") throw new HttpError(403, "\uC190\uB2D8 \uACC4\uC815\uC73C\uB85C \uC774\uC6A9\uD574 \uC8FC\uC138\uC694");
+}
 function needMerchant(user) {
   if (user.role !== "merchant" || !user.storeId) throw new HttpError(403, "\uC0C1\uC778\uB9CC \uC4F8 \uC218 \uC788\uC5B4\uC694");
 }
 function parse3(schema, body) {
   const r = schema.safeParse(body);
+  const said = r.success ? [] : [...new Set(r.error.issues.map((i) => i.message).filter((m) => /[가-힣]/.test(m)))];
+  if (said.length > 0) throw new HttpError(400, said.join(" "));
   if (!r.success) throw new HttpError(400, "\uC694\uCCAD \uB0B4\uC6A9\uC744 \uB2E4\uC2DC \uD655\uC778\uD574 \uC8FC\uC138\uC694: " + r.error.issues.map((i) => i.path.join(".")).join(", "));
   return r.data;
 }
@@ -33980,9 +33985,6 @@ var SOLD_OUT = "\uD488\uC808\uC774\uC5D0\uC694";
 var NOT_FOUND = "\uC0C1\uD488\uC744 \uCC3E\uC9C0 \uBABB\uD588\uC5B4\uC694";
 var PRODUCT_ID = /^[A-Za-z0-9_-]{1,64}$/;
 var qtyBody = external_exports.object({ qtyMa: external_exports.number() });
-function needCustomer(user) {
-  if (user.role !== "customer") throw new HttpError(403, "\uC190\uB2D8 \uACC4\uC815\uC73C\uB85C \uC774\uC6A9\uD574 \uC8FC\uC138\uC694");
-}
 var HIDDEN_KEYS = ["id", "storeId", "name", "sellUnitMa", "minMa", "pricePerMa", "thumbPath", "inStock", "status"];
 function publicProduct(p) {
   if (p.status !== "hidden") return p;

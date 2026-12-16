@@ -77,12 +77,20 @@ export function route(auth: Auth, routes: Record<string, Handler>, opts: { publi
   };
 }
 
+/** 장바구니·찜·주문·견적 요청은 손님만 쓴다. 상인 계정이면 403 */
+export function needCustomer(user: User): void {
+  if (user.role !== 'customer') throw new HttpError(403, '손님 계정으로 이용해 주세요');
+}
+
 export function needMerchant(user: User): asserts user is User & { storeId: string } {
   if (user.role !== 'merchant' || !user.storeId) throw new HttpError(403, '상인만 쓸 수 있어요');
 }
 
 export function parse<T>(schema: z.ZodType<T>, body: unknown): T {
   const r = schema.safeParse(body);
+  // 칸에 우리말 안내를 적어 뒀으면 그 글을 보여 준다. 없으면 칸 이름(화면이 잘못 보낸 경우라 고칠 때 쓴다)
+  const said = r.success ? [] : [...new Set(r.error.issues.map(i => i.message).filter(m => /[가-힣]/.test(m)))];
+  if (said.length > 0) throw new HttpError(400, said.join(' '));
   if (!r.success) throw new HttpError(400, '요청 내용을 다시 확인해 주세요: ' + r.error.issues.map(i => i.path.join('.')).join(', '));
   return r.data;
 }

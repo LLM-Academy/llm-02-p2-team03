@@ -33889,11 +33889,16 @@ function route(auth, routes, opts = {}) {
     }
   };
 }
+function needCustomer(user) {
+  if (user.role !== "customer") throw new HttpError(403, "\uC190\uB2D8 \uACC4\uC815\uC73C\uB85C \uC774\uC6A9\uD574 \uC8FC\uC138\uC694");
+}
 function needMerchant(user) {
   if (user.role !== "merchant" || !user.storeId) throw new HttpError(403, "\uC0C1\uC778\uB9CC \uC4F8 \uC218 \uC788\uC5B4\uC694");
 }
 function parse3(schema, body) {
   const r = schema.safeParse(body);
+  const said = r.success ? [] : [...new Set(r.error.issues.map((i) => i.message).filter((m) => /[가-힣]/.test(m)))];
+  if (said.length > 0) throw new HttpError(400, said.join(" "));
   if (!r.success) throw new HttpError(400, "\uC694\uCCAD \uB0B4\uC6A9\uC744 \uB2E4\uC2DC \uD655\uC778\uD574 \uC8FC\uC138\uC694: " + r.error.issues.map((i) => i.path.join(".")).join(", "));
   return r.data;
 }
@@ -34562,14 +34567,18 @@ function orderFromQuote(q, ids, now) {
 // src/routes/quote.ts
 var sessionId = external_exports.uuid();
 var productId = external_exports.string().min(1).max(20);
-var lengthCm2 = external_exports.number().int().min(1).max(1e3);
-var count = external_exports.number().int().min(1).max(100);
+var upTo = (label, max, unit) => {
+  const text = `${label} 1\uBD80\uD130 ${max.toLocaleString("en-US")}${unit}\uAE4C\uC9C0\uC758 \uC815\uC218\uB85C \uB123\uC5B4 \uC8FC\uC138\uC694.`;
+  return external_exports.number(text).int(text).min(1, text).max(max, text);
+};
+var lengthCm2 = (label) => upTo(label, 1e3, "cm");
+var count = upTo("\uAC1C\uC218\uB294", 100, "\uAC1C");
 var item = external_exports.string().trim().min(1).max(40);
 var inputsSchema = external_exports.discriminatedUnion("type", [
-  external_exports.object({ type: external_exports.literal("clothes"), item, size: lengthCm2, count }),
-  external_exports.object({ type: external_exports.literal("flat"), item, widthCm: lengthCm2, heightCm: lengthCm2, count }),
-  external_exports.object({ type: external_exports.literal("curtain"), item, windowWidthCm: lengthCm2, windowHeightCm: lengthCm2, pleat: external_exports.enum(["\uBCF4\uD1B5", "\uD48D\uC131"]) }),
-  external_exports.object({ type: external_exports.literal("direct"), item, needCm: external_exports.number().int().min(1).max(1e4) })
+  external_exports.object({ type: external_exports.literal("clothes"), item, size: upTo("\uC0AC\uC774\uC988\uB294", 1e3, ""), count }),
+  external_exports.object({ type: external_exports.literal("flat"), item, widthCm: lengthCm2("\uC644\uC131 \uAC00\uB85C\uB294"), heightCm: lengthCm2("\uC644\uC131 \uC138\uB85C\uB294"), count }),
+  external_exports.object({ type: external_exports.literal("curtain"), item, windowWidthCm: lengthCm2("\uCC3D \uAC00\uB85C\uB294"), windowHeightCm: lengthCm2("\uCC3D \uC138\uB85C\uB294"), pleat: external_exports.enum(["\uBCF4\uD1B5", "\uD48D\uC131"]) }),
+  external_exports.object({ type: external_exports.literal("direct"), item, needCm: upTo("\uD544\uC694\uD55C \uC591\uC740", 1e4, "cm") })
 ]);
 var bodies = {
   chat: external_exports.object({ sessionId, text: external_exports.string().trim().min(1).max(2e3) }),
@@ -34753,6 +34762,7 @@ function createQuoteApp(deps) {
       return quoteCard(session.confirmedInputs, [b.productId], await productStore());
     },
     "POST /quotes": async ({ req, user }) => {
+      needCustomer(user);
       const b = parse3(bodies.request, req.body);
       const session = await loadSession(b.sessionId, user);
       writable(session);

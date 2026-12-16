@@ -300,6 +300,34 @@
     window.KJ.mountLogout(who, user, '/');
   }
 
+  // 손님 계정으로 들어오면 상인 화면 대신 안내만 보여 줘요 (2026-12-16 사용자: 손님에게도 가게 정보를 적으라고 했음)
+  KJSeller.showCustomerGate = function (kj) {
+    ['.gnb', '#kw', '.wrap'].forEach(function (sel) {
+      var x = document.querySelector(sel);
+      if (x) x.style.display = 'none';
+    });
+    var box = el('section', { id: 'kj-customer-gate', role: 'status', style: 'box-sizing:border-box;width:100%;max-width:560px;margin:56px auto 96px;padding:0 20px;text-align:center' });
+    box.append(el('img', { src: '/images/kwon/kwon-sorry.webp', alt: '', style: 'height:180px;width:auto;margin:0 auto 18px;display:block' }));
+    box.append(el('h1', { style: 'font-size:24px;margin:0 0 8px' }, '상인 계정으로 보는 화면이에요'));
+    box.append(el('p', { style: 'font-size:16px;line-height:1.6;margin:0 0 22px;word-break:keep-all;text-wrap:balance' }, '지금은 손님 계정으로 로그인돼 있어요. 가게를 등록하려면 상인 계정으로 로그인해 주세요.'));
+    var row = el('div', { style: 'display:flex;gap:10px;justify-content:center;flex-wrap:wrap' });
+    row.append(el('a', { href: '/', class: 'btn', style: 'width:auto;padding:12px 22px;text-decoration:none' }, '손님 화면으로 가기'));
+    var sw = el('button', { type: 'button', class: 'btn ghost', style: 'width:auto;padding:12px 22px' }, '로그아웃하고 상인으로 로그인');
+    sw.addEventListener('click', function () {
+      sw.disabled = true;
+      var go = function () { window.location.href = '/login/?next=' + encodeURIComponent('/seller/'); };
+      return kj.signOut().then(go, go);
+    });
+    row.append(sw);
+    box.append(row);
+    var foot = document.querySelector('footer.foot');
+    document.body.insertBefore(box, foot);
+    // 내용이 짧아도 맨 아래 칸은 화면 바닥에 붙여요
+    Object.assign(document.body.style, { display: 'flex', flexDirection: 'column', minHeight: '100vh' });
+    if (foot) foot.style.marginTop = 'auto';
+    return box;
+  };
+
   // ── 광고 끝 알림 ─────────────────────────────────────────
   var WEEK = ['일', '월', '화', '수', '목', '금', '토'];
   function dayParts(iso) {
@@ -644,6 +672,7 @@
     kj.user().then(function (u) {
       var mode = KJSeller.modeFor(u);
       tell(mode);
+      if (u && u.role === 'customer') { KJSeller.showCustomerGate(kj); showAccount(u); return; }
       if (mode === 'live') {
         showLive(view);
         showMine(kj);
