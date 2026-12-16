@@ -435,4 +435,16 @@ export function repoContract(name: string, make: () => Promise<ContractWorld & {
     await w.repo.setLike(ids.u1, w.ids.visible1, true);
     assert.deepEqual(await w.repo.listLikes(ids.u1), [w.ids.visible1, w.ids.visible2]);
   });
+
+  withWorld('가게 정보: 저장한 값이 그대로 다시 읽히고, 다른 가게는 바뀌지 않는다', async w => {
+    const before = await w.repo.getStore(w.stores.b);
+    assert.ok(before, '계약 상태의 가게는 읽힌다');
+    const info = {
+      name: '계약상회', intro: '한 줄 소개', zone: '2지구', floor: '1', ho: '23', open: '09:00', close: '18:00',
+      days: ['일'], closedEtc: '명절 당일', tel: '053-000-0000', items: ['커튼'], ways: ['택배 발송'],
+    };
+    assert.deepEqual(await w.repo.saveStore(w.stores.a, info), info);
+    assert.deepEqual(await w.repo.getStore(w.stores.a), info);
+    assert.deepEqual(await w.repo.getStore(w.stores.b), before);
+  });
 }

@@ -1,4 +1,4 @@
-import type { Order, Payment, PrepStatus, ProductRow } from '../types.ts';
+import type { Order, Payment, PrepStatus, ProductRow, StoreInfo } from '../types.ts';
 import type { QuoteRequest, Status } from '../quote/transitions.ts';
 import type { Session } from '../agent/session.ts';
 
@@ -26,7 +26,19 @@ export class PendingCartOrderExists extends Error {
   }
 }
 
+/** stores 표에 info 칸이 아직 없다 (db/011을 실행하기 전) */
+export class StoreInfoNotReady extends Error {
+  constructor() {
+    super('stores 표에 info 칸이 없어요. db/011_store_info.sql을 실행해 주세요');
+    this.name = 'StoreInfoNotReady';
+  }
+}
+
 export interface Repo {
+  /** 가게 정보. 없는 가게면 undefined. info 칸이 아직 없으면(db/011 전) 이름·소개만 채워서 준다 */
+  getStore(id: string): Promise<StoreInfo | undefined>;
+  /** 가게 정보를 통째로 바꾼다. 없는 가게면 undefined. info 칸이 아직 없으면 StoreInfoNotReady */
+  saveStore(id: string, info: StoreInfo): Promise<StoreInfo | undefined>;
   listProducts(o?: { storeId?: string; includeHidden?: boolean }): Promise<ProductRow[]>;
   getProduct(id: string): Promise<ProductRow | undefined>;
   /** id는 'P' + 3자리 다음 번호 */

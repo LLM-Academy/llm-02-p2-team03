@@ -131,3 +131,12 @@ test('등록 단계: 포스터가 나오면 말이 바뀌고, 저장하지 못�
   assert.match(html, /cheer\(`원단 \$\{okN\}개를 등록했어요!`/);
   assert.match(html, /const bDraw=\(\)=>\{tellReg\(\);/);
 });
+
+test('가게 정보: 빈칸이 있으면 몇 칸인지 말하고, 다 찼을 때만 다 채웠다고 한다 (2026-12-16)', () => {
+  const some = K.say({ tab: 'shop', shop: { miss: ['위치', '연락처'] } });
+  assert.match(some.title, /2칸이 비어 있어요/);
+  assert.equal(some.mood, 'sorry');
+  assert.match(some.text, /비워 두고 저장해도 돼요/);
+  assert.match(K.say({ tab: 'shop', shop: { miss: [] } }).title, /다 채웠어요/);
+  assert.ok(read('seller/index.html').includes("tell('shop',{miss:m})"), '화면이 실제 빈칸을 권에게 알려 준다');
+});

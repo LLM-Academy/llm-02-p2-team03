@@ -19,7 +19,8 @@
     run: { src: '/images/kwon/kwon-run.webp', alt: '열심히 뛰어가는 디자이너 권' }, // 저장·등록하는 동안
     // 2026-12-16 사용자가 보낸 그림 두 장
     work: { src: '/images/kwon/kwon-work.webp', alt: '작업대에서 줄자로 원단을 재는 디자이너 권' }, // 영상을 보고 분석하는 동안
-    check: { src: '/images/kwon/kwon-stand.webp', alt: '원단 견본을 들고 서 있는 디자이너 권' } // 사장님이 내용을 확인할 차례
+    check: { src: '/images/kwon/kwon-stand.webp', alt: '원단 견본을 들고 서 있는 디자이너 권' }, // 사장님이 내용을 확인할 차례
+    sorry: { src: '/images/kwon/kwon-sorry.webp', alt: '걱정스러운 얼굴로 원단 견본을 쥔 디자이너 권' } // 빈칸이 남았거나 보여 줄 것이 없을 때 (급한 일은 alert)
   };
   var TABS = { dash: '대시보드', reg: '상품 등록', mine: '내 상품', quote: '견적·주문', shop: '가게 정보' };
   var LOGIN = { label: '로그인하기', href: '/login/?next=%2Fseller%2F' };
@@ -85,17 +86,17 @@
   function sayMine(f) {
     var m = f.mine;
     if (!m || m.load === 'loading') return t('basic', '우리 가게 원단을 꺼내 오고 있어요.', '잠시만 기다려 주세요.');
-    if (m.load === 'error') return t('alert', '원단을 불러오지 못했어요.', '이 화면을 새로고침해 주세요.');
+    if (m.load === 'error') return t('sorry', '원단을 불러오지 못했어요.', '이 화면을 새로고침해 주세요.');
     var add = [go('+ 새 원단 등록', 'reg')];
     if (!m.all) return t('basic', '첫 원단을 등록해 볼까요?', '영상 하나면 돼요. 나머지 칸은 제가 채울게요.', add);
     if (m.out) return t('basic', '품절인 원단이 ' + m.out + '개 있어요.', '다시 들어왔으면 [다시 판매]를 눌러 주세요.', add);
-    if (!m.sale) return t('basic', '지금 손님에게 보이는 원단이 없어요.', '숨긴 원단은 [다시 보이기]를 누르면 다시 나와요.', add);
+    if (!m.sale) return t('sorry', '지금 손님에게 보이는 원단이 없어요.', '숨긴 원단은 [다시 보이기]를 누르면 다시 나와요.', add);
     return t('basic', '원단 ' + m.sale + '개를 팔고 있어요.', '다 나간 원단은 [품절 처리]를 눌러 주세요. 손님이 헛걸음하지 않아요.', add);
   }
 
   function sayShop(f) {
     var miss = (f.shop || { miss: [] }).miss;
-    if (miss.length) return t('basic', '가게 정보 ' + miss.length + '칸이 비어 있어요.', '마이크를 누르고 가게를 소개해 주세요. 말씀하신 내용으로 제가 칸을 채울게요.');
+    if (miss.length) return t('sorry', '가게 정보 ' + miss.length + '칸이 비어 있어요.', '마이크를 누르고 가게를 소개해 주세요. 제가 칸을 채울게요. 모르는 칸은 비워 두고 저장해도 돼요.');
     return t('thanks', '가게 정보를 다 채웠어요!', '맞는지 보고 맨 아래 저장 단추를 눌러 주세요.');
   }
 

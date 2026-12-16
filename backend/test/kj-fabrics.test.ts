@@ -95,3 +95,30 @@ test('첫 화면이 kj-fabrics.js를 main.js보다 먼저 불러오고, main.js�
   assert.ok(at('kj-fabrics.js') > 0 && at('kj-fabrics.js') < at('main.js'));
   assert.ok(read('js/main.js').includes('window.KJFabrics.refresh('));
 });
+
+test('storeInfo: 사장님이 적은 가게 정보를 카드 글로 바꾼다. 적지 않은 것은 빈 글', () => {
+  const full = plain(KJFabrics.storeInfo({ id: 'S05', info: { zone: '동산상가', floor: '2', ho: '8', open: '09:00', close: '18:00', days: ['토', '일'], closedEtc: '명절 당일', tel: '053-000-0005', items: ['침구'], ways: ['택배 발송'] } }));
+  assert.deepEqual(full, { place: '서문시장 동산상가 2층 8호', hours: '09:00 ~ 18:00', closed: '토·일요일, 명절 당일', tel: '053-000-0005', ways: ['택배 발송'] });
+  const blank = { place: '', hours: '', closed: '', tel: '', ways: [] };
+  assert.deepEqual(plain(KJFabrics.storeInfo({ id: 'S01', info: {} })), blank);
+  assert.deepEqual(plain(KJFabrics.storeInfo({ id: 'S01' })), blank, 'info 칸이 없어도');
+  assert.deepEqual(plain(KJFabrics.storeInfo({ info: { floor: '1', open: '09:00', days: 'x', tel: 5 } })), blank, '지구가 없으면 위치를, 닫는 시간이 없으면 영업시간을 보이지 않는다');
+});
+
+test('loadStoreInfo: stores 표에서 번호와 info만 읽고, 못 읽으면 빈 것', async () => {
+  const asked: string[] = [];
+  const kj = (res: any) => ({ sb: { from: (t: string) => ({ select: async (c: string) => { asked.push(t + ':' + c); return res; } }) } });
+  const got = await KJFabrics.loadStoreInfo(kj({ data: [{ id: 'S02', info: { tel: '053-000-0002' } }], error: null }));
+  assert.deepEqual(asked, ['stores:id, info']);
+  assert.equal(got.S02.tel, '053-000-0002');
+  assert.deepEqual(plain(await KJFabrics.loadStoreInfo(kj({ data: null, error: { message: 'x' } }))), {});
+  assert.deepEqual(plain(await KJFabrics.loadStoreInfo(null)), {});
+});
+
+test('첫 화면 가게 카드: 가게 정보가 있으면 위치·영업·휴무·문의·판매 방식을 보인다', () => {
+  const js = read('js/main.js');
+  assert.match(js, /esc\(info\.place \|\| s\.place\)/);
+  assert.match(js, /\['영업', i\.hours\], \['휴무', i\.closed\], \['문의', i\.tel\]/);
+  assert.match(js, /class="store-ways"/);
+  assert.match(read('css/style.css'), /\.store-info \{/);
+});

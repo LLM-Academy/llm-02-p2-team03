@@ -13,6 +13,7 @@
  *   9) 영상은 브라우저에서 줄여서(앞 30초, 세로 480 이하) videos 저장소에 올려요. 줄이지 못하면 영상 없이 저장해요.
  *      권은 화면 맨 위 띠에 한 명만 서 있고(js/kj-seller-kwon.js), 5)·6) 은 그 옆 쪽지(#kw-ad)에 나와요. 모양은 css/seller-kwon.css 의 .kb
  *  10) '가게 정보'에서 가게 사진을 바꿔요 (2026-12-15 사용자). 안 넣으면 기본 가게 그림이 보여요.
+ *  11) 상인으로 로그인했으면 '가게 정보' 칸에 DB에 저장된 내 가게 정보를 채우고, [가게 정보 저장]은 DB에 저장해요.
  */
 (function () {
   'use strict';
@@ -227,6 +228,27 @@
   };
   KJSeller.videoReady = function () { return job ? job.done : Promise.resolve(null); };
   KJSeller.dropVideo = function () { if (job) job.signal.cancelled = true; job = null; };
+
+  // ── 가게 정보 (DB) ───────────────────────────────────────
+  var SHOP_API = '/api/products/store';
+  var SHOP_TEXT = ['name', 'intro', 'zone', 'floor', 'ho', 'open', 'close', 'closedEtc', 'tel'], SHOP_LIST = ['days', 'items', 'ways'];
+  // 서버가 받는 칸만, 모양을 맞춰서 (글은 글로, 목록은 목록으로)
+  KJSeller.toShop = function (x) {
+    var out = {};
+    SHOP_TEXT.forEach(function (k) { out[k] = typeof x[k] === 'string' ? x[k].trim() : ''; });
+    out.floor = out.floor.replace(/\s*층$/, ''); out.ho = out.ho.replace(/\s*호$/, ''); // '1층', '23호'로 적어도 숫자만 (카드가 층·호를 붙여요)
+    SHOP_LIST.forEach(function (k) { out[k] = Array.isArray(x[k]) ? x[k].filter(function (v) { return typeof v === 'string' && v; }) : []; });
+    return out;
+  };
+  KJSeller.loadShop = async function (kj) { return KJSeller.toShop((await kj.api(SHOP_API)) || {}); };
+  KJSeller.saveShop = async function (kj, x) { return KJSeller.toShop((await kj.api(SHOP_API, KJSeller.toShop(x), 'PUT')) || {}); };
+  KJSeller.shopOn = false; // '가게 정보'가 DB의 내 가게를 보여 주는 중인지 (seller/index.html 이 저장할 곳을 고를 때 봐요)
+  function showShop(kj) {
+    if (typeof window.kjShop !== 'function') return;
+    window.kjShop('loading');
+    KJSeller.loadShop(kj).then(function (s) { KJSeller.shopOn = true; window.kjShop(s); })
+      .catch(function () { window.kjShop('error'); });
+  }
 
   KJSeller.dbOn = false; // '내 상품'이 DB 목록을 보여 주는 중인지 (seller/index.html 이 안내 글을 고를 때 봐요)
   function showMine(kj) {
@@ -625,6 +647,7 @@
       if (mode === 'live') {
         showLive(view);
         showMine(kj);
+        showShop(kj);
         mountStorePhoto(kj, u);
         // 광고 중이면 만료까지 남은 날, 끝나기 7일 전부터 비상 알림(서버가 골라 줘요), 광고가 없으면 권하는 말. 못 읽으면 조용히 넘어가요
         var adHost = topHost();

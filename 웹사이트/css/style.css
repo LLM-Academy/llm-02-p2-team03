@@ -674,6 +674,11 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .store-name { margin: 2px 0 0; font-size: 18px; font-weight: 800; letter-spacing: -.02em; }
 .store-specialty { margin: 0; font-size: 13px; font-weight: 700; color: var(--accent-dark); }
 .store-intro { margin: 4px 0 0; font-size: 12.5px; line-height: 1.6; color: var(--ink-2); }
+.store-info { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; margin: 8px 0 0; font-size: 12.5px; line-height: 1.5; }
+.store-info dt { color: var(--muted); }
+.store-info dd { margin: 0; color: var(--ink-2); overflow-wrap: anywhere; }
+.store-ways { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0 0; }
+.store-ways span { padding: 1px 7px; border-radius: 999px; background: var(--bg-soft); font-size: 11.5px; color: var(--ink-2); }
 .store-meta { margin: auto 0 0; padding-top: 10px; font-size: 12.5px; color: var(--muted); }
 .store-meta strong { color: var(--ink); }
 .store-body .btn { margin-top: 10px; }
@@ -695,7 +700,7 @@ html:has(.fabric-dialog[open]) { overflow: hidden; scrollbar-gutter: stable; }
   border: 0; border-radius: 50%; background: rgba(255,255,255,.92); color: var(--ink);
 }
 .fd-close svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; }
-.fd-media { position: relative; align-self: start; position: sticky; top: 0; background: var(--bg-soft); }
+.fd-media { position: relative; align-self: start; /* 글을 내려도 사진이 따라오지 않게 (2026-12-16 사용자 요청) */ background: var(--bg-soft); }
 .fd-media .swatch-art, .sim-card .swatch-art { display: block; width: 100%; aspect-ratio: 1 / 1; } /* 사진 없이 올린 원단 */
 .fd-media img { display: block; width: 100%; height: auto; aspect-ratio: 1 / 1; object-fit: cover; }
 .fd-body { padding: 28px 28px 24px; }
