@@ -74,15 +74,14 @@ test('상인 페이지는 화면 끝까지 쓰고, 견적 카드는 여러 줄�
   assert.match(css, /\.kj-embed #list[^}]*auto-fit/);
 });
 
-test('글자가 칸에 맞게: 가게 위치 칸은 휴대폰에서 지구 한 줄·층과 호수 한 줄, 대시보드 금액·단추는 꺾이거나 넘치지 않는다 (2026-12-16 점검)', () => {
+test('글자가 칸에 맞게: 가게 카드의 위치 칸은 좁으면 줄을 바꾸고, 대시보드 금액·단추는 꺾이거나 넘치지 않는다 (2026-12-16 점검)', () => {
   const css = read('css/seller-kwon.css');
-  assert.match(css, /@media \(max-width:599px\)\{\.sform \.row2:has\(select\)\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}\.sform \.row2:has\(select\) select\{grid-column:1\/-1\}\}/);
-  assert.match(css, /@media \(min-width:600px\)\{\.sform \.row2:has\(select\)\{/); // 넓은 화면 규칙이 휴대폰 규칙을 덮지 않게
   assert.match(css, /#v-dash \.kd-big b\{white-space:nowrap\}/);
   assert.match(css, /#v-dash \.kd-row \.btn\{flex:none;white-space:nowrap\}/);
   const html = read('seller/index.html');
-  assert.match(html, /placeholder="예: 1층"/);
-  assert.match(html, /placeholder="예: 23호"/);
+  // 층·호수는 손님에게 보이는 가게 카드에서 바로 고친다 (PR 69)
+  assert.match(html, /\.shopposter \.sloc\{display:flex;flex-wrap:wrap;/);
+  assert.match(html, /<div class="sloc" data-row="loc">[^\n]*\$\{PE\('floor',x\.floor,'층',1\)\}층 \$\{PE\('ho',x\.ho,'호수',1\)\}호<\/div>/);
 });
 
 test('등록 확인 칸: 가격 안내 글이 다 보이고, 휴대폰에서는 한 칸씩 (2026-12-16 점검)', () => {
@@ -138,5 +137,6 @@ test('가게 정보: 빈칸이 있으면 몇 칸인지 말하고, 다 찼을 때
   assert.equal(some.mood, 'sorry');
   assert.match(some.text, /비워 두고 저장해도 돼요/);
   assert.match(K.say({ tab: 'shop', shop: { miss: [] } }).title, /다 채웠어요/);
-  assert.ok(read('seller/index.html').includes("tell('shop',{miss:m})"), '화면이 실제 빈칸을 권에게 알려 준다');
+  // 꼭 채워야 저장되는 가게 이름·위치만 권에게 알린다 (PR 69)
+  assert.ok(read('seller/index.html').includes("tell('shop',{miss:m.filter(k=>k==='가게 이름'||k==='위치')})"), '화면이 꼭 필요한 빈칸을 권에게 알려 준다');
 });
