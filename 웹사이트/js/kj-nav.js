@@ -150,6 +150,25 @@
     return changed;
   };
 
+  // 상인이 손님 화면을 보러 왔을 때: 화면 위에 '상인 페이지로 돌아가기' 띠를 크게 (2026-12-16 피드백: 손님 화면에서 상인 페이지로 다시 못 감)
+  KJNav.mountSellerReturn = function (user) {
+    if (!user || user.role !== 'merchant' || typeof document === 'undefined' || !document.body) return null;
+    if (/^\/seller\//.test(window.location.pathname) || document.getElementById('kj-seller-return')) return null;
+    var bar = document.createElement('div');
+    bar.id = 'kj-seller-return';
+    bar.setAttribute('role', 'note');
+    bar.style.cssText = 'position:sticky;top:0;z-index:1000;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;background:#1d1e20;color:#fff;padding:10px 16px;font-size:15px';
+    var t = document.createElement('span');
+    t.textContent = '사장님은 지금 손님 화면을 보고 있어요.';
+    var a = document.createElement('a');
+    a.href = '/seller/';
+    a.textContent = '🛠 상인 페이지로 돌아가기';
+    a.style.cssText = 'background:#fff;color:#1d1e20;font-weight:800;border-radius:99px;padding:7px 16px;text-decoration:none';
+    bar.appendChild(t); bar.appendChild(a);
+    document.body.insertBefore(bar, document.body.firstChild);
+    return bar;
+  };
+
   function loadScript(src, next) {
     var el = document.createElement('script');
     el.setAttribute('src', src);
@@ -162,7 +181,7 @@
   function showAccount() {
     var kj = window.KJ;
     if (!kj || !kj.ready) return;
-    kj.user().then(function (u) { KJNav.applyAccount(wired, u, kj); }).catch(function () { /* 로그인 전 모습 그대로 */ });
+    kj.user().then(function (u) { KJNav.applyAccount(wired, u, kj); KJNav.mountSellerReturn(u); }).catch(function () { /* 로그인 전 모습 그대로 */ });
   }
 
   function loadAccount() {
