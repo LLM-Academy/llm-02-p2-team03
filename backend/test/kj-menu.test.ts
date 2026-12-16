@@ -45,5 +45,5 @@ test('위쪽 메뉴: 원단 아카이브는 없고, 손님 작품이 맨 뒤, �
   const nav = /<nav class="main-nav"[\s\S]*?<\/nav>/.exec(INDEX)![0];
   assert.ok(!nav.includes('원단 아카이브'));
   const hrefs = [...nav.matchAll(/<a[^>]*href="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(hrefs, ['/?cat=cotton', '/?cat=knit', '/?cat=sheer', '/?cat=synthetic', '/?page=stores', '/?page=works']);
+  assert.deepEqual(hrefs, ['/?cat=cotton', '/?cat=knit', '/?cat=sheer', '/?cat=synthetic', '/?cat=natural', '/?cat=special', '/?page=stores', '/?page=works']);
 });

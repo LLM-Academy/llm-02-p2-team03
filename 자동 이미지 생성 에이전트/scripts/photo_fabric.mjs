@@ -121,6 +121,22 @@ export function loadPhotoFabrics({ catalogFile = CATALOG, refDir = REF_DIR } = {
   return (data.fabrics ?? []).filter((f) => f?.id && !wrong.has(f.id) && fs.existsSync(refFile(f.id, refDir))).map((f) => toPhotoFabric(f, stores));
 }
 
+// ── 이름과 실물의 결이 다른 원단 (2026-12-16 사용자: "비슷한 원단 말고 실제 원단으로") ──
+// 자료 이름은 'Sherpa(곱슬한 양털)'인데 실물은 매끈한 털이면, 그림 AI 가 견본보다 이름을 따라 곱슬 양털을 그린다.
+// data/photo-look.json 에 견본을 눈으로 보고 적은 말로 주문서의 이름을 바꿔 보낸다. 다른 원단에는 쓰지 않는다(트위드·니트는 그대로가 더 잘 맞음).
+export const photoLooks = () => JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'photo-look.json'), 'utf8')).items;
+const PILE_WORD = 'sherpa|teddy|boucl[eé]|fleece|shearling';
+const NAME_WORD = 'embossed|brushed|double-sided|doubled-sided|geometric|textured|plush|soft|cozy|fluffy|curly|thick|warm|ivory|cream|white|beige|khaki|polyester|poly|knit';
+const PILE_NAME = new RegExp(`(?:\\b(?:${NAME_WORD})\\b,?\\s+)*\\b(?:${PILE_WORD})\\b(?:\\s+(?:fleece|sherpa|knit|fabric|textile|cloth|material))*`, 'gi');
+/** 사진 주문서에서 원단 이름을 실물 결에 맞는 말로 바꾼다. 적어 둔 원단이 아니면 그대로 */
+export function withRealLook(prompt, id, looks = photoLooks()) {
+  const look = looks.find((x) => x.id === id)?.look;
+  const p = String(prompt ?? '');
+  if (!look || p.includes(look)) return p;
+  const out = p.replace(PILE_NAME, look);
+  return out === p ? `${look}. ${p}` : out; // 이름이 안 적힌 주문서는 맨 앞에 알려 준다
+}
+
 /** 점수가 같은 원단의 순서를 회차마다 바꾼다 (늘 같은 원단이 먼저 나오지 않게, 다시 돌려도 같은 순서) */
 function shuffleKey(id, week) {
   let h = 2166136261;

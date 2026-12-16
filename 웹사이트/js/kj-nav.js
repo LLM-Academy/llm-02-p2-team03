@@ -4,7 +4,8 @@
  * 첫 화면(index.html, js/main.js)은 건드리지 않고, 그 위에 얹어서
  *   1) "준비 중"이던 계정 메뉴(로그인·회원가입·마이페이지·상인 입점)를 실제 화면으로 잇고
  *   2) 장바구니 버튼을 장바구니 화면(/cart/)으로 잇고
- *   3) 견적 도우미(/quote/)로 가는 입구를 화면 구석(떠 있는 버튼)에 넣어요. (주 메뉴에서는 뺌, 2026-12-15)
+ *   3) 견적 도우미(/?quote=1)를 여는 입구를 화면 구석(떠 있는 버튼)에 넣어요. (주 메뉴에서는 뺌, 2026-12-15)
+ *      눌렀을 때 첫 화면 오른쪽에 창으로 여는 것은 js/kj-dock.js 가 해요. (2026-12-16)
  *   4) 로그인한 사람에게는 '로그인·회원가입' 자리에 이름과 '로그아웃'을 보여 줘요.
  *      (로그인 상태를 알려고 Supabase 도우미 스크립트 세 개를 여기서 직접 불러와요)
  * index.html 에서 js/main.js 다음에 불러와요: <script src="js/kj-nav.js"></script>
@@ -12,14 +13,13 @@
 (function () {
   'use strict';
 
-  var QUOTE = '/quote/';
+  var QUOTE = '/?quote=1';
   var CART = '/cart/';
   var TARGETS = {
     '로그인': '/login/',
     '회원가입': '/login/#signup',
     '마이페이지': '/cart/#orders',
     '상인 입점': '/seller/',
-    '견적 도우미': '/quote/',
     '장바구니': '/cart/',
     '상인 입점 신청': '/seller/',
   };
@@ -70,7 +70,7 @@
 
   function addQuoteEntries() {
     var nav = document.getElementById('main-nav');
-    if (!nav) return; // 첫 화면이 아닌 곳(견적 도우미·장바구니)에는 입구를 더 넣지 않아요
+    if (!nav) return; // 첫 화면이 아닌 곳(장바구니 등)에는 입구를 더 넣지 않아요
     var style = document.createElement('style');
     style.textContent =
       '#kj-quote-fab{position:fixed;right:20px;bottom:20px;z-index:900;display:flex;align-items:center;gap:12px;' +
@@ -83,9 +83,14 @@
       '#kj-quote-fab:focus-visible{outline:3px solid #1f1a17;outline-offset:3px}' +
       '#kj-quote-fab{transition:transform .2s,background .2s,opacity .2s,visibility 0s}' +
       '#kj-quote-fab.is-tucked{opacity:0;visibility:hidden;transform:translateY(16px);transition:transform .2s,opacity .2s,visibility 0s .2s}' +
+      '#kj-quote-fab span{overflow:hidden;white-space:nowrap}' +
+      '#kj-quote-fab.is-small{width:78px;height:78px;box-sizing:border-box;padding:0;gap:0}#kj-quote-fab.is-small span{width:0;opacity:0}' +
+      '#kj-quote-fab.is-small img{left:0;bottom:0}' +
+      '@media (hover:hover){#kj-quote-fab.is-small:hover,#kj-quote-fab.is-small:focus-visible{width:auto;height:auto;padding:11px 24px 11px 88px;gap:12px}' +
+      '#kj-quote-fab.is-small:hover span,#kj-quote-fab.is-small:focus-visible span{width:auto;opacity:1}#kj-quote-fab.is-small:hover img,#kj-quote-fab.is-small:focus-visible img{left:8px;bottom:3px}}' +
       '@keyframes kj-hello{0%,100%{transform:rotate(0)}25%{transform:rotate(-9deg)}75%{transform:rotate(9deg)}}' +
       '@media (prefers-reduced-motion:no-preference){#kj-quote-fab img{animation:kj-hello .7s ease-in-out 1.2s 3}#kj-quote-fab:hover img{animation:kj-hello .7s ease-in-out infinite}}' +
-      '@media (max-width:520px){#kj-quote-fab{right:12px;bottom:12px;padding:8px 18px 8px 68px}#kj-quote-fab img{left:6px;width:56px;height:56px}#kj-quote-fab small{font-size:11.5px}#kj-quote-fab b{font-size:15.5px}}';
+      '@media (max-width:520px){#kj-quote-fab.is-small{width:62px;height:62px;padding:0}#kj-quote-fab.is-small img{left:0}#kj-quote-fab{right:12px;bottom:12px;padding:8px 18px 8px 68px}#kj-quote-fab img{left:6px;width:56px;height:56px}#kj-quote-fab small{font-size:11.5px}#kj-quote-fab b{font-size:15.5px}}';
     document.head.appendChild(style);
     var fab = document.createElement('a');
     fab.setAttribute('id', 'kj-quote-fab');
@@ -116,6 +121,15 @@
       var h = hero.getBoundingClientRect(), f = fab.getBoundingClientRect();
       fab.classList.toggle('is-tucked', h.height > 0 && h.bottom > f.top + 8 && h.top < f.bottom);
     };
+    // 원단 값과 맨 아래 링크를 가리지 않게 (2026-12-16 점검): 6초 뒤나 화면을 내리면 얼굴만 남기고, 맨 아래 칸이 보이면 그 위로 올린다
+    var foot = document.querySelector('.site-footer');
+    var shrink = function () { fab.classList.add('is-small'); };
+    window.setTimeout(shrink, 6000);
+    window.addEventListener('scroll', function () {
+      if (window.scrollY > 160) shrink();
+      var lift = foot ? window.innerHeight - foot.getBoundingClientRect().top : 0;
+      fab.style.marginBottom = lift > 0 ? Math.round(lift) + 'px' : '';
+    }, { passive: true });
     var soon = function () { if (!queued) { queued = true; window.requestAnimationFrame(check); } };
     window.addEventListener('scroll', soon, { passive: true });
     window.addEventListener('resize', soon);
@@ -150,6 +164,25 @@
     return changed;
   };
 
+  // 상인이 손님 화면을 보러 왔을 때: 화면 위에 '상인 페이지로 돌아가기' 띠를 크게 (2026-12-16 피드백: 손님 화면에서 상인 페이지로 다시 못 감)
+  KJNav.mountSellerReturn = function (user) {
+    if (!user || user.role !== 'merchant' || typeof document === 'undefined' || !document.body) return null;
+    if (/^\/seller\//.test(window.location.pathname) || document.getElementById('kj-seller-return')) return null;
+    var bar = document.createElement('div');
+    bar.id = 'kj-seller-return';
+    bar.setAttribute('role', 'note');
+    bar.style.cssText = 'position:sticky;top:0;z-index:1000;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;background:#1d1e20;color:#fff;padding:10px 16px;font-size:15px';
+    var t = document.createElement('span');
+    t.textContent = '사장님은 지금 손님 화면을 보고 있어요.';
+    var a = document.createElement('a');
+    a.href = '/seller/';
+    a.textContent = '🛠 상인 페이지로 돌아가기';
+    a.style.cssText = 'background:#fff;color:#1d1e20;font-weight:800;border-radius:99px;padding:7px 16px;text-decoration:none';
+    bar.appendChild(t); bar.appendChild(a);
+    document.body.insertBefore(bar, document.body.firstChild);
+    return bar;
+  };
+
   function loadScript(src, next) {
     var el = document.createElement('script');
     el.setAttribute('src', src);
@@ -162,7 +195,7 @@
   function showAccount() {
     var kj = window.KJ;
     if (!kj || !kj.ready) return;
-    kj.user().then(function (u) { KJNav.applyAccount(wired, u, kj); }).catch(function () { /* 로그인 전 모습 그대로 */ });
+    kj.user().then(function (u) { KJNav.applyAccount(wired, u, kj); KJNav.mountSellerReturn(u); }).catch(function () { /* 로그인 전 모습 그대로 */ });
   }
 
   function loadAccount() {

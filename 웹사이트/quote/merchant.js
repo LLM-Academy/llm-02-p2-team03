@@ -2,6 +2,7 @@
  * 상인 견적 화면 (quote/merchant.html)
  * 불러오는 순서: supabase-js → kj-config.js → kj-client.js → common.js → merchant.js
  * 서버에서 온 글자는 모두 textContent / DOM 만들기로만 넣어요.
+ * 한 건은 한 곳에만 보여요 (2026-12-16 사용자): 결제 전 견적은 '견적 요청', 결제가 끝나면 '결제된 주문'으로 옮겨 가요.
  * 결제된 주문은 /api/shop/orders 로 읽고, 준비 중인 줄에 "준비 완료"·"품절로 취소" 버튼을 둬요.
  */
 (function () {
@@ -128,11 +129,26 @@
     } finally { refreshing = false; }
   }
 
+  // 마지막으로 읽은 것. 견적과 주문은 따로 읽혀서, 하나가 바뀌면 다른 쪽도 다시 그려요 (주문을 못 읽은 동안은 견적을 빼지 않아요)
+  var lastQuotes = null, lastOrders = null;
+  var shownItems = function (o) { return (o.items || []).filter(function (it) { return Q.itemView(it).visible; }); }; // 결제 전(pending) 줄은 안 보여요
+  /** '결제된 주문'에 이미 보이는 견적 번호들 */
+  function paidQuotes() {
+    var ids = {};
+    (lastOrders || []).forEach(function (o) { if (o.quoteRequestId && shownItems(o).length) ids[o.quoteRequestId] = true; });
+    return ids;
+  }
   function draw(list) {
+    lastQuotes = list;
+    if (lastOrders) paintOrders();
+    paintQuotes();
+  }
+  function paintQuotes() {
     var root = $('list');
     var note = keepNote('emptyNote');
-    var els = [];
-    list.forEach(function (q) {
+    var els = [], paid = paidQuotes(), moved = 0;
+    lastQuotes.forEach(function (q) {
+      if (paid[q.id]) { moved++; return; }
       var json = JSON.stringify(q);
       var old = cards.get(q.id);
       if (old && old.json === json) { els.push(old.el); return; }
@@ -142,6 +158,7 @@
     });
     var same = root.children.length === els.length && els.every(function (e, i) { return root.children[i] === e; });
     if (!same) root.replaceChildren.apply(root, els.length ? els : [note]);
+    note.textContent = moved ? '답할 견적 요청이 없어요. 결제된 견적은 결제된 주문에 있어요.' : '아직 들어온 견적 요청이 없어요.';
     note.hidden = els.length > 0;
   }
 
@@ -207,24 +224,33 @@
   // 주문의 출처: 견적에서 온 주문인지, 장바구니로 한 주문인지 (버튼은 같아요)
   function sourceLabel(o) { return o && o.source === 'cart' ? '장바구니 주문' : '견적 주문'; }
 
-  function orderCard(o, items) {
+  // 견적에서 온 주문은 견적 카드에 있던 것(손님, 만들 제품, 준비 예상)도 같이 보여 줘요
+  function orderCard(o, items, q) {
     var title = '주문 ' + o.id + (o.quoteRequestId ? ' · 견적 ' + o.quoteRequestId : '');
+    var rows = q ? [['손님', q.customerName], ['만들 제품', q.itemText], ['필요한 양', q.needMa + '마'], ['준비 예상', q.final && q.final.readyIn]].filter(function (r) { return r[1]; }) : [];
     return h('article', { class: 'card' },
       h('h3', null, title, ' ', h('span', { class: 'pill' }, sourceLabel(o))),
+      rows.length ? h('div', { class: 'grid2 order-facts' }, rows.map(function (r) { return [h('span', { class: 'sub' }, r[0]), h('span', { class: 'num' }, r[1])]; })) : null,
       items.map(function (it) { return itemRow(o.id, it); }));
   }
 
   function drawOrders(list) {
+    lastOrders = list;
+    paintOrders();
+    if (lastQuotes) paintQuotes();
+  }
+  function paintOrders() {
     var root = $('orderList');
     var note = keepNote('emptyOrders');
-    var els = [];
-    list.forEach(function (o) {
-      var items = (o.items || []).filter(function (it) { return Q.itemView(it).visible; }); // 결제 전(pending) 줄은 안 보여요
+    var els = [], quoteOf = {};
+    (lastQuotes || []).forEach(function (q) { quoteOf[q.id] = q; });
+    lastOrders.forEach(function (o) {
+      var items = shownItems(o), q = quoteOf[o.quoteRequestId];
       if (!items.length) return;
-      var json = JSON.stringify([o, Array.from(inflight)]);
+      var json = JSON.stringify([o, q, Array.from(inflight)]);
       var old = orderCards.get(o.id);
       if (old && old.json === json) { els.push(old.el); return; }
-      var el = orderCard(o, items);
+      var el = orderCard(o, items, q);
       orderCards.set(o.id, { json: json, el: el });
       els.push(el);
     });

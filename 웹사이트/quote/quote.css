@@ -147,3 +147,28 @@ form#send input { flex: 1; }
 .p-facts { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; font-size: 13px; }
 .p-facts dt { color: var(--muted); }
 .p-facts dd { margin: 0; }
+
+/* 2026-12-16 피드백: 견적·주문 상태가 눈에 안 보임 → 상태 표시를 크게 */
+.kj-embed .pill { display: inline-block; font-size: 17px; font-weight: 800; padding: 8px 14px; border-radius: 10px; }
+.kj-embed .pill.st-requested { background: #c62828; }
+
+/* 디자이너 권 (2026-12-16 사용자가 보낸 그림): 첫인사는 견본을 든 권, 답을 준비하는 동안은 줄자로 재는 권 */
+.msg.q-hello, .msg.q-wait { position: relative; display: flex; align-items: center; margin-left: 92px; padding: 12px 16px; border-radius: 14px; font-size: 15px; line-height: 1.6; }
+.msg.q-hello { min-height: 108px; max-width: min(560px, calc(100% - 92px)); }
+.msg.q-wait { min-height: 92px; max-width: calc(100% - 92px); color: #5c4a3f; font-weight: 600; }
+.msg.q-hello::before, .msg.q-wait::before { content: ""; position: absolute; right: calc(100% + 8px); bottom: -4px; width: 84px; height: 108px; background: url(/images/kwon/kwon-stand.webp) center bottom / contain no-repeat; }
+.msg.q-wait::before { background-image: url(/images/kwon/kwon-work.webp); }
+@media (prefers-reduced-motion: no-preference) { .msg.q-wait::before { animation: q-nod 1.4s ease-in-out infinite; transform-origin: 50% 100%; } }
+@keyframes q-nod { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-2.5deg) translateY(-2px); } }
+
+/* 상인: 견적 요청과 결제된 주문을 나눠서, 한 건은 한 곳에만 (2026-12-16 사용자) */
+.q-section small { margin-left: 8px; font-size: 13px; font-weight: 500; color: var(--muted); }
+.kj-embed #quotesBox { min-width: 0; padding-top: 16px; }
+.kj-embed .card .order-facts { gap: 4px 12px; }
+.kj-embed .card .order-facts .num, .kj-embed .card .order-facts .num:nth-child(2) { font-size: 15px; font-weight: 600; line-height: 1.5; color: var(--ink); }
+.kj-embed #ordersBox .card h3 .pill { padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; } /* 어디서 온 주문인지는 작게, 상태는 크게 */
+/* 넓은 화면: 두 칸을 비슷하게 나누고 주문도 두 줄로 (한쪽만 길어져 빈칸이 생기지 않게) */
+@media (min-width: 1400px) {
+  .kj-embed .q-main { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .kj-embed #orderList { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); align-items: start; }
+}

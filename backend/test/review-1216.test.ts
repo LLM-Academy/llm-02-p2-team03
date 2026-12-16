@@ -56,10 +56,10 @@ test('목록과 배너를 불러오는 동안 빈 화면 대신 자리를 보여
 
 test('상인 페이지: 상인 전용 표시가 크고, 로고와 링크로 손님 화면에 돌아갈 수 있다', () => {
   const html = read('seller/index.html');
-  assert.match(html, /<span class="tbadge">상인 전용<\/span>/);
+  assert.match(html, /class="sbar"[^>]*><b>[^<]*상인 전용 페이지<\/b>/); // 맨 위 띠 하나로 (PR 66). 같은 말을 머리글에 되풀이하지 않는다
   assert.match(html, /<a class="logo" href="\/"/);
-  assert.match(html, /<a class="tosite" href="\/">손님 화면 보기 →<\/a>/);
-  assert.match(read('js/kj-seller.js'), /var back = el\('a', \{ 'class': 'tosite', href: '\/' \}\);[^]{0,200}who\.append\(back\);\s*window\.KJ\.mountLogout/); // 로그인해도 남는다
+  assert.match(html, /<a class="sbar-go" href="\/">손님 화면/);
+  assert.doesNotMatch(html + read('js/kj-seller.js'), /class="tbadge"|'tosite'/);
 });
 
 test('상인 견적·주문: 상태가 카드 맨 앞에, 상태마다 다른 색으로', () => {
@@ -67,4 +67,21 @@ test('상인 견적·주문: 상태가 카드 맨 앞에, 상태마다 다른 �
   const css = read('quote/quote.css');
   for (const st of ['requested', 'awaiting_payment', 'ready', 'rejected']) assert.match(css, new RegExp(`\\.pill\\.st-${st}`), st);
   assert.match(css, /\.kj-embed \.card h2 \.pill \{ order: -1; \}/);
+});
+
+test('장바구니 화면(마이페이지) 위쪽 메뉴에는 마이페이지 글자가 없다 (같은 화면이라서)', () => {
+  const html = read('cart/index.html');
+  const nav = html.slice(html.indexOf('<nav class="account"'), html.indexOf('</nav>', html.indexOf('<nav class="account"')));
+  assert.doesNotMatch(nav, />마이페이지</);
+  assert.match(nav, />장바구니<\/a>/);
+});
+
+test('위쪽 메뉴 여덟 개와 펼침 칸 여덟 칸이 같은 순서·같은 칸 (넓은 화면)', () => {
+  const ORDER = ['cotton', 'knit', 'sheer', 'synthetic', 'natural', 'special'];
+  const html = read('index.html');
+  const nav = /<nav class="main-nav"[\s\S]*?<\/nav>/.exec(html)![0];
+  assert.deepEqual([...nav.matchAll(/data-cat="(\w+)"/g)].map((m) => m[1]), ORDER);
+  assert.deepEqual(M.columns({ categories: ORDER.map((id) => ({ id, label: id })), fabrics: ORDER.map((id) => ({ category: id, kind: '', fibers: [], blend: '' })) }).map((c: any) => c.id), ORDER);
+  assert.match(read('css/style.css'), /@media \(min-width: 1200px\) \{\s*\.main-nav \{ display: grid; grid-template-columns: repeat\(8, minmax\(0, 1fr\)\);/);
+  assert.match(read('js/kj-menu.js'), /mega\.style\.paddingLeft = Math\.round\(n\.left - b\.left\) \+ 'px';/);
 });

@@ -411,3 +411,12 @@ test('상인 센터: 가게 정보는 상인으로 로그인하면 DB에서 채�
   assert.match(html, /if\(shopDb\(\)\)\{[^\n]*\n[^\n]*KJSeller\.saveShop\(KJ,SHOP\)/);
   assert.match(js, /showMine\(kj\);\r?\n\s+showShop\(kj\);/);
 });
+
+test("toShop: 예시대로 '1층', '23호'로 적어도 서버에는 숫자만 보낸다", () => {
+  const w: any = {};
+  vm.runInNewContext(read('js/kj-seller.js'), Object.assign(w, { window: w, console }));
+  const s = w.KJSeller.toShop({ name: '가게', floor: '1층', ho: '23 호' });
+  assert.deepEqual([s.floor, s.ho], ['1', '23']);
+  const b = w.KJSeller.toShop({ name: '가게', floor: 'B1', ho: '7' });
+  assert.deepEqual([b.floor, b.ho], ['B1', '7']);
+});

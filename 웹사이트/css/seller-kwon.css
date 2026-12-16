@@ -118,12 +118,22 @@ ol.steps li i{width:26px;height:26px;font-size:13px;color:#5f574f}
 .sform label.l,.sform span.l{font-size:14px;color:#5f574f}
 .sform label.l b,.sform span.l b{font-size:15.5px;color:var(--denim)}
 .sform .req{border-radius:6px;background:#fff;color:var(--acc);border:1px solid #e3b79e}
-.sform .row2:has(select){grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,1fr)}
+/* 위치(지구·층·호수)와 영업시간 칸 (2026-12-16 점검: 휴대폰에서 세 칸이 한 줄에 끼어 '층'·'호수' 안내 글이 잘렸음) */
+@media (min-width:600px){.sform .row2:has(select){grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr)}}
+@media (max-width:599px){.sform .row2:has(select){grid-template-columns:repeat(2,minmax(0,1fr))}.sform .row2:has(select) select{grid-column:1/-1}}
 .sform .row2:has(input[type=time]){grid-template-columns:repeat(2,minmax(0,1fr))} /* '오전 09:00' 이 잘리지 않게 */
 .sform .saybox.merged{border:0;background:var(--tag);padding:18px}
 .shopgrid aside>h2{font-size:21px;margin:0 0 12px;color:var(--denim)}
 
-.pc .act{margin-top:auto;padding-top:10px} /* 이름 길이가 달라도 단추 줄을 맞춘다 */
+.pc .act{margin-top:auto;padding-top:10px}
+/* 등록 확인 칸: 가격 안내 글이 잘리지 않게 칸을 넓히고, 휴대폰에서는 한 칸씩 (2026-12-16 점검) */
+.fgrid .mini.num{width:100%;max-width:220px}
+@media (max-width:480px){.fgrid{grid-template-columns:minmax(0,1fr)}.fgrid .mini.num{max-width:none}}
+/* 대시보드 아래 상자: 좁아져도 금액·단추 글자가 칸을 넘거나 꺾이지 않게 (2026-12-16 점검) */
+#v-dash .kd-big{grid-template-columns:repeat(auto-fit,minmax(min(100%,118px),1fr))}
+#v-dash .kd-big b{white-space:nowrap}
+#v-dash .kd-row>span{min-width:0;overflow-wrap:anywhere}
+#v-dash .kd-row .btn{flex:none;white-space:nowrap} /* 이름 길이가 달라도 단추 줄을 맞춘다 */
 
 .foot{background-color:var(--denim)}
 
@@ -242,3 +252,19 @@ ol.steps li i{width:26px;height:26px;font-size:13px;color:#5f574f}
 
 /* 아주 작은 휴대폰: 메뉴 숫자 때문에 옆으로 넘치지 않게 */
 @media (max-width:359px){#menu.menu{gap:9px;font-size:13px;max-width:100%;overflow-x:auto}#menu.menu a{flex:none}}
+
+/* 올린 상품 고치기 창 (2026-12-16 점검: 올린 뒤 값·이름을 고칠 수 없었음) */
+.pc .act{flex-wrap:wrap}.pc .act button{white-space:nowrap;padding:0 8px;min-height:40px}
+.pc .act button.pri{flex:1 0 100%;background:var(--denim);border-color:var(--denim);color:#fff;font-weight:700}
+.med{width:min(440px,calc(100vw - 32px));box-sizing:border-box;padding:0;border:0;border-radius:18px;color:var(--ink)}
+.med::backdrop{background:rgba(29,27,25,.55)}
+.med form{display:grid;gap:14px;padding:24px}
+.med h2{margin:0;font-size:21px;color:var(--denim)}.med-s{margin:-6px 0 0;font-size:14px;line-height:1.6;color:#5f574f}
+.med label{display:grid;gap:6px;font-size:14px;font-weight:700}
+.med input{width:100%;box-sizing:border-box;min-height:46px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;font-size:16px;font-weight:400;color:var(--ink)}
+.med input:focus-visible{outline:3px solid var(--thread);outline-offset:1px}
+.med-2{display:grid;grid-template-columns:1.3fr 1fr;gap:12px}
+.med-e{margin:0;font-size:14px;font-weight:600;color:#a02a1c}.med-e:empty{display:none}
+.med-b{display:grid;grid-template-columns:1fr 1.6fr;gap:8px}
+.med-b button{min-height:48px;border-radius:999px;border:1px solid var(--line);background:#fff;font:inherit;font-size:15px;font-weight:700;color:var(--ink);cursor:pointer}
+.med-b .med-ok{border-color:var(--acc);background:var(--acc);color:#fff}.med-b button:disabled{opacity:.6}

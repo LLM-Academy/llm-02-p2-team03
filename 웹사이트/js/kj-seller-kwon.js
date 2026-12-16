@@ -3,6 +3,8 @@
  *   - 광고 이야기(권하기·남은 날·승인·비상)는 옆 쪽지(#kw-ad)에 나온다. 글과 단추는 js/kj-seller.js 가 만든다.
  *     광고가 1주일 안에 끝나면(비상) 광고 이야기가 권의 큰 말풍선 자리로 온다.
  *   - 넓은 화면에서는 띠의 주머니 네 개에 새 요청·준비할 주문·결제 대기·하루 넘은 건수를 보여 준다.
+ *   - 등록·답하기·준비 완료·고치기처럼 한 가지를 끝내면 12초 동안 두 팔을 들고 무엇이 끝났는지 말한 다음, 다음 할 일을 말한다
+ *     (cheer, 2026-12-16 사용자: 완료되면 권도 말도 바뀌어야 함). 끝난 것을 확인한 뒤에만 부른다.
  *   - '견적·주문' 메뉴 옆에 답하거나 준비할 건수를 붙인다 (상인으로 로그인했을 때만).
  * 화면의 사실은 window.kjFacts 에 모인다: tab, role, reg, mine, shop 은 seller/index.html 이, jobs 는 이 파일과 kj-dashboard.js 가 적는다.
  * 브라우저에서는 window.KJKwon, 시험(node)에서는 module.exports.
@@ -14,7 +16,10 @@
     basic: { src: '/images/kwon/kwon.webp', alt: '디자이너 권' },
     alert: { src: '/images/kwon/kwon-alert.webp', alt: '깜짝 놀라 뛰어오는 디자이너 권' },
     thanks: { src: '/images/kwon/kwon-thanks.webp', alt: '두 팔을 들고 기뻐하는 디자이너 권' },
-    run: { src: '/images/kwon/kwon-run.webp', alt: '열심히 뛰어가는 디자이너 권' }
+    run: { src: '/images/kwon/kwon-run.webp', alt: '열심히 뛰어가는 디자이너 권' }, // 저장·등록하는 동안
+    // 2026-12-16 사용자가 보낸 그림 두 장
+    work: { src: '/images/kwon/kwon-work.webp', alt: '작업대에서 줄자로 원단을 재는 디자이너 권' }, // 영상을 보고 분석하는 동안
+    check: { src: '/images/kwon/kwon-stand.webp', alt: '원단 견본을 들고 서 있는 디자이너 권' } // 사장님이 내용을 확인할 차례
   };
   var TABS = { dash: '대시보드', reg: '상품 등록', mine: '내 상품', quote: '견적·주문', shop: '가게 정보' };
   var LOGIN = { label: '로그인하기', href: '/login/?next=%2Fseller%2F' };
@@ -45,17 +50,32 @@
     return t('thanks', '모두 답하셨어요!', j.pay ? '이제 손님 결제를 기다리면 돼요. 기다리는 건이 ' + j.pay + '건 있어요.' : '새 요청이 오면 메뉴 옆에 숫자로 알려 드릴게요.');
   }
 
+  /** 여러 원단을 한 번에 올렸을 때. b = { total, busy, ready, ok(빈칸 없이 준비됨), err, done, saving } */
+  function sayBatch(b) {
+    if (b.saving) return t('run', '원단을 하나씩 등록하고 있어요!', '다 끝날 때까지 이 화면을 닫지 말아 주세요.');
+    if (b.busy) return t('work', '영상 ' + b.total + '개를 차례로 보고 있어요!', (b.ready ? b.ready + '개는 준비됐고, ' : '') + b.busy + '개 남았어요. 준비된 것부터 먼저 보셔도 돼요.');
+    if (b.err) return t('alert', '원단 ' + b.err + '개를 분석하지 못했어요.', '그 원단의 [다시 시도]를 눌러 주세요.' + (b.ready ? ' 나머지 ' + b.ready + '개는 준비됐어요.' : ''));
+    if (b.fail) return t('alert', '원단 ' + b.fail + '개를 등록하지 못했어요!', '적으신 내용은 그대로 있어요. 잠시 뒤 [한 번에 등록]을 다시 눌러 주세요.');
+    var miss = b.ready - b.ok;
+    if (miss) return t('check', '원단 ' + miss + '개에 빈칸이 있어요.', '포스터의 빨간 칸을 채워 주세요.' + (b.ok ? ' 나머지 ' + b.ok + '개는 바로 등록할 수 있어요.' : ''));
+    if (b.ok) return t('thanks', '원단 ' + b.ok + '개가 모두 준비됐어요!', '맞는지 보고 맨 아래 [준비된 ' + b.ok + '개 한 번에 등록]을 눌러 주세요.');
+    return t('thanks', '원단 ' + b.done + '개를 등록했어요!', '내 상품에서 언제든 볼 수 있어요.', [go('내 상품 보기', 'mine')]);
+  }
+
   function sayReg(f) {
     var r = f.reg || { step: 0, miss: [] };
+    if (!r.step && r.batch) return sayBatch(r.batch);
     if (r.step === 1) {
       if (r.err) return t('alert', '분석하다가 멈췄어요.', '아래 빨간 글을 보고 다시 해 주세요.');
       if (r.ex) return t('run', '예시 원단을 꺼내 오고 있어요!', '금방 보여 드릴게요.');
-      return t('run', r.voiceOnly ? '말씀하신 걸 정리하고 있어요!' : '영상을 열심히 보고 있어요!', r.voiceOnly ? '보통 5~15초 걸려요.' : '색, 무늬, 두께를 읽는 중이에요. 보통 20~40초 걸려요.');
+      return t('work', r.voiceOnly ? '말씀하신 걸 정리하고 있어요!' : '영상을 열심히 보고 있어요!', r.voiceOnly ? '보통 5~15초 걸려요.' : '색, 무늬, 두께를 읽는 중이에요. 보통 20~40초 걸려요.');
     }
     if (r.step === 2) {
       if (r.saving) return t('run', '새 원단을 저장하고 있어요!', '저장이 끝날 때까지 이 화면을 닫지 말아 주세요.');
-      if (r.miss.length) return t('basic', '제가 채워 봤어요. ' + r.miss.length + '칸만 더 알려 주세요.', '남은 칸: ' + r.miss.join(', ') + '. 제가 채운 칸도 맞는지 봐 주세요.');
-      return t('basic', '다 채웠어요! 한번 봐 주세요.', '틀린 곳이 없으면 [이대로 등록하기]를 눌러 주세요.');
+      if (r.err) return t('alert', '저장하지 못했어요!', '적으신 내용은 그대로 있어요. 잠시 뒤 [이대로 등록하기]를 다시 눌러 주세요.');
+      if (r.miss.length) return t('check', '제가 채워 봤어요. ' + r.miss.length + '칸만 더 알려 주세요.', '남은 칸: ' + r.miss.join(', ') + '. 제가 채운 칸도 맞는지 봐 주세요.');
+      if (r.poster) return t('thanks', '홍보 포스터가 나왔어요!', '점선 글자를 누르면 바로 고칠 수 있어요. 다 됐으면 [이대로 등록하기]를 눌러 주세요.');
+      return t('check', '다 채웠어요! 한번 봐 주세요.', '틀린 곳이 없으면 [다음: 홍보 포스터 확인하기]를 눌러 주세요.');
     }
     if (r.step === 3) return t('thanks', '새 원단을 등록했어요!', r.saved ? '홍보 포스터도 만들었어요. 내 상품에서 언제든 볼 수 있어요.' : '홍보 포스터도 만들었어요. 지금은 예시라서 새로고침하면 사라져요.');
     if (r.file) return t('thanks', '영상 잘 받았어요!', '이제 2번에서 원단을 말로 설명해 주세요. 폭과 가격은 사장님만 아시니까요.');
@@ -81,10 +101,28 @@
 
   var SAY = { dash: sayDash, reg: sayReg, mine: sayMine, quote: sayQuote, shop: sayShop };
   /** 화면의 사실 → 권의 말 { mood, title, text, links: [{ label, go | href }] } */
-  function say(f) { return (SAY[f.tab] || sayReg)(f); }
+  function say(f) {
+    if (f.done && f.done.tab === f.tab) return { mood: 'thanks', done: true, title: f.done.title, text: f.done.text, links: f.done.links || [] };
+    return (SAY[f.tab] || sayReg)(f);
+  }
+  /** 견적·주문에서 단추를 누르기 전과 뒤의 건수로 정말 끝났는지 보고, 무엇이 끝났는지 → [제목, 글] | null */
+  var ENDED = {
+    '수락 확정': ['new', '견적을 수락했어요!', '손님이 결제하면 준비할 주문으로 알려 드릴게요.'],
+    '다시 제안 보내기': ['new', '다시 제안을 보냈어요!', '손님이 답하면 여기서 바로 알려 드릴게요.'],
+    '불가 확정': ['new', '손님께 어렵다고 알려 드렸어요.', '고른 이유도 함께 보냈어요.'],
+    '준비 완료': ['prep', '준비 완료를 알렸어요!', '손님 화면에도 준비가 끝났다고 나와요.'],
+    '품절로 취소': ['prep', '품절로 취소했어요.', '손님께 자동으로 환불돼요.'],
+  };
+  function ended(label, was, now) {
+    var e = ENDED[String(label || '').trim()];
+    if (!e || !was || !now || !(now[e[0]] < was[e[0]])) return null;
+    var left = now.new + now.prep;
+    return [e[1], e[2] + (left ? ' 남은 할 일은 ' + left + '건이에요.' : ' 이제 밀린 일이 없어요!')];
+  }
 
   /** 권의 얼굴: 광고 비상이 먼저, 그다음 지금 하는 일, 그다음 광고 고마워요 */
   function mood(saying, ad) {
+    if (saying.done) return 'thanks'; // 방금 끝낸 일은 광고 비상보다 먼저 (12초)
     if (ad === 'alert') return 'alert';
     if (ad === 'thanks' && saying.mood === 'basic') return 'thanks';
     return saying.mood;
@@ -100,7 +138,7 @@
   /** 메뉴 옆 숫자: 상인이 답하거나 준비할 건수 */
   function badge(f) { return f.role === 'live' && f.jobs && f.jobs.live ? f.jobs.new + f.jobs.prep : 0; }
 
-  var KJKwon = { FACES: FACES, TABS: TABS, say: say, mood: mood, adRest: adRest, badge: badge, pockets: pockets };
+  var KJKwon = { FACES: FACES, TABS: TABS, say: say, mood: mood, adRest: adRest, badge: badge, pockets: pockets, ended: ended };
   if (typeof module !== 'undefined' && module.exports) { module.exports = KJKwon; return; }
   root.KJKwon = KJKwon;
 
@@ -113,6 +151,7 @@
     var band = $('kw');
     if (!band) return;
     if (!facts.tab) facts.tab = 'reg';
+    if (facts.done && facts.done.tab !== facts.tab) facts.done = null; // 다른 칸으로 가면 그 칸의 말을 한다
     var s = say(facts), m = mood(s, ad), key = JSON.stringify([facts.tab, s, m]);
     band.dataset.ad = ad && !adRest(facts, ad) ? ad : 'none';
     drawBadge();
@@ -161,6 +200,17 @@
     }));
   }
   KJKwon.set = function (name, value) { facts[name] = value; KJKwon.draw(); };
+  /** 한 가지를 끝냈을 때. 지금 열린 칸에서 12초 동안 말하고 다음 할 일로 넘어간다 */
+  var doneTimer = 0;
+  KJKwon.cheer = function (title, text, links) {
+    root.clearTimeout(doneTimer);
+    facts.done = { tab: facts.tab, title: title, text: text || '', links: links || [] };
+    shown = ''; // 같은 일을 또 끝내도 다시 폴짝 뛰며 말한다
+    KJKwon.draw();
+    var fig = $('kw-fig');
+    if (fig && fig.animate && !calm()) fig.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-16px)' }, { transform: 'translateY(0)' }], { duration: 360, iterations: 2, easing: 'ease-out' });
+    doneTimer = root.setTimeout(function () { facts.done = null; KJKwon.draw(); }, 12000);
+  };
   /** 광고 쪽지가 바뀔 때 js/kj-seller.js 가 부른다: 'basic' | 'alert' | 'thanks' | null(쪽지 없음) */
   KJKwon.ad = function (kind) { ad = kind; KJKwon.draw(); };
 
@@ -169,19 +219,34 @@
   var asking = false, last = 0;
   KJKwon.count = function (force) {
     var kj = root.KJ, dash = root.KJDash;
-    if (asking || facts.role !== 'live' || facts.tab === 'dash' || !kj || !dash || document.hidden || (!force && Date.now() - last < 30000)) return;
+    if ((asking && !force) || facts.role !== 'live' || (facts.tab === 'dash' && !force) || !kj || !dash || document.hidden || (!force && Date.now() - last < 30000)) return Promise.resolve();
     asking = true;
-    Promise.all([kj.api('/api/quote/quotes'), kj.api('/api/shop/orders')]).then(function (r) {
+    return Promise.all([kj.api('/api/quote/quotes'), kj.api('/api/shop/orders')]).then(function (r) {
       last = Date.now();
       var n = dash.counts(dash.cards(r[0], r[1], last));
       n.live = true;
       KJKwon.set('jobs', n);
     }).catch(function () { /* 못 읽으면 보이던 말을 그대로 둔다 */ }).then(function () { asking = false; });
   };
-  // 견적·주문 칸의 안쪽 화면에서 단추를 누르면 잠시 뒤 다시 센다
+  // 견적·주문 칸의 안쪽 화면에서 단추를 누르면 건수가 바뀔 때까지 몇 번 다시 센다 (서버가 늦어도 놓치지 않게, 누른 것만으로 끝났다고 하지 않게)
+  var WAITS = [700, 1300, 2500, 4500];
   KJKwon.watchFrame = function (frame) {
+    var turn = 0;
+    var follow = function (label) {
+      var was = facts.jobs, mine = ++turn, i = 0;
+      (function next() {
+        if (i >= WAITS.length || mine !== turn) return;
+        root.setTimeout(function () {
+          if (mine !== turn) return;
+          KJKwon.count(true).then(function () {
+            var say = ended(label, was, facts.jobs);
+            if (say && mine === turn) { turn++; KJKwon.cheer(say[0], say[1]); } else next();
+          });
+        }, WAITS[i++]);
+      })();
+    };
     frame.addEventListener('load', function () {
-      try { frame.contentDocument.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('button')) root.setTimeout(function () { KJKwon.count(true); }, 2500); }); } catch (e) { /* 다음에 칸을 열 때 다시 센다 */ }
+      try { frame.contentDocument.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('button'); if (b && ENDED[b.textContent.trim()]) follow(b.textContent); }); } catch (e) { /* 다음에 칸을 열 때 다시 센다 */ }
     });
   };
   document.addEventListener('visibilitychange', function () { KJKwon.count(); });
