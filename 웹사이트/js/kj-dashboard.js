@@ -340,6 +340,7 @@
     var d = S.data || { quotes: [], orders: [], products: [], react: null };
     var cards = KJDash.cards(d.quotes, d.orders, now);
     var p = KJDash.split(cards), n = KJDash.counts(cards), w = KJDash.week(d.orders, now);
+    if (window.KJKwon && S.data) { n.live = S.live; window.KJKwon.set('jobs', n); } // 권이 같은 숫자로 말하게
     var out = (d.products || []).filter(function (m) { return m.status === 'out'; });
     var DONE_MAX = 6;
     var list = function (cs) { return cs.map(function (c) { return card(c, now); }).join(''); };
@@ -461,7 +462,7 @@
   }
 
   function head() {
-    return '<header class="mhead"><div><p class="eyebrow">Dashboard</p><h1>대시보드</h1><p>오늘 할 일, 미완료·완료 건, 매출을 한눈에 봐요. 숫자를 누르면 미완료 칸으로 가요.</p></div></header>';
+    return ''; // 제목과 할 일 안내는 화면 맨 위 디자이너 권이 말해요 (js/kj-seller-kwon.js)
   }
 
   // ── 데이터 읽기 ──────────────────────────────────────────

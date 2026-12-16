@@ -27,6 +27,30 @@ const brief = (c, base) => c && ({ week: c.week, updatedAt: c.updatedAt, banners
 /** 같은 회차의 자동 검사 결과만 붙인다 */
 export const withAuto = (p, auto) => (p && auto && auto.week === p.week ? { ...p, auto: { ok: Boolean(auto.ok), problems: (auto.problems || []).slice(0, 12), notes: (auto.notes || []).slice(0, 12) } } : p);
 
+/** 지금 사이트와 새 배너에서 정말 다른 칸만 (2026-12-15 사용자: 비교 칸이 서로 구분되게). 글이 같으면 사진 내용(ETag)까지 본다.
+ *  한 칸만 다시 만들면 나머지 칸은 똑같아서, 화면이 '바뀜'과 '그대로'를 나눠 보여 준다. 못 읽으면 null (표시를 안 함) */
+export async function changedSlots(live, preview, liveBase, previewBase, fetchFn = fetch) {
+  if (!live?.banners || !preview?.banners) return null;
+  const words = ({ image, images, photos, ...b }) => JSON.stringify(Object.entries(b).sort(([a], [z]) => (a < z ? -1 : 1)));
+  const pics = (b) => Object.entries({ main: b.image, left: b.images?.left, right: b.images?.right, ...(b.photos || {}) }).filter(([, v]) => v).sort(([a], [z]) => (a < z ? -1 : 1));
+  const tag = async (base, rel) => {
+    const r = await fetchFn(`${base}/${String(rel).replace(/^\/+/, '')}`, { method: 'HEAD', signal: AbortSignal.timeout(5000) });
+    const t = r.ok && r.headers.get('etag');
+    if (!t) throw new Error(`사진을 확인하지 못했어요: ${rel}`);
+    return t.replace(/^W\//, '');
+  };
+  try {
+    const out = await Promise.all(preview.banners.map(async (n) => {
+      const o = live.banners.find((x) => x.slot === n.slot);
+      const a = o && pics(o), b = pics(n);
+      if (!o || words(o) !== words(n) || a.map(([k]) => k).join() !== b.map(([k]) => k).join()) return n.slot;
+      const same = await Promise.all(b.map(async ([, rel], i) => (await tag(liveBase, a[i][1])) === (await tag(previewBase, rel))));
+      return same.every(Boolean) ? null : n.slot;
+    }));
+    return out.filter(Boolean);
+  } catch { return null; }
+}
+
 /** 따로따로 실패해도 나머지는 보이게 */
 const safe = (p) => p.then((data) => ({ ok: true, data }), (err) => ({ ok: false, message: err.message }));
 
@@ -67,8 +91,10 @@ export async function bannerStatus(now = new Date()) {
         steps: jobs.flatMap((j) => (j.steps || []).map((x) => ({ name: x.name, status: x.status, conclusion: x.conclusion }))) };
     } catch { progress = { id: last.id, number: last.run_number, status: last.status, conclusion: last.conclusion, createdAt: last.created_at, url: last.html_url, steps: [] }; }
   }
+  const waiting = items.find((m) => m.state === 'waiting') || null;
   return {
     progress,
+    changed: waiting && preview?.week === waiting.week ? await changedSlots(live, preview, SITE(), PREVIEW()) : null, // 새 배너에서 정말 바뀐 칸
     today,
     period,
     nextPeriod: state.nextPeriod(today),
@@ -77,7 +103,7 @@ export async function bannerStatus(now = new Date()) {
     preview: preview ? { ...withAuto(brief(preview, PREVIEW()), auto), url: PREVIEW(), page: preview.page ? `${PREVIEW()}/${preview.page}` : null } : null,
     siteUrl: SITE(),
     items: items.slice(0, 8),
-    waiting: items.find((m) => m.state === 'waiting') || null,
+    waiting,
     making: making && { id: making.id, number: making.run_number, createdAt: making.created_at, url: making.html_url },
     // 이번 회차 배너가 웹에도 없고, 승인 대기·만드는 중도 아님 → 예약이 빠졌을 수 있다 (관리자 페이지에 [지금 새로 만들기])
     missing: live?.week !== period && !busy && !making,

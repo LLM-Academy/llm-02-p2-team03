@@ -12,7 +12,6 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <link rel="stylesheet" href="css/style.css">
-  <script src="js/kj-trends.js"></script>
   <script src="js/kj-menu.js"></script>
   <link rel="icon" type="image/png" href="images/favicon.png">
   <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
@@ -47,6 +46,8 @@
         <a href="/?cat=knit" data-cat="knit">니트·다이마루</a>
         <a href="/?cat=sheer" data-cat="sheer">레이스·쉬폰</a>
         <a href="/?cat=synthetic" data-cat="synthetic">폴리·나일론</a>
+        <a href="/?cat=natural" data-cat="natural">린넨·레이온·울</a>
+        <a href="/?cat=special" data-cat="special">가죽·코팅</a>
         <a href="/?page=stores" data-page="stores">서문시장 상점</a>
         <a href="/?page=works" data-page="works" class="nav-works" id="nav-works"><svg class="nav-works-ico" viewBox="0 0 28 28" aria-hidden="true"><path class="spool" d="M6 5h12v3H6zM6 20h12v3H6z"/><path class="thread" d="M8 8h8v12H8z"/><path class="line" d="M8 11h8M8 14h8M8 17h8"/><path class="needle" d="M16 17c6 2 7-3 7-12"/><circle class="eye" cx="23" cy="4.4" r="1.4"/></svg>손님 작품</a>
         <div class="mega" id="mega" aria-label="원단 종류"><!-- 펼침 메뉴: main.js 가 원단 자료로 채움 (js/kj-menu.js) --></div>
@@ -156,19 +157,10 @@
         <!-- 트렌드 배너 '원단 더보기' 때 트렌드 근거 (main.js가 채움, 2026-12-14) -->
         <section class="more-basis" id="more-basis" aria-label="트렌드 근거" hidden></section>
         <p class="result-note" id="result-note" hidden></p>
-        <ul class="product-grid" id="product-grid"><!-- main.js가 채움 --></ul>
+        <ul class="product-grid" id="product-grid"><!-- main.js가 채움. 그 전까지는 불러오는 중 자리(.sk) --><li class="sk" aria-hidden="true"><span></span><i></i><i></i></li><li class="sk" aria-hidden="true"><span></span><i></i><i></i></li><li class="sk" aria-hidden="true"><span></span><i></i><i></i></li><li class="sk" aria-hidden="true"><span></span><i></i><i></i></li><li class="sk" aria-hidden="true"><span></span><i></i><i></i></li><li class="sk" aria-hidden="true"><span></span><i></i><i></i></li><li class="sk" aria-hidden="true"><span></span><i></i><i></i></li><li class="sk" aria-hidden="true"><span></span><i></i><i></i></li></ul>
         <div class="grid-more">
           <button class="btn btn-line" type="button" id="more-btn" hidden>원단 더 보기</button>
         </div>
-      </div>
-    </section>
-
-    <!-- 요즘 트렌드 (2026-12-15 사용자 요청, js/kj-trends.js): 누르면 그 조건의 원단 페이지 -->
-    <section class="trend-pick" id="trend-pick" aria-labelledby="trend-title">
-      <div class="container">
-        <h2 class="trend-title" id="trend-title"><span lang="en">Trend Pick</span>요즘 트렌드</h2>
-        <ul class="trend-grid" id="trend-grid"></ul>
-        <p class="trend-source" id="trend-source"></p>
       </div>
     </section>
 
@@ -189,7 +181,7 @@
           <img src="images/kwon/kwon.webp" alt="디자이너 권" width="377" height="480">
           <p>작품 사진 아래 원단 이름을 누르면, 그 원단을 바로 볼 수 있어요!</p>
         </div>
-        <ul class="works-grid" id="works-grid"><!-- works.js가 채움 --></ul>
+        <ul class="works-grid" id="works-grid"><!-- works.js가 채움. 그 전까지는 불러오는 중 자리(.sk) --><li class="sk" aria-hidden="true"><span></span><i></i><i></i></li><li class="sk" aria-hidden="true"><span></span><i></i><i></i></li><li class="sk" aria-hidden="true"><span></span><i></i><i></i></li><li class="sk" aria-hidden="true"><span></span><i></i><i></i></li></ul>
         <div class="grid-more">
           <button class="btn btn-line" type="button" id="works-more" hidden>작품 더 보기</button>
         </div>
@@ -207,7 +199,7 @@
           </div>
           <p class="section-sub">가게마다 잘하는 원단이 달라요. 가게를 고르면 그 가게 원단만 모아 보여 드려요.</p>
         </div>
-        <ul class="store-grid" id="store-grid"><!-- main.js가 채움 --></ul>
+        <ul class="store-grid" id="store-grid"><!-- main.js가 채움. 그 전까지는 불러오는 중 자리(.sk) --><li class="sk" aria-hidden="true"><span></span><i></i><i></i></li><li class="sk" aria-hidden="true"><span></span><i></i><i></i></li><li class="sk" aria-hidden="true"><span></span><i></i><i></i></li><li class="sk" aria-hidden="true"><span></span><i></i><i></i></li></ul>
       </div>
     </section>
 

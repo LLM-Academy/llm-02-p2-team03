@@ -72,7 +72,6 @@
     pattern: new Set(), // 무늬 묶음 (patternGroups)
     use: new Set(),     // 용도 묶음 (useGroups)
     type: '',           // 종류 안의 작은 종류 (펼침 메뉴, kj-menu.js TYPES)
-    trend: '',          // '요즘 트렌드' 카드 하나의 원단만 (kj-trends.js)
     open: false,        // 첫 화면에서 조건 없이 전체 목록을 열었는지
     store: '',          // 가게 하나만 볼 때 그 가게 id
     limit: PAGE,        // 지금 몇 개까지 보여 주는지
@@ -127,7 +126,6 @@
   function matches(f) {
     if (state.category !== 'all' && !window.KJMenu.matches(f, state.category, state.type)) return false;
     if (state.store && f.storeId !== state.store) return false;
-    if (state.trend && !window.KJTrends.get(state.trend).match(f)) return false;
     if (state.query && !window.KJSearch.matches(f, state.query)) return false; // '검정·흰색' 같은 평소 말도 (kj-search.js)
     if (state.thickness.size && !state.thickness.has(f.thickness)) return false;
     if (state.width.size) {
@@ -250,7 +248,7 @@
     if (!listTitle) return;
     const m = state.ids && /^‘(.+)’ 배너/.exec(state.idsLabel || '');
     const typed = state.type ? window.KJMenu.typeLabel(state.category, state.type) : '';
-    const page = !NOW.page ? '' : state.trend ? window.KJTrends.get(state.trend).title : typed ? `${typed} 원단` : state.category !== 'all' ? `${catLabel()} 원단` : state.store ? `${(storeById[state.store] || {}).name || '가게'} 원단` : state.query ? `‘${state.query}’ 찾은 원단` : '';
+    const page = !NOW.page ? '' : typed ? `${typed} 원단` : state.category !== 'all' ? `${catLabel()} 원단` : state.store ? `${(storeById[state.store] || {}).name || '가게'} 원단` : state.query ? `‘${state.query}’ 찾은 원단` : '';
     listTitle.textContent = m ? `‘${m[1]}’ 배너와 어울리는 원단` : page || listTitleDefault;
     if (NOW.page === 'fabrics') document.title = `${listTitle.textContent} · 큰장이음`;
   }
@@ -283,7 +281,7 @@
     lastCount = list.length;
 
     grid.innerHTML = catalogState === 'loading' && !state.ids
-      ? '<li class="empty"><strong>원단 500가지를 불러오는 중이에요</strong>잠시만 기다려 주세요.</li>'
+      ? '<li class="sk-note" role="status">원단 500가지를 불러오는 중이에요</li>' + '<li class="sk" aria-hidden="true"><span></span><i></i><i></i></li>'.repeat(8) // 빈 화면 대신 자리부터 (2026-12-16 평가)
       : list.length
       ? (state.ids && state.byShop && state.sort === 'popular' ? shopGroupsHTML(shown) : shown.map(cardHTML).join(''))
       : `<li class="empty"><strong>조건에 맞는 원단이 아직 없어요</strong>다른 종류를 고르거나 필터를 풀어 보세요.<br><br><button class="btn btn-line btn-sm" type="button" data-reset>전체 원단 보기</button></li>`;
@@ -295,7 +293,6 @@
     // 고른 조건 꼬리표: 하나씩 × 로 빼거나 모두 지우기
     const tags = [];
     if (state.idsLabel) tags.push(['ids', '', state.idsLabel]);
-    if (state.trend) tags.push(['trend', '', window.KJTrends.get(state.trend).title]);
     if (state.store) tags.push(['store', '', `${(storeById[state.store] || {}).name || ''} 가게`]);
     if (state.category !== 'all') tags.push(['cat', '', catLabel()]);
     if (state.type) tags.push(['type', '', window.KJMenu.typeLabel(state.category, state.type)]);
@@ -467,7 +464,6 @@
     else if (k === 'store') { state.store = ''; storeSelect.value = ''; }
     else if (k === 'query') { state.query = ''; searchInput.value = ''; }
     else if (k === 'type') state.type = '';
-    else if (k === 'trend') state.trend = '';
     else if (k !== 'cat') state[k].delete(t.dataset.value);
     state.limit = PAGE;
     if (k === 'cat') setCategory('all'); else render();
@@ -484,11 +480,7 @@
     });
     render();
   }
-  function clearIds() { state.ids = null; state.trend = ''; state.idsLabel = ''; state.byShop = false; state.basis = null; state.adIds = new Set(); state.adStore = ''; reasons = {}; }
-
-  // 배너 밑 '요즘 트렌드' (js/kj-trends.js)
-  $('#trend-grid').innerHTML = window.KJTrends.cardsHTML();
-  $('#trend-source').innerHTML = `<a href="${window.KJTrends.source.url}" target="_blank" rel="noopener">${esc(window.KJTrends.source.name)}</a> 컬렉션 일부를 보고 고른 원단이에요. 링크에서 2026 FW를 골라 보세요. 사진은 AI로 만들었어요.`;
+  function clearIds() { state.ids = null; state.idsLabel = ''; state.byShop = false; state.basis = null; state.adIds = new Set(); state.adStore = ''; reasons = {}; }
 
   // 주 메뉴는 누르면 새 페이지로 간다 (2026-12-15 사용자 요청, js/kj-menu.js). 지금 페이지 표시만
   window.KJMenu.wire(mainNav, $('#mega'));
@@ -524,7 +516,7 @@
   fetch('/api/ads?view=store-photos', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d) => {
     if (!d || !d.photos || !Object.keys(d.photos).length) return;
     storePhotos = d.photos;
-    if ($('#store-grid').childElementCount) renderStores();
+    if ($('#store-grid').querySelector(':scope > li:not(.sk)')) renderStores(); // 불러오는 중 자리(.sk)만 있으면 아직 그리지 않는다
   }).catch(() => {});
   $('#store-grid').addEventListener('error', (e) => { // 사진이 안 열리면 기본 그림
     const src = e.target.dataset && e.target.dataset.fallback;
@@ -814,7 +806,8 @@
     state.store = ''; storeSelect.value = '';
     state.open = false;
     state.limit = PAGE;
-    setCategory('all');
+    // 위쪽 메뉴에서 고른 종류(면·데님 등)는 남기고 아래에서 고른 조건만 지운다 (2026-12-16 평가: 모두 지우기 하면 위의 필터까지 지워짐)
+    setCategory(NOW.cat || 'all', NOW.cat ? NOW.type || '' : '');
   }
   document.addEventListener('click', (e) => {
     if (e.target.closest('[data-reset]')) resetAll();
@@ -836,7 +829,6 @@
     state.query = ''; searchInput.value = '';
     for (const g of FILTER_GROUPS) for (const k of g.keys || []) state[k].clear(); // 앞에서 고른 조건이 남으면 배너 원단 24개가 2개만 보였다 (2026-12-15 점검)
     if (openGroup) closeFilter();
-    state.trend = '';
     state.ids = ids; state.idsLabel = label; state.byShop = byShop; state.basis = basis;
     state.adIds = new Set(ad ? ad.ids : []); state.adStore = ad ? ad.store : '';
     reasons = why;
@@ -860,7 +852,7 @@
   const heroAdTag = $('#hero-adtag');
   const heroAdSwatches = $('#hero-ad-swatches');
   // 광고 묶음 높이를 CSS 에 알려 준다 (좁은 화면에서 글·버튼 아래에 그만큼 자리를 만든다)
-  if (heroAd && 'ResizeObserver' in window) new ResizeObserver(() => hero.style.setProperty('--ad-h', `${Math.round(heroAd.offsetHeight)}px`)).observe(heroAd);
+  if (heroAd && 'ResizeObserver' in window) new ResizeObserver(() => { if (heroAd.offsetHeight) hero.style.setProperty('--ad-h', `${Math.round(heroAd.offsetHeight)}px`); }).observe(heroAd); // 광고 없는 장에서는 마지막 높이를 그대로 (장마다 높이가 같게)
   let slides = [];
   let current = 0;
   let autoTimer;
@@ -1049,6 +1041,7 @@
     //   광고 칸에서는 '관련 원단' 견본 줄 대신 광고 가게 원단 카드를 보여 준다 (두 줄을 같이 두지 않음)
     const ad = s.ad || null;
     hero.classList.toggle('has-ad', Boolean(ad));
+    hero.classList.toggle('has-ad-set', slides.some((x) => x.ad)); // 광고 장이 하나라도 있으면 휴대폰에서 모든 장의 높이를 같게 (2026-12-16 평가: 넘길 때 출렁임)
     if (heroAd) {
       heroAd.hidden = !ad;
       heroAdTag.hidden = !ad;
@@ -1110,9 +1103,38 @@
     const html = more && more[4] ? basisHTML(more[4]) : '';
     if (html === whyShown) return; // 그대로면 펼쳐 둔 '출처 보기'를 닫지 않게
     whyShown = html;
-    $('#banner-why-box').innerHTML = html;
+    const opened = whyBox.hidden;
+    drawWhy($('#banner-why-box'), html);
     whyBox.hidden = !html;
+    if (opened) fitWhy();
   }
+  /** 왼쪽 글만 길어지지 않게 '컬렉션에서 본 것'과 광고 안내는 오른쪽 아래에 둔다 (배너마다 칸 높이가 비슷해진다) */
+  function drawWhy(box, html) {
+    box.innerHTML = html;
+    const side = $('.mb-side', box);
+    if (side) side.append(...$$('.mb-seen, .mb-ad', box));
+  }
+  /** 이유마다 글 길이가 달라서, 배너가 넘어갈 때 아래 칸이 들썩이지 않게 가장 긴 이유에 맞춰 높이를 잡아 둔다 */
+  function fitWhy() {
+    const box = $('#banner-why-box');
+    if (whyBox.hidden) return;
+    const probe = box.cloneNode(false);
+    probe.removeAttribute('id');
+    probe.style.cssText = `position:absolute;visibility:hidden;width:${box.offsetWidth}px`;
+    box.after(probe);
+    const heights = [];
+    for (const s of slides) {
+      const more = moreOf(s);
+      if (!more || !more[4]) continue;
+      drawWhy(probe, basisHTML(more[4]));
+      heights.push(probe.offsetHeight);
+    }
+    probe.remove();
+    heights.sort((a, b) => b - a);
+    const narrow = window.matchMedia('(max-width: 760px)').matches; // 휴대폰은 한 줄로 쌓여 가장 긴 하나가 유독 길다 → 두 번째로 긴 것에 맞춤
+    box.style.minHeight = `${(narrow && heights[1]) || heights[0] || 0}px`;
+  }
+  window.addEventListener('resize', fitWhy);
 
   function setSlides(list, source) {
     slides = list;
@@ -1125,6 +1147,7 @@
     // 관리자 비교 화면(?slot=)이면 그 칸 하나에 멈춰 둔다
     const at = CONFIG.frameSlot ? list.findIndex((s) => s.slot === CONFIG.frameSlot) : 0;
     showSlide(Math.max(0, at));
+    fitWhy(); // 새 배너 묶음이면 이유 칸 높이도 다시
     startAuto();
   }
 
@@ -1140,10 +1163,10 @@
   }, true);
 
   // 마우스가 올라가 있거나 키보드로 배너 안을 보고 있으면 자동으로 넘기지 않는다
-  const hold = { hover: false, focus: false, user: false, away: false }; // user: 손님이 멈춤 단추를 누름, away: 배너를 지나 아래를 읽는 중
+  const hold = { hover: false, why: false, focus: false, user: false, away: false }; // why: 이유 칸을 읽는 중 // user: 손님이 멈춤 단추를 누름, away: 배너와 이유 칸을 모두 지나 아래를 보는 중
   function startAuto() {
     stopAuto();
-    if (CONFIG.frameSlot || reduceMotion || slides.length < 2 || hold.user || hold.hover || hold.focus || hold.away || document.hidden) return;
+    if (CONFIG.frameSlot || reduceMotion || slides.length < 2 || hold.user || hold.hover || hold.why || hold.focus || hold.away || document.hidden) return;
     autoTimer = setInterval(() => showSlide(current + 1), CONFIG.bannerIntervalMs || 6500);
   }
   function stopAuto() { clearInterval(autoTimer); }
@@ -1158,19 +1181,29 @@
   });
   $('#hero-prev').addEventListener('click', () => { showSlide(current - 1, { announce: true }); startAuto(); });
   $('#hero-next').addEventListener('click', () => { showSlide(current + 1, { announce: true }); startAuto(); });
-  for (const box of [hero, whyBox]) { // 배너 아래 이유 칸을 읽는 동안에도 멈춘다
-    box.addEventListener('mouseenter', () => { hold.hover = true; stopAuto(); });
-    box.addEventListener('mouseleave', () => { hold.hover = false; startAuto(); });
+  hero.addEventListener('mouseenter', () => { hold.hover = true; stopAuto(); });
+  hero.addEventListener('mouseleave', () => { hold.hover = false; startAuto(); });
+  // 이유 칸을 읽는 동안 배너가 넘어가 설명이 바뀌거나 사라지지 않게 (2026-12-16 평가: 설명을 보다가 사라짐)
+  whyBox.addEventListener('mouseenter', () => { hold.why = true; stopAuto(); });
+  whyBox.addEventListener('mouseleave', () => { hold.why = false; startAuto(); });
+  for (const box of [hero, whyBox]) { // 단추·링크를 고르는 동안은 멈춘다 ('출처 보기'를 펼쳤는데 다른 배너로 바뀌지 않게)
     box.addEventListener('focusin', () => { hold.focus = true; stopAuto(); });
     box.addEventListener('focusout', (e) => {
       if (!box.contains(e.relatedTarget)) { hold.focus = false; startAuto(); }
     });
   }
-  // 휴대폰에는 마우스가 없으므로: 배너 아래끝이 화면 가운데보다 위로 올라가면 멈춘다 (읽는 글이 바뀌거나 아래 화면이 밀리지 않게)
-  if ('IntersectionObserver' in window) new IntersectionObserver((seen) => {
-    hold.away = !seen[seen.length - 1].isIntersecting;
-    startAuto();
-  }, { rootMargin: '-50% 0px 0px 0px' }).observe(hero);
+  // 배너나 이유 칸이 화면에 있는 동안은 이유도 배너를 따라 계속 바뀐다 (2026-12-15 사용자 요청).
+  // 둘 다 지나 아래 칸을 보고 있으면 멈춘다 (보던 화면이 밀리지 않게)
+  if ('IntersectionObserver' in window) {
+    const onScreen = new Map([[hero, true]]);
+    const view = new IntersectionObserver((seen) => {
+      for (const x of seen) onScreen.set(x.target, x.isIntersecting);
+      hold.away = ![...onScreen.values()].some(Boolean);
+      startAuto();
+    }, { rootMargin: '-50% 0px 0px 0px' });
+    view.observe(hero);
+    view.observe(whyBox);
+  }
   hero.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowLeft') showSlide(current - 1, { announce: true });
     if (e.key === 'ArrowRight') showSlide(current + 1, { announce: true });
@@ -1805,7 +1838,7 @@
 
   // 페이지를 열어 둔 동안에도 새 배너가 올라오면 바꾼다 (마우스를 올려 둔 동안은 다음 확인 때로 미룸)
   async function checkForNewBanners() {
-    if (document.hidden || hold.hover || hold.focus) return;
+    if (document.hidden || hold.hover || hold.why || hold.focus) return;
     const agent = await loadAgent().catch(() => null);
     if (!agent) return;
     const version = `${agent.source}|${agent.week}|${agent.updatedAt}`;
@@ -1992,7 +2025,6 @@
     $(h1).setAttribute('role', 'heading'); $(h1).setAttribute('aria-level', '1'); // 배너의 큰 제목이 감춰지므로
     if (NOW.page !== 'fabrics') document.title = `${$(h1).textContent} · 큰장이음`;
     if (NOW.query) { state.query = NOW.query; searchInput.value = NOW.query; }
-    if (NOW.trend) state.trend = NOW.trend;
     if (NOW.cat) setCategory(NOW.cat, NOW.type);
   }
   render();
@@ -2016,6 +2048,12 @@
     if (!new URLSearchParams(location.search).has('slot')) refreshFromDb(); // 관리자 비교 화면(칸 하나만, 한 번에 14개)에서는 읽지 않는다
   });
 
+  // 위 메뉴 '손님 작품' 펼침 칸에 보일 작품 (2026-12-16 평가: 마지막 두 메뉴만 안 펼쳐짐)
+  let menuWorks = [];
+  fetch('data/works.json').then((r) => (r.ok ? r.json() : null)).then((d) => {
+    menuWorks = (d && d.works) || [];
+    if (catalog) $('#mega').innerHTML = window.KJMenu.panelHTML(window.KJMenu.columns(catalog).concat(window.KJMenu.extras(catalog, menuWorks)));
+  }).catch(() => {});
   function useCatalog(data) {
     catalog = data;
     for (const s of data.stores) storeById[s.id] = s;
@@ -2023,7 +2061,7 @@
     catalogIds = data.fabrics.map((f) => f.id);
     CATS = data.categories;
     const open = $$('.mega-col.is-unfold').map((x) => x.dataset.col);
-    $('#mega').innerHTML = window.KJMenu.panelHTML(window.KJMenu.columns(data));
+    $('#mega').innerHTML = window.KJMenu.panelHTML(window.KJMenu.columns(data).concat(window.KJMenu.extras(data, menuWorks)));
     $$('.mega-col').forEach((x) => { if (open.includes(x.dataset.col)) { x.classList.add('is-unfold'); $('.mega-toggle', x).setAttribute('aria-expanded', 'true'); } });
   }
   function drawCatalog() {
@@ -2033,6 +2071,7 @@
       heroSlides.innerHTML = slides.map((s, i) => slideHTML(s, i, slides.length)).join('');
       showSlide(current);
     } else if (hero.dataset.source === 'site') applyAds([]); // 기본 슬라이드: 광고 가게는 모두 가게 칸 맨 앞
+    fitWhy();
     renderStores(); // 배너가 아직 없어도 가게 칸은 그린다 (배너가 오면 applyAds 가 다시 그림)
     render();
   }

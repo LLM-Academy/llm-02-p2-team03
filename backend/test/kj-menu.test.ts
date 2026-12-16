@@ -26,8 +26,8 @@ test('원단이 없는 종류는 메뉴에서 빠진다', () => {
 
 test('주소를 읽어 어느 페이지인지 정하고, 모르는 값이면 첫 화면', () => {
   const p = (q: string) => KJMenu.parse(q);
-  assert.deepEqual(p('?cat=knit'), { page: 'fabrics', cat: 'knit', type: '', store: '', query: '', trend: '' });
-  assert.deepEqual(p('?cat=knit&type=fleece'), { page: 'fabrics', cat: 'knit', type: 'fleece', store: '', query: '', trend: '' });
+  assert.deepEqual(p('?cat=knit'), { page: 'fabrics', cat: 'knit', type: '', store: '', query: '' });
+  assert.deepEqual(p('?cat=knit&type=fleece'), { page: 'fabrics', cat: 'knit', type: 'fleece', store: '', query: '' });
   assert.equal(p('?cat=knit&type=denim').type, ''); // 다른 종류의 것
   assert.equal(p('?page=stores').page, 'stores');
   assert.equal(p('?page=works').page, 'works');
@@ -45,5 +45,5 @@ test('위쪽 메뉴: 원단 아카이브는 없고, 손님 작품이 맨 뒤, �
   const nav = /<nav class="main-nav"[\s\S]*?<\/nav>/.exec(INDEX)![0];
   assert.ok(!nav.includes('원단 아카이브'));
   const hrefs = [...nav.matchAll(/<a[^>]*href="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(hrefs, ['/?cat=cotton', '/?cat=knit', '/?cat=sheer', '/?cat=synthetic', '/?page=stores', '/?page=works']);
+  assert.deepEqual(hrefs, ['/?cat=cotton', '/?cat=knit', '/?cat=sheer', '/?cat=synthetic', '/?cat=natural', '/?cat=special', '/?page=stores', '/?page=works']);
 });

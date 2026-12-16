@@ -81,6 +81,8 @@
       '#kj-quote-fab small{display:block;font-size:12.5px;font-weight:500;color:#ffe9dc}' +
       '#kj-quote-fab b{display:block;font-size:18px;font-weight:800;letter-spacing:-.02em;white-space:nowrap}' +
       '#kj-quote-fab:focus-visible{outline:3px solid #1f1a17;outline-offset:3px}' +
+      '#kj-quote-fab{transition:transform .2s,background .2s,opacity .2s,visibility 0s}' +
+      '#kj-quote-fab.is-tucked{opacity:0;visibility:hidden;transform:translateY(16px);transition:transform .2s,opacity .2s,visibility 0s .2s}' +
       '@keyframes kj-hello{0%,100%{transform:rotate(0)}25%{transform:rotate(-9deg)}75%{transform:rotate(9deg)}}' +
       '@media (prefers-reduced-motion:no-preference){#kj-quote-fab img{animation:kj-hello .7s ease-in-out 1.2s 3}#kj-quote-fab:hover img{animation:kj-hello .7s ease-in-out infinite}}' +
       '@media (max-width:520px){#kj-quote-fab{right:12px;bottom:12px;padding:8px 18px 8px 68px}#kj-quote-fab img{left:6px;width:56px;height:56px}#kj-quote-fab small{font-size:11.5px}#kj-quote-fab b{font-size:15.5px}}';
@@ -105,6 +107,21 @@
     label.appendChild(name);
     fab.appendChild(label);
     document.body.appendChild(fab);
+    // 배너 위에 겹치면 잠깐 숨겨요: 배너 오른쪽 아래의 권과 광고 원단을 가리지 않게 (2026-12-16 평가: 배너가 잘려)
+    var hero = document.querySelector ? document.querySelector('.hero') : null, queued = false;
+    if (!hero || !fab.getBoundingClientRect) return;
+    var check = function () {
+      queued = false;
+      if (hero.hidden) { fab.classList.remove('is-tucked'); return; }
+      var h = hero.getBoundingClientRect(), f = fab.getBoundingClientRect();
+      fab.classList.toggle('is-tucked', h.height > 0 && h.bottom > f.top + 8 && h.top < f.bottom);
+    };
+    var soon = function () { if (!queued) { queued = true; window.requestAnimationFrame(check); } };
+    window.addEventListener('scroll', soon, { passive: true });
+    window.addEventListener('resize', soon);
+    window.addEventListener('load', soon);
+    if (window.ResizeObserver && hero) new ResizeObserver(soon).observe(hero);
+    check();
   }
 
   // 로그인한 사람용으로 계정 메뉴를 바꿔요: 로그인 → 이름(내 화면으로), 회원가입 → 로그아웃, 마이페이지 → 내 화면.

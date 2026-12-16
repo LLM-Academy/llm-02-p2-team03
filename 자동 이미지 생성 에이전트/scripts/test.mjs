@@ -1723,7 +1723,7 @@ await tt('바뀌기 전 배너(previous/)를 같이 올리고, 열쇠가 없어�
   assert.equal(stx.classify({ made: madeX, publishRuns: pubX, liveWeek: '2026-12-11', now: new Date('2026-12-14T01:42:00Z') })[0].state, 'waiting'); // 2분 지남 + 올리기 끝남: 되돌린 것
   assert.equal(stx.classify({ made: madeX, publishRuns: pubX, liveWeek: '2026-12-14', now: new Date('2026-12-14T13:00:00Z') })[0].state, 'live');
   // 승인 버튼은 기다리는 배너가 없어도 보인다 (눌리지 않고 이유를 적음)
-  assert.match(admin, /class="cmphead"/);
+  assert.match(admin, /<div class="slotcard/);
   assert.match(admin, /b\.lastPublish/);
   assert.match(admin, /states\[i\] === 'skip'\) states\[i\] = 'done'/);
 });

@@ -46,7 +46,7 @@
   function card(q) {
     var v = Q.statusView(q);
     var closed = v.locked;
-    var pill = h('span', { class: 'pill' + (q.status === 'ready' ? ' good' : q.status === 'rejected' || q.status === 'cancelled' ? ' bad' : '') }, v.label);
+    var pill = h('span', { class: 'pill st-' + q.status + (q.status === 'ready' ? ' good' : q.status === 'rejected' || q.status === 'cancelled' ? ' bad' : '') }, v.label); // st-: 상태마다 색 (quote.css)
     var kids = [
       h('h2', null, q.id + ' · ' + q.customerName, pill),
       h('div', { class: 'grid2' }, [
@@ -192,7 +192,7 @@
     var busy = inflight.has(it.id);
     var kids = [
       h('span', null, it.productName, ' · ', h('span', { class: 'num' }, it.qtyMa + '마 · ' + won(it.amount))),
-      h('span', { class: 'pill' + (it.prepStatus === 'ready' ? ' good' : it.prepStatus === 'cancelled' ? ' bad' : '') }, v.label),
+      h('span', { class: 'pill st-' + it.prepStatus + (it.prepStatus === 'ready' ? ' good' : it.prepStatus === 'cancelled' ? ' bad' : '') }, v.label),
     ];
     if (v.actions) {
       var readyBtn = h('button', { type: 'button', 'data-action': 'ready', onclick: function () { itemAction(orderId, it, 'ready'); } }, '준비 완료');
