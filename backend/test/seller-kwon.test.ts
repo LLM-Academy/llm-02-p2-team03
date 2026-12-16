@@ -140,3 +140,18 @@ test('가게 정보: 빈칸이 있으면 몇 칸인지 말하고, 다 찼을 때
   // 꼭 채워야 저장되는 가게 이름·위치만 권에게 알린다 (PR 69)
   assert.ok(read('seller/index.html').includes("tell('shop',{miss:m.filter(k=>k==='가게 이름'||k==='위치')})"), '화면이 꼭 필요한 빈칸을 권에게 알려 준다');
 });
+
+test('분석하는 동안 뛰어가는 권: 앞으로만 가고, 끝났다는 소식 전에는 단추에 닿지 않는다', () => {
+  for (const n of [2, 4]) {
+    let last = 0;
+    for (let i = 0; i < n; i++) for (const now of ['run', 'done']) {
+      const { x, ms } = K.runTo(Array.from({ length: n }, (_, k) => (k < i ? 'done' : k === i ? now : '')));
+      assert.ok(x > last && ms > 0, `${n}줄 중 ${i + 1}번째 ${now}`);
+      if (now === 'run') assert.ok(x < 1);
+      last = x;
+    }
+    assert.equal(last, 1);
+  }
+  assert.deepEqual(K.runTo(['', '', '', '']), { x: 0, ms: 0 });
+  assert.ok(K.runTo(['done', 'run', '', '']).ms >= 20000, 'AI 를 기다리는 20~40초 동안 계속 나아간다');
+});

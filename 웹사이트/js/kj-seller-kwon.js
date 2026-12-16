@@ -139,7 +139,20 @@
   /** 메뉴 옆 숫자: 상인이 답하거나 준비할 건수 */
   function badge(f) { return f.role === 'live' && f.jobs && f.jobs.live ? f.jobs.new + f.jobs.prep : 0; }
 
-  var KJKwon = { FACES: FACES, TABS: TABS, say: say, mood: mood, adRest: adRest, badge: badge, pockets: pockets, ended: ended };
+  /** 분석하는 동안 권이 뛰어가는 길 (2026-12-17 사용자: 진행 순서를 권이 뛰어가도록).
+   *  marks: 줄마다 '' | 'run' | 'done'. 돌려주는 값은 갈 곳 x(0~1)와 걸리는 시간 ms.
+   *  AI 를 기다리는 줄이 오래 걸려서 길의 대부분을 주고, 끝났다는 소식 전에는 그 줄의 끝까지 가지 않는다 */
+  function runTo(marks) {
+    var n = marks.length, i = n - 1;
+    while (i >= 0 && !marks[i]) i--;
+    if (i < 0) return { x: 0, ms: 0 };
+    var ends = n === 4 ? [.14, .8, .92, 1] : n === 2 ? [.16, 1] : marks.map(function (m, k) { return (k + 1) / n; });
+    if (marks[i] === 'done') return { x: ends[i], ms: 350 };
+    var from = i ? ends[i - 1] : 0, long = i === 1;
+    return { x: from + (ends[i] - from) * .92, ms: long ? (n === 2 ? 14000 : 32000) : 450 };
+  }
+
+  var KJKwon = { FACES: FACES, runTo: runTo, TABS: TABS, say: say, mood: mood, adRest: adRest, badge: badge, pockets: pockets, ended: ended };
   if (typeof module !== 'undefined' && module.exports) { module.exports = KJKwon; return; }
   root.KJKwon = KJKwon;
 

@@ -153,6 +153,20 @@ ol.steps li i{width:26px;height:26px;font-size:16px;color:#544d45}
 .phone[data-step="1"] .body{max-width:none}
 .phone[data-step="1"] .wait:not(:has(video)){max-width:640px;margin:0 auto}
 .prog li{font-size:19px}
+.prog li.run{color:var(--ink);font-weight:700}
+/* 기다리는 표시는 뛰어가는 권이 대신하니, 지금 하는 줄의 동그라미는 돌리지 않는다 */
+.prog .run .dot{border-color:var(--acc);background:radial-gradient(circle,var(--acc) 0 5px,transparent 5.5px);animation:none}
+
+/* 권이 실을 박으며 뛰어가는 길 (2026-12-17). --x: 0(처음)~1(단추), --ms: 거기까지 걸리는 시간 */
+.krun{--x:0;--ms:0ms;--me:104px;position:relative;height:146px;margin:14px 0 0;container-type:inline-size;background:repeating-linear-gradient(90deg,#d8d2c9 0 11px,transparent 11px 16px) left bottom 9px/calc(100% - 26px) 3px no-repeat}
+.krun-sewn,.krun-me{transition-property:width,transform;transition-duration:var(--ms);transition-timing-function:cubic-bezier(.2,.5,.5,1)}
+.krun-sewn{position:absolute;left:0;bottom:9px;height:3px;width:calc((100% - var(--me) - 22px)*var(--x) + var(--me)*.45);background:repeating-linear-gradient(90deg,var(--acc) 0 11px,transparent 11px 16px)}
+.krun-goal{position:absolute;right:0;bottom:0;width:21px;height:21px;border-radius:50%;background:radial-gradient(circle at 36% 36%,#fff 0 1.8px,transparent 2.3px),radial-gradient(circle at 64% 36%,#fff 0 1.8px,transparent 2.3px),radial-gradient(circle at 36% 64%,#fff 0 1.8px,transparent 2.3px),radial-gradient(circle at 64% 64%,#fff 0 1.8px,transparent 2.3px),var(--acc)}
+.krun-me{position:absolute;left:0;bottom:8px;width:var(--me);transform:translateX(calc((100cqw - var(--me) - 22px)*var(--x)))}
+.krun-me img{display:block;width:100%;height:auto;transform-origin:50% 90%;animation:krun-hop .44s cubic-bezier(.3,.1,.7,.9) infinite}
+.krun-me::before{content:"";position:absolute;left:30%;right:22%;bottom:-2px;height:8px;border-radius:50%;background:rgba(34,48,77,.2);animation:krun-shade .44s cubic-bezier(.3,.1,.7,.9) infinite}
+@keyframes krun-hop{0%,100%{transform:translateY(0) rotate(4deg) scale(1.02,.98)}50%{transform:translateY(-13px) rotate(-3deg)}}
+@keyframes krun-shade{0%,100%{transform:none}50%{transform:scaleX(.65);opacity:.55}}
 
 /* 등록 완료: 포스터는 크게, 다음에 할 일은 옆에 */
 .phone[data-step="3"] .body{max-width:none;display:grid;grid-template-columns:minmax(0,2fr) minmax(280px,1fr);grid-template-rows:repeat(5,auto) 1fr;column-gap:36px;align-items:start}
@@ -229,7 +243,7 @@ ol.steps li i{width:26px;height:26px;font-size:16px;color:#544d45}
   /* 가게 정보: 말하기 칸과 가게 카드는 .shoptwo 가 나란히 놓으니 여기서 또 나누지 않는다 (나누면 안내 띠가 한 칸을 차지해 말하기 칸이 찌그러졌음, 2026-12-16) */
 }
 
-@media (prefers-reduced-motion:reduce){.kw[data-mood="run"] .kw-fig{animation:none}}
+@media (prefers-reduced-motion:reduce){.kw[data-mood="run"] .kw-fig,.krun-me img,.krun-me::before{animation:none}.krun-sewn,.krun-me{transition:none}}
 
 /* 휴대폰: 권은 말풍선 왼쪽에 작게, 광고 쪽지는 아래로 */
 @media (max-width:599px){
@@ -247,6 +261,8 @@ ol.steps li i{width:26px;height:26px;font-size:16px;color:#544d45}
   .kw-ad,.kw[data-ad="alert"] .kw-say{margin-bottom:32px}
   .kb-bubble{padding:16px 16px 18px}
   .wrap{padding-top:20px}
+  .krun{--me:88px;height:124px}
+  .wait video{max-height:240px}
   .wait:has(video),.phone[data-step="3"] .body,.phone[data-step="3"] .poster{grid-template-columns:minmax(0,1fr)}
   .phone[data-step="3"] .body>*,.phone[data-step="3"] .poster{grid-column:1;grid-row:auto}
   .phone[data-step="3"] .poster{margin:14px 0}.phone[data-step="3"] .poster .sw img,.phone[data-step="3"] .poster .sw svg{height:200px;min-height:0}
