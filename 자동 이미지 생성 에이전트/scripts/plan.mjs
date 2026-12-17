@@ -1,7 +1,7 @@
 // 4단계: AI(제미나이 또는 Claude)가 6칸의 배너 문구·글씨체·포인트 색·사진 주문서·원단 조건을 쓰고, 코드가 규칙을 검사한다.
 // 실행: '자동 이미지 생성 에이전트' 폴더에서 `npm run plan -- 2026-12-21` (트렌드 → 배너 7장 → '더보기' 원단까지 한 번에)
 import fs from 'node:fs';
-import { loadRedo, describeNotes, mergeKept, keepWordsForColor, noteMode, lookOldPhotos, fabricPlan } from './redo.mjs';
+import { loadRedo, describeNotes, mergeKept, keepWordsForColor, noteMode, lookOldPhotos, fabricPlan, keptSearch } from './redo.mjs';
 import { loadPhotoFabrics, photoCandidates, recentPhotoFabrics, describeFabric, fabricEn, matchOf, themeMatches, themeWords, looseMatches, previousAdSlots, copyMismatch, withRealLook } from './photo_fabric.mjs';
 import { loadAds, adStores } from './ad_photo.mjs';
 import { siteFabrics } from './site_fabrics.mjs';
@@ -695,7 +695,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     if (!photoFabrics.length) throw new Error('실제 원단 사진 조각(data/photo-fabrics/)을 못 읽어서 멈춰요. 가상 원단으로는 만들지 않아요.');
     console.log(`   배너 사진은 사이트의 실제 원단 ${photoFabrics.length}개 중에서 골라 만들어요`);
     // 몇 칸만 다시 만들 때: 그새 검색 순위가 바뀌어도 ⑥칸 단어와 고른 이유는 이번 회차 것 그대로
-    const madeSearch = source?.all?.find((b) => b.slot === 'search')?.basis;
+    const madeSearch = keptSearch(source?.all?.find((b) => b.slot === 'search')?.basis, redo?.slots, searchFrom);
     if (madeSearch?.word) { searchWord = madeSearch.word; searchFrom = madeSearch.via === 'search' ? 'search' : 'season'; }
     const redoFabric = source ? fabricPlan(redo.slots, source.all) : null;
     // 오늘 광고 중인 가게 (관리자 화면에서 넣은 것): 그 칸 사진은 그 가게 원단으로

@@ -3326,4 +3326,15 @@ await tt('⑥ 칸: 손님이 실제로 검색한 원단으로 고른다. 적게 
   assert.equal(slotBasis({ slot: 'search', theme: '데님' }, { searchWord: '데님', searchFrom: 'search', searchBasis: basis }, '2026-12-17', { recent: [] }), basis);
 });
 
+await tt('⑥ 칸만 다시 만들기: 계절로 골랐던 칸을 새로 만들 때 손님 검색 자료가 있으면 검색으로 고른다 (2026-12-17)', async () => {
+  const { keptSearch } = await import('./redo.mjs');
+  const season = { via: 'season', word: '플리스' }, search = { via: 'search', word: '데님' };
+  assert.equal(keptSearch(season, { search: '' }, 'search'), null); // 새로 → 손님 검색으로
+  assert.equal(keptSearch(season, { search: '' }, 'season'), season); // 검색 자료가 없으면 그대로
+  assert.equal(keptSearch(season, { baby: '' }, 'search'), season); // 다른 칸만 고치면 그대로
+  assert.equal(keptSearch(season, { search: '조금 더 밝게' }, 'search'), season); // 일부만 고치는 부탁이면 원단 그대로
+  assert.equal(keptSearch(search, { search: '' }, 'search'), search); // 이미 검색으로 고른 칸은 순위가 바뀌어도 그대로
+  assert.equal(keptSearch(undefined, { search: '' }, 'search'), null);
+});
+
 console.log(`\n${n}개 통과`);
