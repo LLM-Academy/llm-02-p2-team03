@@ -3308,4 +3308,22 @@ t('이름(Sherpa)과 실물 결이 다른 원단은 사진 주문서를 실물�
   assert.equal(PF.withRealLook('navy tweed coat', undefined), 'navy tweed coat');
 });
 
+await tt('⑥ 칸: 손님이 실제로 검색한 원단으로 고른다. 적게 찾았거나 사진 만들 원단이 없거나 못 읽으면 계절로 (2026-12-17)', async () => {
+  const SL = await import('./search_live.mjs');
+  const photoFabrics = [{ materials: ['기모', '데님'] }];
+  const weeks = ['2026-12-04', '2026-12-11'];
+  const data = { weeks, rows: [{ word: '캐시미어', counts: [0, 90] }, { word: '데님', counts: [2, 9] }, { word: '기모', counts: [1, 4] }] };
+  const got = await SL.loadSearches({ photoFabrics, fetchFn: async () => new Response(JSON.stringify(data)) });
+  assert.deepEqual(got.rows.map((r) => r.word), ['데님']);
+  assert.deepEqual(SR.searchWordInfo('2026-12-17', { data: got }), { word: '데님', from: 'search' });
+  assert.deepEqual(SR.searchWordInfo('2026-12-17', { data: { weeks: weeks.slice(1), rows: [{ word: '데님', counts: [9] }] } }), { word: '데님', from: 'search' }); // 세기 시작한 첫 주
+  for (const fetchFn of [async () => new Response('', { status: 503 }), async () => { throw new Error('끊김'); }, async () => new Response('{}'), async () => new Response(JSON.stringify({ weeks: [], rows: [] }))]) {
+    assert.equal(await SL.loadSearches({ photoFabrics, fetchFn }), null);
+  }
+  const { slotBasis } = await import('./site.mjs');
+  const basis = slotBasis({ slot: 'search', theme: '데님' }, { searchWord: '데님', searchFrom: 'search', searches: got }, '2026-12-17', { recent: [] });
+  assert.deepEqual([basis.via, basis.rank, basis.demo, basis.counts], ['search', 1, false, [2, 9]]);
+  assert.equal(slotBasis({ slot: 'search', theme: '데님' }, { searchWord: '데님', searchFrom: 'search', searchBasis: basis }, '2026-12-17', { recent: [] }), basis);
+});
+
 console.log(`\n${n}개 통과`);

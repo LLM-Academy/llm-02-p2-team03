@@ -5,8 +5,9 @@
 import { redis, hasRedis } from './_redis.mjs';
 import state from './_banner_state.cjs';
 import { handleWorks, supabaseUser } from './_works.mjs';
-import { handleTalk, supabasePerson, talkDb, brevoMail } from './_talk.mjs';
+import { handleTalk, supabasePerson, supabaseCall, talkDb, brevoMail } from './_talk.mjs';
 import { handleLeave, leaveDb } from './_leave.mjs';
+import { handleSearch } from './_searches.mjs';
 import { supabasePhotos } from './ads.mjs';
 
 export const config = { maxDuration: 15 };
@@ -17,6 +18,7 @@ const BOT = /bot|crawl|spider|slurp|preview|headless|lighthouse/i;
 const VIEWS = {
   works: (input) => handleWorks(input, { redis, user: supabaseUser, photos: supabasePhotos({ folder: 'works' }) }),
   talk: (input) => handleTalk(input, { redis, who: supabasePerson, db: talkDb(), mail: brevoMail() }),
+  search: (input) => handleSearch(input, { redis, call: supabaseCall() }), // 손님이 검색한 원단 세기 → ⑥번 배너 (2026-12-17)
   leave: (input) => handleLeave(input, { redis, who: supabasePerson, db: leaveDb(), photos: supabasePhotos({ folder: 'works' }), storePhotos: supabasePhotos() }),
 };
 async function show(run, req, res) {

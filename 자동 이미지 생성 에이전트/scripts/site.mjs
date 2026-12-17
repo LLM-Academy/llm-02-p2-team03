@@ -134,7 +134,9 @@ export function slotBasis(b, plan, week, ctx = {}) {
     }
     if (b.slot === 'search') {
       const word = String(plan.searchWord ?? b.theme ?? '');
+      if (plan.searchBasis?.word === word) return plan.searchBasis; // 몇 칸만 다시 만든 회차: 이번 회차에 고른 이유 그대로
       if (plan.searchFrom === 'season') return { via: 'season', word, season: season.name, words: { materials: wordList([word]) }, sources: [] };
+      ctx.search ??= plan.searches ?? null; // 단어를 고를 때 쓴 실제 검색 수
       ctx.search ??= fs.existsSync(path.join(ROOT, 'data', 'search_counts.json')) ? readJson('data/search_counts.json') : { rows: [] };
       const data = ctx.search;
       const allWeeks = data.weeks ?? [];

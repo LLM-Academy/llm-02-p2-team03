@@ -22,6 +22,8 @@ export function memoryRedis() {
     SCARD: k => S(k).size,
     SISMEMBER: (k, v) => (S(k).has(v) ? 1 : 0),
     HSET: (k, f, v) => { const had = H(k).has(f); H(k).set(f, v); return had ? 0 : 1; },
+    HINCRBY: (k, f, n) => { const v = Number(H(k).get(f) ?? 0) + Number(n); H(k).set(f, String(v)); return v; },
+    EXPIRE: () => 1,
     HGET: (k, f) => H(k).get(f) ?? null,
     HDEL: (k, f) => (H(k).delete(f) ? 1 : 0),
     HLEN: k => H(k).size,
