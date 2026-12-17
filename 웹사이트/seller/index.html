@@ -754,7 +754,7 @@ function row([k,l,type,opt]){const v=val(k),s=srcOf(k),req=reqOf(k),need=missing
   else if(type==='price')ctl=`<div class="opts"><input class="mini num" data-k="pricePerMa" data-num="1" inputmode="numeric" placeholder="1마당 금액 (원)" value="${v?esc(v):''}"${val('priceAsk')&&!dbMode()?' disabled':''}>${dbMode()?'':`<label class="ask"><input type="checkbox" data-ask="1"${val('priceAsk')?' checked':''}> 문의로 받기</label>`}</div>`;
   else if(type==='opts')ctl=`<div class="opts">${opt.filter(([x])=>!(dbMode()&&x==='roll')).map(([x,lab])=>chip(x,lab,v===x)).join('')}</div>`;
   else if(type==='multi')ctl=`<div class="opts">${USES.map(x=>chip(x,x,(v||[]).includes(x))).join('')}</div>`;
-  else ctl=`<input class="mini wide" data-k="${k}" placeholder="${esc(opt||'')}" value="${esc(Array.isArray(v)?v.join(', '):v??'')}">`;
+  else ctl=`<textarea class="mini wide" rows="${k==='intro'?2:1}" data-k="${k}" placeholder="${esc(opt||'')}">${esc(Array.isArray(v)?v.join(', '):v??'')}</textarea>`;
   return `<div class="field2${need?' need':''}" data-row="${k}"><div class="fl"><b>${l}</b>${req?`<em class="${req==='필수'?'req':req==='커튼이면 필수'?'req2':''}">${req}</em>`:''}${tag}</div>${ctl}</div>`}
 const openNotes=new Set();
 function render(){
@@ -1056,7 +1056,7 @@ app.addEventListener('input',e=>{const t=e.target;if(t.id==='said'){st.said=t.va
     st.p.src[k]='edit';paintNeed($('poster'),missing());return}
   if(st.step!==2)return;
   if(t.dataset.ask){st.vals.priceAsk=t.checked;const y=scrollY;render();scrollTo(0,y);return}
-  const k=t.dataset.k;if(!k)return;let v=t.value;
+  const k=t.dataset.k;if(!k)return;let v=t.tagName==='TEXTAREA'?t.value.replace(/\s*\n\s*/g,' '):t.value;
   if(t.dataset.num){v=v.replace(/[^\d]/g,'');st.vals[k]=v?Number(v):null}else if(k==='tags'){st.vals.tags=v.split(',').map(x=>x.trim()).filter(Boolean)}else st.vals[k]=v;
   const m=missing();$('warn').textContent=missTxt(m);$('warn').classList.toggle('ok',!m.length);const b=$('submitBtn');if(b)b.disabled=!!m.length||st.saving;
   document.querySelectorAll('.field2').forEach(r=>{const l=LBL[r.dataset.row];r.classList.toggle('need',m.includes(l)||(r.dataset.row==='pricePerMa'&&m.includes('가격')))});json();tellReg()});

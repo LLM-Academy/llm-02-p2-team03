@@ -329,3 +329,5 @@ ol.steps li i{width:26px;height:26px;font-size:16px;color:#544d45}
 @media (min-width:600px) and (max-width:767px){ol.steps li{flex-direction:column;gap:4px}}
 /* 대시보드 할 일 카드: 휴대폰에서는 단추를 글 아래에 길게 ('견적·주문에서 처리'가 칸을 넘던 것) */
 @media (max-width:480px){#v-dash .kd-c{flex-direction:column;align-items:stretch;gap:10px}#v-dash .kd-c .btn{width:100%;padding:0 10px}}
+/* 긴 글을 적는 칸은 글 길이만큼 커져서 끝까지 보인다 */
+textarea.mini.wide{display:block;resize:none;line-height:1.5;field-sizing:content}
