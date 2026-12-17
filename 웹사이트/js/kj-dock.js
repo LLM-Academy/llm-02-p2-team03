@@ -247,6 +247,16 @@
   // 지금 대화를 기억해요. 다른 화면으로 옮기거나 다시 열 때 이어 가요
   KJDock.remember = function (sessionId) { keep({ q: '&s=' + encodeURIComponent(sessionId) }); };
 
+  // 첫 화면에서 지금 보는 목록 { label, ids }. 조건이 없거나 맞는 원단이 없으면 null (main.js 의 render 가 알려 줘요)
+  var seen = null;
+  KJDock.see = function (list) {
+    seen = list && list.ids && list.ids.length ? list : null;
+    var inside = null;
+    try { inside = frame && frame.contentWindow && frame.contentWindow.KJQuoteSee; } catch (e) { /* 아직 불러오는 중 */ }
+    if (typeof inside === 'function') inside();
+  };
+  KJDock.seeing = function () { return seen; };
+
   // 로그인은 전체 화면에서 하고, 끝나면 보던 화면으로 돌아와 창을 다시 열어요
   KJDock.login = function (signup) {
     keep({ open: true, login: true });

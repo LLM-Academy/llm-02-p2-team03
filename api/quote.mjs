@@ -34003,7 +34003,17 @@ var SAME_MATERIAL = {
   "\uB808\uB354": ["\uAC00\uC8FD"]
 };
 var sameMaterials = (words) => [...new Set(words.map((w) => w.trim()).flatMap((w) => SAME_MATERIAL[w] ?? [w]))];
+function saidMaterial(text, material) {
+  const words = [material, ...Object.keys(SAME_MATERIAL).filter((w) => SAME_MATERIAL[w].includes(material))];
+  return words.some((w) => w.length > 1 ? text.includes(w) : new RegExp(`(^|[^\uAC00-\uD7A3])${w}(\uC73C\uB85C|\uB85C|\uC774|\uC740|\uC744|\uB3C4|\uB9CC|\uC18C\uC7AC|\uC6D0\uB2E8|\uCC9C|[^\uAC00-\uD7A3]|$)`).test(text));
+}
 var MAX_RECOMMEND = 3;
+var cottonLinen = (p) => p.uses.includes("\uC18C\uD488") && (p.material === "\uBA74" || p.material === "\uB9B0\uB128");
+var ITEM_FABRICS = {
+  "\uC2DD\uD0C1\uBCF4": { use: "\uC18C\uD488", why: "\uC2DD\uD0C1\uBCF4\uC5D0 \uC5B4\uC6B8\uB9AC\uB294 \uBCF4\uD1B5 \uB450\uAED8\uC758 \uBA74\xB7\uB9B0\uB128", fits: (p) => cottonLinen(p) && p.thickness === "\uBCF4\uD1B5" },
+  "\uC190\uC218\uAC74": { use: "\uC18C\uD488", why: "\uC190\uC218\uAC74\uC5D0 \uC5B4\uC6B8\uB9AC\uB294 \uC587\uC740 \uBA74\xB7\uB9B0\uB128", fits: (p) => cottonLinen(p) && p.thickness === "\uC587\uC74C" },
+  "\uBB34\uB98E\uB2F4\uC694": { use: "\uCE68\uAD6C", why: "\uB2F4\uC694\uC5D0 \uC5B4\uC6B8\uB9AC\uB294 \uD3EC\uADFC\uD55C \uC6D0\uB2E8", fits: (p) => /플리스|뽀글이|누빔|플란넬|극세사/.test(p.name) }
+};
 function createProductStore(products) {
   const byId = new Map(products.map((p) => [p.id, p]));
   const unique = (values) => [...new Set(values)];
@@ -34011,14 +34021,18 @@ function createProductStore(products) {
     const materials = cond.materials && sameMaterials(cond.materials);
     const hasMaterials = materials !== void 0 && materials.length > 0;
     const materialOf = (p) => materials?.includes("\uAC00\uC8FD") && p.name.includes("\uAC00\uC8FD") ? "\uAC00\uC8FD" : p.material;
+    const kind = cond.item ? ITEM_FABRICS[cond.item] : void 0;
+    const fitted = kind ? products.filter((p) => kind.fits(p) && (!hasMaterials || materials.includes(materialOf(p))) && (!cond.thickness?.length || cond.thickness.includes(p.thickness))) : [];
     let candidates;
-    if (cond.use) candidates = products.filter((p) => p.uses.includes(cond.use));
+    if (fitted.length > 0) candidates = fitted;
+    else if (cond.use) candidates = products.filter((p) => p.uses.includes(cond.use));
     else if (hasMaterials) candidates = products.filter((p) => materials.includes(materialOf(p)));
     else return [];
     const matches = candidates.map((product) => {
       const matched = [];
       const differs = [];
-      if (cond.use) matched.push(`\uC6A9\uB3C4: ${cond.use}`);
+      if (fitted.length > 0) matched.push(kind.why);
+      else if (cond.use) matched.push(`\uC6A9\uB3C4: ${cond.use}`);
       const check2 = (wanted, value, label, particle) => {
         if (!wanted || wanted.length === 0) return;
         if (wanted.includes(value)) matched.push(`${label}: ${value}`);
@@ -34096,8 +34110,9 @@ function calcRequirement(inputs, fabricWidthCm, rules) {
     const rule2 = rules.flat[inputs.item];
     if (!rule2) return fail("unsupported_item");
     if (!intIn(inputs.widthCm, MAX_LENGTH_CM) || !intIn(inputs.heightCm, MAX_LENGTH_CM) || !intIn(inputs.count, MAX_COUNT)) return fail("invalid_input");
-    const pieceW = inputs.widthCm + rule2.seamCm * 2;
-    const pieceH = inputs.heightCm + rule2.seamCm * 2;
+    const sides = [inputs.widthCm + rule2.seamCm * 2, inputs.heightCm + rule2.seamCm * 2];
+    const turned = rule2.canTurn === true && sides[0] > fabricWidthCm && sides[1] <= fabricWidthCm;
+    const [pieceW, pieceH] = turned ? [sides[1], sides[0]] : sides;
     const pieces = inputs.count * rule2.piecesPerItem;
     const perRow = Math.floor(fabricWidthCm / pieceW);
     if (perRow < 1) return fail("piece_wider_than_fabric");
@@ -34107,7 +34122,7 @@ function calcRequirement(inputs, fabricWidthCm, rules) {
       ok: true,
       needCm: needCm2,
       source: rule2.source,
-      steps: [`\uC870\uAC01 \uD06C\uAE30 ${pieceW}\xD7${pieceH}cm \xD7 ${pieces}\uC7A5 (\uC2DC\uC811 ${rule2.seamCm}cm \uD3EC\uD568)`, `\uD55C \uC904\uC5D0 ${perRow}\uC7A5, ${rows}\uC904`, `\uD544\uC694\uD55C \uAE38\uC774 ${needCm2}cm`]
+      steps: [`\uC870\uAC01 \uD06C\uAE30 ${pieceW}\xD7${pieceH}cm \xD7 ${pieces}\uC7A5 (\uC2DC\uC811 ${rule2.seamCm}cm \uD3EC\uD568${turned ? ", \uC6D0\uB2E8 \uD3ED\uC5D0 \uB9DE\uAC8C \uB3CC\uB824\uC11C \uC7AC\uB2E8" : ""})`, `\uD55C \uC904\uC5D0 ${perRow}\uC7A5, ${rows}\uC904`, `\uD544\uC694\uD55C \uAE38\uC774 ${needCm2}cm`]
     };
   }
   const rule = rules.curtain[inputs.item];
@@ -34173,7 +34188,7 @@ function fieldHints(type, item2, rules, missing) {
   const sizes = type === "clothes" ? Object.keys(rules.clothes[item2]?.table ?? {}).map(Number).sort((a, b) => a - b) : [];
   const all = {
     size: sizes.length > 0 ? `\uC785\uC744 \uC0AC\uB78C\uC758 \uD0A4\uC5D0 \uB9DE\uB294 \uC0AC\uC774\uC988. \uACC4\uC0B0\uD560 \uC218 \uC788\uB294 \uC0AC\uC774\uC988: ${sizes.join(", ")}` : "\uC785\uC744 \uC0AC\uB78C\uC758 \uD0A4\uC5D0 \uB9DE\uB294 \uC0AC\uC774\uC988. \uC608: 90",
-    count: "\uBA87 \uAC1C(\uBC8C) \uB9CC\uB4E4\uC9C0. \uC608: 1",
+    count: "\uB9CC\uB4E4 \uAC1C\uC218. \uC608: 1\uAC1C",
     widthCm: "\uC644\uC131\uD588\uC744 \uB54C \uAC00\uB85C \uAE38\uC774(cm). \uC608: 20",
     heightCm: "\uC644\uC131\uD588\uC744 \uB54C \uC138\uB85C \uAE38\uC774(cm). \uC608: 15",
     windowWidthCm: "\uCC3D\uBB38 \uAC00\uB85C \uAE38\uC774(cm). \uC608: 200",
@@ -34190,6 +34205,13 @@ var ok = (value) => ({ content: JSON.stringify(value) });
 var err = (message) => ({ content: message, isError: true });
 var badInput = (e) => err("\uC785\uB825\uC774 \uC62C\uBC14\uB974\uC9C0 \uC54A\uC544\uC694: " + e.issues.map((i) => `${i.path.join(".") || "\uC785\uB825"} ${i.message}`).join("; "));
 var supportedItems = (rules) => [...Object.keys(rules.clothes), ...Object.keys(rules.flat), ...Object.keys(rules.curtain)];
+var ITEM_ALIAS = { "\uB2F4\uC694": "\uBB34\uB98E\uB2F4\uC694", "\uD14C\uC774\uBE14\uBCF4": "\uC2DD\uD0C1\uBCF4", "\uCEE4\uD2BC": "\uCC3D\uBB38 \uCEE4\uD2BC" };
+function itemName(item2, rules) {
+  const bare = (s) => s.replace(/\s+/g, "");
+  const name = ITEM_ALIAS[bare(item2)] ?? item2;
+  return supportedItems(rules).find((s) => bare(s) === bare(name)) ?? item2;
+}
+var customerText = (session) => session.messages.filter((m) => m.role === "user" && typeof m.content === "string").map((m) => m.content).filter((t) => !t.startsWith("\uC774 \uC6D0\uB2E8\uC73C\uB85C \uBCFC\uAC8C\uC694") && !t.startsWith("[\uACE0\uAC1D \uD655\uC778 \uC644\uB8CC]")).join("\n");
 var conditionsSchema = external_exports.object({
   item: external_exports.string().trim().min(1).max(40).optional(),
   use: external_exports.enum(USES).optional(),
@@ -34230,7 +34252,21 @@ var findFabrics = {
   run(input2, ctx) {
     const parsed = conditionsSchema.safeParse(input2);
     if (!parsed.success) return badInput(parsed.error);
-    const { item: item2, ...cond } = parsed.data;
+    const { item: said, ...asked } = parsed.data;
+    const item2 = said && itemName(said, ctx.rules);
+    let cond = asked;
+    const kind = item2 ? ITEM_FABRICS[item2] : void 0;
+    if (kind) {
+      const text = customerText(ctx.session);
+      const materials = sameMaterials(asked.materials ?? []).filter((m) => saidMaterial(text, m));
+      cond = {
+        item: item2,
+        use: kind.use,
+        ...asked.colors ? { colors: asked.colors } : {},
+        ...materials.length ? { materials } : {},
+        ...asked.thickness?.length && /두꺼|두껍|도톰|얇|보통/.test(text) ? { thickness: asked.thickness } : {}
+      };
+    }
     const notice = item2 && !supportedItems(ctx.rules).includes(item2) ? `${NO_RULE_TEXT}. \uC6D0\uB2E8\uC744 \uACE0\uB978 \uB4A4 \uD544\uC694\uD55C \uC591\uC744 \uB9C8\uB098 cm\uB85C \uC54C\uB824 \uC8FC\uC2DC\uBA74 \uACAC\uC801\uC744 \uB0BC \uC218 \uC788\uC5B4\uC694.` : void 0;
     if (item2) ctx.session.itemText = item2;
     const known = [...MATERIALS, ...ctx.products.registeredMaterials()];
@@ -34247,6 +34283,18 @@ var findFabrics = {
     return ok({ items: found.map((m) => ({ productId: m.product.id, name: m.product.name, matched: m.matched, differs: m.differs })), ...notice ? { notice } : {} });
   }
 };
+var ITEM_USE = { "\uC544\uAE30 \uC6D0\uD53C\uC2A4": "\uC544\uAE30 \uC637", "\uD30C\uC6B0\uCE58": "\uC18C\uD488", "\uCC3D\uBB38 \uCEE4\uD2BC": "\uCEE4\uD2BC" };
+function fillRecommend(ctx) {
+  const { session } = ctx;
+  const confirm = ctx.cards.find((c) => c.type === "confirm");
+  if (!confirm || session.conditions || session.selectedProductIds.length > 0) return;
+  const { item: item2 } = confirm.inputs;
+  const use = ITEM_FABRICS[item2]?.use ?? ITEM_USE[item2];
+  if (!use) return;
+  const text = customerText(session);
+  const materials = MATERIALS.filter((m) => saidMaterial(text, m));
+  findFabrics.run({ item: item2, use, ...materials.length ? { materials: materials.slice(0, 5) } : {} }, ctx);
+}
 var lengthCm = external_exports.number().int().min(1).max(1e3);
 var checkSchema = external_exports.object({
   type: external_exports.enum(["clothes", "flat", "curtain", "direct"]),
@@ -34268,9 +34316,9 @@ var checkInputs = {
     type: "object",
     properties: {
       type: { type: "string", enum: ["clothes", "flat", "curtain", "direct"] },
-      item: { type: "string", description: '\uB9CC\uB4E4 \uC81C\uD488 \uC774\uB984. \uACC4\uC0B0\uD560 \uC218 \uC788\uB294 \uC81C\uD488\uC740 \uBAA9\uB85D\uC758 \uC774\uB984\uC744 \uAE00\uC790 \uADF8\uB300\uB85C \uC4F4\uB2E4: \uC544\uAE30 \uC6D0\uD53C\uC2A4, \uD30C\uC6B0\uCE58, \uCC3D\uBB38 \uCEE4\uD2BC (\uACE0\uAC1D\uC774 "\uCEE4\uD2BC"\uC774\uB77C\uACE0\uB9CC \uD574\uB3C4 "\uCC3D\uBB38 \uCEE4\uD2BC")' },
+      item: { type: "string", description: '\uB9CC\uB4E4 \uC81C\uD488 \uC774\uB984. \uACC4\uC0B0\uD560 \uC218 \uC788\uB294 \uC81C\uD488\uC740 \uBAA9\uB85D\uC758 \uC774\uB984\uC744 \uAE00\uC790 \uADF8\uB300\uB85C \uC4F4\uB2E4: \uC544\uAE30 \uC6D0\uD53C\uC2A4, \uD30C\uC6B0\uCE58, \uC2DD\uD0C1\uBCF4, \uC190\uC218\uAC74, \uBB34\uB98E\uB2F4\uC694, \uCC3D\uBB38 \uCEE4\uD2BC (\uACE0\uAC1D\uC774 "\uCEE4\uD2BC"\uC774\uB77C\uACE0\uB9CC \uD574\uB3C4 "\uCC3D\uBB38 \uCEE4\uD2BC", "\uB2F4\uC694"\uB77C\uACE0\uB9CC \uD574\uB3C4 "\uBB34\uB98E\uB2F4\uC694", "\uD14C\uC774\uBE14\uBCF4"\uB294 "\uC2DD\uD0C1\uBCF4")' },
       size: { type: "integer", description: "\uC637 \uC0AC\uC774\uC988(\uD0A4). \uC608: 90" },
-      count: { type: "integer", description: "\uAC1C\uC218 \uB610\uB294 \uBC8C \uC218" },
+      count: { type: "integer", description: '\uAC1C\uC218 \uB610\uB294 \uBC8C \uC218. "\uD558\uB098", "\uD55C \uC7A5", "\uD55C \uBC8C"\uC740 1, "\uB450 \uAC1C"\uB294 2\uCC98\uB7FC \uC22B\uC790\uB85C \uBC14\uAFD4 \uB123\uB294\uB2E4' },
       widthCm: { type: "integer", description: "\uC644\uC131 \uAC00\uB85C(cm)" },
       heightCm: { type: "integer", description: "\uC644\uC131 \uC138\uB85C(cm)" },
       windowWidthCm: { type: "integer", description: "\uCC3D \uAC00\uB85C(cm)" },
@@ -34285,8 +34333,11 @@ var checkInputs = {
   run(input2, ctx) {
     const parsed = checkSchema.safeParse(input2);
     if (!parsed.success) return badInput(parsed.error);
-    const { type, item: item2, ...given } = parsed.data;
+    const { type: said, item: saidItem, ...given } = parsed.data;
+    const item2 = itemName(saidItem, ctx.rules);
     const { session } = ctx;
+    const known = ["clothes", "flat", "curtain"].find((t) => Object.hasOwn(ctx.rules[t], item2));
+    const type = known && !(said === "direct" && given.amount !== void 0) ? known : said;
     if (type !== "direct" && !(item2 in ctx.rules[type])) {
       ctx.cards.push({ type: "unsupported", message: NO_RULE_TEXT, supported: supportedItems(ctx.rules) });
       return ok({ status: "no_rule", message: NO_RULE_TEXT });
@@ -34408,7 +34459,7 @@ function buildSystemPrompt(a) {
 <\uD06C\uAE30_\uD655\uC778>
 - \uACE0\uAC1D\uC774 \uC6D0\uB2E8\uC744 \uACE8\uB790\uB2E4\uACE0 \uD558\uBA74("\uC774 \uC6D0\uB2E8\uC73C\uB85C \uBCFC\uAC8C\uC694") \uBC14\uB85C check_inputs\uB97C \uBD88\uB7EC\uC694. \uC9C0\uAE08\uAE4C\uC9C0 \uB300\uD654\uC5D0\uC11C \uB4E4\uC740 \uAC12\uB9CC \uB123\uACE0, \uB4E4\uC740 \uAC12\uC774 \uC5C6\uC73C\uBA74 type\uACFC item\uB9CC \uB123\uC5B4\uC694. \uACE0\uAC1D\uC774 \uC55E\uC5D0\uC11C \uD06C\uAE30\uB97C \uB9D0\uD588\uC73C\uBA74 \uADF8 \uAC12\uC744 \uB123\uC5B4 \uB2E4\uC2DC \uBB3B\uC9C0 \uC54A\uAC8C \uD574\uC694.
 - \uD06C\uAE30\uB97C \uC9C1\uC811 \uB418\uBB3B\uC9C0 \uC54A\uC544\uC694. \uACE0\uAC1D\uC774 \uD06C\uAE30\uB97C \uD558\uB098\uB77C\uB3C4 \uB9D0\uD558\uBA74 \uADF8\uB54C\uB9C8\uB2E4 check_inputs\uB97C \uBD80\uB974\uACE0, \uBB34\uC5C7\uC744 \uBB3C\uC744\uC9C0\uB294 \uB3C4\uAD6C \uACB0\uACFC\uB97C \uB530\uB77C\uC694. \uB3C4\uAD6C\uAC00 \uD55C \uBC88 \uB418\uBB3C\uC740 \uB4A4\uC5D0\uB294 \uD654\uBA74\uC5D0 \uD3FC\uC744 \uB744\uC6CC \uC8FC\uAE30 \uB54C\uBB38\uC774\uC5D0\uC694.
-- \uC81C\uD488\uACFC \uD06C\uAE30\uAC00 \uB098\uC624\uBA74 check_inputs\uB97C \uBD88\uB7EC\uC694. \uAE38\uC774\uB294 cm \uC22B\uC790\uB85C \uBC14\uAFD4 \uB118\uACA8\uC694("30\uC13C\uCE58" \u2192 30, "0.2\uBBF8\uD130" \u2192 20).
+- \uC81C\uD488\uACFC \uD06C\uAE30\uAC00 \uB098\uC624\uBA74 check_inputs\uB97C \uBD88\uB7EC\uC694. \uAE38\uC774\uB294 cm \uC22B\uC790\uB85C \uBC14\uAFD4 \uB118\uACA8\uC694("30\uC13C\uCE58" \u2192 30, "0.2\uBBF8\uD130" \u2192 20). \uAC1C\uC218\uB3C4 \uC22B\uC790\uB85C \uBC14\uAFD4 count\uC5D0 \uB123\uC5B4\uC694("\uD558\uB098", "\uD55C \uC7A5", "\uD55C \uBC8C" \u2192 1, "\uB450 \uAC1C" \u2192 2). \uACE0\uAC1D\uC774 \uC774\uBBF8 \uB9D0\uD55C \uAC1C\uC218\uB97C \uBE60\uB728\uB9AC\uBA74 \uAC19\uC740 \uAC83\uC744 \uB2E4\uC2DC \uBB3B\uAC8C \uB3FC\uC694.
 - item\uC5D0\uB294 \uC704 \uBAA9\uB85D\uC758 \uC81C\uD488 \uC774\uB984\uC744 \uAE00\uC790 \uADF8\uB300\uB85C \uC368\uC694. \uACE0\uAC1D\uC774 "\uCEE4\uD2BC"\uC774\uB77C\uACE0\uB9CC \uD574\uB3C4 "\uCC3D\uBB38 \uCEE4\uD2BC", \uC544\uAE30\uAC00 \uC785\uC744 \uC6D0\uD53C\uC2A4\uBA74 "\uC544\uAE30 \uC6D0\uD53C\uC2A4"\uC608\uC694. \uBAA9\uB85D\uC5D0 \uC5C6\uB294 \uC81C\uD488\uC740 clothes, flat, curtain\uC73C\uB85C \uBD80\uB974\uC9C0 \uC54A\uC544\uC694.
 - \uBF18, \uC190\uBC14\uB2E5\uCC98\uB7FC \uAE38\uC774\uAC00 \uC815\uD574\uC9C0\uC9C0 \uC54A\uC740 \uB2E8\uC704\uB294 \uC22B\uC790\uB85C \uBC14\uAFB8\uC9C0 \uC54A\uC544\uC694. \uC0AC\uB78C\uB9C8\uB2E4 \uAE38\uC774\uAC00 \uB2EC\uB77C\uC11C\uC608\uC694. cm\uB85C \uB2E4\uC2DC \uBB3C\uC5B4\uC694.
 - \uACE0\uAC1D\uC774 \uB9D0\uD558\uC9C0 \uC54A\uC740 \uAC12\uC740 \uB123\uC9C0 \uC54A\uC544\uC694. \uBE44\uC6CC \uB450\uBA74 \uB3C4\uAD6C\uAC00 \uBE60\uC9C4 \uAC12\uC744 \uC54C\uB824 \uC918\uC694.
@@ -34478,7 +34529,10 @@ async function runTurn(a) {
     if (kept.length === 0) return failTurn("api_error");
     session.messages.push({ role: "assistant", content: kept });
     const toolUses = response.content.filter((b) => b?.type === "tool_use");
-    if (toolUses.length === 0) return { text: textOf(response.content), cards: ctx.cards, searches: ctx.searches };
+    if (toolUses.length === 0) {
+      fillRecommend(ctx);
+      return { text: textOf(response.content), cards: ctx.cards, searches: ctx.searches };
+    }
     const results = toolUses.map((use) => {
       const tool = TOOLS.find((t) => t.name === use.name);
       let result;
@@ -43288,7 +43342,12 @@ var rules_default = {
       source: "Twig + Tale Children's Fable Dress \uC6D0\uB2E8 \uD544\uC694\uB7C9 \uD45C (\uD574\uC678 \uD328\uD134 1\uC885 \uAE30\uC900)"
     }
   },
-  flat: { \uD30C\uC6B0\uCE58: { seamCm: 1, piecesPerItem: 2, source: "\uC2DC\uC5F0\uC6A9 \uAC12 (\uC2DC\uC811 1cm, \uC6D0\uBB38 \uC7AC\uD655\uC778 \uD544\uC694)" } },
+  flat: {
+    \uD30C\uC6B0\uCE58: { seamCm: 1, piecesPerItem: 2, source: "\uC2DC\uC5F0\uC6A9 \uAC12 (\uC2DC\uC811 1cm, \uC6D0\uBB38 \uC7AC\uD655\uC778 \uD544\uC694)" },
+    \uC2DD\uD0C1\uBCF4: { seamCm: 3, piecesPerItem: 1, canTurn: true, source: "\uD55C \uBCC0\uC5D0 1\uC778\uCE58(0.5\uC778\uCE58\uC529 \uB450 \uBC88 \uC811\uAE30)\uB97C \uB354\uD558\uB294 \uC2DD\uD0C1\uBCF4 \uB9CC\uB4E4\uAE30 \uC790\uB8CC (hellosewing.com), cm\uB85C \uC62C\uB9BC" },
+    \uC190\uC218\uAC74: { seamCm: 2, piecesPerItem: 1, canTurn: true, source: "\uD55C \uBCC0\uC5D0 0.5\uC778\uCE58(0.25\uC778\uCE58\uC529 \uB450 \uBC88 \uC811\uAE30)\uB97C \uB354\uD558\uB294 \uC190\uC218\uAC74 \uB9CC\uB4E4\uAE30 \uC790\uB8CC (ehow.com), cm\uB85C \uC62C\uB9BC" },
+    \uBB34\uB98E\uB2F4\uC694: { seamCm: 3, piecesPerItem: 1, canTurn: true, source: "\uD300 \uAE30\uBCF8\uAC12: \uD651\uACB9 \uB2F4\uC694, \uC2DD\uD0C1\uBCF4\uC640 \uAC19\uC740 0.5\uC778\uCE58\uC529 \uB450 \uBC88 \uC811\uAE30 \uAE30\uC900" }
+  },
   curtain: { "\uCC3D\uBB38 \uCEE4\uD2BC": { pleat10: { \uBCF4\uD1B5: 15, \uD48D\uC131: 20 }, topCm: 20, bottomCm: 20, source: "\uC2DC\uC5F0\uC6A9 \uAC12 (\uC8FC\uB984 \uBC30\uC218\xB7\uB2E8 \uC5EC\uC720, \uC6D0\uBB38 \uC7AC\uD655\uC778 \uD544\uC694)" } }
 };
 
@@ -43314,6 +43373,7 @@ var rulesSchema = external_exports.object({
   flat: external_exports.record(external_exports.string(), external_exports.object({
     seamCm: external_exports.number().int().nonnegative(),
     piecesPerItem: external_exports.number().int().positive(),
+    canTurn: external_exports.boolean().optional(),
     source: external_exports.string()
   })),
   curtain: external_exports.record(external_exports.string(), external_exports.object({

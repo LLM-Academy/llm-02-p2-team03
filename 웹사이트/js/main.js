@@ -318,6 +318,8 @@
         + (state.query && heardAs().dropped.length ? `<p class="rn-guide">‘${esc(state.query)}’에 모두 맞는 원단은 없어서, ${heard.dropped.map((w) => `‘${esc(w)}’`).join('·')}을(를) 빼고 찾았어요.</p>` : '')
         + window.KJSearch.guideOf(heardAs().query).map((g) => `<p class="rn-guide">원단 자료에 ‘${esc(g.word)}’ 용도가 따로 적혀 있지 않아서, ${esc(g.word + g.about)}에 많이 쓰는 종류(${g.kinds.map(esc).join('·')})를 모았어요. 살 때 가게에 한 번 더 물어보세요.</p>`).join('')
       : '';
+    // 견적 창에 지금 보는 목록을 알려 줘요. 추천에는 광고를 넣지 않기로 해서 광고 원단은 빼요 (2026-12-17 사용자)
+    if (window.KJDock && window.KJDock.see) window.KJDock.see(tags.length ? { label: tags.map((t) => t[2]).join(' · '), ids: list.filter((f) => !f.soldOut && !state.adIds.has(f.id)).map((f) => f.id) } : null);
     syncFilterBar();
     renderTypeChips();
     // 트렌드 배너 '더보기': 맨 위에 트렌드 근거

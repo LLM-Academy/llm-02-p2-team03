@@ -3,7 +3,7 @@ import type { Inputs, Product, Rules } from '../types.ts';
 import { calcRequirement } from '../calc/requirement.ts';
 import { calcQuote, CM_PER_MA, type Quote } from '../calc/quote.ts';
 import { buildQuoteView, type QuoteView } from '../calc/view.ts';
-import { USES, MATERIALS, MAX_RECOMMEND, sameMaterials, type FabricConditions, type FabricMatch, type ProductStore } from '../catalog/products.ts';
+import { USES, MATERIALS, ITEM_FABRICS, MAX_RECOMMEND, sameMaterials, saidMaterial, type FabricConditions, type FabricMatch, type ProductStore } from '../catalog/products.ts';
 import type { Session } from './session.ts';
 
 export type Card =
@@ -43,7 +43,7 @@ export function fieldHints(type: keyof typeof REQUIRED_FIELDS, item: string, rul
   const sizes = type === 'clothes' ? Object.keys(rules.clothes[item]?.table ?? {}).map(Number).sort((a, b) => a - b) : [];
   const all: Record<string, string> = {
     size: sizes.length > 0 ? `입을 사람의 키에 맞는 사이즈. 계산할 수 있는 사이즈: ${sizes.join(', ')}` : '입을 사람의 키에 맞는 사이즈. 예: 90',
-    count: '몇 개(벌) 만들지. 예: 1',
+    count: '만들 개수. 예: 1개',
     widthCm: '완성했을 때 가로 길이(cm). 예: 20',
     heightCm: '완성했을 때 세로 길이(cm). 예: 15',
     windowWidthCm: '창문 가로 길이(cm). 예: 200',
@@ -64,6 +64,19 @@ const badInput = (e: z.ZodError): ToolResult =>
 
 export const supportedItems = (rules: Rules): string[] =>
   [...Object.keys(rules.clothes), ...Object.keys(rules.flat), ...Object.keys(rules.curtain)];
+
+const ITEM_ALIAS: Record<string, string> = { '담요': '무릎담요', '테이블보': '식탁보', '커튼': '창문 커튼' };
+/** 손님이나 모델이 부르는 이름 → 계산 규칙의 이름. 모르는 제품은 그대로 둔다 */
+export function itemName(item: string, rules: Rules): string {
+  const bare = (s: string) => s.replace(/\s+/g, '');
+  const name = ITEM_ALIAS[bare(item)] ?? item;
+  return supportedItems(rules).find(s => bare(s) === bare(name)) ?? item;
+}
+
+/** 손님이 이 대화에서 직접 쓴 글. 화면이 대신 보내는 말(고른 원단 이름)과 서버가 붙인 확인 표시는 뺀다 */
+const customerText = (session: Session): string =>
+  session.messages.filter(m => m.role === 'user' && typeof m.content === 'string').map(m => m.content as string)
+    .filter(t => !t.startsWith('이 원단으로 볼게요') && !t.startsWith('[고객 확인 완료]')).join('\n');
 
 // ---------- 원단 찾기 (기획 8.5, 9장) ----------
 
@@ -112,7 +125,20 @@ const findFabrics: ToolDef = {
   run(input, ctx) {
     const parsed = conditionsSchema.safeParse(input);
     if (!parsed.success) return badInput(parsed.error);
-    const { item, ...cond } = parsed.data;
+    const { item: said, ...asked } = parsed.data;
+    const item = said && itemName(said, ctx.rules);
+    let cond: typeof asked & { item?: string } = asked;
+    const kind = item ? ITEM_FABRICS[item] : undefined;
+    if (kind) {
+      // 제품 기준이 있으면 모델이 짐작한 소재·두께는 버리고 손님이 말한 것만 남긴다
+      const text = customerText(ctx.session);
+      const materials = sameMaterials(asked.materials ?? []).filter(m => saidMaterial(text, m));
+      cond = {
+        item, use: kind.use, ...(asked.colors ? { colors: asked.colors } : {}),
+        ...(materials.length ? { materials } : {}),
+        ...(asked.thickness?.length && /두꺼|두껍|도톰|얇|보통/.test(text) ? { thickness: asked.thickness } : {}),
+      };
+    }
     // 계산 규칙이 없는 제품은 추천 카드에서 미리 알린다 (기획 9.4)
     const notice = item && !supportedItems(ctx.rules).includes(item)
       ? `${NO_RULE_TEXT}. 원단을 고른 뒤 필요한 양을 마나 cm로 알려 주시면 견적을 낼 수 있어요.` : undefined;
@@ -132,6 +158,23 @@ const findFabrics: ToolDef = {
     return ok({ items: found.map(m => ({ productId: m.product.id, name: m.product.name, matched: m.matched, differs: m.differs })), ...(notice ? { notice } : {}) });
   },
 };
+
+const ITEM_USE: Record<string, string> = { '아기 원피스': '아기 옷', '파우치': '소품', '창문 커튼': '커튼' };
+/**
+ * 제품과 크기를 한 번에 말하면 모델이 크기만 확인하고 추천을 빠뜨릴 때가 있다(2026-12-17 실제 확인: 6번 중 3번).
+ * 크기 확인 카드는 나왔는데 고른 원단도, 추천한 적도 없으면 추천 카드를 채운다. LLM을 부르지 않는다.
+ */
+export function fillRecommend(ctx: ToolContext): void {
+  const { session } = ctx;
+  const confirm = ctx.cards.find(c => c.type === 'confirm');
+  if (!confirm || session.conditions || session.selectedProductIds.length > 0) return;
+  const { item } = confirm.inputs;
+  const use = ITEM_FABRICS[item]?.use ?? ITEM_USE[item];
+  if (!use) return;
+  const text = customerText(session);
+  const materials = MATERIALS.filter(m => saidMaterial(text, m));
+  findFabrics.run({ item, use, ...(materials.length ? { materials: materials.slice(0, 5) } : {}) }, ctx);
+}
 
 // ---------- 입력 확인 (기획 5장, 6.5) ----------
 
@@ -163,9 +206,9 @@ const checkInputs: ToolDef = {
     type: 'object',
     properties: {
       type: { type: 'string', enum: ['clothes', 'flat', 'curtain', 'direct'] },
-      item: { type: 'string', description: '만들 제품 이름. 계산할 수 있는 제품은 목록의 이름을 글자 그대로 쓴다: 아기 원피스, 파우치, 창문 커튼 (고객이 "커튼"이라고만 해도 "창문 커튼")' },
+      item: { type: 'string', description: '만들 제품 이름. 계산할 수 있는 제품은 목록의 이름을 글자 그대로 쓴다: 아기 원피스, 파우치, 식탁보, 손수건, 무릎담요, 창문 커튼 (고객이 "커튼"이라고만 해도 "창문 커튼", "담요"라고만 해도 "무릎담요", "테이블보"는 "식탁보")' },
       size: { type: 'integer', description: '옷 사이즈(키). 예: 90' },
-      count: { type: 'integer', description: '개수 또는 벌 수' },
+      count: { type: 'integer', description: '개수 또는 벌 수. "하나", "한 장", "한 벌"은 1, "두 개"는 2처럼 숫자로 바꿔 넣는다' },
       widthCm: { type: 'integer', description: '완성 가로(cm)' },
       heightCm: { type: 'integer', description: '완성 세로(cm)' },
       windowWidthCm: { type: 'integer', description: '창 가로(cm)' },
@@ -180,8 +223,13 @@ const checkInputs: ToolDef = {
   run(input, ctx) {
     const parsed = checkSchema.safeParse(input);
     if (!parsed.success) return badInput(parsed.error);
-    const { type, item, ...given } = parsed.data;
+    const { type: said, item: saidItem, ...given } = parsed.data;
+    const item = itemName(saidItem, ctx.rules);
     const { session } = ctx;
+    // 계산 규칙이 있는 제품은 이름으로 종류가 정해진다. 모델이 종류를 잘못 넘겨도 "계산이 안 돼요"라고 하지 않게 바로잡는다.
+    // 고객이 필요한 양을 직접 말한 것(direct + amount)은 그대로 둔다.
+    const known = (['clothes', 'flat', 'curtain'] as const).find(t => Object.hasOwn(ctx.rules[t], item));
+    const type = known && !(said === 'direct' && given.amount !== undefined) ? known : said;
 
     if (type !== 'direct' && !(item in ctx.rules[type])) {
       ctx.cards.push({ type: 'unsupported', message: NO_RULE_TEXT, supported: supportedItems(ctx.rules) });

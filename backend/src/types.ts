@@ -14,7 +14,7 @@ export type Inputs =
 
 export interface Rules {
   clothes: Record<string, { table: Record<string, Record<string, number>>; source: string }>; // 품목 → 사이즈 → 폭 → cm
-  flat: Record<string, { seamCm: number; piecesPerItem: number; source: string }>;
+  flat: Record<string, { seamCm: number; piecesPerItem: number; canTurn?: boolean; source: string }>; // canTurn: 가로가 원단 폭보다 길면 돌려서 재단해도 되는 제품
   curtain: Record<string, { pleat10: { 보통: number; 풍성: number }; topCm: number; bottomCm: number; source: string }>;
 }
 

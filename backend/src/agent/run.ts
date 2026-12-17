@@ -3,7 +3,7 @@ import { MATERIALS, USES } from '../catalog/products.ts';
 import { counterDiff, type QuoteRequest } from '../quote/transitions.ts';
 import { buildSystemPrompt } from './prompt.ts';
 import type { ChatBlock, ChatMessage, Session } from './session.ts';
-import { TOOLS, supportedItems, type Card, type SearchWord, type ToolContext } from './tools.ts';
+import { TOOLS, fillRecommend, supportedItems, type Card, type SearchWord, type ToolContext } from './tools.ts';
 
 /** 테스트에서 가짜로 바꿔 끼우는 최소 모양 */
 export interface LlmClient {
@@ -77,7 +77,10 @@ export async function runTurn(a: {
     if (kept.length === 0) return failTurn('api_error');   // 남는 블록이 없는 응답은 저장하지 않는다
     session.messages.push({ role: 'assistant', content: kept });
     const toolUses = response.content.filter(b => b?.type === 'tool_use');
-    if (toolUses.length === 0) return { text: textOf(response.content), cards: ctx.cards, searches: ctx.searches };
+    if (toolUses.length === 0) {
+      fillRecommend(ctx);
+      return { text: textOf(response.content), cards: ctx.cards, searches: ctx.searches };
+    }
 
     const results = toolUses.map(use => {
       const tool = TOOLS.find(t => t.name === use.name);

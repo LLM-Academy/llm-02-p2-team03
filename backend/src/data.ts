@@ -21,7 +21,7 @@ const rulesSchema = z.object({
     source: z.string(),
   })),
   flat: z.record(z.string(), z.object({
-    seamCm: z.number().int().nonnegative(), piecesPerItem: z.number().int().positive(), source: z.string(),
+    seamCm: z.number().int().nonnegative(), piecesPerItem: z.number().int().positive(), canTurn: z.boolean().optional(), source: z.string(),
   })),
   curtain: z.record(z.string(), z.object({
     pleat10: z.object({ 보통: z.number().int().positive(), 풍성: z.number().int().positive() }),
