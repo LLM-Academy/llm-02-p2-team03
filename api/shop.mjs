@@ -42794,7 +42794,12 @@ var rules_default = {
       source: "Twig + Tale Children's Fable Dress \uC6D0\uB2E8 \uD544\uC694\uB7C9 \uD45C (\uD574\uC678 \uD328\uD134 1\uC885 \uAE30\uC900)"
     }
   },
-  flat: { \uD30C\uC6B0\uCE58: { seamCm: 1, piecesPerItem: 2, source: "\uC2DC\uC5F0\uC6A9 \uAC12 (\uC2DC\uC811 1cm, \uC6D0\uBB38 \uC7AC\uD655\uC778 \uD544\uC694)" } },
+  flat: {
+    \uD30C\uC6B0\uCE58: { seamCm: 1, piecesPerItem: 2, source: "\uC2DC\uC5F0\uC6A9 \uAC12 (\uC2DC\uC811 1cm, \uC6D0\uBB38 \uC7AC\uD655\uC778 \uD544\uC694)" },
+    \uC2DD\uD0C1\uBCF4: { seamCm: 3, piecesPerItem: 1, canTurn: true, source: "\uD55C \uBCC0\uC5D0 1\uC778\uCE58(0.5\uC778\uCE58\uC529 \uB450 \uBC88 \uC811\uAE30)\uB97C \uB354\uD558\uB294 \uC2DD\uD0C1\uBCF4 \uB9CC\uB4E4\uAE30 \uC790\uB8CC (hellosewing.com), cm\uB85C \uC62C\uB9BC" },
+    \uC190\uC218\uAC74: { seamCm: 2, piecesPerItem: 1, canTurn: true, source: "\uD55C \uBCC0\uC5D0 0.5\uC778\uCE58(0.25\uC778\uCE58\uC529 \uB450 \uBC88 \uC811\uAE30)\uB97C \uB354\uD558\uB294 \uC190\uC218\uAC74 \uB9CC\uB4E4\uAE30 \uC790\uB8CC (ehow.com), cm\uB85C \uC62C\uB9BC" },
+    \uBB34\uB98E\uB2F4\uC694: { seamCm: 3, piecesPerItem: 1, canTurn: true, source: "\uD300 \uAE30\uBCF8\uAC12: \uD651\uACB9 \uB2F4\uC694, \uC2DD\uD0C1\uBCF4\uC640 \uAC19\uC740 0.5\uC778\uCE58\uC529 \uB450 \uBC88 \uC811\uAE30 \uAE30\uC900" }
+  },
   curtain: { "\uCC3D\uBB38 \uCEE4\uD2BC": { pleat10: { \uBCF4\uD1B5: 15, \uD48D\uC131: 20 }, topCm: 20, bottomCm: 20, source: "\uC2DC\uC5F0\uC6A9 \uAC12 (\uC8FC\uB984 \uBC30\uC218\xB7\uB2E8 \uC5EC\uC720, \uC6D0\uBB38 \uC7AC\uD655\uC778 \uD544\uC694)" } }
 };
 
@@ -42820,6 +42825,7 @@ var rulesSchema = external_exports.object({
   flat: external_exports.record(external_exports.string(), external_exports.object({
     seamCm: external_exports.number().int().nonnegative(),
     piecesPerItem: external_exports.number().int().positive(),
+    canTurn: external_exports.boolean().optional(),
     source: external_exports.string()
   })),
   curtain: external_exports.record(external_exports.string(), external_exports.object({

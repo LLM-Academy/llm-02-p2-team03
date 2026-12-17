@@ -180,3 +180,20 @@ test('도우미 답에 내부 표시 글자([고객 확인 완료])가 섞여 �
   assert.deepEqual(view.map(m => m.text), ['[고객 확인 완료] 고른 원단: P001', '원단은 20수 면 평직이고, 아기 원피스 90 사이즈 1벌이에요.', '네, 확인했어요.']);
   assert.equal(cleanReply('[고객 확인 완료]'), '');
 });
+
+test('제품과 크기를 한 번에 말했는데 모델이 추천을 빠뜨리면 추천 카드를 채운다 (2026-12-17)', async () => {
+  const size = { type: 'clothes', item: '아기 원피스', size: 90, count: 1 };
+  const turns = () => [
+    { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 't1', name: 'check_inputs', input: size }] },
+    { stop_reason: 'end_turn', content: [{ type: 'text', text: '확인 카드를 봐 주세요' }] },
+  ];
+  const userText = '90 사이즈 아기 원피스 한 벌 만들래요';
+  const session = newSession('s', 'U1', NOW);
+  const r = await runTurn({ client: fake(turns()), session, userText, products, rules });
+  assert.deepEqual(r.cards.map(c => c.type), ['confirm', 'recommend']);
+  assert.equal(session.conditions?.use, '아기 옷');
+  // 이미 추천했거나 원단을 골랐으면 다시 내지 않는다
+  assert.deepEqual((await runTurn({ client: fake(turns()), session, userText, products, rules })).cards.map(c => c.type), ['confirm']);
+  const picked = { ...newSession('s', 'U1', NOW), selectedProductIds: ['P001'] };
+  assert.deepEqual((await runTurn({ client: fake(turns()), session: picked, userText, products, rules })).cards.map(c => c.type), ['confirm']);
+});

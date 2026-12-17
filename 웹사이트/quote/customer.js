@@ -36,6 +36,7 @@
   // 그림: 안내할 때는 견본을 든 권(stand), 기다리는 동안은 줄자로 재는 권(work), 기쁜 일은 thanks, 막히거나 안 된다고 할 때는 난처한 권(sorry)
   var KWON = {
     hi: ['kwon-stand', '무엇을 만드실 거예요?', '만들 것과 크기만 말해 주시면, 얼마나 사야 하는지 알려 드려요.'],
+    browse: ['kwon', '이 중에서 골라 드릴까요?', '마음에 드는 원단을 고르면 얼마나 사야 하는지 알려 드려요.'],
     fabric: ['kwon', '이 원단, 좋지요!', '무엇을 만들지 말해 주시면 필요한 양을 알려 드려요.'],
     busy: ['kwon-work', '잠깐만요, 재고 있어요!', '맞는 원단과 양을 꼼꼼히 볼게요.'],
     talk: ['kwon-stand', '편하게 답해 주세요', '잘 모르는 것은 모른다고 하셔도 괜찮아요.'],
@@ -73,6 +74,7 @@
   var locked = false;
   var selectedCount = 0;    // 화면에서 고른 원단 수
   var pendingConfirm = null;
+  var recommended = false;  // 이 대화에 추천 원단 카드가 있는지
   var quoteCards = [];      // 지금까지 보여 준 견적 카드. 새 견적이 나오면 앞의 것은 잠가요
   var watcher = null;
   var sessionsCache = [];
@@ -142,10 +144,72 @@
     }));
   }
 
+  // ── 첫 화면에서 보고 있는 목록으로 먼저 추천하기 (2026-12-17 사용자) ──
+  // 아직 아무 말도 안 한 대화에서만 해요. 하던 대화에는 끼어들지 않아요. AI 를 부르지 않고 목록 앞쪽 원단을 그대로 보여 줘요.
+  var untouched = false;
+  // 권하는 제품은 필요한 양을 계산할 수 있는 것만 (backend/data/rules.json 과 같아요). [제품, 맞는 원단, 크기까지 넣은 예시, 크기 칸 종류]
+  // '소품' 용도에는 가죽·타이벡도 있어서 식탁보·손수건은 소재와 두께까지 봐요. 담요는 따뜻한 원단 이름으로 골라요.
+  function usedFor(p, use) { return [].concat(p.uses || []).indexOf(use) >= 0; }
+  function cottonLinen(p) { return usedFor(p, '소품') && (p.material === '면' || p.material === '린넨'); }
+  var MAKE = [
+    ['아기 원피스', function (p) { return usedFor(p, '아기 옷'); }, '아기 원피스 90 사이즈 한 벌', 'clothes'],
+    ['파우치', function (p) { return usedFor(p, '소품'); }, '파우치 가로 20cm 세로 15cm 한 개', 'flat'],
+    ['식탁보', function (p) { return cottonLinen(p) && p.thickness === '보통'; }, '식탁보 가로 140cm 세로 100cm 한 장', 'flat'],
+    ['손수건', function (p) { return cottonLinen(p) && p.thickness === '얇음'; }, '손수건 가로 40cm 세로 40cm 두 장', 'flat'],
+    ['무릎담요', function (p) { return /플리스|뽀글이|누빔|플란넬|극세사/.test(p.name || ''); }, '무릎담요 가로 100cm 세로 70cm 한 장', 'flat'],
+    ['창문 커튼', function (p) { return usedFor(p, '커튼'); }, '창문 커튼', 'curtain']
+  ];
+  function makes(id) { return infoOf[id] ? MAKE.filter(function (m) { return m[1](infoOf[id]); }) : []; }
+  function makesItem(id, item) { return makes(id).some(function (m) { return m[0] === item; }); }
+  var browsing = '';        // 지금 그려 둔 목록. 같은 목록이면 다시 그리지 않아요
+  function browseView(use) {
+    var v = DOCK.seeing ? DOCK.seeing() : null;
+    if (!v) return null;
+    var can = v.ids.filter(function (id) { return infoOf[id] && infoOf[id].in_stock !== false; });
+    var items = MAKE.map(function (m) { return m[0]; }).filter(function (item) { return can.some(function (id) { return makesItem(id, item); }); });
+    var fits = can.filter(function (id) { return use ? makesItem(id, use) : makes(id).length > 0; });
+    var ids = (fits.length || use ? fits : can).slice(0, 3); // 계산되는 제품에 맞는 원단이 하나도 없으면 목록 앞쪽 원단
+    return ids.length ? { label: v.label, uses: items, ids: ids } : null;
+  }
+  function browse(use) {
+    var v = browseView(use);
+    if (!v) return false;
+    browsing = JSON.stringify([v.label, v.ids, v.uses]);
+    clearLog(); suggest([]);
+    kwon('browse');
+    hello('지금 ‘' + v.label + '’ 원단을 보고 계시네요. ' + (use ? use + ' 만들기에 쓰는 원단이에요.' : v.uses.length ? '무엇을 만들지 고르면 거기에 맞는 원단을 보여 드려요.' : '마음에 드는 원단을 고르고 필요한 양을 알려 주세요.'));
+    push(h('div', { class: 'card browse' },
+      v.uses.length > 0 && h('div', { class: 'chips', role: 'group', 'aria-label': '만들 것' }, v.uses.map(function (u) {
+        return h('button', { type: 'button', class: u === use ? null : 'ghost', 'aria-pressed': String(u === use), onclick: act(function () { if (!busy) browse(u === use ? '' : u); }) }, u);
+      })),
+      h('h3', null, use ? use + '에 어울리는 원단' : '이런 원단은 어떠세요?'),
+      v.ids.map(function (id) {
+        var view = Q.productView(infoOf[id], storeOf[id]);
+        return h('div', { class: 'row pick' }, thumbLink(id), h('div', { class: 'pick-body' },
+          h('strong', null, view.name), h('div', { class: 'sub' }, [view.priceText, storeOf[id]].filter(Boolean).join(' · ')),
+          h('div', { class: 'btns' }, h('button', { type: 'button', class: 'ghost', 'aria-label': view.name + ' 원단으로 견적 묻기', onclick: act(async function () {
+            if (busy) return;
+            await pickFabric(id, use);
+          }) }, '이 원단으로 묻기'))));
+      })));
+    $('log').scrollTop = 0;
+    return true;
+  }
+  // 첫 화면에서 종류나 조건을 바꾸면 견적 창(js/kj-dock.js)이 불러요
+  window.KJQuoteSee = function () {
+    if (!untouched || busy || locked) return;
+    var v = browseView();
+    if (v ? browsing === JSON.stringify([v.label, v.ids, v.uses]) : !browsing) return;
+    clearLog();
+    greet();
+  };
+
   function greet() {
+    untouched = true; browsing = '';
+    if (browse()) return;
     kwon('hi');
     hello('안녕하세요, 디자이너 권이에요. 만들고 싶은 것을 말해 주시면 맞는 원단을 찾고, 필요한 양과 예상 금액을 알려 드려요.');
-    suggest(['아기 원피스 만들고 싶어요', '90 사이즈 아기 원피스 한 벌 만들래요', '거실 커튼 하려고요', '앞치마 만들래요']);
+    suggest(['아기 원피스 만들고 싶어요', '90 사이즈 아기 원피스 한 벌 만들래요', '거실 커튼 하려고요', '무릎담요 만들래요']);
   }
 
   // ── 첫 화면 원단 창에서 온 손님 (주소의 fabric=원단 번호, 2026-12-16 점검) ──
@@ -159,16 +223,33 @@
     newConversation();
     var view = Q.productView(infoOf[id], storeOf[id]);
     if (!view || view.soldOut) { showAlert('보시던 원단은 지금 살 수 없어요. 만들고 싶은 것을 말해 주시면 다른 원단을 찾아 드려요.'); return; }
+    await pickFabric(id);
+  }
+  // 원단 하나를 골라 두고 만들 것을 물어요. 골랐으면 true
+  async function pickFabric(id, item) {
+    var view = Q.productView(infoOf[id], storeOf[id]);
     var my = epoch;
+    untouched = false;
     clearLog(); suggest([]);
-    if (!(await call('/select', { sessionId: sessionId, productIds: [id] })) || my !== epoch) return;
+    if (!(await call('/select', { sessionId: sessionId, productIds: [id] }))) {
+      if (my === epoch && !locked) { var why = $('alert').textContent; greet(); showAlert(why); } // 고르지 못했으면 처음으로
+      return false;
+    }
+    if (my !== epoch) return false;
     selectedCount = 1;
     kwon('fabric');
     fromFabric = { id: id, name: view.name };
     push(h('div', { class: 'card' }, h('h3', null, '고른 원단'),
       h('div', { class: 'row pick' }, thumbLink(id), h('div', { class: 'pick-body' }, h('strong', null, view.name), h('div', { class: 'sub' }, [view.priceText, storeOf[id]].filter(Boolean).join(' · '))))));
+    if (item) { // 만들 것을 이미 골랐으면 다시 묻지 않고 크기 칸을 바로 보여 줘요
+      hello(item + '에 쓸 원단으로 골라 뒀어요. 크기를 적어 주시면 필요한 양과 예상 금액을 알려 드려요.');
+      kwon('form');
+      formCard({ type: MAKE.filter(function (m) { return m[0] === item; })[0][3], item: item }, []);
+      return true;
+    }
     hello('이 원단으로 무엇을 만드세요? 만들 것과 크기를 말해 주시면 필요한 양과 예상 금액을 알려 드려요.');
-    suggest(['아기 원피스 90 사이즈 한 벌', '창문 커튼', '앞치마 한 장', '필요한 양을 이미 알아요']);
+    suggest(makes(id).map(function (m) { return m[2]; }).concat('필요한 양을 이미 알아요'));
+    return true;
   }
 
   // ── 서버 호출 ─────────────────────────────────────────────
@@ -265,6 +346,7 @@
     text = String(text || '').trim();
     if (!text || busy || locked || !sessionId) return;
     var my = epoch;
+    untouched = false;
     user(text); $('text').value = ''; suggest([]);
     var first = fromFabric; fromFabric = null;
     var r = await call('/chat', { sessionId: sessionId, text: first ? '이 원단으로 볼게요: ' + first.name + '. ' + text : text });
@@ -279,7 +361,7 @@
     if (selectedCount === 0) {
       pendingConfirm = inputs;
       kwon('recommend');
-      bot('크기는 기억해 둘게요. 원단을 고르면 바로 견적을 보여 드려요. 만들 제품을 말해 주시면 원단을 추천해 드려요.');
+      bot('크기는 기억해 둘게요. ' + (recommended ? '추천 원단에서 마음에 드는 것을 고르면 바로 견적을 보여 드려요.' : '원단을 고르면 바로 견적을 보여 드려요. 만들 제품을 말해 주시면 원단을 추천해 드려요.'));
       return;
     }
     show(await call('/confirm', { sessionId: sessionId, inputs: inputs }));
@@ -300,8 +382,9 @@
   }
 
   function recommendCard(card, picked) {
+    recommended = true;
     var c = card.conditions || {};
-    var chips = [c.use && '용도: ' + c.use, c.materials && c.materials.length && '소재: ' + c.materials.join(', '),
+    var chips = [c.item ? '만들 것: ' + c.item : c.use && '용도: ' + c.use, c.materials && c.materials.length && '소재: ' + c.materials.join(', '),
       c.thickness && c.thickness.length && '두께: ' + c.thickness.join(', '), c.colors && c.colors.length && '색: ' + c.colors.join(', ')].filter(Boolean);
     var checks = [];
     var btn = h('button', { type: 'button', disabled: '', onclick: act(async function () {
@@ -671,7 +754,7 @@
   // ── 대화 열기 ─────────────────────────────────────────────
 
   function resetState() {
-    busy = false; selectedCount = 0; pendingConfirm = null; fromFabric = null; quoteCards = [];
+    busy = false; untouched = false; selectedCount = 0; pendingConfirm = null; recommended = false; fromFabric = null; quoteCards = [];
     stopWatch();
     unlockConversation();
     suggest([]);

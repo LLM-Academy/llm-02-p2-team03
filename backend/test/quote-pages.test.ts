@@ -4,6 +4,7 @@ import vm from 'node:vm';
 import { readFileSync, readdirSync } from 'node:fs';
 import { STATUS_LABEL } from '../src/quote/transitions.ts';
 import { plain, flush, fakeDom, textOf, findAll, button, click } from './fake-dom.ts';
+import { ITEM_FABRICS } from '../src/catalog/products.ts';
 
 const read = (name: string) => readFileSync(new URL(`../../웹사이트/quote/${name}`, import.meta.url), 'utf8');
 const COMMON = read('common.js');
@@ -24,9 +25,11 @@ function boot(page: 'customer' | 'merchant', kj: KJStub, search = '') {
   const location = { pathname: '/quote/', search, href: '', origin: 'https://shop.test' };
   const history = { replaceState: (_a: unknown, _b: unknown, url: string) => { replaced.push(url); } };
   const win: any = { KJ: kj, location };
+  let seen: any = null; // 첫 화면에서 보고 있는 목록
+  const see = (v: any) => { seen = v; win.KJQuoteSee(); };
   if (page === 'customer') {
     // 손님 화면은 첫 화면의 견적 창(js/kj-dock.js) 안에서만 열려요. 결제는 창이 첫 화면의 KJToss 로 넘겨요
-    win.parent = { KJDock: { remember() {}, login() {}, close() {}, pay: (o: unknown) => win.KJToss.open(o) } };
+    win.parent = { KJDock: { seeing: () => seen, remember() {}, login() {}, close() {}, pay: (o: unknown) => win.KJToss.open(o) } };
     Object.assign(document, { addEventListener() {}, querySelector: () => null });
     kj.user ??= kj.requireLogin;
   }
@@ -38,7 +41,7 @@ function boot(page: 'customer' | 'merchant', kj: KJStub, search = '') {
   vm.runInContext(COMMON, ctx);
   if (page === 'customer') vm.runInContext(KJPAY, ctx);
   vm.runInContext(page === 'customer' ? CUSTOMER : MERCHANT, ctx);
-  return { els, replaced, win, document, $: (id: string) => document.getElementById(id) };
+  return { els, replaced, win, document, see, $: (id: string) => document.getElementById(id) };
 }
 
 // ── 순수 함수 ────────────────────────────────────────────────
@@ -1031,4 +1034,77 @@ test('손님 견적 창: 입력 칸의 최댓값이 서버와 같다', () => {
   assert.match(server, /upTo\('필요한 양은', 10000, 'cm'\)/);
   assert.match(CUSTOMER, /LIMIT = \{ size: \[1000, ''\], count: \[100, '개'\], widthCm: \[1000, 'cm'\]/);
   assert.match(CUSTOMER, /MAX_NEED_CM = 10000;/);
+});
+
+test('손님: 첫 화면에서 종류를 고르면 아직 말하지 않은 대화에서만 그 목록의 원단을 먼저 추천한다 (2026-12-17 사용자)', async () => {
+  const rows = [['A', ['아기 옷', '소품'], true], ['B', ['소품'], true], ['C', ['아기 옷'], false], ['F', ['옷'], true], ['D', ['아기 옷'], true], ['E', ['아기 옷'], true]]
+    .map(([id, uses, in_stock]) => ({ id, store_id: 'S1', name: '원단' + id, uses, in_stock, price_per_ma: 1000 }));
+  const calls: any[] = [];
+  const kj = {
+    ready: true, requireLogin: async () => ({ id: 'u1' }), onChange: () => () => {},
+    sb: { from: (t: string) => ({ select: async () => ({ data: t === 'stores' ? [{ id: 'S1', name: '한올상회' }] : rows }) }) },
+    api: async (path: string, body: any) => { calls.push([path, plain(body ?? null)]); return path.endsWith('/sessions') ? [] : path.endsWith('/chat') ? { text: '네', cards: [] } : {}; },
+  };
+  const p = boot('customer', kj);
+  await flush();
+  const log = () => textOf(p.$('log'));
+  const names = () => [...new Set(log().match(/원단[A-F]/g) ?? [])];
+  assert.match(log(), /안녕하세요, 디자이너 권이에요/);
+
+  p.see({ label: '니트·다이마루', ids: ['A', 'B', 'C', 'F', 'D', 'E'] });
+  assert.match(log(), /‘니트·다이마루’ 원단을 보고 계시네요/);
+  assert.deepEqual(names(), ['원단A', '원단B', '원단D'], '품절(C)과 계산되는 제품에 안 맞는 원단(F)은 빼고 앞에서 세 개');
+  assert.deepEqual(findAll(p.$('log'), e => e.attrs?.['aria-pressed'] !== undefined).map(textOf), ['아기 원피스', '파우치'], '맞는 원단이 있는 제품만');
+  click(button(p.$('log'), '아기 원피스')); await flush();
+  assert.deepEqual(names(), ['원단A', '원단D', '원단E'], '만들 것을 고르면 그 용도만');
+  assert.equal(calls.some(c => c[0].endsWith('/chat')), false, '추천만 볼 때는 AI 를 부르지 않는다');
+
+  p.see(null);
+  assert.match(log(), /안녕하세요, 디자이너 권이에요/, '조건을 지우면 첫인사로');
+
+  p.see({ label: '니트·다이마루', ids: ['D'] });
+  click(button(p.$('log'), '아기 원피스')); await flush();
+  click(button(p.$('log'), '이 원단으로 묻기')); await flush();
+  assert.deepEqual(calls.find(c => c[0] === '/api/quote/select')[1].productIds, ['D']);
+  assert.match(log(), /만들 제품: 아기 원피스사이즈\(키\)개수/, '크기 칸을 바로 보여 준다');
+  assert.equal(calls.some(c => c[0].endsWith('/chat')), false);
+
+  const before = log();
+  p.see({ label: '면·데님', ids: ['A'] });
+  assert.equal(log(), before, '하던 대화에는 끼어들지 않는다');
+});
+
+test('견적 창이 권하는 제품은 필요한 양을 계산할 수 있는 것뿐이다 (2026-12-17 사용자)', () => {
+  const rules = JSON.parse(readFileSync(new URL('../data/rules.json', import.meta.url), 'utf8'));
+  const items = ['clothes', 'flat', 'curtain'].flatMap(k => Object.keys(rules[k]));
+  const make = vm.runInNewContext(/  function usedFor[\s\S]*?\n  var MAKE = \[[\s\S]*?\n  \];/.exec(CUSTOMER)![0] + ' MAKE') as [string, (p: any) => boolean, string, string][];
+  assert.deepEqual(plain(make.map(m => m[0])).sort(), items.sort());
+  for (const m of make) assert.ok(m[0] in rules[m[3]], m[0]);
+  const fits = (p: any) => plain(make.filter(m => m[1](p)).map(m => m[0]));
+  assert.deepEqual(fits({ name: '하늘색 면 거즈', uses: ['소품'], material: '면', thickness: '얇음' }), ['파우치', '손수건']);
+  assert.deepEqual(fits({ name: '베이지 린넨 평직', uses: ['소품'], material: '린넨', thickness: '보통' }), ['파우치', '식탁보']);
+  assert.deepEqual(fits({ name: '블랙 폴리에스터 플리스', uses: ['침구'], material: '폴리에스터', thickness: '두꺼움' }), ['무릎담요']);
+  assert.deepEqual(fits({ name: '실버 폴리에틸렌 타이벡', uses: ['소품'], material: '폴리에틸렌', thickness: '보통' }), ['파우치'], '소품 용도라도 식탁보·손수건은 아니다');
+  assert.doesNotMatch(CUSTOMER, /suggest\(\[[^\]]*앞치마/);
+  // 말로 물었을 때(서버 ITEM_FABRICS)와 같은 원단을 권한다
+  const cat = JSON.parse(readFileSync(new URL('../../웹사이트/data/catalog.json', import.meta.url), 'utf8'));
+  const names: string[] = (Array.isArray(cat) ? cat : cat.products ?? cat.fabrics ?? cat.items).map((f: any) => f.name);
+  assert.ok(names.length > 100);
+  for (const [item, kind] of Object.entries(ITEM_FABRICS)) {
+    const mine = make.find(m => m[0] === item)![1];
+    for (const name of names) for (const material of ['면', '린넨', '폴리에스터']) for (const thickness of ['얇음', '보통', '두꺼움']) for (const uses of [['소품'], ['침구']]) {
+      const p = { name, material, thickness, uses } as any;
+      assert.equal(mine(p), kind.fits(p), `${item}: ${name}`);
+    }
+  }
+});
+
+test('첫 화면은 견적 창에 광고와 품절을 뺀 목록을 알려 준다', () => {
+  const main = readFileSync(new URL('../../웹사이트/js/main.js', import.meta.url), 'utf8');
+  assert.match(main, /KJDock\.see\(tags\.length \? \{[^\n]*!f\.soldOut && !state\.adIds\.has\(f\.id\)/);
+});
+
+test('대화가 길어져도 말풍선과 카드가 눌려 겹치지 않는다 (2026-12-17 사용자)', () => {
+  const css = readFileSync(new URL('../../웹사이트/quote/kwon.css', import.meta.url), 'utf8');
+  assert.match(css, /\.kq #log > \* \{ flex: none; \}/);
 });

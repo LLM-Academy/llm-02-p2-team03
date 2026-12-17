@@ -18,6 +18,17 @@ test('파우치: 공식', () => {
   assert.equal(cm(need({ type: 'flat', item: '파우치', widthCm: 20, heightCm: 15, count: 1 }, 150)), 17);
   assert.equal(cm(need({ type: 'flat', item: '파우치', widthCm: 30, heightCm: 20, count: 1 }, 110)), 22);
 });
+test('식탁보·손수건·무릎담요: 한 장 공식 (2026-12-17 사용자)', () => {
+  const one = (item: string, widthCm: number, heightCm: number, count: number, w: number) => need({ type: 'flat', item, widthCm, heightCm, count }, w);
+  assert.equal(cm(one('식탁보', 140, 100, 1, 150)), 106);
+  assert.equal(cm(one('손수건', 40, 40, 4, 150)), 88); // 조각 44cm, 한 줄에 3장, 2줄
+  assert.equal(cm(one('무릎담요', 100, 70, 1, 150)), 76);
+  // 가로만 폭보다 길면 돌려서 재단한다. 두 쪽 다 길면 계산하지 않는다
+  const turned = one('식탁보', 180, 120, 1, 150);
+  assert.equal(cm(turned), 186);
+  assert.ok(turned.ok && turned.steps[0]!.includes('돌려서'));
+  assert.equal(cm(one('식탁보', 180, 160, 1, 150)), 'piece_wider_than_fabric');
+});
 test('창문 커튼: 공식', () => {
   assert.equal(cm(need({ type: 'curtain', item: '창문 커튼', windowWidthCm: 200, windowHeightCm: 220, pleat: '보통' }, 150)), 520);
   assert.equal(cm(need({ type: 'curtain', item: '창문 커튼', windowWidthCm: 200, windowHeightCm: 220, pleat: '풍성' }, 150)), 780);

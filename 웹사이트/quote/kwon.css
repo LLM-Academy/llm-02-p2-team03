@@ -31,6 +31,7 @@ html, .kq { height: 100%; }
 .kq .layout { flex: 1; display: flex; align-items: stretch; min-height: 0; margin-top: 0; }
 .kq .pane { flex: 1; min-width: 0; height: auto; min-height: 0; border: 0; border-radius: 0; }
 .kq #log { gap: 12px; padding: 18px 16px; scrollbar-width: thin; }
+.kq #log > * { flex: none; } /* 대화가 길어져도 말풍선·카드를 누르지 않고 스크롤해요 (첫인사가 눌려 글자가 겹쳤다, 2026-12-17 사용자) */
 .kq .msg { max-width: 84%; padding: 10px 14px; border-radius: 16px; font-size: 15px; line-height: 1.55; }
 .kq .msg.user { background: var(--navy); border-bottom-right-radius: 4px; }
 .kq .msg.bot { position: relative; margin-left: 44px; max-width: calc(84% - 10px); background: var(--bg-soft); color: var(--ink); border-bottom-left-radius: 16px; border-top-left-radius: 4px; }
@@ -46,6 +47,8 @@ html, .kq { height: 100%; }
 .kq .card h3 { font-size: 17px; font-weight: 800; letter-spacing: -.02em; color: var(--navy); }
 .kq .card .row { border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 12px 0 2px; gap: 6px; }
 .kq .card .row.pick { gap: 12px; padding-bottom: 4px; }
+.kq .card.browse .chips { margin-bottom: 14px; gap: 8px; }
+.kq .card.browse .row .btns { margin-top: 6px; }
 .kq .card .row.pick label { font-size: 15px; line-height: 1.4; cursor: pointer; }
 .kq .card input[type="checkbox"] { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--accent); }
 .kq .chip { padding: 2px 9px; background: var(--bg-soft); color: var(--ink-2); }
