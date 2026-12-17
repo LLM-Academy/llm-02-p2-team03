@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>큰장이음 · 상품 등록 (시연 버전)</title>
+<title>큰장이음 · 상품 등록</title>
 <link rel="icon" href="/images/favicon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;700;800&display=swap">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
@@ -530,7 +530,7 @@ ol.steps,.steps{grid-template-columns:repeat(4,minmax(0,1fr))!important} /* 단�
   <div class="pgrid" id="mgrid"></div>
  </div>
  <div class="view" id="v-quote" hidden>
-  <p class="mode">손님 화면이 아직 연결되지 않아 아래 요청은 시연용 예시예요. 버튼은 눌러 볼 수 있지만 저장되지 않아요.</p>
+  <p class="mode">아래 요청은 시연용 예시예요.</p>
   <div class="sum" id="qsum"></div>
   <div class="fbar" id="qfilter"></div>
   <div class="qlist" id="qlist"></div>
@@ -545,7 +545,7 @@ ol.steps,.steps{grid-template-columns:repeat(4,minmax(0,1fr))!important} /* 단�
   <div id="leave-box"></div>
  </div>
 </div>
-<footer class="foot"><div><span><img class="flogo" src="/images/logo-light.png" alt="큰장이음">대구광역시 중구 서문시장 · 원단 상인과 손님을 잇는 웹 연결 플랫폼</span><span id="demoFoot">시연 버전 · 등록한 내용은 저장되지 않아요</span></div></footer>
+<footer class="foot"><div><span><img class="flogo" src="/images/logo-light.png" alt="큰장이음">대구광역시 중구 서문시장 · 원단 상인과 손님을 잇는 웹 연결 플랫폼</span></div></footer>
 <script>
 const MICSVG='<svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/><path d="M8 22h8"/></svg>';const STOPSVG='<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>';
 
@@ -651,7 +651,7 @@ const needLogin=()=>C.role!=='live'&&(C.aiKey||C.sttKey);
 function aiSync(){C.ai=!!C.aiKey&&C.role==='live';C.stt=!!C.sttKey&&C.role==='live';C.ready=C.aiKey!==undefined&&!!C.role;if(st.step===0&&!rec.on&&!rec.busy){st.said=$('said')?.value??st.said;render()}}
 // js/kj-seller.js 가 로그인을 확인한 뒤 불러요: 'live'(상인) | 'login'(로그인 전) | 'other'(상인이 아님)
 window.kjRole=role=>{C.role=role;tell('role',role);if(window.KJKwon)KJKwon.count();
-  if(role==='live'){if($('demoLead'))$('demoLead').textContent='사장님이 찍은 영상과 말로 상품을 등록해요.';$('demoFoot').textContent='상품과 견적, 가게 사진은 저장돼요 · 가게 정보 글은 아직 이 화면에서만 유지돼요'} // 로그인한 상인에게 '저장되지 않아요'라고 하지 않게
+  if(role==='live'){if($('demoLead'))$('demoLead').textContent='사장님이 찍은 영상과 말로 상품을 등록해요.';}
   aiSync()};
 const micOff=()=>toast(needLogin()?'상인 계정으로 로그인하면 마이크를 쓸 수 있어요. 지금은 직접 적어 주세요':'음성 인식(Deepgram) 키가 없어서 마이크가 꺼져 있어요. 직접 적어 주세요');
 function modeNote(){if(!C.ready)return '<p class="mode">AI 분석 서버를 확인하는 중이에요…</p>';
