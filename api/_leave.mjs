@@ -7,6 +7,7 @@
 import { randomBytes } from 'node:crypto';
 import { forgetTalk, supabaseCall } from './_talk.mjs';
 import { forgetWorks } from './_works.mjs';
+import { forgetSearches } from './_searches.mjs';
 
 export const WORD = '탈퇴';
 const no = (status, message) => ({ status, body: { error: message, message } });
@@ -40,6 +41,7 @@ export async function handleLeave(input, { who, db, redis, photos, storePhotos }
   else await db.closeCustomer(me.id);
   await forgetWorks(me, { redis, photos });
   await forgetTalk(me, { redis });
+  await forgetSearches(me, { redis });
   if (store) {
     try {
       const mine = (await storePhotos.list()).map((f) => f.name).filter((n) => n.startsWith(`${store}.`));

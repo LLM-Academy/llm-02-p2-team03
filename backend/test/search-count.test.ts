@@ -16,7 +16,7 @@ test('찾은 말에서 원단 이름만 뽑는다. 이름·전화번호는 세�
   assert.deepEqual(fabricWords('홍길동 010-1234-5678'), []);
   assert.deepEqual(fabricWords(null), []);
 });
-test('로그인한 계정만 센다. 같은 사람이 같은 날 같은 원단을 찾으면 한 번, 적은 글은 저장하지 않는다', async () => {
+test('로그인한 계정만, 찾을 때마다 센다. 적은 글은 저장하지 않는다', async () => {
   const sent: string[] = [], mem = memoryRedis();
   const redis = async (c: any) => { sent.push(JSON.stringify(c)); return mem(c); };
   const now = () => new Date('2026-12-17T03:00:00Z');
@@ -26,8 +26,20 @@ test('로그인한 계정만 센다. 같은 사람이 같은 날 같은 원단�
   assert.equal((await post('', '데님')).status, 401); // 로그인 안 한 사람의 검색은 세지 않는다
   const call = async () => [{ word: '울', searched_at: '2026-12-16T20:00:00Z' }, { word: '아우터', searched_at: '2026-12-16T20:00:00Z' }];
   const out = await handleSearch({ method: 'GET', headers: {} }, { redis, call, now });
-  assert.deepEqual(out.body, { weeks: ['2026-12-11'], rows: [{ word: '데님', counts: [2] }, { word: '울', counts: [1] }] });
-  assert.ok(!sent.join('').includes('홍길동') && !sent.join('').includes('aaaaaaaa1'));
+  assert.deepEqual(out.body, { weeks: ['2026-12-11'], rows: [{ word: '데님', counts: [3] }, { word: '울', counts: [1] }] });
+  assert.ok(!sent.join('').includes('홍길동'));
+  const mine = (id: string, chat?: any) => handleSearch({ method: 'GET', url: '/api/hit?view=search&me=1', headers: id ? { authorization: id } : {} }, { redis, who, now, call: chat });
+  await post('aaaaaaaa1', '린넨');
+  assert.deepEqual((await mine('aaaaaaaa1')).body, { mine: [{ word: '데님', count: 2 }, { word: '린넨', count: 1 }], topics: [] });
+  assert.deepEqual((await mine('bbbbbbbb2')).body, { mine: [{ word: '데님', count: 1 }], topics: [] }); // 남의 검색은 안 섞인다
+  assert.equal((await mine('')).status, 401);
+  const chats = async (path: string) => { assert.match(path, /user_id=eq\.ccc/); return [{ updated_at: '2026-12-16T00:00:00Z', messages: [{ role: 'user', content: '린넨 커튼' }, { role: 'user', content: '린넨 얇은 거' }, { role: 'user', content: '이 원단으로 볼게요: 블랙 데님' }, { role: 'assistant', content: '벨벳' }, { role: 'user', content: [{ type: 'tool_result' }] }] }]; };
+  assert.deepEqual((await mine('ccc', chats)).body, { mine: [{ word: '린넨', count: 2 }], topics: [] });
+  // '아기 이불'처럼 원단 이름이 없어도 주제 말은 내 것으로 센다 (배너 순서). 모두의 검색 수에는 넣지 않는다
+  const before = JSON.stringify((await handleSearch({ method: 'GET', url: '/api/hit?view=search', headers: {} }, { redis, who, now })).body);
+  await post('ddd', '아기 이불'); await post('ddd', '신생아 옷'); await post('ddd', '크리스마스 테이블보');
+  assert.deepEqual((await mine('ddd')).body, { mine: [], topics: [{ slot: 'baby', word: '아기', count: 2 }, { slot: 'holiday', word: '크리스마스', count: 1 }] });
+  assert.equal(JSON.stringify((await handleSearch({ method: 'GET', url: '/api/hit?view=search', headers: {} }, { redis, who, now })).body), before);
   const broken = await handleSearch({ method: 'GET', headers: {} }, { redis, call: async () => { throw new Error('표'); }, now });
   assert.equal(broken.body.rows[0].word, '데님');
 });
