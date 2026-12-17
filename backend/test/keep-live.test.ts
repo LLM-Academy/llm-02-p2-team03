@@ -4,8 +4,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+// @ts-expect-error 타입 선언이 없는 .mjs
 import { parseKeep, keepLive } from '../../자동 이미지 생성 에이전트/scripts/keep_live.mjs';
+// @ts-expect-error 타입 선언이 없는 .mjs
 import { cleanKeep } from '../../api/admin/decide.mjs';
+// @ts-expect-error 타입 선언이 없는 .mjs
 import { changedSlots } from '../../api/admin/status.mjs';
 
 const root = new URL('../../', import.meta.url);

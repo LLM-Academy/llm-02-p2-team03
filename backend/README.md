@@ -7,16 +7,16 @@
 - 상품 등록, 장바구니, 찜, 주문, 토스 결제(테스트 모드), 품절 환불이에요.
 - 회원, 상품, 견적, 주문은 Supabase(Postgres)에 저장해요. 로그인은 이메일과 비밀번호만 있어요.
 
-상품과 가격은 모두 **시연용 가상 데이터**예요. 경로 하나하나의 설명은 [API.md](API.md), 설계는 [docs/2026-12-11-DB-백엔드-API-설계.md](docs/2026-12-11-DB-백엔드-API-설계.md), 구현 계획은 [docs/2026-12-11-DB-백엔드-API-구현계획.md](docs/2026-12-11-DB-백엔드-API-구현계획.md)에 있어요.
+가게와 가격은 **시연용 가상 데이터**예요. 원단 500개의 사양과 사진은 공개 카탈로그에서 모은 실제 자료예요([웹사이트/README.md](../웹사이트/README.md)). 경로 하나하나의 설명은 [API.md](API.md), 설계는 [docs/2026-12-11-DB-백엔드-API-설계.md](docs/2026-12-11-DB-백엔드-API-설계.md), 구현 계획은 [docs/2026-12-11-DB-백엔드-API-구현계획.md](docs/2026-12-11-DB-백엔드-API-구현계획.md)에 있어요.
 
-**지금 상태:** 코드, SQL, 화면은 모두 써 뒀고 메모리 판 시험은 통과해요. 하지만 Supabase 프로젝트, 토스 키, Vercel 배포가 아직 연결되지 않아서 **서비스에 붙여서는 한 번도 돌려 보지 못했어요.** 연결한 뒤에 확인할 것은 아래 "아직 확인하지 못한 것"에 모아 뒀어요.
+**지금 상태:** Supabase, Gemini, 토스 테스트 키, Vercel을 연결해 https://axaa-three.vercel.app 에서 돌고 있어요. 배포본에서 본 것은 [2026-12-14 배포본 점검](docs/2026-12-14-배포본-점검.md)에, 아직 보지 못한 것(특히 토스 결제 완료 이후)은 아래 "연결한 뒤 확인할 것"에 있어요.
 
 ## 준비물
 
 | 준비물 | 어디서 | 메모 |
 |---|---|---|
 | Node.js 24 이상 | nodejs.org | TypeScript를 빌드 없이 바로 실행해요. `package.json`에 `engines`는 적혀 있지 않아요. 묶음 파일은 Node 22 기준으로 만들어요 |
-| Supabase 프로젝트 | supabase.com | 사람이 직접 만들어요. 아직 만들지 않았어요 |
+| Supabase 프로젝트 | supabase.com | 팀 프로젝트가 이미 있어요(주소는 `웹사이트/js/kj-config.js`). 비밀 키는 프로젝트 주인에게 받아요 |
 | Gemini 무료 키 | Google AI Studio | 대화에 필요해요 |
 | 토스페이먼츠 **테스트** 키 2개 | 토스페이먼츠 개발자센터 | 비밀 키(`test_sk_…`)와 클라이언트 키(`test_ck_…`). 실제 결제 키(`live_…`)는 코드가 거절해요 |
 
@@ -24,8 +24,10 @@
 
 ## 처음 한 번 하는 일
 
+팀 프로젝트를 그대로 쓰면 3번(`.env`)만 하면 돼요. 1·2·4·5번은 Supabase 프로젝트를 새로 만들 때 해요.
+
 1. **Supabase 프로젝트를 만들어요.** 프로젝트 주소(`https://….supabase.co`), 공개 키(publishable key), 비밀 키(secret key)를 적어 둬요.
-2. **SQL을 번호 순서대로 한 번씩 돌려요.** Supabase 대시보드 > SQL Editor에 `db/`의 파일 내용을 붙여 넣고 Run 해요. 같은 파일을 다시 돌려도 오류 없이 끝나도록 썼어요. 다만 **실제 Supabase에서 확인하지 못한 내용**이에요(아래 "아직 확인하지 못한 것"의 "SQL 적용과 다시 적용").
+2. **SQL을 번호 순서대로 한 번씩 돌려요.** Supabase 대시보드 > SQL Editor에 `db/`의 파일 내용을 붙여 넣고 Run 해요. 같은 파일을 다시 돌려도 오류 없이 끝나도록 썼어요. 다시 돌리는 것은 아직 해 보지 않았어요.
 
    | 순서 | 파일 | 만드는 것 |
    |---|---|---|
@@ -35,12 +37,23 @@
    | 4 | `db/004_cart.sql` | 장바구니, 찜 |
    | 5 | `db/005_cart_orders.sql` | 주문 줄 순서(`line_no`), 손님마다 결제 대기 장바구니 주문 하나 |
    | 6 | `db/006_admin.sql` | 관리자 역할(`admin`). 관리자 계정 `admin@admin.test`는 `.env`의 `SEED_ADMIN_PASSWORD`를 채우고 `npm run db:seed`로 만들어요 |
+   | 7 | `db/007_merchant_signup.sql` | 상인 가입. 가입할 때 '상인'을 고르고 가게 이름을 적으면 새 가게도 같이 만들어요(`001`의 가입 트리거를 바꿔요) |
+   | 8 | `db/008_store_ads.sql` | 광고 가게(`store_ads`) |
+   | 9 | `db/009_product_video.sql` | 상품 영상 칸(`video_path`)과 영상 저장 칸(`videos`, 10MB까지 mp4·webm) |
+   | 10 | `db/010_ad_requests.sql` | 광고 신청과 결제(`store_ad_requests`) |
+   | 11 | `db/011_store_info.sql` | 가게 위치·영업시간·연락처 같은 정보(`stores.info`) |
 
-   **`003`을 다시 돌렸다면 반드시 `005`도 다시 돌려요.** `005`가 `003`의 `insert_order` 함수를 새 모양으로 다시 만들어서, `003`만 다시 돌리면 옛 모양으로 되돌아가요.
+   **앞 번호를 다시 돌렸다면 뒤 번호도 다시 돌려요.** 뒤 파일이 앞 파일의 함수를 새 모양으로 바꾸기 때문에, 앞 파일만 다시 돌리면 옛 모양으로 되돌아가요.
+   - `001`을 다시 돌렸다면 `007`도: 안 그러면 상인으로 가입해도 손님이 돼요.
+   - `003`을 다시 돌렸다면 `005`도: 안 그러면 주문 줄 순서가 저장되지 않아요.
 3. **`.env`를 만들어요.** `.env.example`을 `.env`로 복사하고 Supabase 주소·비밀 키·공개 키, `SEED_MERCHANT_PASSWORD`(상인 시연 계정 비밀번호, 직접 정해요), 토스 테스트 비밀 키, LLM 키를 채워요. 어떤 값이 비밀인지는 `.env.example`의 주석에 적어 뒀어요.
 4. **`웹사이트/js/kj-config.js`를 채워요.** `supabaseUrl`(프로젝트 주소), `supabaseKey`(**공개 키만**), `tossClientKey`(`test_ck_`로 시작하는 클라이언트 키). 비밀 키는 절대 넣지 않아요. 이 파일은 브라우저로 내려가요.
-5. **시연 데이터를 넣어요.** `npm install` 다음에 `npm run db:seed`. 가게 5곳, 상품 18개, 상인 계정 `s01`~`s05@keunjang.test`를 넣어요. 두 번 돌려도 같은 결과가 되도록 썼어요(있으면 덮어쓰기). 실제로 두 번 돌려 본 적은 없어서 **확인하지 못한 내용**이에요. 상인 계정이나 시연 상품(값, 재고, 숨김)을 직접 고쳤다면 시드 값으로 덮어써져요.
-6. Vercel에 올릴 때는 프로젝트 설정의 환경 변수에 `.env`의 서버용 값(`SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `TOSS_SECRET_KEY`, LLM 값)을 넣어요. `kj-config.js`는 저장소에 들어 있어서 따로 넣을 것이 없어요.
+5. **시연 데이터를 넣어요.** `npm install` 다음에 차례로 돌려요.
+   - `npm run db:seed`: 가게 5곳, 시연 상품 18개(`P001`~`P018`), 상인 계정 `s01`~`s05@keunjang.test`, 관리자 계정을 넣어요.
+   - `npm run db:fabrics -- "<원단 실제데이터 폴더>"`: 첫 화면에 나오는 원단 500개(`QL-…`)를 가게마다 100개씩 넣어요. 이대로 돌리면 미리 보기만 하고, 뒤에 `--upload`를 붙여야 실제로 넣어요.
+
+   **운영 중인 팀 DB에는 `db:seed`를 다시 돌리지 않아요.** 가게 소개와 상인 비밀번호를 시드 값으로 덮어쓰고, 지금은 사이트에 보이지 않는 `P001`~`P018`을 다시 보이게 해요.
+6. Vercel에 올릴 때는 프로젝트 설정의 환경 변수에 `.env`의 서버용 값(`SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `TOSS_SECRET_KEY`, LLM 값)을 넣어요. 음성 인식·문의·배너에 쓰는 나머지 값은 [저장소 README](../README.md#환경-변수)에 있어요. `kj-config.js`는 저장소에 들어 있어서 따로 넣을 것이 없어요.
 
 ## 실행
 
@@ -49,14 +62,14 @@ npm install
 npm run dev
 ```
 
-`웹사이트/` 폴더의 정적 파일과 `/api/quote`, `/api/products`, `/api/shop`, `/api/analyze`를 http://localhost:4310 에서 같이 열어요. 포트는 `.env`의 `PORT`로 바꿔요.
+`웹사이트/` 폴더의 정적 파일과 `/api/*` 서버 함수를 http://localhost:4310 에서 같이 열어요(배너 예약 실행 `/api/cron/wake`만 빠져요). 포트는 `.env`의 `PORT`로 바꿔요.
 
-- 손님 대화: http://localhost:4310/quote/
-- 상인 견적·주문: http://localhost:4310/quote/merchant.html
+- 손님 대화: http://localhost:4310/?quote=1 (첫 화면 오른쪽 창)
+- 상인 센터: http://localhost:4310/seller/
 - 로그인: http://localhost:4310/login/
 - 장바구니·찜·주문 내역: http://localhost:4310/cart/
 
-Supabase를 연결하기 전에는 `/health` 경로와 정적 페이지만 돼요. 로그인이 필요한 API는 `서버 설정이 아직 끝나지 않았어요`(503)로 답하고, 화면에는 "설정이 필요해요" 안내가 떠요. 대화는 LLM 설정도 있어야 해요. 없으면 대화만 503이고 나머지는 그대로 돌아요.
+`.env`에 Supabase 값이 없으면 `/health` 경로와 정적 페이지만 돼요. 로그인이 필요한 API는 `서버 설정이 아직 끝나지 않았어요`(503)로 답하고, 화면에는 "설정이 필요해요" 안내가 떠요. 대화는 LLM 키도 있어야 해요. 없으면 대화만 503이고 나머지는 그대로 돌아요.
 
 ### LLM (Gemini)
 
@@ -69,10 +82,12 @@ Supabase를 연결하기 전에는 `/health` 경로와 정적 페이지만 돼�
 | 명령 | 하는 일 | 필요한 것 | 비용 |
 |---|---|---|---|
 | `npm test` | 계산, 상태 전이, 서버 경로, 화면 코드, 묶음이 최신인지를 메모리 저장소와 가짜 LLM·가짜 토스로 확인해요 | 없음 | 없음 |
-| `npm run test:db` | 같은 저장소 계약과 권한(RLS: 표의 줄마다 누가 읽을 수 있는지 정하는 DB 규칙)을 **진짜 Supabase**에 확인해요. 시험용 회원·줄을 만들고 끝나면 지워요 | `.env`의 `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `SUPABASE_PUBLISHABLE_KEY`, SQL 001~005 적용, `db:seed` | 없음 |
-| `npm run eval` | 실제 LLM(Gemini)에 기획서의 문장 22개를 물어 답이 맞는지 확인해요. `npm run eval -- 19 22`처럼 번호를 주면 그 줄만 돌려요 | LLM 키 | **API 사용량 발생** (Claude는 비용, Gemini 무료 등급은 한도) |
+| `npm run test:db` | 같은 저장소 계약과 권한(RLS: 표의 줄마다 누가 읽을 수 있는지 정하는 DB 규칙)을 **진짜 Supabase**에 확인해요. 시험용 회원·줄을 만들고 끝나면 지워요 | `.env`의 `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `SUPABASE_PUBLISHABLE_KEY`, SQL 001~011 적용, `db:seed` | 없음 |
+| `npm run eval` | 실제 LLM(Gemini)에 기획서의 문장 22개를 물어 답이 맞는지 확인해요. `npm run eval -- 19 22`처럼 번호를 주면 그 줄만 돌려요 | LLM 키 | **API 사용량 발생** (Gemini 무료 등급은 하루 한도) |
 
-`npm run typecheck`(타입 검사)도 커밋 전에 돌려요. `test:db`는 `npm test`에 들어 있지 않아요(파일 이름이 `.test.ts`가 아니에요).
+`npm run typecheck`(타입 검사)도 커밋 전에 돌려요. 테스트에서 `api/`의 `.mjs`를 불러올 때는 타입 선언이 없으니 바로 윗줄에 `// @ts-expect-error 타입 선언이 없는 .mjs`를 적어요.
+
+`test:db`는 `npm test`에 들어 있지 않아요(파일 이름이 `.test.ts`가 아니에요). 공개 상품이 시드 18개뿐이라고 보고 확인하는 시험이 있어서, 원단 500개가 들어 있는 지금 팀 DB에서는 그 시험이 맞지 않아요. 새로 만든 시험용 프로젝트에서 `db:seed`까지만 하고 돌려요.
 
 ## 커밋 전에 `npm run build:api`
 
@@ -89,7 +104,7 @@ Vercel은 설치도 빌드도 하지 않아요(`vercel.json`의 `installCommand`
 backend/
   API.md                 경로 설명서 (화면 담당자가 읽는 것)
   .env.example           서버 환경 변수 목록 (빈 값)
-  db/                    SQL 001~005, seed.ts (시연 데이터 넣기)
+  db/                    SQL 001~011, seed.ts (시연 데이터), import-fabrics.ts (원단 500개)
   src/
     routes/               경로별 서버 코드: quote, products, shop(+shop-cart)
     entry/               Vercel 진입점(quote.ts, products.ts, shop.ts)과 deps.ts(진짜 재료 연결)
@@ -106,8 +121,8 @@ backend/
   test/                  작업별 테스트, test:db용 repo.db.ts
   eval/                  실제 LLM으로 돌리는 확인
   docs/                  설계 문서와 구현 계획
-../api/                  묶어서 올리는 서버 함수 (quote.mjs, products.mjs, shop.mjs, analyze.mjs)
-../웹사이트/             정적 화면: login, quote, cart, pay, js/kj-*.js
+../api/                  서버 함수. quote·products·shop.mjs만 여기서 묶은 것이고 나머지는 직접 고쳐요
+../웹사이트/             정적 화면: login, quote, cart, pay, seller, admin, js/kj-*.js
 ../vercel.json           주소 규칙(rewrites)
 ```
 
@@ -116,7 +131,7 @@ backend/
 ## 품목을 바꾸려면
 
 `data/rules.json`에 행을 추가해요(그 뒤 `npm run build:api`). 옷은 `clothes`에 사이즈·원단 폭별 필요 길이 표를, 평면 소품은 `flat`에 시접과 조각 수를, 커튼은 `curtain`에 주름 배수와 단 여유를 넣어요. 코드를 고칠 필요가 없어요.
-상품은 DB의 `products` 표에 있어요(시연 상품 원본은 `웹사이트/data/products.json`이고 `db:seed`가 넣어요). 용도는 `src/catalog/products.ts`의 `USES` 목록에 있는 값을 써요.
+상품은 DB의 `products` 표에 있어요(`db:fabrics`가 원단 500개를, `db:seed`가 `웹사이트/data/products.json`의 시연 상품을 넣어요). 용도는 `src/catalog/products.ts`의 `USES` 목록에 있는 값을 써요.
 
 ## 한계
 
@@ -124,7 +139,7 @@ backend/
 
 **서비스 범위**
 
-- 상인 계정은 팀이 미리 만든 5개(`s01`~`s05@keunjang.test`)뿐이에요. 가게 주인인지 확인하는 절차가 없어요. 가입하면 항상 손님이에요.
+- 시연용 상인 계정 5개(`s01`~`s05@keunjang.test`) 말고도 누구나 상인으로 가입해 새 가게를 열 수 있어요. 진짜 가게 주인인지 확인하는 절차는 없어요.
 - 로그인은 이메일과 비밀번호만 있어요. 이메일은 형식만 검사해요. 남의 이메일로도 가입할 수 있어요.
 - 결제는 토스 테스트 모드예요. 가게별 정산이 없어요. 수령은 가게 방문뿐이에요.
 - 재고는 있음/없음만 있어요. 결제 뒤에 품절인 것을 알게 되면 상인이 "품절로 취소"를 눌러 환불해요.
@@ -134,56 +149,53 @@ backend/
 
 **계산과 대화**
 
-- 필요한 양을 계산하는 제품은 아기 원피스(사이즈 80·90·100), 파우치, 창문 커튼 3개예요. 그 밖의 제품은 손님이 필요한 양을 직접 입력해요.
+- 필요한 양을 계산하는 제품은 아기 원피스(사이즈 80·90·100), 파우치, 식탁보, 손수건, 무릎담요, 창문 커튼 6개예요. 그 밖의 제품은 손님이 필요한 양을 직접 입력해요.
 - 겉감과 안감을 따로 계산하지 않아요. 무늬 맞춤, 식서 방향도 보지 않아요.
 - 커튼은 인터뷰에서 방문 실측이 일반적이라고 했어요. 창 크기만으로 바로 견적을 내는 이 흐름은 그 현실과 달라요.
 - 출처를 다시 확인해야 하는 값: 파우치 시접 1cm, 커튼 주름 배수(1.5배, 2배)와 위아래 단 여유 20cm. 아기 원피스 표는 해외 패턴 1종 기준이에요. 1마 = 90cm는 국내 관행 값이고 공식 표준으로 확인된 값이 아니에요.
 - 용도 목록(아기 옷, 옷, 소품, 가방, 커튼, 침구)은 임시예요. 상품 등록 쪽과 맞춰야 해요.
 - 색은 글자가 같을 때만 같은 색으로 봐요. "하늘색"과 "연한 파랑"은 다른 색이에요.
-- `npm run eval`은 Gemini(`gemini-3.5-flash-lite`)로만 돌려 봤어요(2026-12-10, 22문장 통과). 그 뒤 코드가 많이 바뀌었으니 다시 돌려야 해요.
-- 지난 대화를 다시 열면 글자만 돌아오고 추천 카드와 고른 원단 표시는 없어요. 견적을 요청한 대화는 읽기만 돼요.
+- `npm run eval`은 Gemini(`gemini-3.5-flash-lite`)로만 돌려 봤어요(2026-12-10, 22문장 통과). 그 뒤의 모델별 비교 결과(2026-12-16)는 `model_test` 브랜치의 `backend/eval/`에 있어요.
+- 견적을 요청한 대화는 다시 열면 읽기만 돼요.
 
 **다른 담당자가 걸릴 수 있는 곳**
 
-- 상인 계정도 손님용 견적 경로(`/api/quote/chat` 등)를 쓸 수 있어요. 장바구니·찜·장바구니 주문만 손님 전용(403)이에요.
+- 상인 계정도 견적 대화(`/api/quote/chat`)까지는 할 수 있어요. 견적 요청·장바구니·찜·주문은 손님 전용(403)이에요.
 - 돈이 움직이는 길(결제 승인, 품절 환불)은 토스와 DB가 따로라서, 중간에 서버가 죽으면 사람이 맞춰야 하는 상태가 남을 수 있어요. 어떤 때 어떻게 맞추는지는 [API.md](API.md) 9장에 있어요.
 - 견적 요청은 저장됐는데 대화를 읽기 전용으로 저장하는 것이 실패하면, 그 대화로는 견적을 다시 요청할 수 없어요(409). DB에서 손으로 맞춰야 해요.
 - 장바구니 50개·찜 200개 한도는 동시에 요청하면 조금 넘을 수 있어요.
 - `GET /api/shop/orders`(손님)는 주문마다 결제를 한 번씩 읽어서 주문이 아주 많아지면 느려질 수 있어요.
-- `api/quote.mjs`, `products.mjs`, `shop.mjs`가 각각 3MB가 넘어요(세 앱이 같은 재료 묶음을 써서 LLM SDK까지 들어가요).
+- `api/quote.mjs`, `products.mjs`, `shop.mjs`가 각각 1.7MB쯤이에요(세 앱이 같은 재료 묶음을 써서 LLM SDK까지 들어가요).
 - 토스가 같은 `orderId`에 다른 `paymentKey`의 두 번째 승인을 거절하는지, 같은 멱등 키(같은 요청을 여러 번 보내도 한 번만 처리해 달라고 붙이는 이름표)로 다시 보낸 승인에 처음 결과를 돌려주는지, 일시적인 오류를 그 키로 기억해 다시 돌려주는지는 확인하지 못했어요. 두 번째 결제가 승인되면 서버는 환불하지 않고 로그만 남겨요.
 - 결제 최소 금액 100원은 기억에 기댄 값이에요(토스 문서로 확인하지 못했어요). 한도는 `src/routes/shop.ts`의 `MIN_TOTAL`이에요.
-- `db:seed`를 다시 돌리면 상인 계정의 이름과, 상인이 고친 시연 상품(P001~P018의 값·재고·숨김)을 시드 값으로 덮어써요.
+- `db:seed`를 다시 돌리면 상인 계정의 이름·비밀번호, 가게 5곳의 이름·소개, 시연 상품(P001~P018)의 값·재고·숨김을 시드 값으로 덮어써요.
 - 로그인 토큰 확인(`getUser`)이 네트워크 때문에 실패해도 401로 답해요(만료와 구분하지 않아요).
 - 저장소의 시각이 `+00:00` 모양이고 서버가 만든 시각은 `Z` 모양이라 섞여 있어요.
-- `웹사이트/js/main.js`, `웹사이트/seller/index.html`은 담당자와 합의하기 전이라 고치지 않았어요. 붙이는 법은 [API.md](API.md) 10장에 있어요.
 - 새 화면(대화, 견적, 장바구니, 결제)에 "시연용 가상 데이터" 표시와 다크 모드가 아직 없어요.
 - 화면이 supabase-js를 CDN(`cdn.jsdelivr.net/npm/@supabase/supabase-js@2`)에서 큰 판 번호(2)만 정해 불러요. 실제로 쓰기 전에 정확한 판(예: `@2.x.y`)으로 고정해야 해요. 고정하지 않으면 새 판이 나올 때 말없이 바뀌어요.
 - 사진 저장 칸(`thumbs`)에 파일 크기와 종류 제한이 없어요. 서명 주소를 받은 상인은 아무 파일이나 큰 파일도 올릴 수 있어요.
 - 상인은 API로는 손님 이름만 보지만, 공개 열쇠로 `quote_requests` 표를 직접 읽으면 자기 가게 견적의 `user_id`(회원 번호)와 `session_id`(대화 번호)도 보여요. 읽기 규칙이 줄 단위라서 칸을 가리지 못해요.
 - 장바구니 결제에서 앞선 승인이 돈을 받고 저장하지 못한 채 주문이 취소되면, 손님이 옛 결제 완료 화면을 다시 열 때만 서버가 그 돈을 찾아 환불해요. 손님이 돌아오지 않으면 토스 대시보드에서 손으로 환불해야 해요([API.md](API.md) 9장).
 
-## 아직 확인하지 못한 것
+## 연결한 뒤 확인할 것
 
-이 저장소를 만든 환경에는 Supabase 프로젝트, 토스 키, Vercel 배포 권한이 없었어요. 그래서 아래는 **한 번도 실행해 보지 못했고, 동작한다고 말할 수 없어요.** 서비스를 연결한 사람이 위에서부터 차례로 확인해요.
-
-먼저 "처음 한 번 하는 일" 1~5번(프로젝트, SQL 001~005, `.env`, `kj-config.js`, `db:seed`)을 마친 상태에서 시작해요.
+Supabase 프로젝트를 새로 만들거나 배포를 크게 바꾼 뒤에 위에서부터 차례로 봐요. **✅는 지금 배포본에서 확인한 것**이고, 표시가 없으면 확인한 기록이 없는 것이라 **동작한다고 말할 수 없어요.** 시작하기 전에 "처음 한 번 하는 일"을 마쳐요.
 
 ### 가. Supabase SQL, 권한, 실시간
 
-1. **SQL 적용과 다시 적용.** 001 → 002 → 003 → 004 → 005를 SQL Editor에서 돌려요. 오류 없이 끝나는지 보고, 002와 003을 **한 번 더** 돌려도 오류가 없는지, 003을 다시 돌린 뒤 005를 다시 돌려도 되는지 확인해요. 확인: Table Editor에 `stores`, `profiles`, `products`, `chat_sessions`, `quote_requests`, `search_logs`, `orders`, `order_items`, `payments`, `cart_items`, `likes`가 있고, `order_items`에 `line_no` 칸이 있어요.
+1. **SQL 적용과 다시 적용.** 001부터 011까지 SQL Editor에서 차례로 돌려요. 오류 없이 끝나는지 보고, 한 번 더 돌려도 오류가 없는지 확인해요(앞 번호를 다시 돌리면 뒤 번호도). 확인: Table Editor에 `stores`, `profiles`, `products`, `chat_sessions`, `quote_requests`, `search_logs`, `orders`, `order_items`, `payments`, `cart_items`, `likes`, `store_ads`, `store_ad_requests`가 있고, `order_items`에 `line_no`, `products`에 `video_path`, `stores`에 `info` 칸이 있어요. ✅ 팀 DB에 `store_ads`, `video_path`, `info`가 있는 것은 확인했어요(2026-12-17). `010`의 `store_ad_requests`와 다시 돌리기는 확인하지 못했어요.
 2. **`005`의 부분 유일 인덱스(조건에 맞는 줄끼리만 겹치지 않게 막는 규칙).** 같은 손님의 결제 대기 장바구니 주문이 이미 둘 이상 있으면 인덱스를 만들지 못해요(새 프로젝트면 해당 없어요). 확인: SQL Editor에서 `select indexname from pg_indexes where indexname = 'orders_one_pending_cart';`가 한 줄을 돌려줘요.
-3. **시연 데이터.** `npm run db:seed`가 오류 없이 끝나고, `select count(*) from products;`가 18, 가게가 5, 상인 계정 5개가 Authentication > Users에 보여요.
+3. **시연 데이터.** `npm run db:seed`와 `db:fabrics`가 오류 없이 끝나고, 가게가 5곳, `P…` 상품이 18개, `QL-…` 원단이 500개, 상인 계정 5개가 Authentication > Users에 보여요. ✅ 팀 DB에 시연 가게 5곳과 원단 500개가 있어요(2026-12-17). `P…` 상품은 공개 상태가 아니에요.
 4. **`test:db`가 시작되는지.** `test/repo.db.ts`는 파일 맨 위에서 `await`를 써요(최상위 await). 이 모양이 `node --test`에서 시험을 시작하는지 확인하지 못했어요. `.env`에 Supabase 값 하나를 일부러 비우고 `npm run test:db`를 돌리면 `test:db를 돌리려면 .env에 … 값이 있어야 해요`가 나오고, 값을 채우면 시험 이름이 하나씩 찍히기 시작해야 해요. 시험이 하나도 돌지 않고 끝나거나 문법 오류가 나면 그 파일부터 고쳐요.
-5. **계약 시험.** `npm run test:db`. 전부 통과해야 해요. 이 시험이 저장소 계약(`test/repo.contract.ts`)을 진짜 DB에 돌리고, 읽기 권한(RLS)을 따로 확인해요: 공개 열쇠로 상품 18개가 읽히고 `profiles`는 0줄, 견적은 손님과 그 가게 상인에게만, 주문·결제는 주문한 손님에게만, 장바구니·찜은 본인에게만 보이고 브라우저 열쇠로는 쓸 수 없는지요. 계약 안에는 상품 사진 서명 주소 발급, `or/is` 필터, 대화별 견적 하나 제약의 오류 문구, `order_items!inner` 필터, 결제 중복 제약 이름(23505), 장바구니·찜의 `upsert`가 `added_at`·`created_at`을 지키는지, `listQuotes({})`(빈 `quote_requests` 전제), id 정렬이 들어 있어요. 실패한 시험 이름이 곧 확인하지 못했던 항목이에요.
+5. **계약 시험.** `npm run test:db`. 시드 18개만 넣은 시험용 프로젝트에서 전부 통과해야 해요(위 "테스트 3가지" 참고). 이 시험이 저장소 계약(`test/repo.contract.ts`)을 진짜 DB에 돌리고, 읽기 권한(RLS)을 따로 확인해요: 공개 열쇠로 상품 18개가 읽히고 `profiles`는 0줄, 견적은 손님과 그 가게 상인에게만, 주문·결제는 주문한 손님에게만, 장바구니·찜은 본인에게만 보이고 브라우저 열쇠로는 쓸 수 없는지요. 계약 안에는 상품 사진 서명 주소 발급, `or/is` 필터, 대화별 견적 하나 제약의 오류 문구, `order_items!inner` 필터, 결제 중복 제약 이름(23505), 장바구니·찜의 `upsert`가 `added_at`·`created_at`을 지키는지, `listQuotes({})`(빈 `quote_requests` 전제), id 정렬이 들어 있어요. 실패한 시험 이름이 곧 확인하지 못했던 항목이에요.
 6. **실시간 발행.** Database > Publications > `supabase_realtime`에 `quote_requests`와 `order_items` 두 표가 들어 있어요. 확인은 SQL로: `select tablename from pg_publication_tables where pubname = 'supabase_realtime';`
 7. **실시간 전달.** `store_id=eq.<가게>` 필터로 `quote_requests`와 `order_items`의 변경이 상인 화면에 오는지, 손님은 `id=eq.<견적번호>` 필터로 자기 견적 변경만 받는지, 다른 가게 상인에게는 안 오는지 "마. 브라우저 화면"의 25~28번 시연에서 함께 봐요. 결제로 줄이 `pending`에서 `preparing`으로 바뀔 때 상인이 그 UPDATE를 새 주문으로 받아야 해요.
 
 ### 나. 로그인
 
-8. **가입, 로그인, 로그아웃.** `npm run dev`로 http://localhost:4310/login/ 에서 새 이메일(8자 이상 비밀번호)로 가입하고, 로그아웃했다가 다시 로그인해요. Supabase의 이메일 확인 설정(Confirm email)이 켜져 있으면 확인 메일을 받아야 로그인된다고 알고 있어요. 그 설정의 이름과 메뉴 위치, 기본값은 **확인하지 못한 내용**이에요. 시연이면 끄고 확인해요. `select role from profiles order by created_at desc limit 1;`가 `customer`예요.
+8. **가입, 로그인, 로그아웃.** ✅ 손님 가입, 상인 가입(새 가게 생성), 가입 뒤 바로 로그인은 확인했어요(2026-12-14). 로그아웃은 기록이 없어요. `npm run dev`로 http://localhost:4310/login/ 에서 새 이메일(8자 이상 비밀번호)로 가입하고, 로그아웃했다가 다시 로그인해요. Supabase의 이메일 확인 설정(Confirm email)이 켜져 있으면 확인 메일을 받아야 로그인된다고 알고 있어요. 그 설정의 이름과 메뉴 위치, 기본값은 **확인하지 못한 내용**이에요. 시연이면 끄고 확인해요. `select role from profiles order by created_at desc limit 1;`가 `customer`예요.
 9. **틀린 비밀번호 문구와 `next` 처리.** 틀린 비밀번호로 로그인해서 문구가 해요체로 나오는지, `/login/?next=/cart/`로 들어가 로그인하면 `/cart/`로 돌아오는지, `?next=//example.com`은 `/`로 가는지 봐요.
-10. **상인 시연 계정.** `s01@keunjang.test`와 `SEED_MERCHANT_PASSWORD`로 로그인하면 `/quote/merchant.html`로 가요.
+10. **상인 시연 계정.** `s01@keunjang.test`와 `SEED_MERCHANT_PASSWORD`로 로그인하면 첫 화면으로 가고, '마이페이지'를 누르면 상인 센터(`/seller/`)가 열려요.
 11. **토큰이 서버에 닿는지.** 로그인한 브라우저 콘솔에서 `await KJ.api('/api/quote/sessions')`가 `[]`을 돌려주고, 로그아웃한 상태에서는 `/login/`으로 보내요. `KJ.user()`가 `{ id, role, storeId, name }`을 돌려줘요.
 12. **CDN과 설정 안내.** supabase-js CDN(`cdn.jsdelivr.net`)이 로드돼서 `KJ.ready`가 `true`예요. `kj-config.js`를 비워 두면 각 화면에 "설정이 필요해요" 안내가 떠요.
 
@@ -202,7 +214,7 @@ backend/
 
 ### 라. Vercel 배포
 
-21. **미리보기 배포의 함수 경로.** 배포 주소에서 `/api/quote/health`, `/api/products/health`, `/api/shop/health`가 `{"ok":true,"app":"…"}`를 돌려주고, `/api/quote/quotes/abc/merchant`는 HTML이 아니라 JSON 404 또는 401을 돌려줘요. `curl -i https://<배포 주소>/api/quote/health`
+21. **배포의 함수 경로.** ✅ 사이트에서 확인했어요(2026-12-17). 배포 주소에서 `/api/quote/health`, `/api/products/health`, `/api/shop/health`가 `{"ok":true,"app":"…"}`를 돌려주고, `/api/quote/quotes/abc/merchant`는 HTML이 아니라 JSON 404 또는 401을 돌려줘요. `curl -i https://<배포 주소>/api/quote/health`
 22. **본문 없는 PUT·DELETE.** 배포 환경에서 장바구니 `PUT /api/shop/cart/:id`(본문 있음), 찜 `PUT`·`DELETE /api/shop/likes/:id`(본문 없음), `DELETE /api/shop/cart/:id`가 모두 200이에요. 이 경로들이 Vercel 함수에 본문 없이도 닿는지 이 확인이에요.
 23. **환경 변수.** Vercel 환경 변수에 `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `TOSS_SECRET_KEY`, LLM 값이 있어야 해요. 없으면 해당 경로가 503이에요. 배포 로그에 `[llm]`·`[toss]`로 시작하는 줄이 없는지 봐요.
 24. **묶음이 최신인지.** 배포 전에 `npm run build:api` 뒤 `git status --short ../api/`가 비어 있어요(위 "커밋 전에" 참고).
@@ -211,7 +223,7 @@ backend/
 
 실제 브라우저에서 눈으로 봐요. 지금까지는 가짜 DOM으로 코드만 시험했어요.
 
-25. **두 브라우저 견적 시연.** 브라우저 A는 손님, B는 `s01` 상인으로 로그인해요. 손님이 `/quote/`에서 "아기 원피스 만들 원단"을 묻고 → 원단을 고르고 → 크기를 확인하고 → 견적을 요청해요. 상인 화면에 **새로고침 없이** 새 요청이 뜨는지, 상인이 수락하면 손님 화면이 `결제 대기`로 바뀌는지 봐요. 다시 제안과 불가도 한 번씩 해요. 다시 제안은 **홀수 단가 × 반 마**로도 해요(예: 판매 단위 0.5마 상품에서 1.5마, 1마 3,333원). 상인 화면, 손님 설명, 결제창, 주문 금액이 모두 `5,000원`(원 단위 반올림)으로 같은지 봐요.
+25. **두 브라우저 견적 시연.** 브라우저 A는 손님, B는 `s01` 상인으로 로그인해요. 손님이 첫 화면의 견적 창(`/?quote=1`)에서 "아기 원피스 만들 원단"을 묻고 → 원단을 고르고 → 크기를 확인하고 → 견적을 요청해요. 상인 화면에 **새로고침 없이** 새 요청이 뜨는지, 상인이 수락하면 손님 화면이 `결제 대기`로 바뀌는지 봐요. 다시 제안과 불가도 한 번씩 해요. 다시 제안은 **홀수 단가 × 반 마**로도 해요(예: 판매 단위 0.5마 상품에서 1.5마, 1마 3,333원). 상인 화면, 손님 설명, 결제창, 주문 금액이 모두 `5,000원`(원 단위 반올림)으로 같은지 봐요.
 26. **다른 가게 상인에게 안 보임.** 가게 `S02` 상품으로 요청한 견적이 `s01` 상인 화면에는 안 뜨는지 봐요.
 27. **견적 대화 다시 열기와 읽기 전용.** 견적을 요청한 대화를 목록에서 다시 열면 글자만 보이고 입력이 막혀 있는지, 직접 `POST /api/quote/chat`을 보내면 409인지 봐요.
 28. **결제 이어지는 흐름.** 위 25번에서 수락한 견적을 손님이 결제하고(13번), 상인 화면 "결제된 주문"에 줄이 새로고침 없이 뜨는지, "준비 완료"를 누르면 손님 화면이 `준비 완료`로 바뀌는지 봐요.
@@ -222,4 +234,4 @@ backend/
 ### 바. 그 밖에
 
 32. **LLM으로 대화.** `.env`에 LLM 키를 넣고 `npm run eval`이 통과하는지, 시연에 쓸 모델로도 돌려요.
-33. **시연 상품 18개가 대화에 나오는지.** 대화에서 "면 원단 추천해 주세요"를 보내면 DB의 상품이 추천에 나와요(품절 상품은 빠져요).
+33. **등록된 상품이 대화에 나오는지.** 대화에서 "면 원단 추천해 주세요"를 보내면 DB의 상품이 추천에 나와요(품절 상품은 빠져요). ✅ 추천 카드까지 나오는 것을 확인했어요(2026-12-14).
