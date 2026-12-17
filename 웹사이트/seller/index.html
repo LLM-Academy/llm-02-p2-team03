@@ -651,9 +651,9 @@ window.kjRole=role=>{C.role=role;tell('role',role);if(window.KJKwon)KJKwon.count
   aiSync()};
 const micOff=()=>toast(needLogin()?'상인 계정으로 로그인하면 마이크를 쓸 수 있어요. 지금은 직접 적어 주세요':'음성 인식(Deepgram) 키가 없어서 마이크가 꺼져 있어요. 직접 적어 주세요');
 function modeNote(){if(!C.ready)return '<p class="mode">AI 분석 서버를 확인하는 중이에요…</p>';
-  if(C.ai)return '<p class="mode ok2">Gemini AI 분석이 켜져 있어요. 올린 영상에서 장면 4장을 뽑아 분석하고, 등록하면 내 가게 상품으로 저장돼요.</p>';
+  if(C.ai)return '<p class="mode ok2">AI 분석이 켜져 있어요. 올린 영상에서 장면 4장을 뽑아 분석하고, 등록하면 내 가게 상품으로 저장돼요.</p>';
   if(needLogin())return '<p class="mode">상인 계정으로 로그인하면 AI 분석과 마이크를 쓸 수 있어요. 지금은 예시 결과로 보여 줘요. <a href="/login/?next=%2Fseller%2F">로그인하기</a></p>';
-  return '<p class="mode">AI 분석 서버에 Gemini 키가 없어서 예시 결과로 보여 줘요. 새로고침하면 등록한 내용이 사라져요.</p>'}
+  return '<p class="mode">AI 분석이 꺼져 있어서 예시 결과로 보여 줘요. 새로고침하면 등록한 내용이 사라져요.</p>'}
 function view(){
   if(st.step===0&&B.items.length)return batchView();
   if(st.step===0){const big=st.file&&st.file.size>32*1024*1024;
@@ -665,12 +665,12 @@ function view(){
     ${st.file?`<div class="media vwrap"><video src="${st.vurl}" controls playsinline muted></video><button type="button" class="xbtn" id="unfile" data-unfile="1" aria-label="올린 영상 취소" title="영상 취소">✕</button></div><button type="button" class="unfile2" data-unfile="1">✕ 영상 취소</button><p class="muted">${esc(st.file.name)} · ${(st.file.size/1048576).toFixed(1)}MB${big?' · <b class="bad">32MB를 넘어요. 15초 안팎으로 다시 찍거나 화질을 낮춰 주세요.</b>':''}</p>`:''}
     <div class="drop" id="drop"><label class="btn${st.file?' ghost':''}" for="file">${st.file?'+ 다른 원단 영상 추가하기':'영상 올리기'}</label><input type="file" id="file" accept="video/*" multiple><p class="drophint">${st.file?'원단이 여러 개면 <b>하나씩 계속 추가</b>하세요. 바꾸려면 ✕를 누르세요.':'또는 여기로 끌어다 놓으세요'}</p></div>
     ${st.err?`<p class="warn">${esc(st.err)}</p>`:''}
-    <button class="btn" id="go"${!st.file||big?' disabled':''}>🤖 AI로 분석하기</button>${st.file?'':'<p class="recst">영상을 올리면 누를 수 있어요.</p>'}${C.ai?'':`<p class="recst ailock">AI 분석은 <a href="/login/?next=%2Fseller%2F">상인 로그인</a> 후에 돼요. 로그인 전에는 <button type="button" class="linkbtn" id="goEx"${st.file?'':' disabled'}>예시 결과로 해 보기</button></p>`}${st.file?`<p class="recst" id="recst" aria-live="polite">${vs.busy?VSBUSY:esc(vs.msg)}</p>`:''}</section>
+    <button class="btn" id="go"${!st.file||big?' disabled':''}>AI로 분석하기</button>${st.file?'':'<p class="recst">영상을 올리면 누를 수 있어요.</p>'}${C.ai?'':`<p class="recst ailock">AI 분석은 <a href="/login/?next=%2Fseller%2F">상인 로그인</a> 후에 돼요. 로그인 전에는 <button type="button" class="linkbtn" id="goEx"${st.file?'':' disabled'}>예시 결과로 해 보기</button></p>`}${st.file?`<p class="recst" id="recst" aria-live="polite">${vs.busy?VSBUSY:esc(vs.msg)}</p>`:''}</section>
     <section class="pane rc rc-guide"><h2><i>2</i>이렇게 찍어 주세요 (가이드 영상)</h2><p class="muted">15초 안팎, 이 순서대로 끊지 말고 찍어요.</p>
       <ol class="cutline">${[['전체','펼쳐서 위에서'],['가까이','짜임과 결'],['만지기','구기고 당기기'],['빛 비추기','비침 정도']].map(c=>`<li><b>${c[0]}</b><span>${c[1]}</span></li>`).join('')}</ol>
       <div class="gv"><b class="gv-h">촬영 예시 영상 (25초)</b><video class="hv" src="guide-video.mp4#t=0.5" controls muted playsinline preload="metadata" aria-label="원단 촬영 방법 가이드 영상 (우리 팀 촬영)"></video></div></section></div>
     <details class="ex" data-keep="ex"${kept.ex?' open':''}><summary>영상이 없으면 예시 원단으로 해 보기</summary><div class="chips">${Object.entries(S).map(([k,v])=>`<button class="chip" data-k="${k}">${sw(v,'ch'+k)}<span><b>${esc(v.label)}</b><small>“${esc(v.said.slice(0,22))}…”</small></span></button>`).join('')}</div></details>`}
-  if(st.step===1)return `<div class="wait">${st.vurl?`<video src="${st.vurl}" autoplay loop muted playsinline aria-label="올린 영상"></video>`:''}<div>${st.err?'':'<div class="krun" id="krun" aria-hidden="true"><i class="krun-sewn"></i><i class="krun-goal"></i><span class="krun-me"><img src="/images/kwon/kwon-run.webp" width="289" height="368" alt=""></span></div>'}<ul class="prog sr" id="prog">${(st.ex?['예시 불러오기','상품 정보 칸 채우기']:st.voiceOnly?['사장님 말 정리하기','Gemini가 상품 정보 칸 채우기']:['영상에서 장면 4장 뽑기','Gemini가 색·무늬·두께 읽기','손 없는 대표 사진 고르기','상품 정보 칸 채우기']).map(t=>`<li><span class="dot"></span>${t}</li>`).join('')}</ul>${st.err?`<p class="warn">${esc(st.err)}</p><button class="btn ghost" id="restart">처음으로</button>`:`<button class="btn ghost" id="cancel">분석 취소</button>`}</div></div>`;
+  if(st.step===1)return `<div class="wait">${st.vurl?`<video src="${st.vurl}" autoplay loop muted playsinline aria-label="올린 영상"></video>`:''}<div>${st.err?'':'<div class="krun" id="krun" aria-hidden="true"><i class="krun-sewn"></i><i class="krun-goal"></i><span class="krun-me"><img src="/images/kwon/kwon-run.webp" width="289" height="368" alt=""></span></div>'}<ul class="prog sr" id="prog">${(st.ex?['예시 불러오기','상품 정보 칸 채우기']:st.voiceOnly?['사장님 말 정리하기','AI가 상품 정보 칸 채우기']:['영상에서 장면 4장 뽑기','AI가 색·무늬·두께 읽기','손 없는 대표 사진 고르기','상품 정보 칸 채우기']).map(t=>`<li><span class="dot"></span>${t}</li>`).join('')}</ul>${st.err?`<p class="warn">${esc(st.err)}</p><button class="btn ghost" id="restart">처음으로</button>`:`<button class="btn ghost" id="cancel">분석 취소</button>`}</div></div>`;
   const pr=product();
   if(st.step===3)return `<h2>맞는지 보고 등록해 주세요</h2>
     ${st.p.warn?`<p class="warn">${esc(st.p.warn)}</p>`:''}
@@ -1173,7 +1173,7 @@ function spreview(){const x=$('sform').elements.length?readShop():SHOP;shopWarn(
   const n=$('s-need');if(n){n.hidden=true;n.innerHTML=`<b>가게 이름과 위치는 꼭 적어 주세요</b> — 둘이 있어야 상품을 등록할 수 있어요. 나머지는 비워 두면 손님에게 '확인 필요'로 보여요.`}
   const sp=$('spreview');if(sp)sp.innerHTML=''}
 
-const MICON=()=>!!C.stt,SHOPAI=()=>!!C.ai,SHOPAI_OFF=()=>needLogin()?'상인 계정으로 로그인하면 AI가 칸을 채워 줘요. 지금은 직접 적어 주세요':'AI 분석 서버(Gemini 키)가 꺼져 있어요. 지금은 직접 적어 주세요';
+const MICON=()=>!!C.stt,SHOPAI=()=>!!C.ai,SHOPAI_OFF=()=>needLogin()?'상인 계정으로 로그인하면 AI가 칸을 채워 줘요. 지금은 직접 적어 주세요':'AI 분석이 꺼져 있어요. 지금은 직접 적어 주세요';
 const SHOPASK=async said=>{const r=await fetch('/api/analyze',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({mode:'shop',said})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.message||('서버 오류 '+r.status));return j.data};
 const srec={on:false,busy:false,sec:0,mr:null,chunks:[],stream:null,timer:null};
 function srecPaint(){const b=$('s-mic'),p=$('s-recst');if(b){b.classList.toggle('on',srec.on);b.classList.toggle('busy',srec.busy);b.innerHTML=srec.on?STOPSVG:MICSVG;b.title=b.ariaLabel=srec.on?'녹음 멈추기':'마이크로 말하기'}
