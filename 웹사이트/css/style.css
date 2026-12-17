@@ -38,6 +38,7 @@ body {
   word-break: keep-all;
 }
 [hidden] { display: none !important; }
+p, li, dd, td, figcaption { text-wrap: pretty; } /* 마지막 줄에 '등'·'감' 한 글자만 떨어지지 않게 (2026-12-17) */
 img { display: block; max-width: 100%; }
 a { color: inherit; text-decoration: none; }
 button, input, select { font: inherit; color: inherit; }

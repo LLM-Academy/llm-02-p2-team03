@@ -214,7 +214,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
 .workcard .in{display:flex;flex-direction:column;flex:1;gap:6px;padding:14px}.workcard b{font-size:17px}.workcard p{margin:0;white-space:pre-line;overflow-wrap:anywhere}
 .workcard .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:6px}.workcard .acts .btn{flex:1 1 auto;padding:10px 12px}
 .workcard .why[hidden]{display:none}.workcard .why input{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:10px;border:1px solid var(--line);border-radius:8px;font:inherit}
-@media (max-width:900px){.adform{grid-template-columns:1fr 1fr}.adform .wide,.adform button{grid-column:1/-1}}
+@media (max-width:900px){.adform{grid-template-columns:1fr 1fr}.adform label:first-child{grid-column:1/-1}.adform .wide,.adform button{grid-column:1/-1}}
 .adtable td{vertical-align:top}
 .adtable .seat-no{font-weight:800;font-variant-numeric:tabular-nums}
 .adtable .slotnow b{display:block}.adtable .slotnow small,.adtable .sub{font-size:12px;color:var(--sub)}
@@ -965,7 +965,7 @@ details.adhow summary{cursor:pointer;font-weight:700;color:var(--ink)}details.ad
       const sel = $('#adForm select[name=storeId]');
       // 이미 광고 중이거나 곧 시작하는 가게는 빼고 (2026-12-15 사용자). 광고가 끝나면 다시 나온다
       const free = KJAds.openStores(d.stores, d.ads);
-      const opts = `<option value="">${free.length ? '가게를 골라 주세요' : '모든 가게가 광고 중이에요'}</option>` + free.map((x) => `<option value="${esc(x.id)}"${ex.hasCat && !ex.onSite.has(x.id) ? ' disabled' : ''}>${esc(x.name)}${ex.hasCat && !ex.onSite.has(x.id) ? ' · 첫 화면 원단 없음' : ''}</option>`).join('');
+      const opts = `<option value="">${free.length ? '가게를 골라 주세요' : '모두 광고 중이에요'}</option>` + free.map((x) => `<option value="${esc(x.id)}"${ex.hasCat && !ex.onSite.has(x.id) ? ' disabled' : ''}>${esc(x.name)}${ex.hasCat && !ex.onSite.has(x.id) ? ' · 첫 화면 원단 없음' : ''}</option>`).join('');
       if (opts !== adOptions) { // 달라졌을 때만 (고르던 것과 펼쳐 둔 목록은 그대로)
         const picked = sel.value;
         sel.innerHTML = adOptions = opts;

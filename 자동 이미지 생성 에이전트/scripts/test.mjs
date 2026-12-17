@@ -1724,7 +1724,8 @@ await tt('바뀌기 전 배너(previous/)를 같이 올리고, 열쇠가 없어�
   assert.equal(stx.classify({ made: madeX, publishRuns: pubX, liveWeek: '2026-12-14', now: new Date('2026-12-14T13:00:00Z') })[0].state, 'live');
   // 승인 버튼은 기다리는 배너가 없어도 보인다 (눌리지 않고 이유를 적음)
   assert.match(admin, /<div class="slotcard/);
-  assert.match(admin, /b\.lastPublish/);
+  // 마지막 올리기가 멈췄는지는 관리자 화면의 권이 본다 (2026-12-16부터 js/kj-admin-kwon.js)
+  assert.match(fsx.readFileSync(pathx.join('..', '웹사이트', 'js', 'kj-admin-kwon.js'), 'utf8'), /b\.lastPublish/);
   assert.match(admin, /states\[i\] === 'skip'\) states\[i\] = 'done'/);
 });
 
