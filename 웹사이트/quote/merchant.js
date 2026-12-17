@@ -44,20 +44,28 @@
     }
   }
 
+  /** 지금 정해진 양과 금액: 확정한 값 → 다시 제안한 값 → 손님이 요청한 값 (금액은 서버가 계산한 것만 쓴다) */
+  function dealOf(q) {
+    if (q.final) return { ma: q.final.buyMa, amount: q.final.amount };
+    if (q.status === 'countered' && q.counterAmount != null) return { ma: q.merchant && q.merchant.buyMa != null ? q.merchant.buyMa : q.buyMa, amount: q.counterAmount };
+    return { ma: q.buyMa, amount: q.amount };
+  }
+  function moreOf(rows) {
+    return h('details', { class: 'm-more' }, h('summary', null, '자세히 보기'),
+      h('div', { class: 'grid2' }, rows.map(function (r) { return [h('span', { class: 'sub' }, r[0]), h('span', { class: 'num' }, r[1])]; })));
+  }
+
   function card(q) {
     var v = Q.statusView(q);
     var closed = v.locked;
     var pill = h('span', { class: 'pill st-' + q.status + (q.status === 'ready' ? ' good' : q.status === 'rejected' || q.status === 'cancelled' ? ' bad' : '') }, v.label); // st-: 상태마다 색 (quote.css)
+    var deal = dealOf(q);
+    // 답할 때 꼭 볼 것만 크게, 나머지는 '자세히 보기'에 (2026-12-17 사용자: 너무 복잡해 보임)
     var kids = [
-      h('h2', null, q.id + ' · ' + q.customerName, pill),
-      h('div', { class: 'grid2' }, [
-        ['원단', q.productName], ['만들 제품', q.itemText],
-        ['필요한 양', q.needMa + '마' + (q.direct ? ' (고객이 직접 입력한 양, 여유분 없음)' : ' (여유분 포함)')],
-        ['사야 하는 양', q.buyMa + '마'],
-        ['최소 판매 단위', q.belowMin ? '미달이라 최소 단위로 맞췄어요' : '충족'],
-        ['예상 금액', won(q.amount) + ' (1마 ' + won(q.pricePerMa) + ')'],
-        ['요청 시각', new Date(q.requestedAt).toLocaleString('ko-KR')],
-      ].map(function (r) { return [h('span', { class: 'sub' }, r[0]), h('span', { class: 'num' }, r[1])]; })),
+      h('h2', null, q.customerName, pill),
+      h('p', { class: 'm-name' }, q.productName),
+      h('p', { class: 'm-what' }, q.itemText),
+      h('p', { class: 'm-sum' }, deal.ma + '마 · ' + won(deal.amount)),
     ];
     if (q.status === 'requested') {
       var panel = h('div', { class: 'panel', hidden: '' });
@@ -96,22 +104,23 @@
             h('button', { type: 'button', onclick: function () { respond(q.id, { kind: 'reject', reason: why.value }); } }, '불가 확정')));
         } }, '불가')), panel);
     }
-    if (q.status === 'countered') {
-      var m = q.merchant || {};
-      var buyMa = m.buyMa != null ? m.buyMa : q.buyMa;
-      // 금액은 서버가 계산한 counterAmount만 쓴다(손님에게 보이고 결제되는 금액과 같다)
-      kids.push(h('div', { class: 'sub' }, '다시 제안을 보냈어요: ' + buyMa + '마' + (q.counterAmount != null ? ', ' + won(q.counterAmount) : '') + '. 손님의 답을 기다리고 있어요.'));
-    }
-    if (q.status === 'awaiting_payment' && q.final) {
-      kids.push(h('div', { class: 'num' }, '확정: ' + q.final.buyMa + '마 · ' + won(q.final.amount) + ' · 준비 예상 ' + q.final.readyIn),
-        h('div', { class: 'sub' }, '손님의 결제를 기다리고 있어요. 결제가 끝나면 준비해 주세요.'));
-    }
-    if (q.status === 'preparing' && q.final) {
-      kids.push(h('div', { class: 'num' }, '확정: ' + q.final.buyMa + '마 · ' + won(q.final.amount) + ' · 준비 예상 ' + q.final.readyIn));
-    }
-    if (q.status === 'ready' && q.final) kids.push(h('div', { class: 'sub' }, '준비 완료를 알렸어요. 확정: ' + q.final.buyMa + '마 · ' + won(q.final.amount)));
-    if (q.status === 'rejected') kids.push(h('div', { class: 'sub' }, '불가로 답했어요. 사유: ' + ((q.merchant && q.merchant.reason) || '')));
-    if (q.status === 'cancelled') kids.push(h('div', { class: 'sub' }, '손님이 취소했어요.'));
+    var ready = q.final && q.final.readyIn ? ' 준비 예상: ' + q.final.readyIn : '';
+    var note = {
+      countered: '다시 제안을 보냈어요. 손님의 답을 기다리고 있어요.',
+      awaiting_payment: '손님의 결제를 기다리고 있어요.' + ready,
+      preparing: '결제가 끝났어요. 준비해 주세요.' + ready,
+      ready: '준비 완료를 알렸어요.',
+      rejected: '불가로 답했어요. 사유: ' + ((q.merchant && q.merchant.reason) || ''),
+      cancelled: '손님이 취소했어요.',
+    }[q.status];
+    if (note) kids.push(h('p', { class: 'm-note' }, note));
+    kids.push(moreOf([
+      ['견적 번호', q.id],
+      ['필요한 양', q.needMa + '마' + (q.direct ? ' (고객이 직접 입력한 양, 여유분 없음)' : ' (여유분 포함)')],
+      ['사야 하는 양', q.buyMa + '마' + (q.belowMin ? ' (최소 판매 단위로 맞췄어요)' : '')],
+      ['손님이 본 값', won(q.amount) + ' (1마 ' + won(q.pricePerMa) + ')'],
+      ['요청 시각', new Date(q.requestedAt).toLocaleString('ko-KR')],
+    ]));
     return h('article', { class: 'card' + (closed ? ' closed' : '') }, kids);
   }
 
@@ -208,7 +217,7 @@
     var v = Q.itemView(it);
     var busy = inflight.has(it.id);
     var kids = [
-      h('span', null, it.productName, ' · ', h('span', { class: 'num' }, it.qtyMa + '마 · ' + won(it.amount))),
+      h('span', { class: 'm-it' }, h('b', { class: 'm-name' }, it.productName), h('span', { class: 'm-sum' }, it.qtyMa + '마 · ' + won(it.amount))),
       h('span', { class: 'pill st-' + it.prepStatus + (it.prepStatus === 'ready' ? ' good' : it.prepStatus === 'cancelled' ? ' bad' : '') }, v.label),
     ];
     if (v.actions) {
@@ -226,12 +235,13 @@
 
   // 견적에서 온 주문은 견적 카드에 있던 것(손님, 만들 제품, 준비 예상)도 같이 보여 줘요
   function orderCard(o, items, q) {
-    var title = '주문 ' + o.id + (o.quoteRequestId ? ' · 견적 ' + o.quoteRequestId : '');
-    var rows = q ? [['손님', q.customerName], ['만들 제품', q.itemText], ['필요한 양', q.needMa + '마'], ['준비 예상', q.final && q.final.readyIn]].filter(function (r) { return r[1]; }) : [];
+    var rows = [['주문 번호', o.id]].concat(o.quoteRequestId ? [['견적 번호', o.quoteRequestId]] : [], q ? [['필요한 양', q.needMa + '마']] : []);
     return h('article', { class: 'card' },
-      h('h3', null, title, ' ', h('span', { class: 'pill' }, sourceLabel(o))),
-      rows.length ? h('div', { class: 'grid2 order-facts' }, rows.map(function (r) { return [h('span', { class: 'sub' }, r[0]), h('span', { class: 'num' }, r[1])]; })) : null,
-      items.map(function (it) { return itemRow(o.id, it); }));
+      h('h3', null, q ? q.customerName : '손님 주문', ' ', h('span', { class: 'pill' }, sourceLabel(o))),
+      q ? h('p', { class: 'm-what' }, q.itemText) : null,
+      q && q.final && q.final.readyIn ? h('p', { class: 'm-note' }, '준비 예상: ' + q.final.readyIn) : null,
+      items.map(function (it) { return itemRow(o.id, it); }),
+      moreOf(rows));
   }
 
   function drawOrders(list) {
