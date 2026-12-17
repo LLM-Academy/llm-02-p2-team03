@@ -3,8 +3,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
+// @ts-expect-error 타입 선언이 없는 .mjs
 import { handleWorks } from '../../api/_works.mjs';
+// @ts-expect-error 타입 선언이 없는 .mjs
 import { supabasePhotos } from '../../api/ads.mjs';
+// @ts-expect-error 타입 선언이 없는 .mjs
 import { MAX_TITLE, MAX_TEXT, MAX_FABRICS, MAX_POSTS } from '../../api/_works_posts.mjs';
 
 const read = (p: string) => readFileSync(new URL('../../웹사이트/' + p, import.meta.url), 'utf8');

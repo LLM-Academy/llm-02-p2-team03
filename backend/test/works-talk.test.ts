@@ -2,7 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+// @ts-expect-error 타입 선언이 없는 .mjs
 import { handleWorks, supabaseUser, MAX_BODY, PER_MINUTE } from '../../api/_works.mjs';
+// @ts-expect-error 타입 선언이 없는 .mjs
 import handler from '../../api/hit.mjs';
 
 /** 아주 작은 가짜 Redis */
