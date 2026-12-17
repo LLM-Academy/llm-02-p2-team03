@@ -384,7 +384,8 @@ test('saveProduct: 줄인 영상이 있으면 videos 통에 올리고 그 경로
 test('상인 센터: DB에 저장할 때는 가격 문의·롤 단위를 감추고 색·두께·용도를 필수로 받는다', () => {
   const html = read('seller/index.html');
   assert.match(html, /const dbMode=\(\)=>!!\(window\.KJSeller&&KJSeller\.dbOn\)&&!st\.ex;/);
-  assert.match(html, /dbMode\(\)&&x==='roll'/);
+  assert.ok(html.includes("PC('sellUnitMa',[[1,'1마'],[0.5,'반마']]"), '포스터에서는 롤 단위를 고를 수 없다');
+  assert.ok(html.includes("if(val('sellUnitMa')==='roll'&&!m.includes('판매 단위'))m.push('판매 단위')"), '말로 롤이라고 했으면 다시 고르게 한다');
   assert.match(html, /if\(!val\('color'\)\)m\.push\('색'\);if\(!val\('thickness'\)\)m\.push\('두께감'\)/);
   assert.match(html, /KJSeller\.startVideo\(st\.file\)/);
   assert.match(html, /await KJSeller\.videoReady\(\)/);
