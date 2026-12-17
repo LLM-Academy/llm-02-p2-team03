@@ -280,7 +280,7 @@ test('화면: 원단 창·마이페이지·상인 페이지에 들어갈 자리�
   const main = read('js/main.js'), cart = read('cart/index.html'), seller = read('seller/index.html'), js = read('js/kj-talk.js');
   assert.match(main, /data-fd-talk="ask">가게에 물어보기/);
   assert.match(main, /f\.swatch \? '<button[^']*data-fd-talk="swatch">견본 신청/);
-  assert.ok(cart.includes('id="tab-talk"') && cart.includes('id="panel-talk"') && cart.includes('id="leave-box"'));
+  assert.ok(cart.includes('id="tab-news"') && cart.includes('id="news-box"') && cart.includes('id="tab-talk"') && cart.includes('id="panel-talk"') && cart.includes('id="leave-box"'));
   assert.ok(seller.includes('data-v="talk">손님 문의') && seller.includes('id="v-talk"') && seller.includes('id="leave-box"'));
   for (const html of [cart, seller, read('index.html')]) assert.ok(html.includes('kj-talk.js') && html.includes('kj-talk.css'));
   assert.ok(js.includes(`var MAX = ${MAX_BODY};`));

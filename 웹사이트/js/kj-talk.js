@@ -64,14 +64,47 @@
 
   // ── 종 ─────────────────────────────────────────────────────
 
-  var bellRefresh = null;
+  var bellRefresh = null, onSeen = []; // 종과 마이페이지 알림 탭 가운데 한쪽에서 보면 다른 쪽 숫자도 지워요
+  function noteRow(x) {
+    return h('li', null, h('a', { href: KJTalk.safeHref(x.href), class: x.isNew ? 'is-new' : '' }, h('b', null, x.title), h('span', null, x.text), h('small', null, KJTalk.when(x.at))));
+  }
+  function markSeen(kj) {
+    return kj.api(API, { action: 'seen' }, 'POST', { quiet: true }).then(function () { onSeen.forEach(function (f) { f(); }); }, function () {});
+  }
+
+  /** 마이페이지의 '알림' 탭 (2026-12-17 사용자: 알림은 마이페이지에 오게). → { load(), show() }. onCount(안 읽은 수) */
+  KJTalk.news = function (host, kj, onCount) {
+    var notes = null, err = '', ticket = 0;
+    host.classList.add('kt-box', 'kt-news');
+    function draw() {
+      if (!notes) { host.replaceChildren(h('p', { class: 'kt-empty' }, err || '불러오는 중이에요…')); return; }
+      host.replaceChildren.apply(host, [err ? h('p', { class: 'kt-msg', role: 'alert' }, err) : null,
+        notes.length ? h('ul', { class: 'kt-newslist', 'aria-label': '알림' }, notes.map(noteRow))
+          : h('div', { class: 'kt-empty' }, h('b', null, '아직 알림이 없어요.'), h('p', null, '주문한 원단이 준비되거나, 견적·문의에 답이 오면 여기에 알려 드려요.'))].filter(Boolean));
+    }
+    function load() {
+      var mine = ++ticket;
+      return kj.api(API + '&only=notes', null, 'GET', { quiet: true }).then(function (d) {
+        if (mine !== ticket) return;
+        notes = d.notes || []; err = '';
+        draw(); onCount(notes.filter(function (x) { return x.isNew; }).length);
+      }, function (e) { if (mine === ticket) { err = msg(e); draw(); } });
+    }
+    // 새 알림의 색은 이 화면을 보는 동안 남겨 둬요 (무엇이 새것인지 알 수 있게). 숫자만 지워요
+    function show() { return load().then(function () { if (!err && !document.hidden && notes.some(function (x) { return x.isNew; })) return markSeen(kj); }); }
+    onSeen.push(function () { onCount(0); });
+    draw();
+    every(60000, function () { return host.closest('[hidden]') ? load() : show(); });
+    return { load: load, show: show };
+  };
+
   KJTalk.bell = function (kj, user, host) {
     if (!host || !user || user.role === 'admin' || document.getElementById('kt-bell')) return null;
     if (user.role === 'merchant' && !user.storeId) return null;
     var count = h('b', { class: 'kt-bell-n', hidden: true });
     var btn = h('button', { type: 'button', id: 'kt-bell', class: 'kt-bell', 'aria-expanded': 'false', 'aria-controls': 'kt-notes' }, h('span', { 'aria-hidden': 'true' }, '🔔'), ' 알림', count);
     var list = h('ul');
-    var panel = h('div', { id: 'kt-notes', class: 'kt-notes', role: 'region', 'aria-label': '알림', hidden: true }, h('p', { class: 'kt-notes-t' }, '알림'), list);
+    var panel = h('div', { id: 'kt-notes', class: 'kt-notes', role: 'region', 'aria-label': '알림', hidden: true }, h('p', { class: 'kt-notes-t' }, '알림'), list, user.role === 'customer' ? h('a', { class: 'kt-more', href: '/cart/#news' }, '마이페이지에서 모두 보기') : null);
     var wrap = h('div', { class: 'kt-bellbox' + (user.role === 'merchant' ? ' kt-big' : '') }, btn, panel);
     host.append(wrap);
     var notes = [], failed = false;
@@ -80,7 +113,7 @@
       count.hidden = !n; count.textContent = String(n);
       btn.setAttribute('aria-label', n ? '새 알림 ' + n + '개' : '알림');
       list.replaceChildren.apply(list, notes.length ? notes.map(function (x) {
-        return h('li', null, h('a', { href: KJTalk.safeHref(x.href), class: x.isNew ? 'is-new' : '' }, h('b', null, x.title), h('span', null, x.text), h('small', null, KJTalk.when(x.at))));
+        return noteRow(x);
       }) : [h('li', { class: 'kt-none' }, failed ? '알림을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.' : '아직 알림이 없어요.')]);
     }
     function load() {
@@ -91,7 +124,7 @@
       if (!panel.hidden) { close(); return; }
       draw();
       panel.hidden = false; btn.setAttribute('aria-expanded', 'true');
-      if (notes.some(function (x) { return x.isNew; })) kj.api(API, { action: 'seen' }, 'POST', { quiet: true }).then(function () { notes.forEach(function (x) { x.isNew = false; }); count.hidden = true; }, function () {});
+      if (notes.some(function (x) { return x.isNew; })) markSeen(kj);
     });
     document.addEventListener('click', function (e) {
       if (panel.hidden) return;
@@ -99,6 +132,7 @@
     });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !panel.hidden) { close(); btn.focus(); } });
     bellRefresh = load;
+    onSeen.push(function () { notes.forEach(function (x) { x.isNew = false; }); count.hidden = true; btn.setAttribute('aria-label', '알림'); });
     every(60000, load);
     draw(); load();
     return wrap;
@@ -155,7 +189,7 @@
         await kj.api(API, body);
         busy = false; changed = false;
         form.replaceChildren(x, h('h2', { id: 'kt-dlg-t' }, swatch ? '견본을 신청했어요!' : '가게에 보냈어요!'),
-          h('p', null, '답이 오면 위쪽 🔔 알림으로 알려 드려요.'),
+          h('p', null, '답이 오면 마이페이지의 알림으로 알려 드려요.'),
           h('div', { class: 'kt-done' }, h('a', { class: 'kt-main', href: '/cart/#talk' }, '내 문의 보기'), h('button', { type: 'button', class: 'kt-sub', on: { click: close } }, '원단 더 보기')));
         form.querySelector('.kt-main').focus();
       } catch (err) {
