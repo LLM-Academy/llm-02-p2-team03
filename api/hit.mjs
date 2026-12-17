@@ -18,7 +18,7 @@ const BOT = /bot|crawl|spider|slurp|preview|headless|lighthouse/i;
 const VIEWS = {
   works: (input) => handleWorks(input, { redis, user: supabaseUser, photos: supabasePhotos({ folder: 'works' }) }),
   talk: (input) => handleTalk(input, { redis, who: supabasePerson, db: talkDb(), mail: brevoMail() }),
-  search: (input) => handleSearch(input, { redis, call: supabaseCall() }), // 손님이 검색한 원단 세기 → ⑥번 배너 (2026-12-17)
+  search: (input) => handleSearch(input, { redis, who: supabasePerson, call: supabaseCall() }), // 가입한 계정이 검색한 원단 세기 → ⑥번 배너 (2026-12-17)
   leave: (input) => handleLeave(input, { redis, who: supabasePerson, db: leaveDb(), photos: supabasePhotos({ folder: 'works' }), storePhotos: supabasePhotos() }),
 };
 async function show(run, req, res) {

@@ -811,19 +811,19 @@
 
   /* ── 검색 ─────────────────────────────── */
   const searchInput = $('#search-input');
-  // 손님이 찾은 원단을 센다 → 배너 ⑥칸 '손님이 많이 찾는 원단' (2026-12-17). 서버는 원단 이름만 세고 적은 글은 남기지 않는다 (api/_searches.mjs)
-  function countSearch(text) {
+  // 로그인한 계정이 찾은 원단을 센다 → 배너 ⑥칸 '손님이 많이 찾는 원단' (2026-12-17 사용자: 가입한 계정의 검색만). 서버는 원단 이름만 세고 적은 글은 남기지 않는다 (api/_searches.mjs)
+  async function countSearch(text) {
     if (!text || /^(localhost|127\.0\.0\.1)$/.test(location.hostname) || CONFIG.frameSlot) return;
     try {
-      const vid = localStorage.getItem('kj-vid');
-      if (vid) fetch('/api/hit?view=search', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ vid, q: text.slice(0, 60) }), keepalive: true }).catch(() => {});
-    } catch { /* 저장소를 못 쓰는 브라우저면 넘어감 */ }
+      await (await kjReady).api('/api/hit?view=search', { q: text.slice(0, 60) }, 'POST', { quiet: true }); // 로그인 안 했으면 보내지 않는다
+    } catch { /* 못 세도 검색은 그대로 된다 */ }
   }
-  $('#search-form').addEventListener('submit', (e) => {
+  $('#search-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    countSearch(searchInput.value.trim());
+    const counted = countSearch(searchInput.value.trim());
     if (NOW.page === 'stores' || NOW.page === 'works') {
       const q = searchInput.value.trim();
+      await Promise.race([counted, new Promise((r) => setTimeout(r, 600))]); // 화면을 옮기기 전에 보내지게 잠깐만 기다린다
       if (q) location.href = `/?q=${encodeURIComponent(q)}`;
       return;
     }

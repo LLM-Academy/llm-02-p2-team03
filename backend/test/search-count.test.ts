@@ -16,13 +16,14 @@ test('찾은 말에서 원단 이름만 뽑는다. 이름·전화번호는 세�
   assert.deepEqual(fabricWords('홍길동 010-1234-5678'), []);
   assert.deepEqual(fabricWords(null), []);
 });
-test('같은 사람이 같은 날 같은 원단을 찾으면 한 번, 적은 글은 저장하지 않는다', async () => {
+test('로그인한 계정만 센다. 같은 사람이 같은 날 같은 원단을 찾으면 한 번, 적은 글은 저장하지 않는다', async () => {
   const sent: string[] = [], mem = memoryRedis();
   const redis = async (c: any) => { sent.push(JSON.stringify(c)); return mem(c); };
   const now = () => new Date('2026-12-17T03:00:00Z');
-  const post = (vid: string, q: string) => handleSearch({ method: 'POST', body: { vid, q }, headers: {} }, { redis, now });
+  const who = async (h: any) => (h.authorization ? { id: h.authorization } : null); // 로그인 흉내
+  const post = (id: string, q: string) => handleSearch({ method: 'POST', body: { q }, headers: id ? { authorization: id } : {} }, { redis, who, now });
   await post('aaaaaaaa1', '홍길동 데님'); await post('aaaaaaaa1', '데님'); await post('bbbbbbbb2', '청지');
-  assert.equal((await post('짧음', '데님')).status, 400);
+  assert.equal((await post('', '데님')).status, 401); // 로그인 안 한 사람의 검색은 세지 않는다
   const call = async () => [{ word: '울', searched_at: '2026-12-16T20:00:00Z' }, { word: '아우터', searched_at: '2026-12-16T20:00:00Z' }];
   const out = await handleSearch({ method: 'GET', headers: {} }, { redis, call, now });
   assert.deepEqual(out.body, { weeks: ['2026-12-11'], rows: [{ word: '데님', counts: [2] }, { word: '울', counts: [1] }] });

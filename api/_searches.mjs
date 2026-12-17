@@ -1,5 +1,6 @@
 // 손님이 검색한 원단 세기 (2026-12-17 사용자: "손님이 검색하는 걸 보고 6번 배너를"). api/hit.mjs 가 ?view=search 로 부른다.
-//   POST { vid, q }  사이트 검색창에서 찾은 말 → 아래 원단 이름에 있는 말만 센다
+// 가입한 계정으로 로그인한 사람의 검색만 센다 (2026-12-17 사용자). 견적 도우미도 로그인해야 쓸 수 있어 기준이 같다.
+//   POST { q }  (로그인 열쇠와 함께) 사이트 검색창에서 찾은 말 → 아래 원단 이름에 있는 말만 센다
 //   GET              최근 5주 원단별 검색 수 { weeks, rows } → 배너 에이전트(scripts/search_live.mjs)가 ⑥칸 단어를 고를 때 읽는다
 // 적은 글은 남기지 않는다: 이름·전화번호를 잘못 적어도 저장되지 않게 원단 이름만 센다.
 // 같은 사람이 같은 날 같은 원단을 여러 번 찾아도 한 번. 그걸 알아보려고 누구인지 알 수 없게 섞은 값만 이틀 둔다.
@@ -49,18 +50,18 @@ export function weekly(byDay, today) {
   return { weeks: weeks.slice(first), rows: rows.map((r) => ({ word: r.word, counts: r.counts.slice(first) })).sort((a, b) => b.counts.at(-1) - a.counts.at(-1)) };
 }
 
-/** deps = { redis, call(Supabase 읽기), now } → { status, body } */
-export async function handleSearch(input, { redis, call = null, now = () => new Date() }) {
+/** deps = { redis, who(로그인 열쇠 → 사람 또는 null), call(Supabase 읽기), now } → { status, body } */
+export async function handleSearch(input, { redis, who, call = null, now = () => new Date() }) {
   const today = state.kstDay(now());
   if (input.method === 'POST') {
     let b = input.body;
     if (typeof b === 'string') { try { b = JSON.parse(b); } catch { b = null; } }
-    const vid = typeof b?.vid === 'string' && /^[a-z0-9]{8,40}$/i.test(b.vid) ? b.vid : null;
-    if (!vid) return { status: 400, body: { error: 'vid' } };
-    const words = /bot|crawl|spider|headless|lighthouse/i.test(input.headers?.['user-agent'] || '') ? [] : fabricWords(b.q);
+    const me = await who(input.headers);
+    if (!me) return { status: 401, body: { error: '로그인한 계정의 검색만 세요' } };
+    const words = /bot|crawl|spider|headless|lighthouse/i.test(input.headers?.['user-agent'] || '') ? [] : fabricWords(b?.q);
     if (words.length) {
-      const seen = `sqs:${today}`, day = `sq:${today}`;
-      const mark = (w) => createHash('sha256').update(`${today}|${vid}|${w}`).digest('hex').slice(0, 20);
+      const seen = `squs:${today}`, day = `squ:${today}`;
+      const mark = (w) => createHash('sha256').update(`${today}|${me.id}|${w}`).digest('hex').slice(0, 20);
       const fresh = await redis([...words.map((w) => ['SADD', seen, mark(w)]), ['EXPIRE', seen, 2 * 86400]]);
       const add = words.filter((_, i) => Number(fresh[i]) === 1);
       if (add.length) await redis([...add.map((w) => ['HINCRBY', day, w, 1]), ['EXPIRE', day, KEEP]]);
@@ -69,7 +70,7 @@ export async function handleSearch(input, { redis, call = null, now = () => new 
   }
   if (input.method !== 'GET') return { status: 405, body: { error: 'method' } };
   const days = Array.from({ length: WEEKS * 7 }, (_, i) => state.addDays(today, -i));
-  const raw = await redis(days.map((d) => ['HGETALL', `sq:${d}`]));
+  const raw = await redis(days.map((d) => ['HGETALL', `squ:${d}`]));
   const byDay = {};
   const add = (day, word, n) => { const o = (byDay[day] ??= {}); o[word] = (o[word] || 0) + n; };
   raw.forEach((r, i) => { const a = Array.isArray(r) ? r : Object.entries(r || {}).flat(); for (let k = 0; k < a.length; k += 2) add(days[i], a[k], Number(a[k + 1]) || 0); });
