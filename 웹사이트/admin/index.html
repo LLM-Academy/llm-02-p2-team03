@@ -463,21 +463,22 @@ details.adhow summary{cursor:pointer;font-weight:700;color:var(--ink)}details.ad
   //   left/right = { data, mode, label } · right 가 없으면 오른쪽은 빈 칸(emptyText)
   const dropped = new Set(); // 취소한 칸: 승인해도 지금 배너 그대로 (다시 그려도 남는다)
   let droppedFor = null; // 어느 회차 새 배너에서 고른 것인지
-  function slotCards(slots, { left, right, changed = null, emptyText = '아직 없음' }) {
+  function slotCards(slots, { left, right, changed = null, emptyText = '아직 없음', redoing = [] }) { // redoing: 지금 다시 만드는 칸 (오른쪽을 비워 둔다)
     return `<div class="slots">${slots.map((slot, i) => {
       const l = left.data && left.data.banners.find((x) => x.slot === slot);
-      const r = right && right.data && right.data.banners.find((x) => x.slot === slot);
+      const remaking = redoing.includes(slot);
+      const r = !remaking && right && right.data && right.data.banners.find((x) => x.slot === slot);
       const name = SLOT[slot] || (r || l || {}).label || slot;
       const same = Boolean(r && changed && !changed.includes(slot)); // 지금과 글·사진이 똑같은 칸 (api/admin/status.mjs changedSlots)
       const week = (side) => (side && side.data ? `<i> · ${md(side.data.week)} 회차</i>` : '');
-      const view = (x, side, cls) => `<div class="view ${cls}"><small><span class="w ${cls}">${cls ? '새 배너' : '지금 사이트'}${week(side)}</span>${x ? `<span>${esc(x.title)}</span>` : ''}</small>${x ? frame(slot, side.mode, cls) : `<div class="site empty"><span class="none">${cls && !right ? emptyText : '없음'}</span></div>`}</div>`;
+      const view = (x, side, cls) => `<div class="view ${cls}"><small><span class="w ${cls}">${cls ? '새 배너' : '지금 사이트'}${week(side)}</span>${x ? `<span>${esc(x.title)}</span>` : ''}</small>${x ? frame(slot, side.mode, cls) : `<div class="site empty"><span class="none">${cls && (!right || remaking) ? emptyText : '없음'}</span></div>`}</div>`;
       return `<div class="slotcard${same ? ' same' : ''}${r ? '' : ' wait'}${l && r && dropped.has(slot) ? ' dropped' : ''}" id="slot-${esc(slot)}" data-slot="${esc(slot)}">
-        <div class="name"><span class="n">${i + 1}</span><b>${esc(name)}</b>${r && changed ? `<span class="is">${same ? '지금과 같아요' : '바뀌어요'}</span>${same ? '' : '<span class="is x">취소했어요</span>'}` : ''}<span class="sp"></span><label><input type="checkbox" data-pick="${esc(slot)}"> 다시 만들기</label>${l && r && !same ? `<label class="drop"><input type="checkbox" data-drop="${esc(slot)}"${dropped.has(slot) ? ' checked' : ''}> 취소</label>` : ''}${r ? `<a class="big" href="/?slot=${encodeURIComponent(slot)}&amp;banner=preview" target="_blank" rel="noopener">크게 보기 ↗</a>` : ''}</div>
+        <div class="name"><span class="n">${i + 1}</span><b>${esc(name)}</b>${r && changed ? `<span class="is">${same ? '지금과 같아요' : '바뀌어요'}</span>${same ? '' : '<span class="is x">취소했어요</span>'}` : ''}<span class="sp"></span><label><input type="checkbox" data-pick="${esc(slot)}"> 다시 만들기</label>${l && r && !same && !redoing.length ? `<label class="drop"><input type="checkbox" data-drop="${esc(slot)}"${dropped.has(slot) ? ' checked' : ''}> 취소</label>` : ''}${r ? `<a class="big" href="/?slot=${encodeURIComponent(slot)}${right.mode === 'preview' ? '&amp;banner=preview' : ''}" target="_blank" rel="noopener">크게 보기 ↗</a>` : ''}</div>
         <div class="cmprow">${view(l, left, '')}<div class="arrow" aria-hidden="true">→</div>${view(r, right, 'new')}</div>
         ${r ? `<div class="adv" data-adv="${esc(slot)}" hidden></div>` : ''}
         <div class="wish"><textarea data-note="${esc(slot)}" maxlength="200" placeholder="어떻게 바뀌면 좋을지 적어 주세요 (예: 더 밝은 색으로, 아기 이불 사진으로, 제목을 더 짧게). 비워도 돼요"></textarea></div>
       </div>`;
-    }).join('')}${slots.length % 2 ? `<div class="slotcard fill"><img src="/images/kwon/kwon-stand.webp" alt="" width="377" height="480"><div>${right
+    }).join('')}${slots.length % 2 ? `<div class="slotcard fill"><img src="/images/kwon/kwon-stand.webp" alt="" width="377" height="480"><div>${right && !redoing.length
       ? '<b>새 배너를 사이트에 넣어 볼까요?</b><p>손님이 볼 모습 그대로 첫 화면 전체를 미리 볼 수 있어요.</p><a href="/?banner=preview" target="_blank" rel="noopener">사이트 전체 미리 보기 ↗</a>'
       : '<b>새 배너를 기다리고 있어요</b><p>새 배너가 만들어지면 칸마다 오른쪽에 나와요. 그때 비교해 보고 승인하세요.</p>'}</div></div>` : ''}</div>`;
   }
@@ -496,11 +497,12 @@ details.adhow summary{cursor:pointer;font-weight:700;color:var(--ink)}details.ad
     m.className = `msg ${kind}`; m.textContent = text;
     m.scrollIntoView({ block: 'nearest' });
   }
+  let redoFrom; // 몇 칸만 다시 만들 때 나머지 칸을 가져올 곳 (/api/admin/status 의 redoFrom). null 이면 이번 회차 배너가 없어 7칸 모두 새로
   function actionBoxes(w, why, canRedo) {
     return `${canAct ? '' : '<p class="msg err" role="alert">승인·다시 만들기에 쓰는 깃허브 열쇠(BANNER_ADMIN_TOKEN)가 Vercel 에 아직 없어요. 지금 눌러도 사이트에 올라가지 않아요. 배포자에게 넣어 달라고 해 주세요.</p>'}<div class="cmp-actions two">
       <div class="actbox">
         <h3>고른 칸 다시 만들기</h3>
-        <p>배너 비교에서 [다시 만들기]를 체크한 칸만 새로 만들어요. 부탁 글을 적으면 반영해요. 나머지 칸은 그대로예요.</p>
+        <p>배너 비교에서 [다시 만들기]를 체크한 칸만 새로 만들어요. 부탁 글을 적으면 반영해요. ${redoFrom === null ? '<b>지금은 이번 회차 배너가 없어서 7칸을 모두 새로 만들어요.</b>' : '나머지 칸은 그대로예요.'}</p>
         <div class="track" data-track="redo" hidden></div><p class="tsay" role="status"></p>
         <div class="row">${canRedo ? redoBtn(w ? w.runId : null) : '<button class="btn no" disabled>고른 칸 다시 만들기</button><span class="approve-why">만드는 중에는 못 해요</span>'}</div>
       </div>
@@ -520,7 +522,10 @@ details.adhow summary{cursor:pointer;font-weight:700;color:var(--ink)}details.ad
     const live = b.live;
     const LIVE = { data: live || null, mode: 'live' };
     const w = b.waiting;
-    const p = w && b.preview && b.preview.week === w.week ? b.preview : null;
+    const side = KJAdminKwon.newSide(b); // 오른쪽에 보여 줄 새 배너. 몇 칸만 다시 만드는 중이면 나머지 칸은 계속 보여 준다 (2026-12-17)
+    const p = w && side ? side.data : null;
+    const redoing = side ? side.redoing : [];
+    redoFrom = b.redoFrom;
     const changed = p && Array.isArray(b.changed) ? b.changed : null;
     let head, why = '';
     if (w && w.week !== droppedFor) { dropped.clear(); droppedFor = w.week; } // 다른 칸을 다시 만드는 동안에는 취소한 칸을 기억한다
@@ -528,15 +533,16 @@ details.adhow summary{cursor:pointer;font-weight:700;color:var(--ink)}details.ad
     else {
       const exp = (b.items || []).find((m) => m.state === 'expired');
       const makeBtn = (label) => `<button class="btn plain" data-make="1">${label}</button>`;
-      if (b.making) { head = `<span class="tag">만드는 중</span> 새 배너를 만들고 있어요 (${esc(kst(b.making.createdAt))} 시작). 다 만들어지면 이 화면이 알아서 오른쪽에 보여 줘요 (고른 칸 다시 만들기는 보통 1~3분).`; why = '새 배너를 만드는 중이에요. 다 만들어지면 버튼이 켜져요'; }
+      if (b.making && redoing.length) { head = `<span class="tag">만드는 중</span> <b>${redoing.map((x) => esc(SLOT[x] || x)).join(', ')}</b> 칸만 다시 만들고 있어요 (${esc(kst(b.making.createdAt))} 시작). 나머지 칸은 아래 그대로예요. 다 만들어지면 이 화면이 알아서 보여 줘요.`; why = '고른 칸을 다시 만드는 중이에요. 다 만들어지면 버튼이 켜져요'; }
+      else if (b.making) { head = `<span class="tag">만드는 중</span> 새 배너를 만들고 있어요 (${esc(kst(b.making.createdAt))} 시작). 다 만들어지면 이 화면이 알아서 오른쪽에 보여 줘요 (고른 칸 다시 만들기는 보통 1~3분).`; why = '새 배너를 만드는 중이에요. 다 만들어지면 버튼이 켜져요'; }
       else if (b.missing) { head = `<span class="tag warn">이번 회차 배너 없음</span> ${md(b.period)} 회차 배너가 아직 없어요. 새벽 예약이 빠졌을 수 있어요. ${makeBtn('지금 새로 만들기')}`; why = '승인할 배너가 없어요'; }
       else if (b.offline) { head = `<span class="tag gray">기록 못 읽음</span> ${esc(b.offline)} · 아래 화면은 사이트에서 바로 읽어 보여 줘요.`; why = '기록을 읽지 못해서 승인할 배너를 모르겠어요'; }
       else { head = `승인할 배너가 없어요. 다음 회차(${md(b.nextPeriod)}) 새벽에 새로 만들면 오른쪽에 떠요. ${makeBtn('7칸 모두 지금 새로 만들기')}`; why = '지금은 승인할 배너가 없어요. 새 배너가 만들어지면 버튼이 켜져요'; }
       if (exp) head += `<br>2일 넘게 결정하지 않은 ${md(exp.week)} 회차 배너가 있어요. <button class="btn plain" data-run="${exp.runId}" data-act="approve">그래도 승인</button>`;
     }
     if (changed) for (const x of [...dropped]) if (!changed.includes(x)) dropped.delete(x); // 지금과 같은 칸은 취소할 것이 없다
-    const table = p
-      ? slotCards(slotsOf(p, live), { left: LIVE, right: { data: p, mode: 'preview' }, changed })
+    const table = side
+      ? slotCards(slotsOf(side.data, live), { left: LIVE, right: side, changed, redoing, emptyText: '만드는 중' })
       : live ? slotCards(slotsOf(live), { left: LIVE, right: null, emptyText: w ? '미리보기를 불러오지 못했어요' : b.making ? '만드는 중' : '승인할 배너 없음' }) : '';
     // 에이전트가 먼저 검사한 결과: 사람은 여기 적힌 것만 보면 된다 (2026-12-15)
     const a = p && p.auto;
@@ -550,7 +556,7 @@ details.adhow summary{cursor:pointer;font-weight:700;color:var(--ink)}details.ad
     drawDrops();
     drawJobs();
     fitFrames();
-    foldLive = !w && !b.offline; // 새 배너가 있는데 못 불러왔으면 접지 않는다
+    foldLive = !w && !b.offline && !redoing.length; // 새 배너가 있는데 못 불러왔으면 접지 않는다
     loadAdvice(p && w ? p : null, changed);
   }
 
@@ -968,12 +974,13 @@ details.adhow summary{cursor:pointer;font-weight:700;color:var(--ink)}details.ad
     const picked = [...document.querySelectorAll('input[data-pick]:checked')].map((c) => ({ slot: c.dataset.pick, note: (document.querySelector(`textarea[data-note="${c.dataset.pick}"]`)?.value || '').trim() }));
     if (!picked.length) return;
     const names = picked.map((x) => SLOT[x.slot] || x.slot).join(', ');
-    if (!confirm(`${names} — ${picked.length}칸을 다시 만들까요? 나머지 칸은 그대로예요.${b.dataset.run ? '\n승인 기다리는 배너는 취소되고, 사이트 배너는 다시 만든 것이 나올 때까지 그대로예요.' : ''}`)) return;
+    const all = redoFrom === null;
+    if (!confirm(all ? `이번 회차 배너가 없어서 고른 칸만 만들 수 없어요. 7칸을 모두 새로 만들까요?\n고른 칸(${names})은 부탁 글대로 만들어요. 20~30분 걸려요.` : `${names} — ${picked.length}칸을 다시 만들까요? 나머지 칸은 ${b.dataset.run || redoFrom !== 'preview' ? '그대로예요.' : '마지막으로 만든 새 배너 그대로예요.'}${b.dataset.run ? '\n승인 기다리는 배너는 취소되고, 사이트 배너는 다시 만든 것이 나올 때까지 그대로예요.' : ''}`)) return;
     b.disabled = true;
     say('', '보내는 중…');
-    setJob('redo', KJAdminKwon.start('redo', kwonKnows.banner, Date.now()));
+    setJob('redo', KJAdminKwon.start(all ? 'make' : 'redo', kwonKnows.banner, Date.now()));
     try {
-      const r = await api('/api/admin/redo', { method: 'POST', body: JSON.stringify({ slots: picked, runId: b.dataset.run ? Number(b.dataset.run) : undefined }) });
+      const r = await api('/api/admin/redo', { method: 'POST', body: JSON.stringify({ slots: picked, runId: b.dataset.run ? Number(b.dataset.run) : undefined, ...(all ? { all } : {}) }) });
       say('good', r.message);
       // 고른 칸·부탁 글을 비운다 (남아 있으면 '적는 중'으로 보고 새 배너가 와도 비교표를 다시 그리지 않음)
       document.querySelectorAll('input[data-pick]').forEach((x) => { x.checked = false; });

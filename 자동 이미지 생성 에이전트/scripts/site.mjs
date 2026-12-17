@@ -212,7 +212,7 @@ export function bannerData(plan, week, ctx = {}) {
     related: b.showMore && b.related ? { materials: b.related.materials, uses: b.related.uses, colors: b.related.colors ?? [], patterns: b.related.patterns ?? [], avoid: b.related.avoid ?? [], fill: b.related.fill ?? [], newOnly: Boolean(b.related.newOnly) } : null,
     relatedIds: b.showMore ? (b.relatedIds ?? []) : [],
     // 칸마다 '왜 이 원단인가' 근거 (웹사이트 '원단 더보기' 맨 위 근거 칸). ⑤ 트렌드는 어디서 본 트렌드인지
-    basis: slotBasis(b, plan, week, ctx),
+    basis: b.kept && b.basis ? b.basis : slotBasis(b, plan, week, ctx), // 다시 만들기에서 그대로 둔 칸은 이유도 그대로
   }));
 }
 
