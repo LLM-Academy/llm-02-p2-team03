@@ -118,6 +118,15 @@ main[hidden]{display:none}
 .cmprow .view{padding:12px 20px 16px 14px;background:var(--bg2)}.cmprow .view.new{padding:12px 14px 16px 20px;background:#dcefe3}
 .cmprow .view small{display:flex;align-items:center;gap:8px;min-height:26px;margin-bottom:8px;font-size:14px;color:var(--ink);font-weight:700}
 .cmprow .arrow{position:absolute;left:50%;top:54%;z-index:1;display:grid;place-items:center;width:36px;height:36px;margin:-18px 0 0 -18px;border-radius:50%;background:var(--ok);border:3px solid #fff;color:#fff;font-size:17px;font-weight:800}
+/* 권의 고칠 배너 추천 (2026-12-17) */
+.advbox{display:flex;align-items:center;gap:14px;margin:0 0 18px;padding:14px 16px;border-radius:14px;background:#fff6e2;border:1px solid #ecd9a8}
+.advbox[hidden],.adv[hidden]{display:none}
+.advbox img{width:60px;height:auto;flex:none}.advbox b{display:block;font-size:17px}.advbox p{margin:3px 0 0;font-size:14px;color:#4a443c}
+.advbox .t{flex:1;min-width:0}
+.adv{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:12px 14px;border-top:1px solid var(--line);font-size:15px;line-height:1.55}
+.adv .t{flex:1 1 260px;min-width:0}.adv ul{margin:4px 0 0;padding-left:18px}
+.adv.lv-fix{background:#fdeceb}.adv.lv-look{background:#fff6e2}
+@media(max-width:620px){.advbox{flex-wrap:wrap}.advbox .t{flex:1 1 180px}}
 .slotcard .wish{padding:12px 14px;margin:0;background:#fff6e2;border-top:1px solid var(--line)}
 /* 지금과 똑같은 칸: 머리띠를 옅게, 새 배너 쪽도 회색으로 → 바뀐 칸만 눈에 들어온다 */
 .slotcard.same{border-color:#cfcac2}.slotcard.same .name{background:#e9e6e0;color:var(--ink)}
@@ -463,6 +472,7 @@ details.adhow summary{cursor:pointer;font-weight:700;color:var(--ink)}details.ad
       return `<div class="slotcard${same ? ' same' : ''}${r ? '' : ' wait'}${l && r && dropped.has(slot) ? ' dropped' : ''}" id="slot-${esc(slot)}" data-slot="${esc(slot)}">
         <div class="name"><span class="n">${i + 1}</span><b>${esc(name)}</b>${r && changed ? `<span class="is">${same ? '지금과 같아요' : '바뀌어요'}</span>${same ? '' : '<span class="is x">취소했어요</span>'}` : ''}<span class="sp"></span><label><input type="checkbox" data-pick="${esc(slot)}"> 다시 만들기</label>${l && r && !same ? `<label class="drop"><input type="checkbox" data-drop="${esc(slot)}"${dropped.has(slot) ? ' checked' : ''}> 취소</label>` : ''}${r ? `<a class="big" href="/?slot=${encodeURIComponent(slot)}&amp;banner=preview" target="_blank" rel="noopener">크게 보기 ↗</a>` : ''}</div>
         <div class="cmprow">${view(l, left, '')}<div class="arrow" aria-hidden="true">→</div>${view(r, right, 'new')}</div>
+        ${r ? `<div class="adv" data-adv="${esc(slot)}" hidden></div>` : ''}
         <div class="wish"><textarea data-note="${esc(slot)}" maxlength="200" placeholder="어떻게 바뀌면 좋을지 적어 주세요 (예: 더 밝은 색으로, 아기 이불 사진으로, 제목을 더 짧게). 비워도 돼요"></textarea></div>
       </div>`;
     }).join('')}${slots.length % 2 ? `<div class="slotcard fill"><img src="/images/kwon/kwon-stand.webp" alt="" width="377" height="480"><div>${right
@@ -529,16 +539,105 @@ details.adhow summary{cursor:pointer;font-weight:700;color:var(--ink)}details.ad
     // 에이전트가 먼저 검사한 결과: 사람은 여기 적힌 것만 보면 된다 (2026-12-15)
     const a = p && p.auto;
     const checked = !a ? '' : a.ok
-      ? '<br><span class="tag ok">자동 검사 통과</span> 실제 원단·사진·글·광고 가게를 에이전트가 모두 확인했어요. 따로 볼 것이 없어요.'
+      ? '<br><span class="tag ok">자동 검사 통과</span> 빠진 사진, 글 길이, 광고 가게는 모두 맞아요. 사진이 원단과 닮았는지는 아래 권의 추천을 봐 주세요.'
       : `<br><span class="tag bad">이것만 봐 주세요</span> ${a.problems.map((x) => esc(x)).join('<br>')}`;
     if (changed) head += `<span class="chgs">${changed.length ? `<b>${slotsOf(p).length}칸 중 ${changed.length}칸이 바뀌어요.</b> ${changed.map((x) => `<a href="#slot-${esc(x)}">${esc(SLOT[x] || x)}</a>`).join('')}` : '<b>지금 사이트와 모두 같아요.</b>'}</span>`;
     head += checked;
-    $('#pending').innerHTML = `<div class="sline">${head}</div>${table}`;
+    $('#pending').innerHTML = `<div class="sline">${head}</div><div class="advbox" id="advBox" hidden></div>${table}`;
     $('#decide').innerHTML = `${actionBoxes(p ? w : null, w && !p ? '새 배너 미리보기를 불러오지 못했어요' : why, Boolean(table) && !b.making)}`;
     drawDrops();
     drawJobs();
     fitFrames();
+    loadAdvice(p && w ? p : null, changed);
   }
+
+  // 고칠 배너 추천 (2026-12-17 사용자): AI 가 새 배너 사진을 실제 원단과 견줘 보고, 고치면 좋을 칸과 이유를 적는다.
+  //   추천일 뿐이다. 고르기·다시 만들기·승인은 모두 관리자가 누른다
+  let advice = null; // { key, list: null(보는 중) | [{ slot, level, why, ask }], tries }
+  // 실제 원단 사진과 새 배너 사진(AI 가 찾은 원단 자리 가운데)의 평균 색을 화면에서 직접 잰다. 못 재면 null
+  async function colorsOf(x) {
+    const mean = (src, [t, l, b, r]) => new Promise((ok, no) => {
+      const im = new Image();
+      im.crossOrigin = 'anonymous';
+      im.onerror = no;
+      im.onload = () => {
+        try {
+          const c = document.createElement('canvas'), g = c.getContext('2d'), W = im.naturalWidth, H = im.naturalHeight;
+          c.width = c.height = 64;
+          g.drawImage(im, l * W, t * H, (r - l) * W, (b - t) * H, 0, 0, 64, 64);
+          const d = g.getImageData(0, 0, 64, 64).data, s = [0, 0, 0];
+          for (let i = 0; i < d.length; i += 4) { s[0] += d[i]; s[1] += d[i + 1]; s[2] += d[i + 2]; }
+          ok(s.map((v) => v / 4096));
+        } catch (e) { no(e); }
+      };
+      im.src = src;
+      setTimeout(no, 15000);
+    });
+    if (!x.seen.box) return null;
+    const [t, l, b, r] = x.seen.box.map((v) => v / 1000), y = (b - t) / 4, w = (r - l) / 4;
+    try {
+      const [fabric, photo] = await Promise.all([mean(x.fabric, [0.1, 0.1, 0.5, 0.6]), mean(`${x.photo}?c=1`, [t + y, l + w, b - y, r - w])]); // ?c=1: 다른 곳에서 받아 둔 사진과 섞이지 않게
+      return { fabric, photo };
+    } catch { return null; }
+  }
+  async function loadAdvice(p, changed) {
+    if (!p || (changed && !changed.length)) { advice = null; knowFix(); return; }
+    const key = `${p.week}|${p.updatedAt}|${(changed || []).join()}`;
+    if (advice && advice.key === key) { drawAdvice(); return; }
+    const mine = advice = { key, list: null, tries: 0 };
+    const want = changed || p.banners.map((x) => x.slot);
+    const look = async (slots) => {
+      let got = [];
+      try { got = (await api(`/api/admin/status?view=advice&slots=${slots.join(',')}`)).advice || []; } catch { /* 아래에서 '못 봤어요' */ }
+      got = await Promise.all(got.map(async (x) => ({ slot: x.slot, ...KJAdminKwon.judge(x.seen, x.name, x.seen && await colorsOf(x)) })));
+      if (advice !== mine) return; // 그새 다른 배너가 왔다
+      const before = mine.list || [];
+      mine.list = want.map((s) => got.find((x) => x.slot === s) || before.find((x) => x.slot === s) || { slot: s, level: 'unknown', why: [], ask: '' });
+      drawAdvice();
+      const left = mine.list.filter((x) => x.level === 'unknown').map((x) => x.slot);
+      if (left.length && mine.tries++ < 2) setTimeout(() => { if (advice === mine) look(left); }, 70000); // AI 무료 양은 1분마다 다시 찬다
+    };
+    drawAdvice();
+    await look(want);
+  }
+  function knowFix() {
+    const n = advice && advice.list ? advice.list.filter((x) => x.level === 'fix').length : 0;
+    if (kwonKnows.fix !== n) { kwonKnows.fix = n; drawKwon(); }
+  }
+  function drawAdvice() {
+    const box = $('#advBox');
+    knowFix();
+    if (!box || !advice) return;
+    box.hidden = false;
+    const face = (src) => `<img src="/images/kwon/${src}.webp" alt="" width="60">`;
+    if (!advice.list) { box.innerHTML = `${face('kwon-work')}<div class="t" role="status"><b>권이 새 배너를 살펴보고 있어요</b><p>사진이 실제 원단과 닮았는지, 글과 사진이 맞는지 봐요. 10초쯤 걸려요.</p></div>`; return; }
+    const a = KJAdminKwon.advise(advice.list, (x) => SLOT[x] || x);
+    box.innerHTML = `${face('kwon')}<div class="t" role="status"><b>${esc(a.title)}</b><p>${esc(a.text)} AI가 보고 추천한 거라 틀릴 수 있어요. 마지막은 직접 정해 주세요.</p></div>${a.fix.length ? `<button class="btn plain" data-adv-all="1">추천한 ${a.fix.length}칸 고르기</button>` : ''}`;
+    document.querySelectorAll('[data-adv]').forEach((el) => {
+      const x = advice.list.find((y) => y.slot === el.dataset.adv);
+      const show = x && (x.level === 'fix' || x.level === 'look');
+      el.hidden = !show;
+      if (!show) return;
+      el.className = `adv lv-${x.level}`;
+      el.innerHTML = `<div class="t"><b>${x.level === 'fix' ? '고치는 게 좋아 보여요' : '한 번 봐 주세요'}</b><ul>${x.why.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></div><button class="btn plain" data-adv-pick="${esc(x.slot)}">이 칸 고치기로 고르기</button>`;
+    });
+  }
+  // 추천대로 고르기: [다시 만들기]를 체크하고 부탁 글을 채운다 (적어 둔 글은 건드리지 않는다). 만들기는 관리자가 따로 누른다
+  function pickAdvice(slot) {
+    const x = advice && advice.list && advice.list.find((y) => y.slot === slot);
+    const c = document.querySelector(`input[data-pick="${slot}"]`), t = document.querySelector(`textarea[data-note="${slot}"]`);
+    if (!x || !c) return;
+    if (t && !t.value.trim()) t.value = x.ask;
+    if (!c.checked) { c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); }
+  }
+  document.addEventListener('click', (e) => {
+    const one = e.target.closest('[data-adv-pick]');
+    if (one) pickAdvice(one.dataset.advPick);
+    if (e.target.closest('[data-adv-all]') && advice && advice.list) {
+      advice.list.filter((x) => x.level === 'fix').forEach((x) => pickAdvice(x.slot));
+      document.querySelector('button[data-redo]')?.scrollIntoView({ block: 'center' });
+    }
+  });
 
   function renderNow(b) {
     const live = b.live;
