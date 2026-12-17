@@ -84,14 +84,14 @@ test('글자가 칸에 맞게: 가게 카드의 위치 칸은 좁으면 줄을 �
   assert.match(html, /<div class="sloc" data-row="loc">[^\n]*\$\{PE\('floor',x\.floor,'층',1\)\}층 \$\{PE\('ho',x\.ho,'호수',1\)\}호<\/div>/);
 });
 
-test('상품 등록: 글로 적기 칸과 확인 단계 없이 분석이 끝나면 바로 포스터로 간다 (2026-12-17 사용자)', () => {
+test('상품 등록: 글로 적기 칸과 확인 단계 없이 분석이 끝나면 바로 확인하기로 간다 (2026-12-17 사용자)', () => {
   const html = read('seller/index.html');
-  assert.match(html, /\['영상 올리기','AI 분석','포스터','등록 완료'\]/);
+  assert.match(html, /\['영상 올리기','AI 분석','확인하기','등록 완료'\]/);
   assert.doesNotMatch(html, /id="said"|내용이 맞는지 확인해 주세요|st\.step=2\b|id="toCheck"/);
   assert.equal(html.match(/st\.step=3;render\(\);topGo\(\)/g)?.length, 4);
-  // 확인 단계가 하던 일(안내 글, 대표 사진 고르기)은 포스터 화면이 맡는다
+  // 채우고 고치는 일은 한 화면(posterEdit)에서: 빈칸은 위에 모으고, 채운 내용은 글로만 보이다가 누르면 칸이 열린다
   const poster = html.slice(html.indexOf('if(st.step===3)return'), html.indexOf('id="regBtn"'));
-  for (const w of ['st.p.warn', 'posterHTML(true)', 'thumbRow()']) assert.ok(poster.includes(w), w);
+  for (const w of ['st.p.warn', 'posterEdit()']) assert.ok(poster.includes(w), w);
   // 분석 화면의 순서 글은 화면을 읽어 주는 기기에만 남긴다 (뛰어가는 권의 위치도 이걸로 셈한다)
   assert.match(html, /<ul class="prog sr" id="prog">/);
 });

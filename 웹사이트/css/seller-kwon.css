@@ -332,27 +332,62 @@ body .regcards .rc-up>.drop{flex:1 1 auto;display:flex;flex-direction:column;jus
 /* 분석 순서 글은 화면에서 빼고, 화면을 읽어 주는 기기에만 알려 준다 (뛰어가는 권이 대신 보여 줌) */
 .prog.sr{position:absolute;width:1px;height:1px;margin:0;padding:0;overflow:hidden;clip-path:inset(50%)}
 @media (max-width:599px){body .regcards>.pane{padding:18px 16px}body .regcards .pane h2{font-size:26px}}
-/* 포스터 고치기: 원단 사진은 작게, 글자는 크게 (2026-12-17 사용자) */
-body .phone[data-step="p"] .body>h2{font-size:31px}
-body .phone[data-step="p"] .body>.muted{font-size:21px}
-body .phone[data-step="p"] .poster .loc,body .phone[data-step="p"] .poster .shop{font-size:20px}
-body .phone[data-step="p"] .poster h3{font-size:34px}
-body .phone[data-step="p"] .poster .pintro{font-size:23px}
-body .phone[data-step="p"] .poster .pneed{font-size:21px}
-body .phone[data-step="p"] .poster dl{font-size:23px;gap:10px 16px}
-body .phone[data-step="p"] .poster .preq{font-size:18px}
-body .phone[data-step="p"] .poster .pchip{font-size:21px;min-height:52px;padding:6px 18px}
+/* 포스터 확인: 왼쪽은 손님에게 보일 모습, 오른쪽은 채울 칸과 채운 내용 (2026-12-17 사용자: 복잡하지 않게) */
+body .phone[data-step="p"] .body>h2{font-size:31px;margin-bottom:14px}
+body .phone[data-step="p"] .prow{margin-top:22px}
 body .phone[data-step="p"] .prow .btn{min-height:68px;font-size:25px}
-body .phone[data-step="p"] .tpick{max-width:640px}
-body .phone[data-step="p"] .poster .sw{background:var(--tag)}
-@media (min-width:900px){
-  .phone[data-step="p"] .poster{grid-template-columns:minmax(0,300px) minmax(0,1fr)}
-  .phone[data-step="p"] .poster .tx{padding:24px 30px}
-  .phone[data-step="p"] .poster .sw img,body .phone[data-step="p"] .poster .sw svg{height:340px;min-height:0}
+.pnew{display:grid;gap:22px 34px}
+.pnew p{margin:0}
+.pview{align-self:start;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#fff;padding-bottom:18px}
+.pview .sw img,.pview .sw svg{display:block;width:100%;height:230px;object-fit:cover}
+.pview>p,.pview .trow{margin-left:18px;margin-right:18px}
+.pnew .pv-n{margin-top:16px;font-size:26px;font-weight:800;line-height:1.35;color:#22304d;overflow-wrap:anywhere}
+.pnew .pv-i{margin-top:6px;font-size:20px;line-height:1.5;color:#544d45;overflow-wrap:anywhere}
+.pnew .pv-i:empty{display:none}
+.pnew .pv-p{margin-top:10px;font-size:26px;font-weight:800;color:#b4552c}
+.pview .trow{margin-top:16px;padding:14px 0 0;border:0;border-top:1px solid var(--line)}
+.pform{display:grid;gap:22px;align-content:start;min-width:0}
+.pnew h3{margin:0;font-family:inherit;font-size:25px;font-weight:800;letter-spacing:-.01em;color:#22304d}
+.pask{display:grid;gap:16px;border:2px solid #b4552c;border-radius:16px;background:#fdf6f1;padding:20px 22px}
+.pask h3 em{margin-left:6px;font-style:normal;color:#b4552c}
+.pask.full{border-color:#2f7a4b;background:#f1f8f3}.pask.full h3{color:#2f7a4b}
+.pq{display:grid;grid-template-columns:128px minmax(0,1fr);gap:6px 14px;align-items:center}
+.pq:not(.need) .plab::after{content:" ✓";color:#2f7a4b}
+.plab{font-size:21px;font-weight:700;color:#22304d}
+.pfld{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;min-width:0;font-size:22px;overflow-wrap:anywhere}
+.pbox{flex:1 1 200px;min-width:0;min-height:56px;padding:11px 14px;border:2px solid #b9b1a6;border-radius:10px;background:#fff;font-size:22px;line-height:1.45;color:#1d1e20;outline:none;cursor:text;overflow-wrap:anywhere}
+.pbox.num{flex:0 1 150px}
+.pbox:focus{border-color:#22304d;box-shadow:0 0 0 3px rgba(34,48,77,.18)}
+.pbox:empty::before{content:attr(data-ph);color:#766e64}
+.phelp{flex:1 1 100%;font-size:19px;color:#544d45}
+.pnew .pcs{gap:10px}
+.pnew .pchip{min-height:56px;padding:8px 22px;font-size:21px;border-width:2px;border-radius:12px}
+.pfill{min-width:0}
+.pfill h3{padding-bottom:10px}
+.pfill summary{min-height:48px;display:flex;align-items:center;font-size:20px;font-weight:700;text-decoration:underline;text-underline-offset:4px;cursor:pointer;color:#544d45}
+.pr{display:grid;grid-template-columns:128px minmax(0,1fr) auto;gap:8px 14px;align-items:center;min-height:64px;padding:7px 0;border-top:1px solid var(--line)}
+.pr .plab{font-weight:500;color:#6a6258}
+.pnone{color:#766e64}
+.pr.need .plab{color:#b4552c;font-weight:700}
+.pfill h3 small{margin-left:8px;font-size:19px;font-weight:500;letter-spacing:0;color:#544d45}
+/* 체크: 초록은 채워진 줄, 남색은 고치는 중 (누르면 끝) */
+.pr:not(.open){cursor:pointer}.pr:not(.open):hover{background:#faf7f3}
+.pedb{width:48px;height:48px;padding:0;border:2px solid #2f7a4b;border-radius:50%;background:#e8f3ec;font:inherit;font-size:24px;font-weight:800;line-height:1;color:#2f7a4b;cursor:pointer}
+.pedb[data-none]{border-color:#cfc9c0;background:#fff;color:#766e64}
+.pr.open{padding:14px 0}.pr.open .pedb{background:#22304d;border-color:#22304d;color:#fff}
+/* 여러 원단 카드 안에서는 조금 작게 */
+.pnew.mini{gap:16px}.pnew.mini .pview .sw img,.pnew.mini .pview .sw svg{height:180px}
+.pnew.mini .pask{padding:16px}.pnew.mini .pq{grid-template-columns:minmax(0,1fr)}
+@media (min-width:900px){.pnew:not(.mini){grid-template-columns:minmax(0,340px) minmax(0,1fr)}}
+@media (min-width:1400px){.pnew:not(.mini){grid-template-columns:minmax(0,420px) minmax(0,1fr)}.pnew:not(.mini) .pview .sw img,.pnew:not(.mini) .pview .sw svg{height:290px}}
+@media (max-width:599px){
+  .pask{padding:16px}
+  .pq{grid-template-columns:minmax(0,1fr)}
+  .pr{grid-template-columns:minmax(0,1fr) auto;gap:2px 10px}
+  .pr .plab{grid-column:1;font-size:19px}.pr .pfld{grid-column:1}.pr .pedb{grid-column:2;grid-row:1/span 2}
+  .pr.open .pfld{grid-column:1/-1;grid-row:2;margin-top:6px}.pr.open .pedb{grid-row:1}
+  .pview .sw img,.pview .sw svg{height:180px}
 }
-@media (min-width:1400px){body .phone[data-step="p"] .poster{grid-template-columns:minmax(0,360px) minmax(0,1fr)}body .phone[data-step="p"] .poster .sw img,body .phone[data-step="p"] .poster .sw svg{height:400px}}
-@media (max-width:899px){body .phone[data-step="p"] .poster .sw img,body .phone[data-step="p"] .poster .sw svg{height:150px}}
-@media (max-width:599px){body .phone[data-step="p"] .poster h3{font-size:28px}body .phone[data-step="p"] .poster dl{font-size:21px}}
 /* 등록 완료 포스터: 글자가 커져서 좁은 화면에서는 위아래로 (옆으로 나란히 두면 글이 칸을 넘음) */
 @media (max-width:899px){
   body .phone[data-step="3"] .body,body .phone[data-step="3"] .poster{grid-template-columns:minmax(0,1fr)}

@@ -424,10 +424,6 @@ ol.steps,.steps{grid-template-columns:repeat(4,minmax(0,1fr))!important} /* 단�
 .poster.editing .pe.num{min-width:3.5em}
 .poster.editing h3 .pe,.poster.editing .pintro .pe{display:block}
 .pcs{display:inline-flex;gap:6px;flex-wrap:wrap}
-.poster .preq{display:none;margin-left:6px;font-style:normal;font-size:18px;font-weight:700;color:#9a4a33;background:#f6e3da;border-radius:99px;padding:1px 7px;vertical-align:middle}
-.poster dt.need{color:#9a4a33;font-weight:700}
-.poster dt.need .preq{display:inline-block}
-.poster dd.need{background:#fdf4ef;box-shadow:inset 0 0 0 1px #e6bfae}
 .poster .pneed{margin:0 0 8px;padding:9px 12px;border-radius:8px;background-color:var(--denim,#22304d);background-image:repeating-linear-gradient(118deg,rgba(255,255,255,.055) 0 1px,transparent 1px 4px),repeating-linear-gradient(90deg,rgba(0,0,0,.10) 0 1px,transparent 1px 3px);color:#fff;font-size:18px;line-height:1.45}
 .poster .pneed b{color:var(--thread,#e8935a)}
 /* 가게 정보가 없으면 상품 등록을 막아요 */
@@ -489,9 +485,8 @@ ol.steps,.steps{grid-template-columns:repeat(4,minmax(0,1fr))!important} /* 단�
 .vreq .mg-h,.vreq .mg-sub{margin:0}
 .prow{display:flex;gap:10px;flex-wrap:wrap}.prow .btn{flex:1;min-width:180px}
 .phone[data-step="p"] .body{max-width:760px;margin:0 auto}
-.phone[data-step="p"] .poster{margin:12px 0}
 /* 넓은 화면: 포스터 사진과 고칠 칸을 나란히, 화면 끝까지 (옆이 비지 않게) */
-@media(min-width:900px){.phone[data-step="p"] .body{max-width:none}.phone[data-step="p"] .poster{display:grid}}
+@media(min-width:900px){.phone[data-step="p"] .body{max-width:none}}
 </style>
 </head>
 <body>
@@ -568,7 +563,7 @@ const GA=[['material','원단 종류','mat'],['widthCm','폭','width'],['sellUni
 const GB=[['color','색','text','예: 아이보리 (보조색: 베이지)'],['pattern','패턴','opts',['무지','체크','스트라이프','도트','플라워','기타'].map(x=>[x,x])],
   ['thickness','두께감','opts',['얇음','보통','두꺼움'].map(x=>[x,x])],['sheer','비침','opts',['거의 없음','조금','많이'].map(x=>[x,x])],
   ['stretch','신축성','opts',['없음','조금','잘 늘어남'].map(x=>[x,x])],['touch','촉감·광택','opts',['부드러움','빳빳함','광택 있음'].map(x=>[x,x])]];
-const GC=[['uses','추천 용도','multi'],['name','상품명','text','색 + 번수 + 원단 종류 (예: 아이보리 20수 면)'],['intro','한 줄 소개','text','포스터와 상품 카드에 써요'],['tags','검색 태그','text','쉼표로 구분 (예: 사계절, 아기 옷)']];
+const GC=[['uses','추천 용도','multi'],['name','상품명','text','색 + 번수 + 원단 종류 (예: 아이보리 20수 면)'],['intro','한 줄 소개','text','상품 카드에 써요'],['tags','검색 태그','text','쉼표로 구분 (예: 사계절, 아기 옷)']];
 const LBL=Object.fromEntries([...GA,...GB,...GC].map(f=>[f[0],f[1]]));
 const ALLK=[...GA,...GB,...GC].map(f=>f[0]);
 const SAYK=['widthCm','sellUnitMa','pricePerMa','blend','fireproof','wash','yarn'];
@@ -588,7 +583,7 @@ const NOTES=[
   ['촬영','원단을 찍으면서 말로 설명해요. 15초면 돼요.','휴대폰으로 15초 안팎(32MB 이하)을 찍어 올려요. 원단은 4구간(전체, 가까이, 만지기, 빛에 비추기)을 끊지 않고 이어 찍어요. 소재·폭·가격은 🎙 버튼을 눌러 말하면(Deepgram 음성 인식) 글로 적혀요. 직접 적어도 돼요.'],
   ['분석','AI가 영상과 말에서 상품 정보를 찾아 채워요.','영상에서 구간마다 장면 한 장씩, 4장을 뽑아 서버 함수(/api/analyze)로 보내고, 서버가 Gemini에 물어봐요. API 키는 버셀 환경변수에만 있어요. 손이 보이는지도 함께 판단해요.'],
   ['확인','사장님이 보고 다른 곳만 고쳐요.','A 사장님만 아는 것(원단 종류·폭·판매 단위·가격·혼용률·방염·재고), B 영상에서 읽은 것, C AI 제안으로 나눠 보여 줘요. A의 필수 칸을 채워야 등록돼요. 원단 종류는 AI 후보를 사장님이 눌러서 확정해요.'],
-  ['등록','홍보 포스터를 만들고 내 상품에 넣어요.','확인한 정보로 포스터를 만들고 내 상품에 넣어요. 상인 계정으로 로그인하면 영상과 정보가 저장돼요. 로그인하지 않으면 새로고침할 때 사라져요.']];
+  ['등록','확인한 정보를 내 상품에 넣어요.','확인한 정보를 내 상품에 넣어요. 상인 계정으로 로그인하면 영상과 정보가 저장돼요. 로그인하지 않으면 새로고침할 때 사라져요.']];
 // 실제 기능 (로그인하고 열었을 때만 켜짐)
 const C={db:null,assets:null,sample:null,dict:null,uid:null,imgOK:false,ready:false};
 const real=()=>!!(C.db&&C.uid&&C.assets&&C.sample);
@@ -669,20 +664,19 @@ function view(){
     ${st.file?`<div class="media vwrap"><video src="${st.vurl}" controls playsinline muted></video><button type="button" class="xbtn" id="unfile" data-unfile="1" aria-label="올린 영상 취소" title="영상 취소">✕</button></div><button type="button" class="unfile2" data-unfile="1">✕ 영상 취소</button><p class="muted">${esc(st.file.name)} · ${(st.file.size/1048576).toFixed(1)}MB${big?' · <b class="bad">32MB를 넘어요. 15초 안팎으로 다시 찍거나 화질을 낮춰 주세요.</b>':''}</p>`:''}
     <div class="drop" id="drop"><label class="btn${st.file?' ghost':''}" for="file">${st.file?'+ 다른 원단 영상 추가하기':'영상 올리기'}</label><input type="file" id="file" accept="video/*" multiple><p class="drophint">${st.file?'원단이 여러 개면 <b>하나씩 계속 추가</b>하세요. 바꾸려면 ✕를 누르세요.':'또는 여기로 끌어다 놓으세요'}</p></div>
     ${st.err?`<p class="warn">${esc(st.err)}</p>`:''}
-    ${st.file?`<button class="btn" id="go"${big?' disabled':''}>${C.ai?'AI 분석 시작 (Gemini)':'예시 결과로 분석해 보기'}</button>`:`<button class="btn" id="go" disabled>${C.ai?'AI 분석 시작 (Gemini)':'예시 결과로 분석해 보기'}</button><p class="recst">영상을 올리면 누를 수 있어요.</p>`}${st.file?`<p class="recst" id="recst" aria-live="polite">${vs.busy?VSBUSY:esc(vs.msg)}</p>`:''}</section>
+    ${st.file?`<button class="btn" id="go"${big?' disabled':''}>${C.ai?'AI 분석 시작':'예시 결과로 분석해 보기'}</button>`:`<button class="btn" id="go" disabled>${C.ai?'AI 분석 시작':'예시 결과로 분석해 보기'}</button><p class="recst">영상을 올리면 누를 수 있어요.</p>`}${st.file?`<p class="recst" id="recst" aria-live="polite">${vs.busy?VSBUSY:esc(vs.msg)}</p>`:''}</section>
     <section class="pane rc rc-guide"><h2><i>2</i>이렇게 찍어 주세요 (가이드 영상)</h2><p class="muted">15초 안팎, 이 순서대로 끊지 말고 찍어요.</p>
       <ol class="cutline">${[['전체','펼쳐서 위에서'],['가까이','짜임과 결'],['만지기','구기고 당기기'],['빛 비추기','비침 정도']].map(c=>`<li><b>${c[0]}</b><span>${c[1]}</span></li>`).join('')}</ol>
       <div class="gv"><b class="gv-h">촬영 예시 영상 (25초)</b><video class="hv" src="guide-video.mp4#t=0.5" controls muted playsinline preload="metadata" aria-label="원단 촬영 방법 가이드 영상 (우리 팀 촬영)"></video></div></section></div>
     <details class="ex" data-keep="ex"${kept.ex?' open':''}><summary>영상이 없으면 예시 원단으로 해 보기</summary><div class="chips">${Object.entries(S).map(([k,v])=>`<button class="chip" data-k="${k}">${sw(v,'ch'+k)}<span><b>${esc(v.label)}</b><small>“${esc(v.said.slice(0,22))}…”</small></span></button>`).join('')}</div></details>`}
   if(st.step===1)return `<div class="wait">${st.vurl?`<video src="${st.vurl}" autoplay loop muted playsinline aria-label="올린 영상"></video>`:''}<div>${st.err?'':'<div class="krun" id="krun" aria-hidden="true"><i class="krun-sewn"></i><i class="krun-goal"></i><span class="krun-me"><img src="/images/kwon/kwon-run.webp" width="289" height="368" alt=""></span></div>'}<ul class="prog sr" id="prog">${(st.ex?['예시 불러오기','상품 정보 칸 채우기']:st.voiceOnly?['사장님 말 정리하기','Gemini가 상품 정보 칸 채우기']:['영상에서 장면 4장 뽑기','Gemini가 색·무늬·두께 읽기','손 없는 대표 사진 고르기','상품 정보 칸 채우기']).map(t=>`<li><span class="dot"></span>${t}</li>`).join('')}</ul>${st.err?`<p class="warn">${esc(st.err)}</p><button class="btn ghost" id="restart">처음으로</button>`:`<button class="btn ghost" id="cancel">분석 취소</button>`}</div></div>`;
   const pr=product();
-  if(st.step===3)return `<h2>포스터를 보고 틀린 곳만 고쳐 주세요</h2><p class="muted"><b>점선 글자를 누르면 바로 고칠 수 있어요.</b> 다 됐으면 맨 아래 <b>이대로 등록하기</b>를 눌러 주세요.</p>
+  if(st.step===3)return `<h2>맞는지 보고 등록해 주세요</h2>
     ${st.p.warn?`<p class="warn">${esc(st.p.warn)}</p>`:''}
-    <div id="poster">${posterHTML(true)}</div>
-    ${thumbRow()}
+    <div id="poster">${posterEdit()}</div>
     ${st.err?`<p class="warn">${esc(st.err)}</p>`:''}
     <div class="prow"><button class="btn" type="button" id="regBtn"${st.saving?' disabled':''}>${st.saving?(dbMode()?'저장하는 중… (영상을 줄여서 올려요)':'저장하는 중…'):(real()||dbMode())&&!st.ex?'이대로 등록하기':'이대로 등록하기 (시연, 저장 안 됨)'}</button></div>`;
-  return `<p class="ok">등록됐어요</p><h2>홍보 포스터도 만들었어요</h2><p class="muted">${(real()||st.savedDb)&&!st.ex?'내 상품 목록에 저장됐어요.':'시연 버전이라 새로고침하면 사라져요.'}</p>
+  return `<p class="ok">등록됐어요</p><h2>손님에게 이렇게 보여요</h2><p class="muted">${(real()||st.savedDb)&&!st.ex?'내 상품 목록에 저장됐어요.':'시연 버전이라 새로고침하면 사라져요.'}</p>
     ${posterHTML()}
     ${B.items.length?`<button class="btn" id="toBatch" style="margin-bottom:8px">여러 원단 목록으로 돌아가기 (${B.items.filter(x=>x.state==='ready').length}개 승인 대기)</button>`:''}
     <button class="btn" data-go="mine" style="margin-bottom:8px">내 상품에서 보기</button><button class="btn ghost" id="again">다른 원단 등록하기</button>`;
@@ -691,29 +685,53 @@ function view(){
 // 필수인데 비어 있는 칸은 포스터 안에서 빨갛게 + '필수' 표시 (2026-12-16 피드백)
 const NEEDKEY={'원단 종류':'material','폭':'widthCm','판매 단위':'sellUnitMa','가격':'pricePerMa','혼용률':'blend','방염':'fireproof','색':'color','두께감':'thickness','추천 용도':'uses'};
 const needKeys=m=>m.map(l=>NEEDKEY[l]).filter(Boolean);
-const needTxt=m=>m.length?`<b>필수 칸 ${m.length}개가 비어 있어요:</b> ${esc(m.join(', '))} — 표시된 칸을 채워야 등록돼요`:'';
-function paintNeed(po,m){if(!po)return;const ks=needKeys(m);po.querySelectorAll('[data-row]').forEach(el=>el.classList.toggle('need',ks.includes(el.dataset.row)));const n=po.querySelector('.pneed');if(n){n.innerHTML=needTxt(m);n.hidden=!m.length}}
-function posterHTML(edit){const pr=product(),m=edit?missing():[],ks=needKeys(m);
-  const PC=(k,list,cur)=>`<span class="pcs">${list.map(([x,lab])=>`<button type="button" class="pchip${(k==='uses'?(cur||[]).includes(x):cur===x)?' on':''}" data-pc="${k}" data-v='${esc(JSON.stringify(x))}'>${esc(lab)}</button>`).join('')}</span>`;
-  const E=(k,txt,ph,num)=>edit?`<span class="pe${num?' num':''}" contenteditable="true" spellcheck="false" data-pe="${k}"${num?' inputmode="numeric"':''} data-ph="${esc(ph)}" role="textbox" aria-label="${esc(ph)} 고치기">${esc(txt)}</span>`:esc(txt);
-  const ROW=(k,label,val)=>{const c=edit&&ks.includes(k)?' class="need"':'';return `<dt data-row="${k}"${c}>${label}${edit?'<em class="preq">필수</em>':''}</dt><dd data-row="${k}"${c}>${val}</dd>`};
-  return `<div class="poster${edit?' editing':''}"><div class="sw">${pic('p')}</div><div class="tx"><p class="loc">${esc(shopLoc())}</p>${edit?`<p class="pneed" role="status"${m.length?'':' hidden'}>${needTxt(m)}</p>`:''}<h3>${E('name',pr.name||'','상품명')}</h3>${pr.intro||edit?`<p class="pintro">${E('intro',pr.intro||'','한 줄 소개')}</p>`:''}
-    <dl>${ROW('material','원단 종류',(E('material',pr.material||'','원단 종류')||'-')+(edit&&pr.material&&srcOf('material')==='ai'?' <button type="button" class="pchip" data-okmat="1">AI 추정 · 맞아요</button>':''))}${ROW('blend','혼용률',E('blend',pr.blend||'','혼용률 (예: 면 100%)')||'-')}${ROW('widthCm','폭',edit?E('widthCm',pr.widthCm||'','폭',1)+' cm':pr.widthCm?pr.widthCm+'cm':'-')}${ROW('sellUnitMa','판매 단위',edit?PC('sellUnitMa',[[1,'1마'],[0.5,'반마']],pr.sellUnitMa):esc(unitTxt(pr.sellUnitMa)||'-'))}
-    ${edit?ROW('color','색',E('color',pr.color||'','색 (예: 아이보리)'))+ROW('thickness','두께',PC('thickness',['얇음','보통','두꺼움'].map(x=>[x,x]),pr.thickness)):`<dt>두께·비침</dt><dd>${esc([pr.thickness,pr.sheer&&'비침 '+pr.sheer].filter(Boolean).join(' · ')||'-')}</dd>`}${ROW('uses','추천 용도',edit?PC('uses',USES.map(x=>[x,x]),pr.uses):esc(pr.uses.join(', ')||'-'))}
-    ${ROW('pricePerMa','가격',edit?E('pricePerMa',pr.pricePerMa||'','1마 가격',1)+' 원 / 1마':pr.pricePerMa?won(pr.pricePerMa)+' / 1마':'문의')}${edit&&(isCurtain()||pr.fireproof!=null)?ROW('fireproof','방염',PC('fireproof',[[true,'방염 원단'],[false,'방염 아님']],pr.fireproof)):pr.fireproof!=null?`<dt>방염</dt><dd>${pr.fireproof?'방염 원단':'방염 아님'}</dd>`:''}</dl>
+function posterHTML(){const pr=product(),ROW=(k,v)=>`<dt>${k}</dt><dd>${v||'-'}</dd>`;
+  return `<div class="poster"><div class="sw">${pic('p')}</div><div class="tx"><p class="loc">${esc(shopLoc())}</p><h3>${esc(pr.name||'')}</h3>${pr.intro?`<p class="pintro">${esc(pr.intro)}</p>`:''}
+    <dl>${ROW('원단 종류',esc(pr.material||''))}${ROW('혼용률',esc(pr.blend||''))}${ROW('폭',pr.widthCm?pr.widthCm+'cm':'')}${ROW('판매 단위',esc(unitTxt(pr.sellUnitMa)))}
+    ${ROW('두께·비침',esc([pr.thickness,pr.sheer&&'비침 '+pr.sheer].filter(Boolean).join(' · ')))}${ROW('추천 용도',esc(pr.uses.join(', ')))}${ROW('가격',pr.pricePerMa?won(pr.pricePerMa)+' / 1마':'문의')}${pr.fireproof!=null?ROW('방염',pr.fireproof?'방염 원단':'방염 아님'):''}</dl>
     <div class="shop">${esc(shopLine())}</div></div></div>`}
+// 고치는 화면 (2026-12-17 사용자: 너무 복잡해 보임): 왼쪽은 손님에게 보일 모습, 오른쪽은 비어 있는 칸 → 채운 내용.
+// 채운 내용은 글로만 보이고 '고치기'를 눌러야 칸이 열려요. 처음에 비어 있던 칸은 채운 뒤에도 그 자리에 남아요 (적는 중에 칸이 옮겨 가지 않게)
+const pvTxt={name:v=>v||'새 원단',intro:v=>v||'',pricePerMa:v=>v?won(v)+' / 1마':'가격을 적어 주세요'};
+function posterEdit(batch){const pr=product(),p=st.p,ks=needKeys(missing()),open=p.open||(p.open={}),ask=p.ask||(p.ask=[]);
+  ks.forEach(k=>{if(!ask.includes(k))ask.push(k)});
+  const PC=(k,list,cur)=>`<span class="pcs">${list.map(([x,lab])=>`<button type="button" class="pchip${(k==='uses'?(cur||[]).includes(x):cur===x)?' on':''}" data-pc="${k}" data-v='${esc(JSON.stringify(x))}'>${esc(lab)}</button>`).join('')}</span>`;
+  const E=(k,txt,ph,num)=>`<span class="pbox${num?' num':''}" contenteditable="true" spellcheck="false" data-pe="${k}"${num?' inputmode="numeric"':''} data-ph="${esc(ph)}" role="textbox">${esc(txt??'')}</span>`;
+  const F=[// [칸, 이름표, 보이는 글, 고치는 칸]
+    ['name','상품 이름',esc(pr.name||''),()=>E('name',pr.name,'상품 이름')],
+    ['intro','한 줄 소개',esc(pr.intro||''),()=>E('intro',pr.intro,'예: 아기 피부에 닿아도 순한 면')],
+    ['pricePerMa','가격',pr.pricePerMa?won(pr.pricePerMa)+' / 1마':'',()=>E('pricePerMa',pr.pricePerMa,'예: 5000',1)+'<span class="pu">원 / 1마</span>'],
+    ['sellUnitMa','판매 단위',esc(unitTxt(pr.sellUnitMa)),()=>PC('sellUnitMa',[[1,'1마'],[0.5,'반마']],pr.sellUnitMa)],
+    ['material','원단 종류',esc(pr.material||''),()=>E('material',pr.material,'예: 면')+(pr.material&&srcOf('material')==='ai'?'<button type="button" class="pchip" data-okmat="1">맞아요</button><span class="phelp">AI가 짐작했어요. 맞으면 [맞아요]를 눌러 주세요.</span>':'')],
+    ['blend','혼용률',esc(pr.blend||''),()=>E('blend',pr.blend,'예: 면 100%')],
+    ['widthCm','폭',pr.widthCm?pr.widthCm+'cm':'',()=>E('widthCm',pr.widthCm,'예: 150',1)+'<span class="pu">cm</span>'],
+    ['color','색',esc(pr.color||''),()=>E('color',pr.color,'예: 아이보리')],
+    ['thickness','두께',esc(pr.thickness||''),()=>PC('thickness',['얇음','보통','두꺼움'].map(x=>[x,x]),pr.thickness)],
+    ['uses','추천 용도',esc(pr.uses.join(', ')),()=>PC('uses',USES.map(x=>[x,x]),pr.uses)]];
+  if(isCurtain()||pr.fireproof!=null)F.push(['fireproof','방염',pr.fireproof==null?'':pr.fireproof?'방염 원단':'방염 아님',()=>PC('fireproof',[[true,'방염 원단'],[false,'방염 아님']],pr.fireproof)]);
+  const A=F.filter(f=>ask.includes(f[0])),L=F.filter(f=>!ask.includes(f[0])),nk=ks.length;
+  const askH=A.length?`<section class="pask${nk?'':' full'}"><h3><span class="pleft">${leftTxt(nk)}</span></h3>${A.map(([k,lab,,ed])=>`<div class="pq${ks.includes(k)?' need':''}" data-row="${k}"><b class="plab">${lab}</b><div class="pfld">${ed()}</div></div>`).join('')}</section>`:'';
+  const rows=L.map(([k,lab,txt,ed])=>`<div class="pr${open[k]?' open':''}" data-row="${k}"><b class="plab">${lab}</b><div class="pfld">${open[k]?ed():txt||'<span class="pnone">없음</span>'}</div><button type="button" class="pedb" data-ped="${k}" aria-label="${lab} ${open[k]?'다 고쳤어요':'고치기'}"${!open[k]&&!txt?' data-none':''}>✓</button></div>`).join('');
+  const key='fill'+(st.batchId||'');
+  return `<div class="pnew${batch?' mini':''}"><div class="pview"><div class="sw">${pic('p')}</div><p class="pv-n" data-pv="name">${esc(pvTxt.name(pr.name))}</p><p class="pv-i" data-pv="intro">${esc(pvTxt.intro(pr.intro))}</p><p class="pv-p" data-pv="pricePerMa">${pvTxt.pricePerMa(pr.pricePerMa)}</p>${batch?'':thumbRow()}</div>
+    <div class="pform">${askH}${batch?`<details class="pfill" data-keep="${key}"${kept[key]?' open':''}><summary>채운 내용 보기</summary>${rows}</details>`:`<section class="pfill"><h3>채운 내용이에요 <small>틀린 줄을 누르면 고칠 수 있어요</small></h3>${rows}</section>`}</div></div>`}
+const leftTxt=n=>n?`꼭 채워 주세요 <em>${n}칸</em>`:'✓ 다 채웠어요';
+function paintNeed(po,m){if(!po)return;const ks=needKeys(m);po.querySelectorAll('[data-row]').forEach(el=>el.classList.toggle('need',ks.includes(el.dataset.row)));
+  const n=po.querySelector('.pleft');if(n){n.innerHTML=leftTxt(ks.length);n.closest('.pask').classList.toggle('full',!ks.length)}}
+// 적는 대로 왼쪽 모습에도 바로 보여 줘요
+function paintView(t){const k=t.dataset.pe,v=t.closest('.pnew')?.querySelector(`[data-pv="${k}"]`);if(v){const x=t.textContent.trim();v.textContent=pvTxt[k](k==='pricePerMa'?Number(x):x)}}
 // 접어 둔 칸을 펼쳤는지 (화면을 다시 그려도 그대로)
 const kept={};
 document.addEventListener('toggle',e=>{const k=e.target.dataset&&e.target.dataset.keep;if(k)kept[k]=e.target.open},true);
 // 빈칸이 있는데 등록을 누르면 그 칸으로 데려가요
-const needGo=m=>{toast('아직 빈칸이 있어요: '+m.join(', '));const el=document.querySelector('#poster dt.need');if(el)el.scrollIntoView({block:'center',behavior:'smooth'})};
+const needGo=m=>{toast('아직 빈칸이 있어요: '+m.join(', '));const po=$('poster');if(po)po.innerHTML=posterEdit();const el=document.querySelector('#poster .need');if(!el)return;el.querySelector('.pbox')?.focus({preventScroll:true});el.scrollIntoView({block:'center',behavior:'smooth'})};
 const topGo=()=>window.scrollTo({top:0,behavior:'smooth'});
 const openNotes=new Set();
 function render(){
   const at=st.step>1?st.step-1:st.step; // 0 영상 · 1 분석 · 3 포스터 · 4 완료 (2 확인 단계는 2026-12-17 사용자 요청으로 없앰)
-  $('steps').innerHTML=['영상 올리기','AI 분석','포스터','등록 완료'].map((t,i)=>`<li class="${i<at?'done':i===at?'on':''}"${i===at?' aria-current="step"':''}><i>${i<at?'✓':i+1}</i>${t}</li>`).join('');
+  $('steps').innerHTML=['영상 올리기','AI 분석','확인하기','등록 완료'].map((t,i)=>`<li class="${i<at?'done':i===at?'on':''}"${i===at?' aria-current="step"':''}><i>${i<at?'✓':i+1}</i>${t}</li>`).join('');
   document.querySelector('.phone').dataset.step=st.step===4?3:st.step===3?'p':st.step; // 3=완료 화면 배치(seller-kwon.css), p=포스터 고치기
-  $('ttl').textContent=['새 원단 등록','분석 중','홍보 포스터','등록 완료'][at];
+  $('ttl').textContent=['새 원단 등록','분석 중','확인하기','등록 완료'][at];
   $('back').hidden=st.step!==3||st.saving;
   $('app').innerHTML=view();
   if($('notes'))$('notes').innerHTML=NOTES.map((n,i)=>`<div class="note-card${i===st.step?' on':''}${openNotes.has(i)?' open':''}" data-n="${i}" role="button" tabindex="0" aria-expanded="${openNotes.has(i)}"><i class="no" aria-hidden="true">${i+1}</i><b>${n[0]}</b><p class="sum1">${n[1]}</p><p class="more">${n[2]}</p></div>`).join('');
@@ -824,10 +842,10 @@ async function videoAudio(file){const AC=window.AudioContext||window.webkitAudio
 function vsPaint(){const el=$('recst');if(el&&!rec.on&&!rec.busy)el.innerHTML=vs.busy?VSBUSY:esc(vs.msg)}
 function vsStop(){vs.id++;vs.busy=false;vs.msg=''}
 async function vsayFrom(f){if(!C.stt||!f)return;const id=++vs.id;vs.busy=true;vs.msg='';vsPaint();
-  try{const a=await videoAudio(f);if(id!==vs.id)return;if(!a)throw new Error('이 영상에서는 소리를 꺼내지 못했어요. 빈칸은 포스터에서 채워 주세요');
+  try{const a=await videoAudio(f);if(id!==vs.id)return;if(!a)throw new Error('이 영상에서는 소리를 꺼내지 못했어요. 빈칸은 확인하기에서 채워 주세요');
     const r=await fetch('/api/transcribe',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({audio:await toB64(a.wav),mime:'audio/wav'})});
     const j=await r.json().catch(()=>({}));if(id!==vs.id)return;if(!r.ok)throw new Error(j.message||('서버 오류 '+r.status));
-    if(!j.text)throw new Error('영상에서 말소리를 찾지 못했어요. 빈칸은 포스터에서 채워 주세요');
+    if(!j.text)throw new Error('영상에서 말소리를 찾지 못했어요. 빈칸은 확인하기에서 채워 주세요');
     st.said=j.text;vs.busy=false;
     vs.msg='영상 속 말을 잘 들었어요'+(a.cut?' (앞 1분만)':'')+'.';
     const y=scrollY;render();scrollTo(0,y);toast('영상 속 말을 잘 들었어요')}
@@ -857,9 +875,8 @@ async function pickThumb(i,crop){const b=st.frames&&st.frames[i];if(!b)return;st
     const c=document.createElement('canvas');c.width=sw2;c.height=sh2;c.getContext('2d').drawImage(img,sx,sy,sw2,sh2,0,0,sw2,sh2);
     const out=await new Promise(r=>c.toBlob(r,'image/jpeg',.85));if(out){st.thumbBlob=out;st.thumb=URL.createObjectURL(out)}}catch(e){st.thumbBlob=b;st.thumb=st.frameUrls[i];st.thumbCropped=false}}
 function thumbRow(){if(!st.frameUrls||!st.frameUrls.length)return '';const h=st.hands||[];
-  return `<div class="trow"><div class="fl"><b>대표 사진</b><em>내 상품 썸네일</em>${st.thumbCropped?'<span class="tag t-ai">손이 빠지게 잘라냄</span>':h[st.thumbIdx]===false?'<span class="tag t-see">손 없는 장면</span>':''}</div>
-    <div class="tpick">${st.frameUrls.map((u,i)=>`<button type="button" class="tf${i===st.thumbIdx?' on':''}" data-tf="${i}" aria-label="장면 ${i+1}${h[i]?' (손 보임)':''}"><img src="${i===st.thumbIdx?st.thumb:u}" alt=""><span>${['전체','가까이','만지기','빛'][i]}</span>${h[i]?'<i>손 보임</i>':''}</button>`).join('')}</div>
-    <p class="muted" style="margin:6px 0 0">AI가 손이 안 보이는 장면을 골랐어요. 다른 장면을 누르면 바꿀 수 있어요.</p></div>`}
+  return `<div class="trow"><div class="fl"><b>대표 사진 바꾸기</b></div>
+    <div class="tpick">${st.frameUrls.map((u,i)=>`<button type="button" class="tf${i===st.thumbIdx?' on':''}" data-tf="${i}" aria-label="장면 ${i+1}${h[i]?' (손 보임)':''}"><img src="${i===st.thumbIdx?st.thumb:u}" alt=""><span>${['전체','가까이','만지기','빛'][i]}</span>${h[i]?'<i>손 보임</i>':''}</button>`).join('')}</div></div>`}
 async function submit(){if(needShop())return;const miss=missing();if(miss.length){needGo(miss);return}
   const pr=product(),status=pr.inStock?'sale':'out';
   if(window.KJSeller&&KJSeller.dbOn&&!st.ex){// 상인으로 로그인했으면 DB에 저장해요 (영상은 저장하지 않아요)
@@ -934,7 +951,7 @@ async function approveItem(it){if(needShop())return;if(it.state!=='ready')return
     it.state='done';it.msg=''}
   catch(e){it.state='ready';it.msg='등록하지 못했어요: '+(e&&e.message||'알 수 없는 오류')}
   bDraw()}
-async function approveAll(){if(needShop())return;const L=B.items.filter(x=>x.state==='ready'&&!x.miss.length),skip=B.items.filter(x=>x.state==='ready'&&x.miss.length).length;if(!L.length){toast('빈칸이 없는 원단이 없어요. 포스터에서 빈칸을 채워 주세요');return}
+async function approveAll(){if(needShop())return;const L=B.items.filter(x=>x.state==='ready'&&!x.miss.length),skip=B.items.filter(x=>x.state==='ready'&&x.miss.length).length;if(!L.length){toast('빈칸이 없는 원단이 없어요. 빈칸을 먼저 채워 주세요');return}
   B.bulk=true;bDraw();for(const it of L)await approveItem(it);B.bulk=false;const okN=L.filter(x=>x.state==='done').length,badN=L.length-okN;if(batchAllDone()){clearBatch();go('reg')}else bDraw();
   if(!okN){toast('등록하지 못했어요. 잠시 뒤 다시 해 주세요');return}
   const left=B.items.filter(x=>x.state!=='done').length;if(!$('v-reg').hidden)cheer(`원단 ${okN}개를 등록했어요!`,(left?`목록에 ${left}개가 남았어요. `:'')+'등록한 원단은 내 상품에서 볼 수 있어요.',[{label:'내 상품 보기',go:'mine'}]);
@@ -944,30 +961,33 @@ function batchView(){const its=B.items,ready=its.filter(x=>x.state==='ready'),ok
   const card=it=>{const [c,t]=ST[it.state],sn=it.snap,nm=esc((sn&&(sn.vals.name||sn.p?.v?.name))||it.file.name);
     if(it.state==='ready')return `<div class="bt-card" id="bt-${it.id}" data-bpo="${it.id}"><div class="bt-top"><div><div class="bt-st ready" id="bt-st-${it.id}">${bMissTxt(it)}</div><div class="bt-sub">${sn&&sn.said?`사장님 말: “${esc(sn.said.slice(0,50))}${sn.said.length>50?'…':''}”`:esc(it.file.name)}</div></div>
       <div class="bt-act"><button type="button" class="btn ghost" data-bi="${it.id}" data-ba="open">크게 보고 고치기</button><button type="button" class="btn ghost" data-bi="${it.id}" data-ba="rm">빼기</button></div></div>
-      ${withSnap(sn,()=>posterHTML(true))}</div>`;
+      ${withSnap(sn,()=>posterEdit(true))}</div>`;
     const sub=it.state==='err'?esc(it.msg):it.msg?esc(it.msg):esc(it.file.name);
     const act=it.state==='err'?`<button type="button" class="btn ghost" data-bi="${it.id}" data-ba="retry">다시 시도</button><button type="button" class="btn ghost" data-bi="${it.id}" data-ba="rm">빼기</button>`:it.state==='wait'?`<button type="button" class="btn ghost" data-bi="${it.id}" data-ba="rm">빼기</button>`:'';
     return `<div class="bt-it ${c}"><div class="bt-im">${sn&&sn.thumb?`<img src="${sn.thumb}" alt="" style="width:100%;height:100%;object-fit:cover">`:`<video src="${it.vurl}" muted playsinline preload="metadata"></video>`}</div><div><div class="bt-st ${c}">${t}</div><b>${nm}</b><div class="bt-sub">${sub}</div></div><div class="bt-act">${act}</div></div>`};
   return `${modeNote()}<div class="bt"><div class="bt-h"><h2>여러 원단 한 번에 등록 · ${its.length}개 (등록됨 ${doneN})</h2><div class="bt-act"><label class="btn ghost" for="file">+ 영상 더 올리기</label><input type="file" id="file" accept="video/*" multiple hidden><button type="button" class="btn ghost" id="btClear">목록 비우기</button></div></div>
-    <p class="muted">영상마다 <b>말 → 글</b>, <b>AI 분석</b>을 해서 포스터를 만들어 둬요. 포스터의 <b>점선 밑줄 글자를 눌러 바로 고치고</b>, 다 됐으면 맨 아래 <b>한 번에 등록</b>을 눌러 주세요.${busy?` <b>지금 ${busy}개를 분석하고 있어요.</b>`:''}</p>
+    <p class="muted">영상마다 <b>말 → 글</b>, <b>AI 분석</b>을 해 둬요. <b>빈칸만 채우고</b>, 다 됐으면 맨 아래 <b>한 번에 등록</b>을 눌러 주세요.${busy?` <b>지금 ${busy}개를 분석하고 있어요.</b>`:''}</p>
     ${its.filter(x=>!['ready'].includes(x.state)&&x.state!=='done').map(card).join('')}
     <div class="bt-grid">${ready.map(card).join('')}</div>
     ${ready.length?`<div class="bt-bulk"><p id="bt-bulk-txt">${bBulkTxt()}</p><button type="button" class="btn" id="btAll"${okN&&!B.bulk?'':' disabled'}>${B.bulk?'등록하는 중…':`준비된 ${okN}개 한 번에 등록`}</button></div>`:''}
     ${doneN?`<details class="kd-more"><summary>등록된 원단 ${doneN}개</summary>${its.filter(x=>x.state==='done').map(card).join('')}</details>`:''}</div>`}
 function bMissTxt(it){return it.miss.length?`<span style="color:#9a4a33">빈칸 ${it.miss.length}개: ${esc(it.miss.join(', '))}</span>`:'✓ 등록 준비 끝'}
-function bBulkTxt(){const r=B.items.filter(x=>x.state==='ready'),ok=r.filter(x=>!x.miss.length).length;return `등록 준비 끝 <b>${ok}개</b>`+(r.length-ok?` · 빈칸이 있는 <b>${r.length-ok}개</b>는 빼고 등록해요 (포스터에서 채우거나 ‘크게 보고 고치기’로 채워 주세요)`:'')}
+function bBulkTxt(){const r=B.items.filter(x=>x.state==='ready'),ok=r.filter(x=>!x.miss.length).length;return `등록 준비 끝 <b>${ok}개</b>`+(r.length-ok?` · 빈칸이 있는 <b>${r.length-ok}개</b>는 빼고 등록해요 (빈칸을 채우면 같이 등록돼요)`:'')}
 
 // 마이크로 설명 받아 적기
 const app=$('app');
 app.addEventListener('click',e=>{const t=e.target;
   const ch=t.closest('.chip');if(ch){if(needShop())return;runExample(ch.dataset.k);return}
+  const pdb=t.closest('[data-ped]')||t.closest('.pr:not(.open)')?.querySelector('[data-ped]');if(pdb){const k=pdb.dataset.ped,bp=t.closest('[data-bpo]'),it=bp&&B.items.find(y=>y.id===bp.dataset.bpo),x0=it?it.snap:st;if(!x0||!x0.p)return;const o=x0.p.open||(x0.p.open={});o[k]=!o[k];
+    const box=it?bp:$('poster');if(it)bp.querySelector('.pnew').outerHTML=withSnap(x0,()=>posterEdit(true));else box.innerHTML=posterEdit();
+    const row=box.querySelector(`[data-row="${k}"]`),f=row&&row.querySelector(o[k]?'.pbox,.pchip':'.pedb,.pbox,.pchip');if(f){f.focus();if(f.isContentEditable){const g=document.createRange();g.selectNodeContents(f);g.collapse(false);const sel=getSelection();sel.removeAllRanges();sel.addRange(g)}}return}
   const okm=t.closest('[data-okmat]');if(okm){const bp=t.closest('[data-bpo]'),it=bp&&B.items.find(y=>y.id===bp.dataset.bpo),x0=it?it.snap:st;if(!x0||!x0.p)return;x0.p.src.material='edit';
-    if(it){it.miss=missOf(it.snap);const po=bp.querySelector('.poster');if(po)po.outerHTML=withSnap(it.snap,()=>posterHTML(true));const se=$('bt-st-'+it.id);if(se)se.innerHTML=bMissTxt(it);const bt=$('bt-bulk-txt');if(bt)bt.innerHTML=bBulkTxt();const ok=B.items.filter(y=>y.state==='ready'&&!y.miss.length).length,ab=$('btAll');if(ab){ab.disabled=!ok||!!B.bulk;ab.textContent=`준비된 ${ok}개 한 번에 등록`}}
-    else{const po=$('poster');if(po)po.innerHTML=posterHTML(true)}return}
+    if(it){it.miss=missOf(it.snap);const po=bp.querySelector('.pnew');if(po)po.outerHTML=withSnap(it.snap,()=>posterEdit(true));const se=$('bt-st-'+it.id);if(se)se.innerHTML=bMissTxt(it);const bt=$('bt-bulk-txt');if(bt)bt.innerHTML=bBulkTxt();const ok=B.items.filter(y=>y.state==='ready'&&!y.miss.length).length,ab=$('btAll');if(ab){ab.disabled=!ok||!!B.bulk;ab.textContent=`준비된 ${ok}개 한 번에 등록`}}
+    else{const po=$('poster');if(po)po.innerHTML=posterEdit()}return}
   const pcb=t.closest('[data-pc]');if(pcb){const k=pcb.dataset.pc,x=JSON.parse(pcb.dataset.v),bp=t.closest('[data-bpo]'),it=bp&&B.items.find(y=>y.id===bp.dataset.bpo),x0=it?it.snap:st;if(!x0||!x0.p)return;
-    const cur=withSnap(x0,()=>val(k));if(k==='uses'){const a=[...(cur||[])],i=a.indexOf(x);i<0?a.push(x):a.splice(i,1);x0.vals.uses=a}else x0.vals[k]=x;x0.p.src[k]='edit';
-    if(it){it.miss=missOf(it.snap);const po=bp.querySelector('.poster');if(po)po.outerHTML=withSnap(it.snap,()=>posterHTML(true));const se=$('bt-st-'+it.id);if(se)se.innerHTML=bMissTxt(it);const bt=$('bt-bulk-txt');if(bt)bt.innerHTML=bBulkTxt();const ok=B.items.filter(y=>y.state==='ready'&&!y.miss.length).length,ab=$('btAll');if(ab){ab.disabled=!ok||!!B.bulk;ab.textContent=`준비된 ${ok}개 한 번에 등록`}}
-    else{const po=$('poster');if(po)po.innerHTML=posterHTML(true)}return}
+    const cur=withSnap(x0,()=>val(k));if(k==='uses'){const a=[...(cur||[])],i=a.indexOf(x);i<0?a.push(x):a.splice(i,1);x0.vals.uses=a}else{x0.vals[k]=x;if(x0.p.open)x0.p.open[k]=false}x0.p.src[k]='edit';
+    if(it){it.miss=missOf(it.snap);const po=bp.querySelector('.pnew');if(po)po.outerHTML=withSnap(it.snap,()=>posterEdit(true));const se=$('bt-st-'+it.id);if(se)se.innerHTML=bMissTxt(it);const bt=$('bt-bulk-txt');if(bt)bt.innerHTML=bBulkTxt();const ok=B.items.filter(y=>y.state==='ready'&&!y.miss.length).length,ab=$('btAll');if(ab){ab.disabled=!ok||!!B.bulk;ab.textContent=`준비된 ${ok}개 한 번에 등록`}}
+    else{const po=$('poster');if(po)po.innerHTML=posterEdit()}return}
   const tfb=t.closest('[data-tf]');if(tfb&&st.step===3){const i=+tfb.dataset.tf;const y=scrollY;(i===st.p.thumbFrame&&st.p.thumbCrop?pickThumb(i,st.p.thumbCrop):pickThumb(i,null)).then(()=>{render();scrollTo(0,y)});return}
   if(t.closest&&t.closest('[data-goshop]')){menuGo('shop');return}
   if(t.id==='go'&&needShop())return;
@@ -997,16 +1017,16 @@ addEventListener('dragover',e=>{if(hasFile(e))e.preventDefault()});addEventListe
 app.addEventListener('input',e=>{const t=e.target;if(t.id==='said'){st.said=t.value;return}
   {const bp=t.closest&&t.closest('[data-bpo]');if(bp&&t.dataset.pe&&st.step===0){const it=B.items.find(x=>x.id===bp.dataset.bpo);if(!it||!it.snap)return;const k=t.dataset.pe,num=t.classList.contains('num');let v=t.textContent.trim();
     if(num){const d=v.replace(/[^\d]/g,'');if(d!==v){t.textContent=d;const r=document.createRange();r.selectNodeContents(t);r.collapse(false);const sel=getSelection();sel.removeAllRanges();sel.addRange(r)}it.snap.vals[k]=d?Number(d):null}else it.snap.vals[k]=v||null;
-    it.snap.p.src[k]='edit';it.miss=missOf(it.snap);paintNeed(bp.querySelector('.poster'),it.miss);const stEl=$('bt-st-'+it.id);if(stEl)stEl.innerHTML=bMissTxt(it);const bt=$('bt-bulk-txt');if(bt)bt.innerHTML=bBulkTxt();
+    it.snap.p.src[k]='edit';it.miss=missOf(it.snap);paintNeed(bp.querySelector('.pnew'),it.miss);paintView(t);const stEl=$('bt-st-'+it.id);if(stEl)stEl.innerHTML=bMissTxt(it);const bt=$('bt-bulk-txt');if(bt)bt.innerHTML=bBulkTxt();
     const ok=B.items.filter(x=>x.state==='ready'&&!x.miss.length).length,ab=$('btAll');if(ab){ab.disabled=!ok||!!B.bulk;ab.textContent=`준비된 ${ok}개 한 번에 등록`}return}}
   if(st.step===3&&t.dataset&&t.dataset.pe){const k=t.dataset.pe,num=t.classList.contains('num');let v=t.textContent.trim();
     if(num){const d=v.replace(/[^\d]/g,'');if(d!==v){t.textContent=d;const r=document.createRange();r.selectNodeContents(t);r.collapse(false);const sel=getSelection();sel.removeAllRanges();sel.addRange(r)}st.vals[k]=d?Number(d):null}else st.vals[k]=v||null;
-    st.p.src[k]='edit';paintNeed($('poster'),missing())}});
+    st.p.src[k]='edit';paintNeed($('poster'),missing());paintView(t)}});
 app.addEventListener('focusout',e=>{if(B.pending&&e.target.closest&&e.target.closest('[data-bpo]'))setTimeout(()=>{const a=document.activeElement;if(!(a&&a.closest&&a.closest('[data-bpo]')))bDraw()},0)});
 // 포스터 글자를 고치거나 칸을 고를 때마다 권에게도 빈칸 수를 알려 줘요 (화면을 다시 그리지 않고 고치는 곳이 있어서)
 for(const ev of ['input','click','focusout'])app.addEventListener(ev,()=>setTimeout(tellReg,0));
 app.addEventListener('paste',e=>{if(e.target.closest&&e.target.closest('[data-pe]')){e.preventDefault();document.execCommand('insertText',false,(e.clipboardData||window.clipboardData).getData('text').replace(/\s+/g,' '))}});
-app.addEventListener('keydown',e=>{if(e.target.dataset&&e.target.dataset.pe&&e.key==='Enter'){e.preventDefault();e.target.blur()}});
+app.addEventListener('keydown',e=>{if(e.target.dataset&&e.target.dataset.pe&&e.key==='Enter'){e.preventDefault();const b=e.target.closest('.pr')?.querySelector('.pedb');if(b)b.click();else e.target.blur()}});
 $('back').addEventListener('click',()=>{if(st.batchId){backToBatch();return}backToFile('등록을 취소했어요. 영상은 그대로 있어요')});
 const toggleNote=e=>{const c=e.target.closest('.note-card');if(!c)return;if(e.type==='keydown'&&e.key!=='Enter'&&e.key!==' ')return;e.preventDefault();const i=+c.dataset.n;
   openNotes.has(i)?openNotes.delete(i):openNotes.add(i);c.classList.toggle('open');c.setAttribute('aria-expanded',openNotes.has(i))};
@@ -1092,7 +1112,7 @@ var SHOPSAVED=false;const SHOPKEY='kj-seller-shop-v1';
 // 2026-12-16 피드백: 가게 정보를 먼저 등록해야 상품을 등록할 수 있어요 (포스터·상품 카드의 위치 줄이 가게 정보에서 나와요)
 function shopOK(){try{return !!(SHOPSAVED&&SHOP.name)}catch(e){return false}}
 function needShop(){if(shopOK())return false;toast('먼저 가게 정보를 등록해 주세요');menuGo('shop');return true}
-const shopGate=()=>shopOK()?'':`<div class="shopgate" role="alert"><p><b>먼저 가게 정보를 등록해 주세요</b>가게 이름과 위치가 있어야 원단을 올릴 수 있어요. 상품 포스터와 카드에 가게 위치가 들어가요.</p><button type="button" class="btn" data-goshop="1">가게 정보 등록하러 가기 →</button></div>`;
+const shopGate=()=>shopOK()?'':`<div class="shopgate" role="alert"><p><b>먼저 가게 정보를 등록해 주세요</b>가게 이름과 위치가 있어야 원단을 올릴 수 있어요. 상품 카드에 가게 위치가 들어가요.</p><button type="button" class="btn" data-goshop="1">가게 정보 등록하러 가기 →</button></div>`;
 function shopMiss(x){return []}
 function shopEmpty(x){const m=[];if(!x.name)m.push('가게 이름');if(!(x.zone&&x.floor&&x.ho))m.push('위치');if(!(x.open&&x.close))m.push('영업시간');if(!(x.days.length||x.closedEtc))m.push('휴무일');if(!x.tel)m.push('연락처');if(!x.items.length)m.push('주력 품목');if(!x.ways.length)m.push('판매 방식');if(!x.intro)m.push('한 줄 소개');return m}
 function shopWarn(x){const w=$('s-warn');if(!w)return;const m=shopEmpty(x);tell('shop',{miss:m.filter(k=>k==='가게 이름'||k==='위치')});const must=m.filter(k=>k==='가게 이름'||k==='위치'),rest=m.filter(k=>!must.includes(k));w.className='reqbox '+(must.length?'soft':'ok');w.innerHTML=must.length?`<b>${esc(must.join('·'))}</b>을(를) 채워야 저장되고, 그다음 상품 등록이 열려요.${rest.length?` 나머지 ${rest.length}칸은 비워 둬도 돼요 (손님에게 '확인 필요'로 보여요).`:''}`:rest.length?`저장할 수 있어요. 비워 둔 ${rest.length}칸(${esc(rest.join(', '))})은 손님에게 '확인 필요'로 보여요.`:'모든 칸을 채웠어요.'}
