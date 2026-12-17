@@ -572,7 +572,7 @@ test('상인: 재제안 카드의 금액은 서버가 준 counterAmount다 (화�
   const p = boot('merchant', kj);
   await flush();
   const t = textOf(p.$('list'));
-  assert.ok(t.includes('다시 제안을 보냈어요: 1.5마, 5,000원'), t);
+  assert.ok(t.includes('1.5마 · 5,000원') && t.includes('다시 제안을 보냈어요'), t);
   assert.ok(!t.includes('4,999'), t);
 });
 
@@ -618,7 +618,7 @@ test('상인: 결제된 주문은 준비 중인 줄에만 버튼이 있고, 결�
   assert.equal(findAll(box, e => e.tagName === 'BUTTON' && textOf(e) === '준비 완료').length, 1);
   assert.equal(findAll(box, e => e.tagName === 'BUTTON' && textOf(e) === '품절로 취소').length, 1);
   const text = textOf(box);
-  assert.ok(text.includes('주문 OAB2C3D4E5F6') && text.includes('견적 QAB2C3D'));
+  assert.ok(text.includes('주문 번호OAB2C3D4E5F6') && text.includes('견적 번호QAB2C3D'));
   assert.ok(text.includes('준비 완료') && text.includes('품절로 취소') && text.includes('준비 중'));
   assert.equal(p.$('emptyOrders').hidden, true);
 });
@@ -633,7 +633,7 @@ test('상인: 결제된 주문 카드에 출처(견적 주문 / 장바구니 주
   assert.equal(cards.length, 2);
   assert.ok(textOf(cards[0]).includes('견적 주문') && !textOf(cards[0]).includes('장바구니 주문'), textOf(cards[0]));
   assert.ok(textOf(cards[1]).includes('장바구니 주문') && !textOf(cards[1]).includes('견적 주문'), textOf(cards[1]));
-  assert.ok(textOf(cards[1]).includes('주문 OCART2345678') && !textOf(cards[1]).includes('견적 Q'));
+  assert.ok(textOf(cards[1]).includes('주문 번호OCART2345678') && !textOf(cards[1]).includes('견적 번호'));
   assert.equal(findAll(cards[1], e => e.tagName === 'BUTTON' && textOf(e) === '준비 완료').length, 1);
   assert.equal(findAll(cards[1], e => e.tagName === 'BUTTON' && textOf(e) === '품절로 취소').length, 1);
 });

@@ -23,7 +23,6 @@ body { font-size: 20px; line-height: 1.55; }
 #quotesBox .card .sub, #ordersBox .card .sub { font-size: 19px; }
 #quotesBox .card .grid2, #ordersBox .card .grid2 { font-size: 20px; align-items: baseline; }
 #quotesBox .card .num, #ordersBox .card .num { font-size: 20px; overflow-wrap: anywhere; }
-#quotesBox .card .grid2 .num:nth-child(2) { font-size: 25px; }
 #quotesBox .card .pill { font-size: 20px; }
 #ordersBox .card .pill { font-size: 19px; }
 .kj-embed #ordersBox .card h3 .pill, #ordersBox .card h3 .pill { font-size: 18px; }
@@ -38,6 +37,16 @@ body { font-size: 20px; line-height: 1.55; }
 @container (min-width: 760px) { #quotesBox .card .grid2, #ordersBox .card .grid2 { grid-template-columns: repeat(2, 112px minmax(0, 1fr)); } }
 @container (min-width: 1180px) { #quotesBox .card .grid2, #ordersBox .card .grid2 { grid-template-columns: repeat(3, 112px minmax(0, 1fr)); } }
 .kj-embed #list, .kj-embed #orderList { grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); }
+/* 카드: 원단 이름 → 만들 것 → 양과 금액 → 단추. 나머지는 접어 둔다 (2026-12-17 사용자) */
+.card .m-name { display: block; margin: 0; font-size: 26px; font-weight: 800; line-height: 1.35; color: #22304d; overflow-wrap: anywhere; }
+.card .m-what, .card .m-note { margin: 0; font-size: 20px; color: #544d45; overflow-wrap: anywhere; }
+.card .m-sum { display: block; margin: 4px 0 0; font-size: 26px; font-weight: 800; line-height: 1.35; color: #b4552c; }
+.row.item .m-it { flex: 1 1 100%; min-width: 0; }
+.row.item .m-name { font-size: 22px; } .row.item .m-sum { font-size: 22px; margin: 0; }
+.row.item .pill.st-preparing { display: none; } /* 준비 중인 줄에는 할 일 단추가 있으니 상태 이름표까지 두지 않는다 */
+.m-more summary { display: inline-flex; align-items: center; min-height: 48px; padding: 0 4px; font-size: 19px; font-weight: 700; color: #544d45; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.m-more[open] .grid2 { padding: 6px 0 4px; }
+.kj-embed #list, .kj-embed #orderList { align-items: start; } /* 한 카드를 펼쳐도 옆 카드는 그대로 */
 /* 휴대폰: 다시 제안 칸은 이름표를 위에 올려 '사유' 글이 잘리지 않게 */
 @media (max-width: 480px) { #quotesBox .card .panel .grid2 { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
 </style>
@@ -64,7 +73,7 @@ body { font-size: 20px; line-height: 1.55; }
     </div>
   </section>
   <section id="ordersBox" aria-label="결제된 주문" hidden>
-    <h2 class="q-section">결제된 주문 <small>[준비 중]을 챙겨 주세요</small></h2>
+    <h2 class="q-section">결제된 주문 <small>준비가 끝나면 [준비 완료]를 눌러 주세요</small></h2>
     <div id="orderList" aria-live="polite">
       <div class="empty-list" id="emptyOrders">결제된 주문이 아직 없어요.</div>
     </div>
