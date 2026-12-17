@@ -64,8 +64,10 @@ export function calcRequirement(inputs: Inputs, fabricWidthCm: number, rules: Ru
     const rule = rules.flat[inputs.item];
     if (!rule) return fail('unsupported_item');
     if (!intIn(inputs.widthCm, MAX_LENGTH_CM) || !intIn(inputs.heightCm, MAX_LENGTH_CM) || !intIn(inputs.count, MAX_COUNT)) return fail('invalid_input');
-    const pieceW = inputs.widthCm + rule.seamCm * 2;
-    const pieceH = inputs.heightCm + rule.seamCm * 2;
+    const sides = [inputs.widthCm + rule.seamCm * 2, inputs.heightCm + rule.seamCm * 2] as const;
+    // 180×120cm 식탁보처럼 가로만 원단 폭보다 길면 원단을 돌려 놓고 잘라요
+    const turned = rule.canTurn === true && sides[0] > fabricWidthCm && sides[1] <= fabricWidthCm;
+    const [pieceW, pieceH] = turned ? [sides[1], sides[0]] : sides;
     const pieces = inputs.count * rule.piecesPerItem;
     const perRow = Math.floor(fabricWidthCm / pieceW);
     if (perRow < 1) return fail('piece_wider_than_fabric');
@@ -73,7 +75,7 @@ export function calcRequirement(inputs: Inputs, fabricWidthCm: number, rules: Ru
     const needCm = rows * pieceH;
     return {
       ok: true, needCm, source: rule.source,
-      steps: [`조각 크기 ${pieceW}×${pieceH}cm × ${pieces}장 (시접 ${rule.seamCm}cm 포함)`, `한 줄에 ${perRow}장, ${rows}줄`, `필요한 길이 ${needCm}cm`],
+      steps: [`조각 크기 ${pieceW}×${pieceH}cm × ${pieces}장 (시접 ${rule.seamCm}cm 포함${turned ? ', 원단 폭에 맞게 돌려서 재단' : ''})`, `한 줄에 ${perRow}장, ${rows}줄`, `필요한 길이 ${needCm}cm`],
     };
   }
 

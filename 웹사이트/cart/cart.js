@@ -8,6 +8,7 @@
  * 결제가 끝나면 서버가 주문한 상품만 장바구니에서 빼요. 결제창을 닫으면 장바구니는 그대로예요.
  * 주문 내역 탭(#orders): 장바구니 주문을 탭을 열 때마다 서버(GET /api/shop/orders)에서 다시 읽어요.
  * 작품 하트·댓글 탭(#works): 손님 작품에 내가 누른 하트와 내가 단 댓글을 GET /api/hit?view=works 에서 읽어요 (작품 사진·제목은 data/works.json).
+ *   내가 올린 작품(2026-12-17)도 같은 탭 위쪽에. 고치기는 손님 작품 화면의 글쓰기 창(/?page=works&edit=번호)으로 가고, 지우기는 여기서 바로 해요.
  * KJCart.hooks.onPay 에 다른 함수를 넣으면 그것을 불러요(없으면 "결제하기"가 꺼져요).
  */
 (function () {
@@ -27,6 +28,7 @@
   var ORDER_FAIL = '주문을 만들지 못했어요. 잠시 뒤에 다시 눌러 주세요';
   var WORKS = '/api/hit?view=works';
   var TABS = ['cart', 'likes', 'orders', 'works'];
+  var WORK_STATUS = { wait: '확인 중이에요', ok: '손님 작품에 보여요', no: '고쳐 주세요' };
   var TITLES = { cart: '장바구니', likes: '찜한 원단', orders: '주문 내역', works: '작품 하트·댓글' };
   var LINE_STATUS = { preparing: '준비 중', ready: '준비 완료', cancelled: '품절로 취소되어 환불됐어요' };
   var WAITING = '결제를 기다리고 있어요';
@@ -150,7 +152,9 @@
   }
 
   // 디자이너 권이 하는 말 (2026-12-15 사용자 요청). n: 개수, 아직 못 읽었으면 null
-  function kwonSay(name, n) {
+  // own: 작품 탭에서 내가 올린 작품 수
+  function kwonSay(name, n, own) {
+    if (name === 'works' && own) return '올려 주신 작품이 ' + own + '개 있어요. 여기서 고치거나 지울 수 있어요';
     if (name === 'likes') return n === null ? '찜한 원단을 여기에 모아 둬요' : n ? '찜한 원단이 ' + n + '가지 있어요. 품절되기 전에 담아 보세요' : '아직 찜한 원단이 없네요. 마음에 드는 원단에 하트를 눌러 주세요';
     if (name === 'orders') return n === null ? '주문한 원단이 어디까지 준비됐는지 알려 드려요' : n ? '주문이 ' + n + '건 있어요. 준비 상태를 여기서 확인하세요' : '아직 주문이 없네요. 첫 원단을 같이 골라 볼까요?';
     if (name === 'works') return n === null ? '작품에 남긴 하트와 댓글을 모아 둬요' : n ? '작품 ' + n + '개에 마음을 남기셨네요. 제목을 누르면 다시 볼 수 있어요' : '아직 남긴 하트나 댓글이 없네요. 다른 손님의 작품을 구경해 보세요';
@@ -210,6 +214,7 @@
   var orderRows = [];       // orderHistory 결과
   var ordersLoaded = false;
   var workRows = [];        // myWorks 결과
+  var myPosts = [];         // 내가 올린 작품 (확인 중인 것도)
   var worksLoaded = false;
   var productNames = {};    // 주문 줄에 이름이 없을 때 공개 읽기로 채운 이름
   var picks = [];           // 빈 화면에 보여 줄 원단 (빈 탭을 처음 볼 때 한 번만 읽어요)
@@ -488,7 +493,8 @@
             h('span', { class: 'sub num' }, formatQty(l.qtyMa))),
           h('div', { class: 'o-side' },
             h('span', { class: 'o-amount num' }, formatWon(l.amount)),
-            l.statusText ? h('span', { class: 'o-state' + tone }, l.statusText) : null));
+            l.statusText ? h('span', { class: 'o-state' + tone }, l.statusText) : null),
+          tone === ' is-ready' && isCatalog(id) ? h('a', { class: 'o-make', href: '/?page=works&make=' + encodeURIComponent(id) }, '이 원단으로 만든 작품 올리기') : null);
       })),
       o.pending ? h('div', { class: 'o-foot' },
         h('span', { class: 'sub' }, o.statusText),
@@ -503,8 +509,9 @@
     empty.hidden = !ordersLoaded || orderRows.length > 0;
   }
 
+  function workPhoto(url) { return /^https:/i.test(url || '') ? safeImg(url) : safeImg('/' + String(url || '').replace(/^\/+/, '')); }
   function workCard(w) {
-    var src = safeImg('/' + String(w.photo || '').replace(/^\/+/, ''));
+    var src = workPhoto(w.photo);
     return h('li', { class: 'w-card', 'data-work': w.id },
       src ? h('img', { class: 'c-thumb', src: src, alt: '', loading: 'lazy', width: '400', height: '400' }) : emptyThumb(),
       h('div', { class: 'c-info' },
@@ -518,6 +525,28 @@
           return h('li', null, h('span', { class: 'sub' }, dateText(c.at),
             btn('삭제', 'work-uncomment', c.id, function () { uncommentWork(w.id, c.id); }, { ghost: true, aria: '내 댓글 삭제' })), c.body);
         })) : null));
+  }
+
+  // 내가 올린 작품 한 장: 지금 상태, 고치기, 지우기
+  function postCard(p) {
+    var src = workPhoto(p.photo);
+    return h('li', { class: 'w-card', 'data-post': p.id },
+      src ? h('img', { class: 'c-thumb', src: src, alt: '', loading: 'lazy', width: '400', height: '400' }) : emptyThumb(),
+      h('div', { class: 'c-info' },
+        h('strong', { class: 'c-name' }, p.status === 'ok' ? h('a', { href: '/#work-' + p.id }, p.title) : p.title),
+        h('span', { class: 'w-marks' }, h('span', { class: 'o-state' + (p.status === 'ok' ? ' is-ready' : p.status === 'no' ? ' is-bad' : '') }, WORK_STATUS[p.status] || ''), h('span', null, p.date)),
+        p.status === 'no' && p.reason ? h('p', { class: 'w-why' }, '이유: ' + p.reason) : null,
+        h('div', { class: 'w-do' },
+          h('a', { href: '/?page=works&edit=' + encodeURIComponent(p.id), 'aria-label': p.title + ' 고치기' }, '고치기'),
+          btn('지우기', 'post-delete', p.id, function () { deletePost(p); }, { ghost: true, aria: p.title + ' 지우기' }))));
+  }
+  function deletePost(p) {
+    if (typeof window.confirm === 'function' && !window.confirm("'" + p.title + "' 작품을 지울까요? 하트와 댓글도 함께 지워지고, 되돌릴 수 없어요.")) return;
+    mutate(async function () {
+      await api(WORKS, { action: 'delete', work: p.id });
+      myPosts = myPosts.filter(function (x) { return x.id !== p.id; });
+      workRows = workRows.filter(function (x) { return x.id !== p.id; });
+    }, false);
   }
 
   // 2026-12-16 사용자 요청: 작품 하트·댓글 탭에서 바로 지우기 (서버 규칙은 api/_works.mjs: 하트는 on:false, 댓글은 쓴 사람만 uncomment)
@@ -537,9 +566,12 @@
 
   function renderWorks() {
     $('works-list').replaceChildren.apply($('works-list'), workRows.map(workCard));
+    $('posts-list').replaceChildren.apply($('posts-list'), myPosts.map(postCard));
+    $('posts-box').hidden = !myPosts.length;
+    $('works-said-title').hidden = !myPosts.length || !workRows.length;
     var empty = $('works-empty');
-    empty.textContent = '남긴 하트나 댓글이 없어요';
-    empty.hidden = !worksLoaded || workRows.length > 0;
+    empty.textContent = '올린 작품도, 남긴 하트나 댓글도 없어요';
+    empty.hidden = !worksLoaded || workRows.length > 0 || myPosts.length > 0;
   }
 
   function render() {
@@ -553,11 +585,11 @@
 
   // 큰 제목(화면 읽기 프로그램에만 들려줘요), 탭의 개수, 권의 말
   function renderHead() {
-    var n = { cart: view ? view.items.length : null, likes: likesLoaded ? likeIds.length : null, orders: ordersLoaded ? orderRows.length : null, works: worksLoaded ? workRows.length : null };
+    var n = { cart: view ? view.items.length : null, likes: likesLoaded ? likeIds.length : null, orders: ordersLoaded ? orderRows.length : null, works: worksLoaded ? workRows.length + myPosts.length : null };
     TABS.forEach(function (t) { $('n-' + t).textContent = n[t] ? String(n[t]) : ''; });
     $('cart-count').textContent = (n.cart || 0) + '가지';
     $('page-title').textContent = TITLES[tab];
-    $('kwon-say').textContent = kwonSay(tab, n[tab]);
+    $('kwon-say').textContent = kwonSay(tab, n[tab], myPosts.length);
     var fig = $('kwon').querySelector && $('kwon').querySelector('img'), face = kwonFace(tab, n[tab]);
     if (fig && fig.getAttribute('src') !== face) fig.setAttribute('src', face);
     renderPicks(n[tab] === 0);
@@ -739,7 +771,9 @@
   async function loadWorks() {
     try {
       var got = await Promise.all([KJ.api(WORKS, null, 'GET', { quiet: true }), readWorks()]);
-      workRows = myWorks(got[1] && got[1].works, got[0] && got[0].works);
+      var said = got[0] || {}, posts = Array.isArray(said.posts) ? said.posts : [];
+      myPosts = Array.isArray(said.mine) ? said.mine : [];
+      workRows = myWorks(posts.concat((got[1] && got[1].works) || []), said.works);
       worksLoaded = true;
     } catch (e) {
       if (tab === 'works') fail(e);

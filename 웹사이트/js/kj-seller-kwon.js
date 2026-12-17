@@ -75,12 +75,11 @@
       if (r.saving) return t('run', '새 원단을 저장하고 있어요!', '저장이 끝날 때까지 이 화면을 닫지 말아 주세요.');
       if (r.err) return t('alert', '저장하지 못했어요!', '적으신 내용은 그대로 있어요. 잠시 뒤 [이대로 등록하기]를 다시 눌러 주세요.');
       if (r.miss.length) return t('check', '제가 채워 봤어요. ' + r.miss.length + '칸만 더 알려 주세요.', '남은 칸: ' + r.miss.join(', ') + '. 제가 채운 칸도 맞는지 봐 주세요.');
-      if (r.poster) return t('thanks', '홍보 포스터가 나왔어요!', '점선 글자를 누르면 바로 고칠 수 있어요. 다 됐으면 [이대로 등록하기]를 눌러 주세요.');
-      return t('check', '다 채웠어요! 한번 봐 주세요.', '틀린 곳이 없으면 [다음: 홍보 포스터 확인하기]를 눌러 주세요.');
+      return t('thanks', '홍보 포스터가 나왔어요!', '점선 글자를 누르면 바로 고칠 수 있어요. 다 됐으면 [이대로 등록하기]를 눌러 주세요.');
     }
     if (r.step === 3) return t('thanks', '새 원단을 등록했어요!', r.saved ? '홍보 포스터도 만들었어요. 내 상품에서 언제든 볼 수 있어요.' : '홍보 포스터도 만들었어요. 지금은 예시라서 새로고침하면 사라져요.');
-    if (r.file) return t('thanks', '영상 잘 받았어요!', '이제 2번에서 원단을 말로 설명해 주세요. 폭과 가격은 사장님만 아시니까요.');
-    return t('basic', '찍고 말씀만 하세요. 칸은 제가 채울게요.', '15초 영상 하나와 설명 몇 마디면 돼요. 마지막에 맞는지만 봐 주세요.');
+    if (r.file) return t('thanks', '영상 잘 받았어요!', '아래 분석 단추를 눌러 주세요. 영상에서 말씀하신 대로 칸을 채울게요.');
+    return t('basic', '찍고 말씀만 하세요. 칸은 제가 채울게요.', '15초 영상을 찍으면서 말로 설명해 주세요. 마지막에 포스터만 봐 주세요.');
   }
 
   function sayMine(f) {
@@ -139,7 +138,20 @@
   /** 메뉴 옆 숫자: 상인이 답하거나 준비할 건수 */
   function badge(f) { return f.role === 'live' && f.jobs && f.jobs.live ? f.jobs.new + f.jobs.prep : 0; }
 
-  var KJKwon = { FACES: FACES, TABS: TABS, say: say, mood: mood, adRest: adRest, badge: badge, pockets: pockets, ended: ended };
+  /** 분석하는 동안 권이 뛰어가는 길 (2026-12-17 사용자: 진행 순서를 권이 뛰어가도록).
+   *  marks: 줄마다 '' | 'run' | 'done'. 돌려주는 값은 갈 곳 x(0~1)와 걸리는 시간 ms.
+   *  AI 를 기다리는 줄이 오래 걸려서 길의 대부분을 주고, 끝났다는 소식 전에는 그 줄의 끝까지 가지 않는다 */
+  function runTo(marks) {
+    var n = marks.length, i = n - 1;
+    while (i >= 0 && !marks[i]) i--;
+    if (i < 0) return { x: 0, ms: 0 };
+    var ends = n === 4 ? [.14, .8, .92, 1] : n === 2 ? [.16, 1] : marks.map(function (m, k) { return (k + 1) / n; });
+    if (marks[i] === 'done') return { x: ends[i], ms: 350 };
+    var from = i ? ends[i - 1] : 0, long = i === 1;
+    return { x: from + (ends[i] - from) * .92, ms: long ? (n === 2 ? 14000 : 32000) : 450 };
+  }
+
+  var KJKwon = { FACES: FACES, runTo: runTo, TABS: TABS, say: say, mood: mood, adRest: adRest, badge: badge, pockets: pockets, ended: ended };
   if (typeof module !== 'undefined' && module.exports) { module.exports = KJKwon; return; }
   root.KJKwon = KJKwon;
 

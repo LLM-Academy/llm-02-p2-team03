@@ -26,7 +26,7 @@ test('결제된 견적은 결제된 주문에만 보이고, 손님·만들 제�
   const p = await page({ quotes: [quote('Q1', 'requested'), quote('Q2', 'awaiting_payment'), quote('Q3', 'preparing'), quote('Q4', 'ready')], orders: [order('O3', 'Q3', 'preparing'), order('O4', 'Q4', 'ready'), order('O5', undefined, 'preparing')] });
   assert.deepEqual(p.left().map((t) => /Q\d/.exec(t)![0]), ['Q1', 'Q2']);
   assert.equal(p.right().length, 3);
-  for (const w of ['견적 Q3', '시험손님', '앞치마', '내일']) assert.ok(p.right()[0].includes(w), w);
+  for (const w of ['견적 번호Q3', '시험손님', '앞치마', '내일']) assert.ok(p.right()[0].includes(w), w);
   assert.ok(!p.right()[2].includes('만들 제품')); // 장바구니 주문에는 견적 정보가 없다
 });
 
@@ -44,7 +44,7 @@ test('보고 있는 동안 손님이 결제하면 왼쪽에서 오른쪽으로 �
   data.quotes = [data.quotes[0], quote('Q2', 'preparing')]; data.orders = [order('O2', 'Q2', 'preparing')];
   p.subs.order_items(); await flush(); p.subs.quote_requests(); await flush();
   assert.equal(p.left().length, 1);
-  assert.ok(p.right()[0].includes('견적 Q2') && p.right()[0].includes('앞치마'));
+  assert.ok(p.right()[0].includes('견적 번호Q2') && p.right()[0].includes('앞치마'));
   assert.equal(findAll(p.$('list'), (e: any) => e.tagName === 'INPUT')[0], typing);
 });
 

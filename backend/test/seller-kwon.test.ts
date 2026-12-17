@@ -84,10 +84,16 @@ test('글자가 칸에 맞게: 가게 카드의 위치 칸은 좁으면 줄을 �
   assert.match(html, /<div class="sloc" data-row="loc">[^\n]*\$\{PE\('floor',x\.floor,'층',1\)\}층 \$\{PE\('ho',x\.ho,'호수',1\)\}호<\/div>/);
 });
 
-test('등록 확인 칸: 가격 안내 글이 다 보이고, 휴대폰에서는 한 칸씩 (2026-12-16 점검)', () => {
-  const css = read('css/seller-kwon.css');
-  assert.match(css, /\.fgrid \.mini\.num\{width:100%;max-width:220px\}/);
-  assert.match(css, /@media \(max-width:480px\)\{\.fgrid\{grid-template-columns:minmax\(0,1fr\)\}/);
+test('상품 등록: 글로 적기 칸과 확인 단계 없이 분석이 끝나면 바로 포스터로 간다 (2026-12-17 사용자)', () => {
+  const html = read('seller/index.html');
+  assert.match(html, /\['영상 올리기','AI 분석','포스터','등록 완료'\]/);
+  assert.doesNotMatch(html, /id="said"|내용이 맞는지 확인해 주세요|st\.step=2\b|id="toCheck"/);
+  assert.equal(html.match(/st\.step=3;render\(\);topGo\(\)/g)?.length, 4);
+  // 확인 단계가 하던 일(안내 글, 대표 사진 고르기)은 포스터 화면이 맡는다
+  const poster = html.slice(html.indexOf('if(st.step===3)return'), html.indexOf('id="regBtn"'));
+  for (const w of ['st.p.warn', 'posterHTML(true)', 'thumbRow()']) assert.ok(poster.includes(w), w);
+  // 분석 화면의 순서 글은 화면을 읽어 주는 기기에만 남긴다 (뛰어가는 권의 위치도 이걸로 셈한다)
+  assert.match(html, /<ul class="prog sr" id="prog">/);
 });
 
 // 2026-12-16 사용자: 완료되면 권의 얼굴도 말도 바뀌어야 한다 (등록이 끝나면 곧바로 첫 단계로 돌아가서 기본 얼굴로 처음 말만 했음)
@@ -139,4 +145,19 @@ test('가게 정보: 빈칸이 있으면 몇 칸인지 말하고, 다 찼을 때
   assert.match(K.say({ tab: 'shop', shop: { miss: [] } }).title, /다 채웠어요/);
   // 꼭 채워야 저장되는 가게 이름·위치만 권에게 알린다 (PR 69)
   assert.ok(read('seller/index.html').includes("tell('shop',{miss:m.filter(k=>k==='가게 이름'||k==='위치')})"), '화면이 꼭 필요한 빈칸을 권에게 알려 준다');
+});
+
+test('분석하는 동안 뛰어가는 권: 앞으로만 가고, 끝났다는 소식 전에는 단추에 닿지 않는다', () => {
+  for (const n of [2, 4]) {
+    let last = 0;
+    for (let i = 0; i < n; i++) for (const now of ['run', 'done']) {
+      const { x, ms } = K.runTo(Array.from({ length: n }, (_, k) => (k < i ? 'done' : k === i ? now : '')));
+      assert.ok(x > last && ms > 0, `${n}줄 중 ${i + 1}번째 ${now}`);
+      if (now === 'run') assert.ok(x < 1);
+      last = x;
+    }
+    assert.equal(last, 1);
+  }
+  assert.deepEqual(K.runTo(['', '', '', '']), { x: 0, ms: 0 });
+  assert.ok(K.runTo(['done', 'run', '', '']).ms >= 20000, 'AI 를 기다리는 20~40초 동안 계속 나아간다');
 });
