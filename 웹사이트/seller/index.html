@@ -376,6 +376,7 @@ body,body *{font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacS
 h1,.hero h1,.sec h2,.poster h3,.mhead h1{font-family:"Nanum Myeongjo","Noto Serif KR",AppleMyungjo,serif;letter-spacing:-.3px}
 </style>
 <link rel="stylesheet" href="/css/seller-kwon.css">
+<link rel="stylesheet" href="/css/kj-talk.css">
 <style id="simple">
 /* 2026-12-16 피드백으로 더한 기능의 모양. 색과 버튼은 배포본(seller-kwon.css)을 그대로 따라요.
    상인 전용 띠 · 견적 상태 띠 · 여러 원단 한 번에 · 포스터 안에서 고치기 · 필수 빈칸 표시 */
@@ -500,7 +501,7 @@ ol.steps,.steps{grid-template-columns:repeat(4,minmax(0,1fr))!important} /* 단�
   <p class="who">상인 고객센터 053-000-0000 (시연용)</p>
 </div></header>
 <nav class="gnb"><div class="in">
-  <div class="menu" id="menu"><a href="#" data-v="dash">대시보드</a><a class="on" href="#" data-v="reg">상품 등록</a><a href="#" data-v="mine">내 상품</a><a href="#" data-v="quote">견적·주문</a><a href="#" data-v="shop">가게 정보</a></div>
+  <div class="menu" id="menu"><a href="#" data-v="dash">대시보드</a><a class="on" href="#" data-v="reg">상품 등록</a><a href="#" data-v="mine">내 상품</a><a href="#" data-v="quote">견적·주문</a><a href="#" data-v="talk">손님 문의</a><a href="#" data-v="shop">가게 정보</a></div>
 </div></nav>
 <!-- 디자이너 권의 자리: 지금 할 일을 말해 줘요. 말은 js/kj-seller-kwon.js, 광고 쪽지(#kw-ad)는 js/kj-seller.js -->
 <section class="kw" id="kw" data-ad="none" aria-label="디자이너 권의 안내"><div class="kw-in">
@@ -534,11 +535,14 @@ ol.steps,.steps{grid-template-columns:repeat(4,minmax(0,1fr))!important} /* 단�
   <div class="fbar" id="qfilter"></div>
   <div class="qlist" id="qlist"></div>
  </div>
+ <!-- 손님이 글로 물어본 것과 견본 신청 (2026-12-17 사용자 요청, js/kj-talk.js) -->
+ <div class="view" id="v-talk" hidden><div id="talk-box"><p class="mode">상인 계정으로 로그인하면 손님이 물어본 글과 견본 신청이 여기에 나와요.</p></div></div>
  <div class="view" id="v-shop" hidden>
   <div class="shopgrid">
     <form class="sform" id="sform"></form>
     <aside><h2 class="serif">가게 사진</h2><div id="sphoto" class="sphoto"></div><div id="spreview"></div></aside>
   </div>
+  <div id="leave-box"></div>
  </div>
 </div>
 <footer class="foot"><div><span><img class="flogo" src="/images/logo-light.png" alt="큰장이음">대구광역시 중구 서문시장 · 원단 상인과 손님을 잇는 웹 연결 플랫폼</span><span id="demoFoot">시연 버전 · 등록한 내용은 저장되지 않아요</span></div></footer>
@@ -1098,7 +1102,7 @@ function menuGo(v){const here=!$('v-'+v).hidden;
   if(v==='mine'&&here){mf.f='all';mf.q=''}
   if(v==='quote'&&here)qf='all';
   go(v);try{history.replaceState(null,'','#'+v)}catch(e){}}
-function go(v,noTop){tell('tab',v);['dash','reg','mine','quote','shop'].forEach(k=>$('v-'+k).hidden=k!==v);if(v==='dash'&&window.KJDash)KJDash.show();if(v==='quote')quote();if(v==='shop')shop();
+function go(v,noTop){tell('tab',v);['dash','reg','mine','quote','talk','shop'].forEach(k=>$('v-'+k).hidden=k!==v);if(v==='dash'&&window.KJDash)KJDash.show();if(v==='quote')quote();if(v==='shop')shop();if(v==='talk'&&window.KJSeller&&KJSeller.talkBox)KJSeller.talkBox.show();
   document.querySelectorAll('#menu a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));if(v==='mine')mine();if(v==='quote'&&window.KJKwon)KJKwon.count();if(!noTop)window.scrollTo({top:0})}
 document.addEventListener('click',e=>{const a=e.target.closest('#menu a');if(a){e.preventDefault();if(a.dataset.v)menuGo(a.dataset.v);else toast('아직 없는 화면이에요');return}
   const g=e.target.closest('[data-go]');if(g){e.preventDefault();if(g.dataset.go==='upload'){go('reg',true);if(st.step!==0||st.file)reset();requestAnimationFrame(()=>{const el=document.querySelector('#v-reg .sec'),z=parseFloat(document.documentElement.style.zoom)||1;window.scrollTo({top:Math.max(0,(el.getBoundingClientRect().top+scrollY)*(CSS.supports('zoom','1')&&!('currentCSSZoom' in el)?z:1)-80),behavior:'smooth'})});return}go(g.dataset.go);return}
@@ -1239,7 +1243,7 @@ $('qlist').addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(
   if(to==='ok'&&q.measure)q.measureMsg='실측 가능 날짜를 보냈어요';
   q.st=to;quote();toast(to==='ok'?'손님에게 확인을 보냈어요 (예시)':to==='ready'?'손님에게 준비 완료를 알렸어요 (예시)':to==='no'?'판매 어려움으로 답했어요 (예시)':'요청을 다시 열었어요')});
 // 2026-12-16 피드백: 처음 들어오면 가게 정보부터 (등록해야 상품 등록이 열려요)
-{const h=location.hash.slice(1);if(!shopOK())setTimeout(()=>{go('shop');try{history.replaceState(null,'','#shop')}catch(e){}},0);else if(['reg','mine','shop'].includes(h))setTimeout(()=>go(h),0)}
+{const h=location.hash.slice(1);if(['quote','talk'].includes(h))setTimeout(()=>go(h),0);/* 알림을 눌러 온 길 */else if(!shopOK())setTimeout(()=>{go('shop');try{history.replaceState(null,'','#shop')}catch(e){}},0);else if(['reg','mine','shop'].includes(h))setTimeout(()=>go(h),0)}
 render();
 
 // 버셀 시연 버전: 저장소·AI·로그인·마이크 연결 없음
@@ -1252,6 +1256,8 @@ if($('gsw'))$('gsw').innerHTML=[['#ece3d1','#d8cab0',0],['#dfe5ef','#b9c6dc',1],
 <script src="/js/kj-config.js"></script>
 <script src="/js/kj-client.js"></script>
 <script src="/js/kj-pay.js"></script>
+<script src="/js/kj-talk.js"></script>
+<script src="/js/kj-leave.js"></script>
 <script src="/js/kj-seller.js"></script>
 <script src="/js/kj-dashboard.js"></script>
 <script src="/js/kj-seller-kwon.js"></script>

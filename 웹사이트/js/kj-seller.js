@@ -656,9 +656,20 @@
     });
   }
 
+  // 손님 문의·견본 신청, 알림 종, 회원 탈퇴 (2026-12-17 사용자 요청: js/kj-talk.js, js/kj-leave.js)
+  function mountTalk(kj, u) {
+    if (window.KJLeave) window.KJLeave.mount(document.getElementById('leave-box'), kj, u);
+    var host = document.getElementById('talk-box');
+    if (!window.KJTalk || !host) return;
+    window.KJTalk.bell(kj, u, document.querySelector('.sbar'));
+    KJSeller.talkBox = window.KJTalk.inbox(host, kj, 's', function (n, all) { if (window.KJKwon) window.KJKwon.set('talk', { n: n, all: all }); });
+    KJSeller.talkBox.load();
+  }
+
   function openFromHash() {
-    if (window.location.hash !== '#quote') return;
-    var a = document.querySelector('#menu a[data-v="quote"]');
+    var to = window.location.hash.slice(1);
+    if (to !== 'quote' && to !== 'talk') return;
+    var a = document.querySelector('#menu a[data-v="' + to + '"]');
     if (a) a.click();
   }
 
@@ -678,6 +689,7 @@
         showMine(kj);
         showShop(kj);
         mountStorePhoto(kj, u);
+        mountTalk(kj, u);
         // 광고 중이면 만료까지 남은 날, 끝나기 7일 전부터 비상 알림(서버가 골라 줘요), 광고가 없으면 권하는 말. 못 읽으면 조용히 넘어가요
         var adHost = topHost();
         if (adHost) KJSeller.watchAd(kj, adHost);

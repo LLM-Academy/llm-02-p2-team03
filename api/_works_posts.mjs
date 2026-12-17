@@ -16,7 +16,7 @@ export const MAX_POSTS = 20; // 한 사람이 올려 둘 수 있는 작품 수
 const MAX_PHOTO = 3 * 1024 * 1024; // 화면이 1400 으로 줄여 올리므로 보통 0.4MB
 const ID = /^u[0-9a-f]{12}$/;
 const FABRIC = /^[A-Za-z0-9_-]{1,40}$/;
-const slot = (uid) => `works:slot:${uid}`; // 받아 둔 사진 자리 (아직 작품에 안 쓴 것)
+export const slot = (uid) => `works:slot:${uid}`; // 받아 둔 사진 자리 (아직 작품에 안 쓴 것)
 const no = (status, message) => ({ status, body: { error: message, message } });
 const ok = (body, status = 200) => ({ status, body });
 const day = (at) => new Date(Date.parse(at) + 9 * 3600000).toISOString().slice(0, 10);

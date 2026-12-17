@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="/css/style.css">
 <link rel="stylesheet" href="/quote/quote.css">
 <link rel="stylesheet" href="/cart/cart.css">
+<link rel="stylesheet" href="/css/kj-talk.css">
 </head>
 <body>
 <header class="site-header kj-top">
@@ -49,10 +50,11 @@
     <a id="merchant-link" href="/quote/merchant.html">상인 화면으로 가기</a>
   </div>
 
-  <div id="tabs" class="c-tabs" role="tablist" aria-label="장바구니, 찜, 주문 내역, 작품 하트와 댓글">
+  <div id="tabs" class="c-tabs" role="tablist" aria-label="장바구니, 찜, 주문 내역, 문의와 견본, 작품 하트와 댓글">
     <button type="button" id="tab-cart" role="tab" aria-selected="true" aria-controls="panel-cart">장바구니<span id="n-cart" class="c-n"></span></button>
     <button type="button" id="tab-likes" role="tab" aria-selected="false" aria-controls="panel-likes" tabindex="-1">찜<span id="n-likes" class="c-n"></span></button>
     <button type="button" id="tab-orders" role="tab" aria-selected="false" aria-controls="panel-orders" tabindex="-1">주문 내역<span id="n-orders" class="c-n"></span></button>
+    <button type="button" id="tab-talk" role="tab" aria-selected="false" aria-controls="panel-talk" tabindex="-1">문의·견본<span id="n-talk" class="c-n"></span></button>
     <button type="button" id="tab-works" role="tab" aria-selected="false" aria-controls="panel-works" tabindex="-1">작품 하트·댓글<span id="n-works" class="c-n"></span></button>
   </div>
 
@@ -98,6 +100,9 @@
     <ul id="orders-list" class="c-list" aria-label="주문 내역"></ul>
   </section>
 
+  <!-- 가게에 물어본 것과 견본 신청 (2026-12-17 사용자 요청, js/kj-talk.js) -->
+  <section id="panel-talk" role="tabpanel" aria-labelledby="tab-talk" hidden><div id="talk-box"></div></section>
+
   <!-- 손님 작품에 내가 누른 하트와 내가 단 댓글 (2026-12-16 사용자 요청) -->
   <section id="panel-works" role="tabpanel" aria-labelledby="tab-works" hidden>
     <div class="c-empty">
@@ -124,6 +129,9 @@
     </div>
     <ul id="picks-list"></ul>
   </section>
+
+  <!-- 회원 탈퇴 (2026-12-17, js/kj-leave.js) -->
+  <div id="leave-box"></div>
 </main>
 
 <!-- 원단 이름을 누르면 이 화면에서 여는 원단 정보 창 (2026-12-16 점검: 첫 화면으로 나가지 않게). 내용은 cart.js openFabric -->
@@ -137,6 +145,8 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="/js/kj-config.js"></script>
 <script src="/js/kj-client.js"></script>
+<script src="/js/kj-talk.js"></script>
+<script src="/js/kj-leave.js"></script>
 <script src="/js/kj-nav.js"></script>
 <script src="/quote/common.js"></script>
 <script src="/js/kj-pay.js"></script>

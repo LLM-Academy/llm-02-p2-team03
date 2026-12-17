@@ -728,8 +728,12 @@
           <button class="btn btn-accent" type="button" data-fd-add${f.soldOut ? ' disabled' : ''}>${f.soldOut ? '품절이에요' : '장바구니 담기'}</button>
           <button class="btn btn-line" type="button" data-fd-like aria-pressed="false">찜하기</button>
         </div>
+        <div class="fd-actions fd-talk">
+          <button class="btn btn-line" type="button" data-fd-talk="ask">가게에 물어보기</button>
+          ${f.swatch ? '<button class="btn btn-line" type="button" data-fd-talk="swatch">견본 신청</button>' : ''}
+        </div>
         ${f.soldOut ? '' : `<a class="fd-quote" href="/?quote=1&fabric=${encodeURIComponent(f.id)}"><img src="images/kwon/kwon-face.webp" alt="" width="40" height="40"><span><b>이 원단, 얼마나 사야 할까요?</b><small>만들 것을 말하면 필요한 양과 값을 알려 드려요</small></span><span aria-hidden="true">→</span></a>`}
-        <p class="fd-note">화면에 따라 실제 색과 조금 달라 보일 수 있어요.${f.swatch ? ' 색이 걱정되면 견본(스와치)을 먼저 받아 보세요.' : ''}</p>
+        <p class="fd-note">화면에 따라 실제 색과 조금 달라 보일 수 있어요.${f.swatch ? ' 색이 걱정되면 위의 [견본 신청]으로 견본(스와치)을 먼저 받아 보세요.' : ''}</p>
         <dl class="fd-spec">${specRows(f).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
         <p class="fd-source">${f.sourceUrl ? `원단 정보: <a href="${esc(f.sourceUrl)}" target="_blank" rel="noopener">SWATCHON 공개 자료</a>` : '원단 정보: 상인이 올린 내용'} · 가게는 시연용 가상 가게예요</p>
       </div>
@@ -743,6 +747,10 @@
     const push = !wasOpen && !location.hash.startsWith('#fabric-');
     if (!wasOpen) histAdded = push;
     history[push ? 'pushState' : 'replaceState'](null, '', `#fabric-${f.id}`);
+  }
+  // 가게에 물어보기 · 견본 신청 (2026-12-17, js/kj-talk.js). 로그인 도구가 올 때까지 기다린다
+  async function talkTo(f, storeName, mode) {
+    try { await window.KJTalk.ask(await kjReady, { id: f.id, name: f.name, storeName }, mode); } catch { toast('지금은 열지 못해요. 잠시 뒤 다시 눌러 주세요.'); }
   }
   let histAdded = false; // 이 창을 열며 방문 기록을 한 칸 만들었는지
   dlg.addEventListener('close', () => {
@@ -774,6 +782,8 @@
     const f = pick && byId[pick.id];
     if (!f) return;
     if (e.target.closest('[data-fd-like]')) { toggleLike(f.id); return; }
+    const talk = e.target.closest('[data-fd-talk]');
+    if (talk) { talkTo(f, (storeById[f.storeId] || {}).name, talk.dataset.fdTalk); return; }
     const addBtn = e.target.closest('[data-fd-add]');
     if (addBtn && !pick.color && colorGroups(f).length) {
       colorNote('색을 먼저 골라 주세요.');
@@ -1994,7 +2004,7 @@
     const ask = e.target.closest('[data-ask]');
     if (ask) {
       const f = byId[ask.dataset.ask];
-      toast(`${f.shop}에 ‘${f.name}’ 가격·재고 문의는 주문카드 기능에서 만들어요.`);
+      talkTo(f, f.shop, 'ask');
       return;
     }
     // 원단 이름·'색 고르고 담기'·사진을 누르면 자세히 보기

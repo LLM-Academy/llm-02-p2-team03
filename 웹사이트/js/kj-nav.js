@@ -201,7 +201,7 @@
   function showAccount() {
     var kj = window.KJ;
     if (!kj || !kj.ready) return;
-    kj.user().then(function (u) { KJNav.applyAccount(wired, u, kj); KJNav.mountSellerReturn(u); }).catch(function () { /* 로그인 전 모습 그대로 */ });
+    kj.user().then(function (u) { KJNav.applyAccount(wired, u, kj); KJNav.mountSellerReturn(u); if (window.KJTalk && window.KJTalk.bell) window.KJTalk.bell(kj, u, document.querySelector('.account')); }).catch(function () { /* 로그인 전 모습 그대로 */ });
   }
 
   function loadAccount() {

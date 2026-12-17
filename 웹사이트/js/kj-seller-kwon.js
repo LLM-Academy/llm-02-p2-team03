@@ -22,7 +22,7 @@
     check: { src: '/images/kwon/kwon-stand.webp', alt: '원단 견본을 들고 서 있는 디자이너 권' }, // 사장님이 내용을 확인할 차례
     sorry: { src: '/images/kwon/kwon-sorry.webp', alt: '걱정스러운 얼굴로 원단 견본을 쥔 디자이너 권' } // 빈칸이 남았거나 보여 줄 것이 없을 때 (급한 일은 alert)
   };
-  var TABS = { dash: '대시보드', reg: '상품 등록', mine: '내 상품', quote: '견적·주문', shop: '가게 정보' };
+  var TABS = { dash: '대시보드', reg: '상품 등록', mine: '내 상품', quote: '견적·주문', talk: '손님 문의', shop: '가게 정보' };
   var LOGIN = { label: '로그인하기', href: '/login/?next=%2Fseller%2F' };
   var t = function (mood, title, text, links) { return { mood: mood, title: title, text: text, links: links || [] }; };
   var go = function (label, tab) { return { label: label, go: tab }; };
@@ -49,6 +49,14 @@
     if (j.new) return t(j.late ? 'alert' : 'basic', '답을 기다리는 요청이 ' + j.new + '건 있어요.', '[수락], [다시 제안], [불가] 중에서 골라 주세요.' + (j.prep ? ' 준비할 주문도 ' + j.prep + '건 있어요.' : ''));
     if (j.prep) return t(j.late ? 'alert' : 'basic', '준비할 주문이 ' + j.prep + '건 있어요.', '원단을 다 챙기셨으면 준비가 끝났다고 눌러 주세요.');
     return t('thanks', '모두 답하셨어요!', j.pay ? '이제 손님 결제를 기다리면 돼요. 기다리는 건이 ' + j.pay + '건 있어요.' : '새 요청이 오면 메뉴 옆에 숫자로 알려 드릴게요.');
+  }
+
+  function sayTalk(f) {
+    if (f.role !== 'live') return t('basic', '손님이 글로 물어보는 곳이에요.', '상인 계정으로 로그인하면 우리 가게에 온 문의가 보여요.', f.role === 'login' ? [LOGIN] : []);
+    if (!f.talk) return t('basic', '손님 문의를 가져오고 있어요.', '잠시만 기다려 주세요.');
+    if (f.talk.n) return t('basic', '답을 기다리는 손님이 ' + f.talk.n + '명 있어요.', '손님 이름을 누르면 글을 읽고 답할 수 있어요.');
+    if (!f.talk.all) return t('basic', '아직 온 문의가 없어요.', '손님이 물어보거나 견본을 신청하면 메뉴 옆에 숫자로 알려 드릴게요.');
+    return t('thanks', '문의에 모두 답하셨어요!', '새 글이 오면 메뉴 옆에 숫자로 알려 드릴게요.');
   }
 
   /** 여러 원단을 한 번에 올렸을 때. b = { total, busy, ready, ok(빈칸 없이 준비됨), err, done, saving } */
@@ -99,7 +107,7 @@
     return t('thanks', '가게 정보를 다 채웠어요!', '맞는지 보고 맨 아래 저장 단추를 눌러 주세요.');
   }
 
-  var SAY = { dash: sayDash, reg: sayReg, mine: sayMine, quote: sayQuote, shop: sayShop };
+  var SAY = { dash: sayDash, reg: sayReg, mine: sayMine, quote: sayQuote, talk: sayTalk, shop: sayShop };
   /** 화면의 사실 → 권의 말 { mood, title, text, links: [{ label, go | href }] } */
   function say(f) {
     if (f.done && f.done.tab === f.tab) return { mood: 'thanks', done: true, title: f.done.title, text: f.done.text, links: f.done.links || [] };
@@ -190,7 +198,11 @@
     band.dataset.mood = m;
   };
   function drawBadge() {
-    var a = document.querySelector('#menu a[data-v="quote"]'), n = badge(facts);
+    badgeOn('quote', badge(facts));
+    badgeOn('talk', facts.role === 'live' && facts.talk ? facts.talk.n : 0);
+  }
+  function badgeOn(tab, n) {
+    var a = document.querySelector('#menu a[data-v="' + tab + '"]');
     if (!a) return;
     var em = a.querySelector('em');
     if (!n) { if (em) em.remove(); return; }

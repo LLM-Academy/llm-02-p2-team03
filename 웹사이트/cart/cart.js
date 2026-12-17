@@ -27,9 +27,9 @@
   var BAD_ADD = '상품 주소가 올바르지 않아요';
   var ORDER_FAIL = '주문을 만들지 못했어요. 잠시 뒤에 다시 눌러 주세요';
   var WORKS = '/api/hit?view=works';
-  var TABS = ['cart', 'likes', 'orders', 'works'];
+  var TABS = ['cart', 'likes', 'orders', 'talk', 'works'];
   var WORK_STATUS = { wait: '확인 중이에요', ok: '손님 작품에 보여요', no: '고쳐 주세요' };
-  var TITLES = { cart: '장바구니', likes: '찜한 원단', orders: '주문 내역', works: '작품 하트·댓글' };
+  var TITLES = { cart: '장바구니', likes: '찜한 원단', orders: '주문 내역', talk: '문의·견본', works: '작품 하트·댓글' };
   var LINE_STATUS = { preparing: '준비 중', ready: '준비 완료', cancelled: '품절로 취소되어 환불됐어요' };
   var WAITING = '결제를 기다리고 있어요';
   var QUOTE_WAITING = '결제를 기다리고 있어요. 견적 도우미의 지난 대화에서 결제할 수 있어요';
@@ -157,6 +157,7 @@
     if (name === 'works' && own) return '올려 주신 작품이 ' + own + '개 있어요. 여기서 고치거나 지울 수 있어요';
     if (name === 'likes') return n === null ? '찜한 원단을 여기에 모아 둬요' : n ? '찜한 원단이 ' + n + '가지 있어요. 품절되기 전에 담아 보세요' : '아직 찜한 원단이 없네요. 마음에 드는 원단에 하트를 눌러 주세요';
     if (name === 'orders') return n === null ? '주문한 원단이 어디까지 준비됐는지 알려 드려요' : n ? '주문이 ' + n + '건 있어요. 준비 상태를 여기서 확인하세요' : '아직 주문이 없네요. 첫 원단을 같이 골라 볼까요?';
+    if (name === 'talk') return n ? '가게에서 새 글이 왔어요. 가게 이름을 누르면 읽을 수 있어요' : '가게에 물어본 것과 견본 신청을 여기에 모아 둬요';
     if (name === 'works') return n === null ? '작품에 남긴 하트와 댓글을 모아 둬요' : n ? '작품 ' + n + '개에 마음을 남기셨네요. 제목을 누르면 다시 볼 수 있어요' : '아직 남긴 하트나 댓글이 없네요. 다른 손님의 작품을 구경해 보세요';
     return n === null ? '담아 둔 원단을 여기에 모아 둬요' : n ? '원단을 ' + n + '가지 담으셨네요. 양이 헷갈리면 제가 계산해 드릴게요' : '아직 담은 원단이 없네요. 뭘 만들지 알려 주시면 제가 골라 드릴게요';
   }
@@ -214,6 +215,7 @@
   var orderRows = [];       // orderHistory 결과
   var ordersLoaded = false;
   var workRows = [];        // myWorks 결과
+  var talkBox = null, talkNew = null; // 가게와 나눈 대화 (js/kj-talk.js), 안 읽은 대화 수
   var myPosts = [];         // 내가 올린 작품 (확인 중인 것도)
   var worksLoaded = false;
   var productNames = {};    // 주문 줄에 이름이 없을 때 공개 읽기로 채운 이름
@@ -232,6 +234,7 @@
     $('panel-cart').hidden = true;
     $('panel-likes').hidden = true;
     $('panel-orders').hidden = true;
+    $('panel-talk').hidden = true;
     $('panel-works').hidden = true;
     $('kwon').hidden = true;
   }
@@ -585,14 +588,14 @@
 
   // 큰 제목(화면 읽기 프로그램에만 들려줘요), 탭의 개수, 권의 말
   function renderHead() {
-    var n = { cart: view ? view.items.length : null, likes: likesLoaded ? likeIds.length : null, orders: ordersLoaded ? orderRows.length : null, works: worksLoaded ? workRows.length + myPosts.length : null };
+    var n = { cart: view ? view.items.length : null, likes: likesLoaded ? likeIds.length : null, orders: ordersLoaded ? orderRows.length : null, talk: talkNew, works: worksLoaded ? workRows.length + myPosts.length : null };
     TABS.forEach(function (t) { $('n-' + t).textContent = n[t] ? String(n[t]) : ''; });
     $('cart-count').textContent = (n.cart || 0) + '가지';
     $('page-title').textContent = TITLES[tab];
     $('kwon-say').textContent = kwonSay(tab, n[tab], myPosts.length);
     var fig = $('kwon').querySelector && $('kwon').querySelector('img'), face = kwonFace(tab, n[tab]);
     if (fig && fig.getAttribute('src') !== face) fig.setAttribute('src', face);
-    renderPicks(n[tab] === 0);
+    renderPicks(tab !== 'talk' && n[tab] === 0);
   }
 
   // 보고 있는 탭이 비었을 때만 추천 원단을 보여요. 못 읽으면 조용히 감춰요
@@ -644,6 +647,7 @@
     // 주문 내역은 탭을 열 때마다 다시 읽어요 (처음 열 때는 init 이 로그인 뒤에 읽어요)
     if (tab === 'orders' && me && !merchant) loadOrders();
     if (tab === 'works' && me && !merchant) loadWorks();
+    if (tab === 'talk' && talkBox && !merchant) talkBox.show();
   }
 
   // ── 바꾸기 ─────────────────────────────────────────────────
@@ -826,6 +830,7 @@
       $('panel-cart').hidden = true;
       $('panel-likes').hidden = true;
       $('panel-orders').hidden = true;
+      $('panel-talk').hidden = true;
       $('panel-works').hidden = true;
       $('kwon').hidden = true;
       return;
@@ -862,6 +867,11 @@
     me = await KJ.requireLogin();
     if (!me) return; // 로그인 화면으로 보내는 중이에요 (?add 는 돌아올 주소에 실려 가요)
     if (me.role === 'merchant') { showMerchant(); return; }
+    if (window.KJLeave) window.KJLeave.mount($('leave-box'), KJ, me);
+    if (window.KJTalk) {
+      talkBox = window.KJTalk.inbox($('talk-box'), KJ, 'u', function (n) { if (talkNew !== n) { talkNew = n; renderHead(); } });
+      talkBox.load();
+    }
     var add = parseAdd(location.search);
     try {
       await loadCart();
