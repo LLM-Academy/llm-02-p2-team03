@@ -373,7 +373,7 @@ body .phone[data-step="p"] .prow .btn{min-height:68px;font-size:25px}
 /* 체크: 초록은 채워진 줄, 남색은 고치는 중 (누르면 끝) */
 .pr:not(.open){cursor:pointer}.pr:not(.open):hover{background:#faf7f3}
 .pedb{width:48px;height:48px;padding:0;border:2px solid #2f7a4b;border-radius:50%;background:#e8f3ec;font:inherit;font-size:24px;font-weight:800;line-height:1;color:#2f7a4b;cursor:pointer}
-.pedb[data-none]{border-color:#cfc9c0;background:#fff;color:#766e64}
+.pedb[data-none]{border-color:#b9b1a6;background:#fff;color:transparent} /* 비어 있는 줄은 빈 동그라미 */
 .pr.open{padding:14px 0}.pr.open .pedb{background:#22304d;border-color:#22304d;color:#fff}
 /* 여러 원단 카드 안에서는 조금 작게 */
 .pnew.mini{gap:16px}.pnew.mini .pview .sw img,.pnew.mini .pview .sw svg{height:180px}
