@@ -84,10 +84,16 @@ test('글자가 칸에 맞게: 가게 카드의 위치 칸은 좁으면 줄을 �
   assert.match(html, /<div class="sloc" data-row="loc">[^\n]*\$\{PE\('floor',x\.floor,'층',1\)\}층 \$\{PE\('ho',x\.ho,'호수',1\)\}호<\/div>/);
 });
 
-test('등록 확인 칸: 가격 안내 글이 다 보이고, 휴대폰에서는 한 칸씩 (2026-12-16 점검)', () => {
-  const css = read('css/seller-kwon.css');
-  assert.match(css, /\.fgrid \.mini\.num\{width:100%;max-width:220px\}/);
-  assert.match(css, /@media \(max-width:480px\)\{\.fgrid\{grid-template-columns:minmax\(0,1fr\)\}/);
+test('상품 등록: 글로 적기 칸과 확인 단계 없이 분석이 끝나면 바로 포스터로 간다 (2026-12-17 사용자)', () => {
+  const html = read('seller/index.html');
+  assert.match(html, /\['영상 올리기','AI 분석','포스터','등록 완료'\]/);
+  assert.doesNotMatch(html, /id="said"|내용이 맞는지 확인해 주세요|st\.step=2\b|id="toCheck"/);
+  assert.equal(html.match(/st\.step=3;render\(\);topGo\(\)/g)?.length, 4);
+  // 확인 단계가 하던 일(안내 글, 대표 사진 고르기)은 포스터 화면이 맡는다
+  const poster = html.slice(html.indexOf('if(st.step===3)return'), html.indexOf('id="regBtn"'));
+  for (const w of ['st.p.warn', 'posterHTML(true)', 'thumbRow()']) assert.ok(poster.includes(w), w);
+  // 분석 화면의 순서 글은 화면을 읽어 주는 기기에만 남긴다 (뛰어가는 권의 위치도 이걸로 셈한다)
+  assert.match(html, /<ul class="prog sr" id="prog">/);
 });
 
 // 2026-12-16 사용자: 완료되면 권의 얼굴도 말도 바뀌어야 한다 (등록이 끝나면 곧바로 첫 단계로 돌아가서 기본 얼굴로 처음 말만 했음)
