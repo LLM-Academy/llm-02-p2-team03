@@ -1257,7 +1257,7 @@
   function moreOf(s) {
     if (!s.more) return null;
     const label = s.more.related ? `‘${s.more.title}’ 배너 관련 원단 · 가게별` : `‘${s.more.title}’ 배너 추천 원단`;
-    if (s.ad) { // 광고 칸: 광고 가게의 이 배너 조건에 맞는 원단을 모두 맨 앞 한 묶음으로 (배너 카드에 보인 것부터)
+    if (s.ad && !s.ad.loose) { // 광고 칸: 광고 가게의 이 배너 조건에 맞는 원단을 모두 맨 앞 한 묶음으로 (배너 카드에 보인 것부터)
       const adIds = window.KJAds.adGroup(matchedFirst(s.more), (s.more.basis || {}).matched, s.ad.storeId, storeIdOf, [s.photoId, ...s.ad.ids]); // 동그라미 1번·근거 칸의 원단이 그 가게 것이면 목록에서도 맨 앞
       const ids = [...adIds, ...s.more.ids.filter((id) => !adIds.includes(id))];
       const basis = s.more.basis ? { ...s.more.basis, ad: { store: s.ad.store, count: adIds.length } } : null;
@@ -1295,6 +1295,8 @@
     const btn = e.target.closest('[data-swatch]');
     if (!btn) return;
     const id = btn.dataset.swatch;
+    const ad = (slides[current] || {}).ad;
+    if (ad && ad.loose && storeIdOf(id) === ad.storeId) { openFabric(id); return; } // 이 배너 목록에는 없는 원단이라 바로 그 원단을 연다
     if (moreOf(slides[current])) {
       openMore(slides[current]);
     } else {
@@ -1512,12 +1514,17 @@
   }
 
   const storeIdOf = (id) => (byId[id] || {}).storeId;
+  /** 주제에 맞는 배너가 없는 광고 가게가 보여 줄 원단: 팔고 있는 원단을 추천순으로 ('새로 들어온 원단' 배너에서는 새 원단 먼저) */
+  const storeFabrics = (slot, storeId) => {
+    const mine = catalog.fabrics.filter((f) => f.storeId === storeId && !f.soldOut && byId[f.id]).sort((a, b) => a.rank - b.rank);
+    return (slot === 'new' ? [...mine.filter((f) => f.isNew), ...mine.filter((f) => !f.isNew)] : mine).map((f) => f.id);
+  };
   /** 광고 가게를 어느 배너에 둘지. 조건에 맞는 원단(목록 앞 matched 개)만 광고 원단으로, 뒤의 '비슷한 원단'은 쓰지 않는다 (리뷰 2026-12-15) */
   function placeAds(ads, list) {
     const pool = list.filter((s) => s.more && s.more.catalog && s.more.basis && !s.memorial);
     // photo: 실제 원단을 보고 그린 사진의 원단 → 그 원단의 가게 광고는 그 배너로
     const drawn = (s) => (s.photo && s.photo.kind !== 'like' && s.rel.ids.slice(0, s.rel.matched).includes(s.photo.id) ? s.photo.id : null);
-    const placed = window.KJAds.place(ads, pool.map((s) => ({ slot: s.more.basis.slot, ids: s.rel.ids, matched: s.rel.matched, photo: drawn(s), made: (s.more.banner.photoFabric || {}).ad || null })), storeIdOf);
+    const placed = window.KJAds.place(ads, pool.map((s) => ({ slot: s.more.basis.slot, ids: s.rel.ids, matched: s.rel.matched, photo: drawn(s), made: (s.more.banner.photoFabric || {}).ad || null })), storeIdOf, storeFabrics);
     return { pool, placed };
   }
 
@@ -1534,10 +1541,11 @@
       s.ad = {
         storeId: p.ad.storeId, store: p.ad.storeName, short, ids: p.ids,
         swatches: p.ids.map((id) => byId[id]).filter(Boolean),
-        // 권은 소개만 짧게, 주인공은 가게 (2026-12-15 사용자). 품질·인기를 주장하지 않는 말로 (표시광고법 실증 책임)
-        bubble: `${window.KJAds.withObject(short)} 소개해요`,
+        // 권은 배너 주제에 맞춰 짧게 추천 (2026-12-17 사용자), 주인공은 가게. 말은 kj-ads.js 의 adSay
+        bubble: window.KJAds.adSay(p.loose ? '' : s.more.basis.slot, short), // 주제에 맞는 원단이 아니면 주제를 말하지 않는다
+        loose: Boolean(p.loose),
       };
-      setLead(s, window.KJAds.lead(s.photo, s.ad, storeIdOf)); // 상상해서 그린 사진이면 근거 칸·동그라미 1번도 광고 가게 원단으로 (2026-12-15 사용자)
+      if (!p.loose) setLead(s, window.KJAds.lead(s.photo, s.ad, storeIdOf)); // 상상해서 그린 사진이면 근거 칸·동그라미 1번도 광고 가게 원단으로 (2026-12-15 사용자)
     }
     adsFront = placed.front;
     renderStores(); // 맞는 배너가 없는 광고 가게를 '가게 둘러보기' 맨 앞에
@@ -1876,6 +1884,16 @@
     const version = `${agent.source}|${agent.week}|${agent.updatedAt}`;
     if (version !== agentVersion) { useAgent(agent); render(); }
   }
+  // 첫 화면을 열어 둔 채 관리자 화면에서 광고를 넣거나 끝내면, 이 창으로 돌아올 때 바로 바뀐다 (2026-12-17 사용자)
+  async function checkForNewAds() {
+    if (document.hidden || !window.KJAds || catalogState !== 'ready' || hero.dataset.source !== 'agent') return;
+    const d = await window.KJAds.load();
+    if (!d.today || JSON.stringify(d.ads) === JSON.stringify(adsNow.ads)) return; // 못 읽었으면(today 없음) 지금 광고 그대로
+    adsNow = d;
+    applyAds(slides);
+    showSlide(current);
+  }
+  document.addEventListener('visibilitychange', checkForNewAds);
   if (CONFIG.bannerRefreshMs > 0) {
     setInterval(checkForNewBanners, CONFIG.bannerRefreshMs);
     document.addEventListener('visibilitychange', () => { if (!document.hidden && agentVersion) checkForNewBanners(); });

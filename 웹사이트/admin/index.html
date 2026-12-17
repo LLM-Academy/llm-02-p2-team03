@@ -364,7 +364,7 @@ details.adhow summary{cursor:pointer;font-weight:700;color:var(--ink)}details.ad
     <div id="adList"></div>
     <details class="adhow"><summary>광고는 어디에, 언제까지 보이나요?</summary>
       <p>가게마다 배너 ①②③④⑤⑦ 가운데 한 칸에 실제 원단과 디자이너 권 말풍선으로 나오고, 3일마다 다른 칸으로 옮겨 가요. 다음 회차부터는 그 칸의 배너 사진도 그 가게 원단으로 그려요. ⑥ 많이 찾는 원단 칸에는 광고를 넣지 않아요.</p>
-      <p>그 칸 주제에 맞는 원단이 없으면 맞는 다른 칸으로, 어디에도 없으면 '가게 둘러보기' 맨 앞에 나와요. 손님 작품에 그 가게 원단이 쓰였으면 디자이너 권이 댓글을 달아요.</p>
+      <p>광고를 넣으면 첫 화면 배너에 바로 나와요. 그 칸 주제에 맞는 원단이 없으면 맞는 다른 칸으로, 그것도 없으면 비어 있는 칸에 그 가게 원단으로 나와요. 손님 작품에 그 가게 원단이 쓰였으면 디자이너 권이 댓글을 달아요.</p>
       <p>끝나는 날이 지나거나 [광고 끝내기]를 누르면 모두 바로 빠져요. 끝나기 7일 전에는 상인 화면에 연장할지 묻고, 사장님이 [연장 신청하기]를 누르면 그 자리에 '연장 신청 있음'이 보여요.</p>
     </details>
   </section>
@@ -1017,7 +1017,7 @@ details.adhow summary{cursor:pointer;font-weight:700;color:var(--ink)}details.ad
     return null;
   }
   function adWhere(at) {
-    if (at === 'front') return '<b>\'가게 둘러보기\' 맨 앞</b><small>지금은 들어갈 배너가 없어요</small>';
+    if (at === 'front') return '<b>\'가게 둘러보기\' 맨 앞</b><small>지금은 빈 배너나 보여 줄 원단이 없어요</small>';
     if (at) return `<b>${esc(AD_SLOT[at] || at)}</b><small>이번 회차 (3일마다 바뀜)</small>`;
     return '<small>어디에 나오는지 확인하는 중…</small>';
   }

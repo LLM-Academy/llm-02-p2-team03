@@ -395,6 +395,22 @@ test('배치: 어느 배너에도 맞는 원단이 없으면 가게 칸 맨 앞'
   assert.deepEqual(r.front.map((a: any) => a.storeId), ['S07']);
 });
 
+test('배치: 주제에 맞는 원단이 없는 가게도 남은 빈 배너에 그 가게 원단으로 바로 나온다 (2026-12-17 사용자)', () => {
+  const any = (_slot: string, id: string) => [`${id}-x`, `${id}-y`];
+  const r = KJAds.place([ad('S07', 1, 'holiday'), ad('S05', 2, 'season')], SLOTS, storeOf, any);
+  assert.equal(r.bySlot.holiday.ad.storeId, 'S05'); // 주제에 맞는 가게가 먼저
+  assert.ok(!r.bySlot.holiday.loose);
+  assert.deepEqual([r.bySlot.season.ad.storeId, r.bySlot.season.ids, r.bySlot.season.loose], ['S07', ['S07-x', 'S07-y'], true]);
+  assert.deepEqual(r.front, []);
+  // 여섯 곳이 모두 나오고, 아기 배너는 맨 나중에 쓴다. ⑥ 검색 배너에는 광고가 없다
+  const six = ['A1', 'A2', 'A3', 'A4', 'A5', 'A6'].map((s, i) => ad(s, i + 1, KJAds.AD_SLOTS[i]));
+  const all = KJAds.place(six, SLOTS, storeOf, any);
+  assert.deepEqual(Object.keys(all.bySlot).sort(), [...KJAds.AD_SLOTS].sort());
+  assert.ok(!KJAds.place(six.slice(0, 5), SLOTS, storeOf, any).bySlot.baby);
+  // 팔 원단이 하나도 없는 가게는 배너에 넣지 않는다
+  assert.deepEqual(KJAds.place([ad('S07', 1, 'holiday')], SLOTS, storeOf, () => []).front.length, 1);
+});
+
 test('배치: 자기 배너에 맞는 광고가 먼저, 밀려난 광고는 빈 배너로', () => {
   // S04 는 기본 diy(맞음), S01 은 기본 holiday 인데 S01 이 baby 에도 있음 → S01 이 holiday 에 맞으니 holiday
   // S04 두 번째 광고가 아니라, 기본 칸에 맞는 원단이 없는 S02(기본 baby) 는 season 으로
@@ -498,6 +514,11 @@ test('권이 소개하는 말: 가게 이름 받침에 맞게 을/를', () => {
   assert.equal(KJAds.withObject('포근원단'), '포근원단을');
   assert.equal(KJAds.withObject('한올상회'), '한올상회를');
   assert.equal(KJAds.withObject('ABC'), 'ABC을(를)');
+  // 배너에서 권이 하는 말: 배너 주제에 맞춰 추천하는 광고 말투 (2026-12-17 사용자)
+  assert.equal(KJAds.adSay('season', '포근원단'), '이번 계절엔 포근원단을 추천해요!');
+  assert.equal(KJAds.adSay('baby', '한올상회'), '아기 옷 만들 땐 한올상회를 추천해요!');
+  assert.equal(KJAds.adSay('모르는 칸', '한올상회'), '원단 찾으신다면 한올상회를 추천해요!');
+  assert.equal(new Set(KJAds.AD_SLOTS.map((s: string) => KJAds.adSay(s, '포근원단'))).size, KJAds.AD_SLOTS.length); // 배너마다 다른 말
 });
 
 // ── 사진 속 원단도 광고 가게 원단 (2026-12-15 사용자: "여기에 뜨는것도 광고받은 가게의 원단이면") ──
