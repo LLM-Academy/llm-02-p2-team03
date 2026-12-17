@@ -325,3 +325,7 @@ ol.steps li i{width:26px;height:26px;font-size:16px;color:#544d45}
 /* 로그인한 가게 이름·로그아웃: js/kj-client.js 가 글자 크기를 직접 적어 둬서 !important 로 키운다 */
 .shead .who [data-kj-who]{font-size:16px!important}
 .shead .who [data-kj-logout]{font-size:16px!important;min-height:48px;padding:4px 18px!important;white-space:nowrap}
+/* 등록 단계: 숫자 옆에 이름이 다 안 들어가는 폭에서는 이름을 숫자 아래로 */
+@media (min-width:600px) and (max-width:767px){ol.steps li{flex-direction:column;gap:4px}}
+/* 대시보드 할 일 카드: 휴대폰에서는 단추를 글 아래에 길게 ('견적·주문에서 처리'가 칸을 넘던 것) */
+@media (max-width:480px){#v-dash .kd-c{flex-direction:column;align-items:stretch;gap:10px}#v-dash .kd-c .btn{width:100%;padding:0 10px}}
