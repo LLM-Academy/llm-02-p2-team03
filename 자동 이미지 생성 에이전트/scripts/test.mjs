@@ -3337,4 +3337,55 @@ await tt('⑥ 칸만 다시 만들기: 계절로 골랐던 칸을 새로 만들 
   assert.equal(keptSearch(undefined, { search: '' }, 'search'), null);
 });
 
+await tt('다시 만들기: 기다리는 배너가 없어도 이번 회차 배너에서 나머지 칸을 가져오고, 없으면 7칸 모두 새로 만든다고 먼저 묻는다 (2026-12-17)', async () => {
+  const { planRedo } = await import('../../api/admin/redo.mjs');
+  const period = '2026-12-17', old = { week: '2026-12-14' }, now = { week: period };
+  const slots = { season: '' };
+  // 승인을 기다리는 배너가 먼저다 (그 배너는 거절로 닫는다)
+  assert.deepEqual(planRedo({ period, waiting: { runId: 7 }, live: old, preview: now }, { runId: 7 }, slots), { from: 'preview', reject: 7, label: 'preview:season' });
+  // 이번 회차를 이미 올렸으면 사이트 배너에서
+  assert.deepEqual(planRedo({ period, waiting: null, live: now, preview: now }, {}, slots), { from: 'live', reject: null, label: 'live:season' });
+  // [모두 취소]했거나 다시 만들기가 실패한 뒤: 사이트는 지난 회차라도 이번 회차 미리보기에서
+  assert.deepEqual(planRedo({ period, waiting: null, live: old, preview: now }, {}, { season: '', diy: 'x' }), { from: 'preview', reject: null, label: 'preview:season,diy' });
+  // 이번 회차 배너가 어디에도 없으면 묻지 않고 7칸을 새로 만들지 않는다
+  const none = { period, waiting: null, live: old, preview: old };
+  assert.equal(planRedo(none, {}, slots).error, 'all');
+  assert.match(planRedo(none, {}, slots).message, /7칸 모두/);
+  assert.deepEqual(planRedo(none, { all: true }, slots), { from: 'live', reject: null, label: '' });
+  // 오래된 화면에서 누르면: 그새 바뀐 배너를 건드리지 않는다
+  assert.equal(planRedo({ period, waiting: { runId: 8 }, live: old, preview: now }, { runId: 7 }, slots).error, 'state');
+  // 실행 이름에 다시 만드는 칸을 남긴다 → 관리자 화면이 읽는다
+  const S = (await import('node:module')).createRequire(import.meta.url)('../../api/_banner_state.cjs');
+  assert.deepEqual(S.parseRedoTitle('배너 다시 만들기 preview:season,diy'), { from: 'preview', slots: ['season', 'diy'] });
+  assert.equal(S.parseRedoTitle('배너 만들기 (3일마다)'), null);
+  assert.equal(S.parseRedoTitle(undefined), null);
+  const yml = fsx.readFileSync(pathx.join('..', '.github', 'workflows', 'banner-weekly.yml'), 'utf8');
+  assert.match(yml, /^run-name: .*inputs\.redo_label.*'배너 다시 만들기 \{0\}'.*'배너 만들기 \(3일마다\)'/m);
+  assert.match(yml, /redo_label:\r?\n\s+description/);
+});
+
+await tt('관리자 화면: 몇 칸을 다시 만드는 동안 그 칸만 비우고 나머지 새 배너는 계속 보여 준다 (2026-12-17)', async () => {
+  const K = (await import('node:module')).createRequire(import.meta.url)('../../웹사이트/js/kj-admin-kwon.js');
+  const period = '2026-12-17', live = { week: '2026-12-14', banners: [] }, preview = { week: period, banners: [] };
+  const making = (redo) => ({ id: 9, redo });
+  assert.deepEqual(K.newSide({ period, live, preview, waiting: null, making: making({ from: 'preview', slots: ['season'] }) }), { data: preview, mode: 'preview', redoing: ['season'] });
+  const live2 = { week: period, banners: [] };
+  assert.deepEqual(K.newSide({ period, live: live2, preview: live, waiting: null, making: making({ from: 'live', slots: ['new'] }) }), { data: live2, mode: 'live', redoing: ['new'] });
+  assert.equal(K.newSide({ period, live, preview, waiting: null, making: making(null) }), null); // 7칸 모두 새로 만드는 중
+  assert.equal(K.newSide({ period, live, preview: live, waiting: null, making: making({ from: 'preview', slots: ['season'] }) }), null); // 지난 회차는 보여 주지 않는다
+  assert.deepEqual(K.newSide({ period, live, preview, waiting: { week: period }, making: null }), { data: preview, mode: 'preview', redoing: [] });
+  assert.equal(K.newSide({ period, live, preview: live, waiting: { week: period }, making: null }), null);
+  assert.equal(K.newSide({ period, live, preview, waiting: null, making: null }), null); // 취소한 배너는 다시 보여 주지 않는다
+});
+
+await tt("다시 만들기: 그대로 둔 칸은 '고른 이유'(basis)도 그대로 (2026-12-17 행사·DIY 칸 이유가 지워짐)", async () => {
+  const { keptBanner } = await import('./redo.mjs');
+  const basis = { via: 'calendar', event: '크리스마스 레드 체크', words: { materials: ['면'] }, sources: [] };
+  const kept = keptBanner({ slot: 'holiday', title: '따스한 체크', desc: ['a'], image: '2026-12-17/images/holiday.jpg', basis }, '2026-12-17');
+  const site = await import('./site.mjs');
+  const make = (b) => site.bannerData({ week: '2026-12-17', trends: null, banners: [b] }, '2026-12-17')[0].basis;
+  assert.deepEqual(make(kept), basis);
+  assert.notDeepEqual(make({ ...kept, kept: undefined }), basis); // 새로 만든 칸은 새로 맞춘다
+});
+
 console.log(`\n${n}개 통과`);

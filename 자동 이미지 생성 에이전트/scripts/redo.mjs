@@ -48,6 +48,7 @@ export function keptBanner(d, week) {
     showMore: Boolean(d.related),
     related: d.related ?? null,
     relatedIds: d.relatedIds ?? [],
+    ...(d.basis ? { basis: d.basis } : {}), // '고른 이유'도 그대로 (2026-12-17: 다시 맞추다가 행사·DIY 칸 이유가 지워짐)
     errors: [],
     kept: true, // 안 고른 칸: 다시 그리지도 검수하지도 않는다
     review: { status: 'kept' },

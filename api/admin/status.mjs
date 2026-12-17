@@ -105,7 +105,8 @@ export async function bannerStatus(now = new Date()) {
     siteUrl: SITE(),
     items: items.slice(0, 8),
     waiting,
-    making: making && { id: making.id, number: making.run_number, createdAt: making.created_at, url: making.html_url },
+    making: making && { id: making.id, number: making.run_number, createdAt: making.created_at, url: making.html_url, redo: state.parseRedoTitle(making.display_title) }, // redo: 몇 칸만 다시 만드는 중이면 그 칸들
+    redoFrom: state.redoSource({ period, waiting, live, preview }), // 지금 몇 칸만 다시 만들면 나머지 칸을 가져올 곳 (null = 7칸 모두 새로)
     // 이번 회차 배너가 웹에도 없고, 승인 대기·만드는 중도 아님 → 예약이 빠졌을 수 있다 (관리자 페이지에 [지금 새로 만들기])
     missing: live?.week !== period && !busy && !making,
     runs: runs.map((r) => ({ id: r.id, number: r.run_number, event: r.event, status: r.status, conclusion: r.conclusion, createdAt: r.created_at, url: r.html_url })),

@@ -188,13 +188,22 @@
     return { mood: 'alert', text: box === 'approve' ? '올리다가 멈췄어요. 사이트는 그대로예요. 잠시 뒤 다시 승인해 주세요.' : "만들다가 멈췄어요. 아래 '에이전트는 이렇게 움직여요'의 빨간 칸에 이유가 있어요.", busy: false };
   }
 
+  /** 비교표 오른쪽(새 배너)에 보여 줄 것 → { data, mode, redoing: [만드는 중인 칸…] } | null(보여 줄 새 배너 없음).
+   *  몇 칸만 다시 만드는 동안에는 그 칸만 비우고 나머지는 계속 보여 준다. 전에는 7칸이 모두 비어 사라진 것처럼 보였다 (2026-12-17) */
+  function newSide(b) {
+    var of = function (data, week, mode, redoing) { return data && data.week === week ? { data: data, mode: mode, redoing: redoing } : null; };
+    if (b.waiting) return of(b.preview, b.waiting.week, 'preview', []);
+    var r = b.making && b.making.redo;
+    return r ? of(r.from === 'live' ? b.live : b.preview, b.period, r.from, r.slots) : null;
+  }
+
   /** [취소]를 누를 때 묻는 말. 자동 실행 규칙은 api/_banner_state.cjs 의 skipReason 과 같다 */
   function cancelText(b) {
     var next = !b || !b.live ? '' : b.live.week === b.period ? ' 다음 새 배너는 ' + md(b.nextPeriod) + ' 새벽에 만들어요.' : ' 새 배너는 내일 새벽에 다시 만들어요.';
     return '새 배너를 취소할까요? 사이트 배너는 지금 그대로예요.' + next + '\n취소한 배너는 다시 승인할 수 없어요.';
   }
 
-  var KJAdminKwon = { FACES: FACES, hint: hint, publishOf: publishOf, trouble: trouble, say: say, advise: advise, judge: judge, colorGap: colorGap, cancelText: cancelText, start: start, step: step, show: show };
+  var KJAdminKwon = { FACES: FACES, hint: hint, publishOf: publishOf, trouble: trouble, say: say, advise: advise, judge: judge, colorGap: colorGap, cancelText: cancelText, newSide: newSide, start: start, step: step, show: show };
   if (typeof module !== 'undefined' && module.exports) module.exports = KJAdminKwon;
   else root.KJAdminKwon = KJAdminKwon;
 })(typeof window !== 'undefined' ? window : globalThis);
