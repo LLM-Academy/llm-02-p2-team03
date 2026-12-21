@@ -134,7 +134,9 @@ export function slotBasis(b, plan, week, ctx = {}) {
     }
     if (b.slot === 'search') {
       const word = String(plan.searchWord ?? b.theme ?? '');
+      if (plan.searchBasis?.word === word) return plan.searchBasis; // 몇 칸만 다시 만든 회차: 이번 회차에 고른 이유 그대로
       if (plan.searchFrom === 'season') return { via: 'season', word, season: season.name, words: { materials: wordList([word]) }, sources: [] };
+      ctx.search ??= plan.searches ?? null; // 단어를 고를 때 쓴 실제 검색 수
       ctx.search ??= fs.existsSync(path.join(ROOT, 'data', 'search_counts.json')) ? readJson('data/search_counts.json') : { rows: [] };
       const data = ctx.search;
       const allWeeks = data.weeks ?? [];
@@ -210,7 +212,7 @@ export function bannerData(plan, week, ctx = {}) {
     related: b.showMore && b.related ? { materials: b.related.materials, uses: b.related.uses, colors: b.related.colors ?? [], patterns: b.related.patterns ?? [], avoid: b.related.avoid ?? [], fill: b.related.fill ?? [], newOnly: Boolean(b.related.newOnly) } : null,
     relatedIds: b.showMore ? (b.relatedIds ?? []) : [],
     // 칸마다 '왜 이 원단인가' 근거 (웹사이트 '원단 더보기' 맨 위 근거 칸). ⑤ 트렌드는 어디서 본 트렌드인지
-    basis: slotBasis(b, plan, week, ctx),
+    basis: b.kept && b.basis ? b.basis : slotBasis(b, plan, week, ctx), // 다시 만들기에서 그대로 둔 칸은 이유도 그대로
   }));
 }
 

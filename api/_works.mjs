@@ -7,7 +7,7 @@
 // 저장은 방문자 수와 같은 Redis. 작품마다 works:likes:{작품}(사람 번호 묶음), works:comments:{작품}(댓글 번호 → 댓글).
 // 사람 번호는 밖으로 내보내지 않는다 (내 것인지만 mine 으로 알려 준다).
 import { randomUUID } from 'node:crypto';
-import { handlePosts, postLists, readPosts, POSTS, POST_ACTIONS } from './_works_posts.mjs';
+import { handlePosts, postLists, readPosts, slot, POSTS, POST_ACTIONS } from './_works_posts.mjs';
 
 const WORKS = Array.from({ length: 30 }, (_, i) => `w${String(i + 1).padStart(2, '0')}`); // data/works.json 의 작품 번호 모양
 export const MAX_BODY = 300; // 댓글 글자 수
@@ -98,4 +98,21 @@ export async function handleWorks(input, { redis, user, photos, now = () => new 
     return { status: 200, body: { ok: true } };
   }
   return no(400, '지원하지 않는 요청이에요');
+}
+
+/** 탈퇴할 때: 내 작품(사진·하트·댓글까지)과 다른 작품에 남긴 내 하트·댓글을 지운다 */
+export async function forgetWorks(me, { redis, photos }) {
+  const [raw, waiting] = await redis([['HGETALL', POSTS], ['GET', slot(me.id)]]);
+  const posts = readPosts(raw), mine = posts.filter((p) => p.uid === me.id);
+  if (mine.length) await redis(mine.flatMap((p) => [['HDEL', POSTS, p.id], ['DEL', likes(p.id)], ['DEL', comments(p.id)]]));
+  const names = [...mine.map((p) => p.photo), waiting].filter(Boolean);
+  if (names.length) { try { await photos.remove(names); } catch { /* 글이 지워져서 사진은 어디에도 안 나온다 */ } }
+  const rest = [...WORKS, ...posts.filter((p) => p.uid !== me.id).map((p) => p.id)];
+  const said = await redis(rest.map((w) => ['HGETALL', comments(w)]));
+  const drop = rest.flatMap((w, i) => {
+    const pairs = Array.isArray(said[i]) ? said[i].filter((_, k) => k % 2 === 0).map((id, k) => [id, said[i][k * 2 + 1]]) : Object.entries(said[i] || {});
+    const ids = pairs.filter(([, v]) => { try { return (typeof v === 'string' ? JSON.parse(v) : v).uid === me.id; } catch { return false; } }).map(([id]) => id);
+    return [['SREM', likes(w), me.id], ...ids.map((id) => ['HDEL', comments(w), id])];
+  });
+  await redis([...drop, ['DEL', slot(me.id)], ['DEL', `works:rate:${me.id}`]]);
 }

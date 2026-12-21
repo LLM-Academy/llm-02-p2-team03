@@ -14,7 +14,8 @@ li{margin:4px 0}
 table{width:100%;border-collapse:collapse;font-size:15px}
 th,td{padding:10px 8px;border-bottom:1px solid #e7e3dd;text-align:left;vertical-align:top}
 th{color:#5c554d;font-size:13px}
-td:first-child{font-weight:700}
+td:first-child{font-weight:700;min-width:6.5em}
+p,li,td{text-wrap:pretty}
 footer{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 20px;padding:24px 16px 40px;font-size:14px}
 footer a{color:#5c554d}
 a:focus-visible{outline:3px solid #b4552c;outline-offset:3px}

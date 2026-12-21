@@ -66,7 +66,8 @@ export default async function handler(req, res) {
   const parts = shopMode ? [{ text: buildShopPrompt(said) }] : [{ text: buildPrompt(said, images.length) }, ...images.map(data => ({ inline_data: { mime_type: 'image/jpeg', data } }))];
   let last = '';
   // 가게 정보는 글만 정리하면 돼서 빠른 모델부터 부른다 (2026-12-16 사용자: 첫 모델을 9초씩 헛되이 기다렸다)
-  const models = shopMode ? [...MODELS].reverse() : MODELS;
+  // 사진 분석도 같다 (2026-12-17 점검): 세 번 모두 첫 모델이 답을 못 해 빠른 모델이 답했고, 그중 두 번은 14초를 헛되이 기다렸다
+  const models = [...MODELS].reverse();
   for (const [i, model] of models.entries()) {
     const left = TOTAL_MS - (Date.now() - started);
     const ms = i < models.length - 1 ? Math.min(FIRST_MS[shopMode ? 'shop' : 'images'], left) : left;

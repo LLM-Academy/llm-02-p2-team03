@@ -50,7 +50,7 @@
     return { step: name, why: h[0], how: h[1], retry: Boolean(bad) && name.indexOf('자동 검사') !== 0, href: '#flow-card' };
   }
 
-  /** s = { banner: 배너 상태(못 읽었으면 null), requests: 신청한 가게 이름들(못 읽었으면 null), extend: 연장 신청한 가게 이름들, works: 확인을 기다리는 손님 작품 수,
+  /** s = { banner: 배너 상태(못 읽었으면 null), requests: 신청한 가게 이름들(못 읽었으면 null), extend: 연장 신청한 가게 이름들, works: 확인을 기다리는 손님 작품 수, fix: 새 배너 중 고치기를 추천한 칸 수,
    *        trouble: 배너를 바꾸다 생긴 문제(trouble() 의 결과, 없으면 null) }
    *  → { mood, title, text, links: [{ label, href }] } */
   function say(s) {
@@ -59,7 +59,7 @@
       todo.push(text);
       if (!links.some(function (l) { return l.href === href; })) links.push({ label: label, href: href });
     };
-    if (b && b.waiting) add(md(b.waiting.week) + ' 회차 새 배너가 승인을 기다려요.', '새 배너 보러 가기', '#wait-card');
+    if (b && b.waiting) add(md(b.waiting.week) + ' 회차 새 배너가 승인을 기다려요.' + (s.fix ? ' 그중 ' + s.fix + '칸은 고치는 게 좋아 보여요.' : ''), '새 배너 보러 가기', '#wait-card');
     else if (b && b.missing && !b.making) add(md(b.period) + ' 회차 배너가 아직 없어요.', '새로 만들러 가기', '#wait-card');
     if (s.requests && s.requests.length) add(from(s.requests) + ' 광고를 신청했어요.', '신청 보러 가기', '#ads-card');
     if (s.extend && s.extend.length) add(from(s.extend) + ' 광고 연장을 신청했어요.', '연장 신청 보러 가기', '#ads-card');
@@ -77,6 +77,59 @@
     if (todo.length) return { mood: 'alert', title: '관리자님, 할 일이 ' + todo.length + '가지 있어요!', text: todo.join(' '), links: links };
     if (!b || !s.requests) return { mood: 'basic', title: '안녕하세요, 관리자님!', text: '지금 ' + (!b ? '배너' : '광고 신청') + ' 상태를 읽지 못했어요. 읽히는 대로 여기서 알려 드릴게요.', links: [] };
     return { mood: b.making ? 'work' : 'basic', title: '관리자님, 지금은 할 일이 없어요.', text: (b.making ? '새 배너를 만들고 있어요. 다 되면' : b.nextPeriod ? '다음 배너는 ' + md(b.nextPeriod) + ' 새벽에 만들어요. 새 배너나 광고 신청이 오면' : '새 배너나 광고 신청이 오면') + ' 제가 여기서 알려 드릴게요.', links: [] };
+  }
+
+  // ── 고칠 배너 추천 (2026-12-17) ─────────────────────────
+  /** 두 색 [r,g,b] → { light: 사진이 얼마나 밝은지, tint: 색 기운이 얼마나 다른지 } | null (Lab 으로 견준다) */
+  function colorGap(a, b) {
+    if (!a || !b) return null;
+    var lab = function (c) {
+      var v = c.map(function (x) { x /= 255; return x > 0.04045 ? Math.pow((x + 0.055) / 1.055, 2.4) : x / 12.92; });
+      var f = function (t) { return t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116; };
+      var x = f((0.4124 * v[0] + 0.3576 * v[1] + 0.1805 * v[2]) / 0.95047), y = f(0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]), z = f((0.0193 * v[0] + 0.1192 * v[1] + 0.9505 * v[2]) / 1.08883);
+      return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+    };
+    var p = lab(a), q = lab(b);
+    return { light: q[0] - p[0], tint: Math.sqrt(Math.pow(q[1] - p[1], 2) + Math.pow(q[2] - p[2], 2)) };
+  }
+  var MIXED = /체크|꽃|플라워|플로럴|프린트|도트|무지개|페이즐리|자카드|카모/; // 여러 색이 섞인 원단은 평균 색으로 견주지 않는다
+  /** d = AI 가 본 것(api/_banner_advice.mjs), colors = 화면이 잰 { fabric, photo } [r,g,b] (못 쟀으면 null)
+   *  → { level: 'fix'(고치기 추천) | 'look'(한 번 봐 주세요) | 'ok' | 'unknown', why: [이유…], ask: 다시 만들 때 줄 부탁 } */
+  function judge(d, name, colors) {
+    if (!d) return { level: 'unknown', why: [], ask: '' };
+    var p = { color: d.color, pattern: d.pattern, thing: d.thing, odd: d.odd };
+    var c = colors && !MIXED.test((name || '') + ' ' + d.fabricLook) ? colorGap(colors.fabric, colors.photo) : null;
+    var light = c && Math.abs(c.light) >= 14 ? c.light : 0;
+    if (c) p.color = Math.max(p.color, light || c.tint >= 10 ? 1 : 0);
+    if (!d.textThing || d.bigThing.indexOf(d.textThing) >= 0 || /원단/.test(d.bigThing)) p.thing = 0; // 원단만 찍은 사진은 어느 물건에나 어울린다
+    var keys = Object.keys(p).filter(function (k) { return p[k]; }).sort(function (a, b) { return p[b] - p[a]; });
+    if (!keys.length) return { level: 'ok', why: [], ask: '' };
+    var WHY = {
+      color: light ? '사진이 실제 원단보다 ' + (light > 0 ? '밝아요' : '어두워요') : '사진 속 색이 실제 원단과 조금 달라요',
+      pattern: '사진 속 결·무늬가 실제 원단과 달라요 (실제: ' + d.fabricLook + ' / 사진: ' + d.photoLook + ')',
+      thing: '글과 큰 사진의 물건이 달라요 (글: ' + d.textThing + ' / 사진: ' + d.bigThing + ')',
+      odd: '사진에 이상한 모양이나 글씨가 있을 수 있어요'
+    };
+    var ASK = {
+      color: light ? '원단을 실제처럼 더 ' + (light > 0 ? '어둡게' : '밝게') : '색을 실제 원단과 똑같이',
+      pattern: '결과 무늬를 실제 원단과 똑같이 (' + d.fabricLook + ')',
+      thing: '큰 사진에 ' + d.textThing + ' 전체가 보이게',
+      odd: '이상한 모양과 글씨가 없게'
+    };
+    return { level: p[keys[0]] === 2 ? 'fix' : 'look', why: keys.map(function (k) { return WHY[k]; }), ask: (keys.map(function (k) { return ASK[k]; }).join(', ') + ' 그려 주세요').slice(0, 200) };
+  }
+  /** list = [{ slot, level, why, ask }] (judge 의 결과), name(slot) → 칸 이름
+   *  → { title, text, fix: [칸…], look: [칸…], unknown: [칸…] } */
+  function advise(list, name) {
+    var of = function (lv) { return list.filter(function (x) { return x.level === lv; }).map(function (x) { return x.slot; }); };
+    var fix = of('fix'), look = of('look'), unknown = of('unknown'), names = function (a) { return a.map(name).join(', '); };
+    var text = [];
+    if (look.length) text.push('한 번 봐 주세요: ' + names(look) + '.');
+    if (unknown.length) text.push('아직 살펴보지 못했어요: ' + names(unknown) + '. 직접 봐 주세요.');
+    return {
+      title: fix.length ? '고치는 게 좋아 보여요: ' + names(fix) : unknown.length === list.length ? '새 배너를 아직 살펴보지 못했어요' : '꼭 고쳐야 할 칸은 못 찾았어요',
+      text: text.join(' '), fix: fix, look: look, unknown: unknown
+    };
   }
 
   // ── 도는 일 ──────────────────────────────────────────────
@@ -135,13 +188,22 @@
     return { mood: 'alert', text: box === 'approve' ? '올리다가 멈췄어요. 사이트는 그대로예요. 잠시 뒤 다시 승인해 주세요.' : "만들다가 멈췄어요. 아래 '에이전트는 이렇게 움직여요'의 빨간 칸에 이유가 있어요.", busy: false };
   }
 
+  /** 비교표 오른쪽(새 배너)에 보여 줄 것 → { data, mode, redoing: [만드는 중인 칸…] } | null(보여 줄 새 배너 없음).
+   *  몇 칸만 다시 만드는 동안에는 그 칸만 비우고 나머지는 계속 보여 준다. 전에는 7칸이 모두 비어 사라진 것처럼 보였다 (2026-12-17) */
+  function newSide(b) {
+    var of = function (data, week, mode, redoing) { return data && data.week === week ? { data: data, mode: mode, redoing: redoing } : null; };
+    if (b.waiting) return of(b.preview, b.waiting.week, 'preview', []);
+    var r = b.making && b.making.redo;
+    return r ? of(r.from === 'live' ? b.live : b.preview, b.period, r.from, r.slots) : null;
+  }
+
   /** [취소]를 누를 때 묻는 말. 자동 실행 규칙은 api/_banner_state.cjs 의 skipReason 과 같다 */
   function cancelText(b) {
     var next = !b || !b.live ? '' : b.live.week === b.period ? ' 다음 새 배너는 ' + md(b.nextPeriod) + ' 새벽에 만들어요.' : ' 새 배너는 내일 새벽에 다시 만들어요.';
     return '새 배너를 취소할까요? 사이트 배너는 지금 그대로예요.' + next + '\n취소한 배너는 다시 승인할 수 없어요.';
   }
 
-  var KJAdminKwon = { FACES: FACES, hint: hint, publishOf: publishOf, trouble: trouble, say: say, cancelText: cancelText, start: start, step: step, show: show };
+  var KJAdminKwon = { FACES: FACES, hint: hint, publishOf: publishOf, trouble: trouble, say: say, advise: advise, judge: judge, colorGap: colorGap, cancelText: cancelText, newSide: newSide, start: start, step: step, show: show };
   if (typeof module !== 'undefined' && module.exports) module.exports = KJAdminKwon;
   else root.KJAdminKwon = KJAdminKwon;
 })(typeof window !== 'undefined' ? window : globalThis);

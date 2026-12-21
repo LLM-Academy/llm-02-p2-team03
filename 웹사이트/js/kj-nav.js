@@ -124,11 +124,18 @@
     var foot = document.querySelector('.site-footer');
     var shrink = function () { fab.classList.add('is-small'); };
     window.setTimeout(shrink, 6000);
-    window.addEventListener('scroll', function () {
-      if (window.scrollY > 160) shrink();
+    // 상점 페이지처럼 짧은 화면은 내리지 않아도 맨 아래 칸이 보이므로, 처음 그릴 때와 높이가 바뀔 때도 올린다 (2026-12-17)
+    var raise = function () {
       var lift = foot ? window.innerHeight - foot.getBoundingClientRect().top : 0;
       fab.style.marginBottom = lift > 0 ? Math.round(lift) + 'px' : '';
+    };
+    window.addEventListener('scroll', function () {
+      if (window.scrollY > 160) shrink();
+      raise();
     }, { passive: true });
+    window.addEventListener('resize', raise);
+    if (window.ResizeObserver) new ResizeObserver(raise).observe(document.body);
+    raise();
     var soon = function () { if (!queued) { queued = true; window.requestAnimationFrame(check); } };
     window.addEventListener('scroll', soon, { passive: true });
     window.addEventListener('resize', soon);
@@ -194,7 +201,7 @@
   function showAccount() {
     var kj = window.KJ;
     if (!kj || !kj.ready) return;
-    kj.user().then(function (u) { KJNav.applyAccount(wired, u, kj); KJNav.mountSellerReturn(u); }).catch(function () { /* 로그인 전 모습 그대로 */ });
+    kj.user().then(function (u) { KJNav.applyAccount(wired, u, kj); KJNav.mountSellerReturn(u); if (window.KJTalk && window.KJTalk.bell) window.KJTalk.bell(kj, u, document.querySelector('.account')); }).catch(function () { /* 로그인 전 모습 그대로 */ });
   }
 
   function loadAccount() {

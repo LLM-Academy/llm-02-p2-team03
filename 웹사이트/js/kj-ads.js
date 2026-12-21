@@ -1,7 +1,8 @@
 /* 큰장이음 — 광고 가게를 첫 화면 어디에 보여 줄지 (2026-12-15 사용자 결정)
  *   - 오늘 광고 중인 가게는 서버 /api/ads 가 알려 준다 (관리자 화면에서 넣으면 바로).
  *   - 가게마다 이번 회차 배너(ad.slot, 3일마다 다른 배너)가 정해져 있다. 그 배너 목록에 그 가게 원단이 있으면 그 배너에,
- *     없으면 다음 배너들 중 비어 있고 그 가게 원단이 맞는 배너에, 어디에도 없으면 '가게 둘러보기' 맨 앞(front)에.
+ *     없으면 다음 배너들 중 비어 있고 그 가게 원단이 맞는 배너에, 그것도 없으면 남은 빈 배너 아무 데나(loose, 2026-12-17 사용자),
+ *     빈 배너도 없으면 '가게 둘러보기' 맨 앞(front)에.
  *   - 배너 사진을 그린 원단이 그 가게 것인 배너가 있으면 그 배너가 먼저 (2026-12-15 사용자: 사진 속 원단도 광고 가게 원단이게).
  *     배너 에이전트(scripts/ad_photo.mjs)도 이 파일의 place 로 칸을 정해서, 광고 중인 가게의 원단으로 사진을 그린다.
  *   - 배너를 만들 때 광고 가게를 정해 적어 둔 배너(made)는 적힌 대로 (2026-12-15: 3일마다 꼭 다른 배너로 가게 에이전트가 지난 회차를 보고 나눈다)
@@ -38,9 +39,11 @@
    *   made: 배너를 만들 때 정해 둔 광고 가게 id (없으면 null)
    *   photo: 배너 사진을 그린 실제 원단 (없거나 AI가 상상해서 그린 사진이면 null)
    *   matched: 목록 앞에서 몇 개가 배너 조건에 맞는 원단인지 (뒤는 '비슷한 원단'으로 채운 것 → 광고 원단으로 쓰지 않음, 리뷰 2026-12-15)
-   * → { bySlot: { [slot]: { ad, ids } }, front: [ad] }
+   *   anyOf(slot, storeId) → 그 가게의 팔고 있는 원단 id 들. 주면 주제에 맞는 원단이 없는 가게도 남은 빈 배너에 둔다(loose)
+   *     2026-12-17 사용자: 관리자 화면에서 광고를 넣으면 바로 나오게. loose 광고는 '이 배너에 맞는 원단'이라고 말하지 않는다.
+   * → { bySlot: { [slot]: { ad, ids, loose? } }, front: [ad] }
    */
-  function place(ads, slots, storeOf) {
+  function place(ads, slots, storeOf, anyOf) {
     var lists = {};
     var photos = {};
     var made = {};
@@ -79,6 +82,20 @@
     put(false, inPhoto);  // 2) 다른 배너 사진이 그 가게 원단 (배너를 그린 뒤에 넣은 광고)
     put(true, matches);   // 3) 자기 배너 조건에 맞는 원단이 있음
     put(false, matches);  // 4) 다른 배너 조건에 맞는 원단이 있음
+    // 5) 맞는 배너가 없는 가게: 자기 배너부터 남은 빈 배너에. 아기 배너는 다른 자리가 없을 때만 (아기 옷에 안 맞는 원단일 수 있어서)
+    if (anyOf) {
+      left = left.filter(function (ad) {
+        var ids = [];
+        var start = Math.max(0, AD_SLOTS.indexOf(ad.slot));
+        var slot = AD_SLOTS.slice(start).concat(AD_SLOTS.slice(0, start))
+          .sort(function (a, b) { return (a === 'baby') - (b === 'baby'); })
+          .filter(function (s) { return lists[s] && !bySlot[s]; })[0];
+        if (slot) ids = anyOf(slot, ad.storeId).slice(0, PER_BANNER);
+        if (!ids.length) return true;
+        bySlot[slot] = { ad: ad, ids: ids, loose: true };
+        return false;
+      });
+    }
     return { bySlot: bySlot, front: left };
   }
 
@@ -129,6 +146,16 @@
     return name + (c >= 0 && c < 11172 ? (c % 28 ? '을' : '를') : '을(를)');
   }
 
+  // 배너에서 권이 하는 광고 말 (2026-12-17 사용자: 소개보다 추천하는 광고 느낌으로). 배너 주제에 맞춰 권한다.
+  // '제일 싸요·인기 1위·품질 최고'처럼 근거를 대야 하는 말은 쓰지 않는다 (표시광고법 실증 책임)
+  var SAY = {
+    holiday: '특별한 날엔', season: '이번 계절엔', diy: '직접 만들 땐',
+    baby: '아기 옷 만들 땐', trend: '요즘 스타일엔', 'new': '새 원단 찾으신다면',
+  };
+  function adSay(slot, name) {
+    return (SAY[slot] || '원단 찾으신다면') + ' ' + withObject(name) + ' 추천해요!';
+  }
+
   /** 시작한 날부터 한 달이 끝나는 날 (12월 15일 → 1월 14일). 다음 달에 그날이 없으면 그달 마지막 날 */
   function monthEnd(day) {
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day || '');
@@ -138,7 +165,7 @@
     return new Date(Date.UTC(+m[1], +m[2], end)).toISOString().slice(0, 10);
   }
 
-  var KJAds = { AD_SLOTS: AD_SLOTS, load: load, place: place, lead: lead, whereOf: whereOf, adGroup: adGroup, mainFabric: mainFabric, withObject: withObject, monthEnd: monthEnd, openStores: openStores };
+  var KJAds = { AD_SLOTS: AD_SLOTS, load: load, place: place, lead: lead, whereOf: whereOf, adGroup: adGroup, mainFabric: mainFabric, withObject: withObject, adSay: adSay, monthEnd: monthEnd, openStores: openStores };
   if (typeof module !== 'undefined' && module.exports) module.exports = KJAds;
   else root.KJAds = KJAds;
 })(this);

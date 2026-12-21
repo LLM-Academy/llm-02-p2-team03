@@ -22,7 +22,7 @@
     check: { src: '/images/kwon/kwon-stand.webp', alt: '원단 견본을 들고 서 있는 디자이너 권' }, // 사장님이 내용을 확인할 차례
     sorry: { src: '/images/kwon/kwon-sorry.webp', alt: '걱정스러운 얼굴로 원단 견본을 쥔 디자이너 권' } // 빈칸이 남았거나 보여 줄 것이 없을 때 (급한 일은 alert)
   };
-  var TABS = { dash: '대시보드', reg: '상품 등록', mine: '내 상품', quote: '견적·주문', shop: '가게 정보' };
+  var TABS = { dash: '대시보드', reg: '상품 등록', mine: '내 상품', quote: '견적·주문', talk: '손님 문의', shop: '가게 정보' };
   var LOGIN = { label: '로그인하기', href: '/login/?next=%2Fseller%2F' };
   var t = function (mood, title, text, links) { return { mood: mood, title: title, text: text, links: links || [] }; };
   var go = function (label, tab) { return { label: label, go: tab }; };
@@ -51,6 +51,14 @@
     return t('thanks', '모두 답하셨어요!', j.pay ? '이제 손님 결제를 기다리면 돼요. 기다리는 건이 ' + j.pay + '건 있어요.' : '새 요청이 오면 메뉴 옆에 숫자로 알려 드릴게요.');
   }
 
+  function sayTalk(f) {
+    if (f.role !== 'live') return t('basic', '손님이 글로 물어보는 곳이에요.', '상인 계정으로 로그인하면 우리 가게에 온 문의가 보여요.', f.role === 'login' ? [LOGIN] : []);
+    if (!f.talk) return t('basic', '손님 문의를 가져오고 있어요.', '잠시만 기다려 주세요.');
+    if (f.talk.n) return t('basic', '답을 기다리는 손님이 ' + f.talk.n + '명 있어요.', '손님 이름을 누르면 글을 읽고 답할 수 있어요.');
+    if (!f.talk.all) return t('basic', '아직 온 문의가 없어요.', '손님이 물어보거나 견본을 신청하면 메뉴 옆에 숫자로 알려 드릴게요.');
+    return t('thanks', '문의에 모두 답하셨어요!', '새 글이 오면 메뉴 옆에 숫자로 알려 드릴게요.');
+  }
+
   /** 여러 원단을 한 번에 올렸을 때. b = { total, busy, ready, ok(빈칸 없이 준비됨), err, done, saving } */
   function sayBatch(b) {
     if (b.saving) return t('run', '원단을 하나씩 등록하고 있어요!', '다 끝날 때까지 이 화면을 닫지 말아 주세요.');
@@ -58,7 +66,7 @@
     if (b.err) return t('alert', '원단 ' + b.err + '개를 분석하지 못했어요.', '그 원단의 [다시 시도]를 눌러 주세요.' + (b.ready ? ' 나머지 ' + b.ready + '개는 준비됐어요.' : ''));
     if (b.fail) return t('alert', '원단 ' + b.fail + '개를 등록하지 못했어요!', '적으신 내용은 그대로 있어요. 잠시 뒤 [한 번에 등록]을 다시 눌러 주세요.');
     var miss = b.ready - b.ok;
-    if (miss) return t('check', '원단 ' + miss + '개에 빈칸이 있어요.', '포스터의 빨간 칸을 채워 주세요.' + (b.ok ? ' 나머지 ' + b.ok + '개는 바로 등록할 수 있어요.' : ''));
+    if (miss) return t('check', '원단 ' + miss + '개에 빈칸이 있어요.', '빈칸을 채워 주세요.' + (b.ok ? ' 나머지 ' + b.ok + '개는 바로 등록할 수 있어요.' : ''));
     if (b.ok) return t('thanks', '원단 ' + b.ok + '개가 모두 준비됐어요!', '맞는지 보고 맨 아래 [준비된 ' + b.ok + '개 한 번에 등록]을 눌러 주세요.');
     return t('thanks', '원단 ' + b.done + '개를 등록했어요!', '내 상품에서 언제든 볼 수 있어요.', [go('내 상품 보기', 'mine')]);
   }
@@ -75,11 +83,11 @@
       if (r.saving) return t('run', '새 원단을 저장하고 있어요!', '저장이 끝날 때까지 이 화면을 닫지 말아 주세요.');
       if (r.err) return t('alert', '저장하지 못했어요!', '적으신 내용은 그대로 있어요. 잠시 뒤 [이대로 등록하기]를 다시 눌러 주세요.');
       if (r.miss.length) return t('check', '제가 채워 봤어요. ' + r.miss.length + '칸만 더 알려 주세요.', '남은 칸: ' + r.miss.join(', ') + '. 제가 채운 칸도 맞는지 봐 주세요.');
-      return t('thanks', '홍보 포스터가 나왔어요!', '점선 글자를 누르면 바로 고칠 수 있어요. 다 됐으면 [이대로 등록하기]를 눌러 주세요.');
+      return t('thanks', '다 채웠어요! 맞는지 봐 주세요.', '틀린 줄은 누르면 고칠 수 있어요. 맞으면 [이대로 등록하기]를 눌러 주세요.');
     }
-    if (r.step === 3) return t('thanks', '새 원단을 등록했어요!', r.saved ? '홍보 포스터도 만들었어요. 내 상품에서 언제든 볼 수 있어요.' : '홍보 포스터도 만들었어요. 지금은 예시라서 새로고침하면 사라져요.');
+    if (r.step === 3) return t('thanks', '새 원단을 등록했어요!', r.saved ? '내 상품에서 언제든 볼 수 있어요.' : '지금은 예시라서 새로고침하면 사라져요.');
     if (r.file) return t('thanks', '영상 잘 받았어요!', '아래 분석 단추를 눌러 주세요. 영상에서 말씀하신 대로 칸을 채울게요.');
-    return t('basic', '찍고 말씀만 하세요. 칸은 제가 채울게요.', '15초 영상을 찍으면서 말로 설명해 주세요. 마지막에 포스터만 봐 주세요.');
+    return t('basic', '찍고 말씀만 하세요. 칸은 제가 채울게요.', '15초 영상을 찍으면서 말로 설명해 주세요. 마지막에 맞는지만 봐 주세요.');
   }
 
   function sayMine(f) {
@@ -99,7 +107,7 @@
     return t('thanks', '가게 정보를 다 채웠어요!', '맞는지 보고 맨 아래 저장 단추를 눌러 주세요.');
   }
 
-  var SAY = { dash: sayDash, reg: sayReg, mine: sayMine, quote: sayQuote, shop: sayShop };
+  var SAY = { dash: sayDash, reg: sayReg, mine: sayMine, quote: sayQuote, talk: sayTalk, shop: sayShop };
   /** 화면의 사실 → 권의 말 { mood, title, text, links: [{ label, go | href }] } */
   function say(f) {
     if (f.done && f.done.tab === f.tab) return { mood: 'thanks', done: true, title: f.done.title, text: f.done.text, links: f.done.links || [] };
@@ -190,7 +198,11 @@
     band.dataset.mood = m;
   };
   function drawBadge() {
-    var a = document.querySelector('#menu a[data-v="quote"]'), n = badge(facts);
+    badgeOn('quote', badge(facts));
+    badgeOn('talk', facts.role === 'live' && facts.talk ? facts.talk.n : 0);
+  }
+  function badgeOn(tab, n) {
+    var a = document.querySelector('#menu a[data-v="' + tab + '"]');
     if (!a) return;
     var em = a.querySelector('em');
     if (!n) { if (em) em.remove(); return; }

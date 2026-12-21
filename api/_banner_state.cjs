@@ -33,6 +33,23 @@ function parseDecision(run) {
   return { action: m[1] === '승인' ? 'approve' : 'reject', runId: Number(m[2]), at: run.created_at, status: run.status, conclusion: run.conclusion, id: run.id, url: run.html_url };
 }
 
+/** 몇 칸만 다시 만드는 '배너 만들기' 실행 이름에서 원본 위치와 칸 읽기 ('배너 다시 만들기 preview:season,diy', 2026-12-17). 아니면 null */
+function parseRedoTitle(title) {
+  const m = /^배너 다시 만들기 (preview|live):([a-z,]+)$/.exec(title || '');
+  return m ? { from: m[1], slots: m[2].split(',').filter(Boolean) } : null;
+}
+
+/**
+ * 몇 칸만 다시 만들 때 나머지 칸을 어디서 가져올지 (2026-12-17).
+ * 승인을 기다리는 배너 → 이번 회차 사이트 → 이번 회차 미리보기(취소했거나 다시 만들기가 실패한 뒤). 없으면 null = 7칸 모두 새로.
+ * 전에는 기다리는 배너가 없으면 늘 사이트에서 가져와, 사이트가 지난 회차면 안 고른 칸까지 새로 만들었다
+ */
+function redoSource({ period, waiting, live, preview }) {
+  if (waiting) return 'preview';
+  if (live?.week === period) return 'live';
+  return preview?.week === period ? 'preview' : null;
+}
+
 /** 결정이 '살아 있는지': 끝나지 않았거나 성공. 실패한 승인은 결정 안 한 것으로 (다시 누를 수 있게) */
 const liveDecision = (d) => d && (d.status !== 'completed' || d.conclusion === 'success');
 
@@ -123,4 +140,4 @@ async function gather(get, { repo, now = new Date(), days = 4, excludeRunId = nu
   return { made, publishRuns };
 }
 
-module.exports = { gather, CYCLE_ANCHOR, CYCLE_DAYS, WAIT_HOURS, ARTIFACT_PREFIX, kstDay, addDays, periodStart, nextPeriod, artifactWeek, parseDecision, classify, skipReason };
+module.exports = { gather, CYCLE_ANCHOR, CYCLE_DAYS, WAIT_HOURS, ARTIFACT_PREFIX, kstDay, addDays, periodStart, nextPeriod, artifactWeek, parseDecision, parseRedoTitle, redoSource, classify, skipReason };

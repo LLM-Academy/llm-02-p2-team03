@@ -38,6 +38,7 @@ body {
   word-break: keep-all;
 }
 [hidden] { display: none !important; }
+p, li, dd, td, figcaption { text-wrap: pretty; } /* 마지막 줄에 '등'·'감' 한 글자만 떨어지지 않게 (2026-12-17) */
 img { display: block; max-width: 100%; }
 a { color: inherit; text-decoration: none; }
 button, input, select { font: inherit; color: inherit; }
@@ -733,6 +734,7 @@ html:has(.fabric-dialog[open]) { overflow: hidden; scrollbar-gutter: stable; }
 .fd-total strong { margin-left: 6px; font-size: 20px; color: var(--ink); }
 .fd-actions { display: flex; gap: 10px; margin-top: 14px; }
 .fd-actions .btn { flex: 1; justify-content: center; }
+.fd-talk { margin-top: 8px; }
 .fd-actions .btn:disabled, .fd-actions .btn:disabled:hover { border-color: transparent; background: #e4dfd7; color: #6b645c; cursor: not-allowed; }
 .fd-actions [aria-pressed="true"] { border-color: var(--accent); color: var(--accent-dark); }
 .fd-note { margin: 10px 0 0; font-size: 12px; line-height: 1.6; color: var(--muted); }

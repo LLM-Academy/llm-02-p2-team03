@@ -26,7 +26,7 @@ test('검색: 값을 말로 적어도 알아듣는다', () => {
   assert.deepEqual(p('15,000원 이상 린넨'), [15000, Infinity]);
   assert.equal(p('체크'), null);
   const cheap = find('15,000원 이하 린넨').list;
-  assert.ok(cheap.length > 0 && cheap.every((f) => f.price <= 15000));
+  assert.ok(cheap.length > 0 && cheap.every((f: { price: number }) => f.price <= 15000));
 });
 
 test('검색: 잘못 적은 말은 고쳐 찾고, 다 맞는 원단이 없으면 무엇을 뺐는지 알린다', () => {

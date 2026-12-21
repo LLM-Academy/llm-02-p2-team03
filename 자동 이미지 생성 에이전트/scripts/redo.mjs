@@ -48,6 +48,7 @@ export function keptBanner(d, week) {
     showMore: Boolean(d.related),
     related: d.related ?? null,
     relatedIds: d.relatedIds ?? [],
+    ...(d.basis ? { basis: d.basis } : {}), // '고른 이유'도 그대로 (2026-12-17: 다시 맞추다가 행사·DIY 칸 이유가 지워짐)
     errors: [],
     kept: true, // 안 고른 칸: 다시 그리지도 검수하지도 않는다
     review: { status: 'kept' },
@@ -70,6 +71,16 @@ export function noteMode(note) {
 export const wantsNew = (note) => /새로|다른 장면|다른 사진|다른 구도|완전히|전혀 다른|싹 다|통째로|처음부터/.test(String(note ?? ''));
 /** 글(제목·소개)이나 원단을 바꿔 달라는 부탁: 이때는 글도 새로 쓴다 */
 export const wantsWords = (note) => /제목|문구|글씨|글을|글 |글도|내용|소개|원단|소재|주제/.test(String(note ?? '').replace(/색깔|색상|색감/g, ''));
+
+/**
+ * 몇 칸만 다시 만들 때 ⑥칸 단어를 이번 회차 것 그대로 둘지. 그대로 둘 것이면 그 근거(basis), 새로 고르면 null.
+ * 보통은 그대로(그새 검색 순위가 바뀌어도). 계절로 골랐던 ⑥칸을 새로 만드는데 이제 손님 검색 자료가 있으면 검색으로 다시 고른다 (2026-12-17 사용자)
+ */
+export function keptSearch(basis, slots, searchFrom) {
+  if (!basis?.word) return null;
+  const fresh = basis.via === 'season' && searchFrom === 'search' && 'search' in (slots ?? {}) && noteMode(slots.search) === 'new';
+  return fresh ? null : basis;
+}
 
 // ── 사진 속 실제 원단 (2026-12-15): 다시 만들 때 원단을 지킬지, 바꿀지 ──
 const NOTE_COLORS = [[/초록|녹색|그린/, '그린'], [/빨간|빨강|레드/, '레드'], [/파란|파랑|블루/, '블루'], [/하늘색/, '하늘색'], [/남색|네이비/, '네이비'], [/노란|노랑|옐로/, '노랑'], [/분홍|핑크/, '핑크'],

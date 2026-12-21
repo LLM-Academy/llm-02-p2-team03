@@ -3,6 +3,7 @@ import { requireAdmin } from '../_admin_auth.mjs';
 import { gh, REPO, hasToken } from '../_github.mjs';
 import { redis } from '../_redis.mjs';
 import state from '../_banner_state.cjs';
+import { makeAdvisor } from '../_banner_advice.mjs';
 
 export const config = { maxDuration: 30 };
 
@@ -104,7 +105,8 @@ export async function bannerStatus(now = new Date()) {
     siteUrl: SITE(),
     items: items.slice(0, 8),
     waiting,
-    making: making && { id: making.id, number: making.run_number, createdAt: making.created_at, url: making.html_url },
+    making: making && { id: making.id, number: making.run_number, createdAt: making.created_at, url: making.html_url, redo: state.parseRedoTitle(making.display_title) }, // redo: 몇 칸만 다시 만드는 중이면 그 칸들
+    redoFrom: state.redoSource({ period, waiting, live, preview }), // 지금 몇 칸만 다시 만들면 나머지 칸을 가져올 곳 (null = 7칸 모두 새로)
     // 이번 회차 배너가 웹에도 없고, 승인 대기·만드는 중도 아님 → 예약이 빠졌을 수 있다 (관리자 페이지에 [지금 새로 만들기])
     missing: live?.week !== period && !busy && !making,
     runs: runs.map((r) => ({ id: r.id, number: r.run_number, event: r.event, status: r.status, conclusion: r.conclusion, createdAt: r.created_at, url: r.html_url })),
@@ -123,6 +125,17 @@ export default async function handler(req, res) {
   const who = await requireAdmin(req, res);
   if (!who) return;
   if (req.method !== 'GET') { res.status(405).json({ error: 'method' }); return; }
+  // 고칠 배너 추천 (2026-12-17). AI 가 사진을 보느라 몇 초 걸려서 화면이 따로 부른다
+  if (req.query?.view === 'advice') {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      const current = await readJson(`${PREVIEW()}/current.json`);
+      const slots = String(req.query.slots || '').split(',').filter((x) => /^[a-z]{2,10}$/.test(x));
+      const advise = makeAdvisor({ redis, preview: PREVIEW(), site: (process.env.SITE_URL || 'https://axaa-three.vercel.app').replace(/\/+$/, '') });
+      res.status(200).json({ updatedAt: current.updatedAt, advice: await advise(current, slots.length ? slots : null) });
+    } catch (err) { res.status(err.status || 502).json({ error: 'advice', message: '새 배너를 살펴보지 못했어요' }); }
+    return;
+  }
   const [banner, visits] = await Promise.all([safe(bannerStatus()), safe(visitors())]);
   if (!banner.ok) banner.sites = await sitesOnly().catch(() => null);
   res.setHeader('Cache-Control', 'no-store');

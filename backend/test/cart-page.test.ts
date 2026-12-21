@@ -772,7 +772,7 @@ test('탭 키보드: 좌우·Home·End 로 옮기고 포커스도 따라가며, 
   const p = boot(shop().kj);
   await flush();
   const focused: string[] = [];
-  for (const n of ['cart', 'likes', 'orders', 'works']) p.$('tab-' + n).focus = () => { focused.push(n); };
+  for (const n of ['cart', 'likes', 'orders', 'news', 'talk', 'works']) p.$('tab-' + n).focus = () => { focused.push(n); };
   const key = (n: string, k: string) => { let prevented = false; p.$('tab-' + n).listeners.keydown[0]({ key: k, preventDefault() { prevented = true; } }); return prevented; };
   assert.equal(p.$('tab-likes').attrs.tabindex, '-1');
   assert.equal(key('cart', 'ArrowRight'), true);
@@ -791,6 +791,12 @@ test('탭 키보드: 좌우·Home·End 로 옮기고 포커스도 따라가며, 
   assert.equal(p.$('tab-works').attrs['aria-selected'], 'true');
   assert.equal(p.$('panel-works').hidden, false);
   key('works', 'ArrowLeft');
+  assert.equal(p.$('tab-talk').attrs['aria-selected'], 'true'); // 문의·견본 (2026-12-17)
+  assert.equal(p.$('panel-talk').hidden, false);
+  key('talk', 'ArrowLeft');
+  assert.equal(p.$('tab-news').attrs['aria-selected'], 'true'); // 알림 (2026-12-17)
+  assert.equal(p.$('panel-news').hidden, false);
+  key('news', 'ArrowLeft');
   assert.equal(p.$('tab-orders').attrs['aria-selected'], 'true');
   assert.equal(p.$('panel-orders').hidden, false);
   key('orders', 'ArrowLeft');
@@ -798,6 +804,8 @@ test('탭 키보드: 좌우·Home·End 로 옮기고 포커스도 따라가며, 
   key('likes', 'ArrowRight');
   assert.equal(p.$('tab-orders').attrs['aria-selected'], 'true');
   key('orders', 'ArrowRight');
+  key('news', 'ArrowRight');
+  key('talk', 'ArrowRight');
   assert.equal(p.$('tab-works').attrs['aria-selected'], 'true');
   key('works', 'ArrowRight'); // 끝에서 오른쪽은 처음으로 돈다
   assert.equal(p.$('tab-cart').attrs['aria-selected'], 'true');

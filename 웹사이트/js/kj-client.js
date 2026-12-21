@@ -201,7 +201,27 @@
       throw withStatus(new Error((data && data.error) || NEED_LOGIN), 401);
     }
     if (!res.ok) throw withStatus(new Error((data && data.error) || '요청에 실패했어요'), res.status);
+    var told = KJ.newsOf(init.method, path, body, data);
+    if (told) {
+      // 주문·견적이 바뀌었으니 상대에게 알려 달라고 해요. 무엇이 바뀌었는지는 서버가 표에서 직접 읽어요 (api/_talk.mjs).
+      // 화면을 옮겨도 가게 keepalive. 실패해도 주문·견적은 이미 끝났으니 조용히 넘어가요
+      try {
+        fetch('/api/hit?view=talk', { method: 'POST', keepalive: true, headers: { Authorization: 'Bearer ' + s.access_token, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'event', kind: told.kind, id: told.id }) }).catch(function () {});
+      } catch (e) { /* 알림만 못 가요 */ }
+    }
     return data;
+  };
+
+  /** 상대에게 알릴 일인가 → { kind: order·item·quote, id } | null */
+  KJ.newsOf = function (method, path, body, data) {
+    if (method !== 'POST') return null;
+    var p = String(path).split('?')[0], m;
+    if (p === '/api/shop/payments/confirm') return body && body.orderId ? { kind: 'order', id: body.orderId } : null;
+    if ((m = /^\/api\/shop\/order-items\/([^/]+)\/(?:ready|soldout)$/.exec(p))) return { kind: 'item', id: decodeURIComponent(m[1]) };
+    if (p === '/api/quote/quotes') return data && data.id ? { kind: 'quote', id: data.id } : null;
+    if ((m = /^\/api\/quote\/quotes\/([^/]+)\/(?:merchant|customer)$/.exec(p))) return { kind: 'quote', id: decodeURIComponent(m[1]) };
+    return null;
   };
 
   // ── 실시간 ─────────────────────────────────────────────────

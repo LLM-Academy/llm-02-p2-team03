@@ -1,7 +1,7 @@
 // 4단계: AI(제미나이 또는 Claude)가 6칸의 배너 문구·글씨체·포인트 색·사진 주문서·원단 조건을 쓰고, 코드가 규칙을 검사한다.
 // 실행: '자동 이미지 생성 에이전트' 폴더에서 `npm run plan -- 2026-12-21` (트렌드 → 배너 7장 → '더보기' 원단까지 한 번에)
 import fs from 'node:fs';
-import { loadRedo, describeNotes, mergeKept, keepWordsForColor, noteMode, lookOldPhotos, fabricPlan } from './redo.mjs';
+import { loadRedo, describeNotes, mergeKept, keepWordsForColor, noteMode, lookOldPhotos, fabricPlan, keptSearch } from './redo.mjs';
 import { loadPhotoFabrics, photoCandidates, recentPhotoFabrics, describeFabric, fabricEn, matchOf, themeMatches, themeWords, looseMatches, previousAdSlots, copyMismatch, withRealLook } from './photo_fabric.mjs';
 import { loadAds, adStores } from './ad_photo.mjs';
 import { siteFabrics } from './site_fabrics.mjs';
@@ -11,6 +11,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ROOT, readJson, loadEnv, periodStart, todayKst, daysBetween, CYCLE_ANCHOR, CYCLE_DAYS } from './lib.mjs';
 import { searchWordInfo, clashes } from './search_rank.mjs';
+import { loadSearches } from './search_live.mjs';
 import { englishTitle } from './english.mjs';
 import { SLOTS, seasonFor, loadRules, loadHolidays, pickCalendarThemes, pickNewTheme } from './calendar.mjs';
 import { askJson, makeAi, explainError } from './ai.mjs';
@@ -656,7 +657,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const week = periodStart(process.argv[2] ?? todayKst());
   // ⑥칸: 최근 검색량이 가장 많은 단어 (search_rank.mjs). 명령줄로 주면 그 단어(검색 자료로 봄)
   const given = process.argv[3];
-  let { word: searchWord, from: searchFrom } = given ? { word: given, from: 'search' } : searchWordInfo(week);
+  const searches = given ? null : await loadSearches({ log: (m) => console.log(`   ⚠ ${m}`) }); // 손님이 실제로 검색한 수 (2026-12-17)
+  let { word: searchWord, from: searchFrom } = given ? { word: given, from: 'search' } : searchWordInfo(week, { data: searches ?? undefined });
   try {
     loadEnv();
     const ai = makeAi({ log: (m) => console.log(`   ⚠ ${m}`) });
@@ -665,9 +667,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const themes = pickCalendarThemes(week, loadHolidays(week).items, rules);
     const avoid = busyWords(themes);
     if (!given && clashes(searchWord, avoid)) { // ⑥칸 단어가 ①·③칸 주인공 원단과 같으면 다른 단어로 (손으로 준 단어는 그대로)
-      const other = searchWordInfo(week, { avoid });
+      const other = searchWordInfo(week, { data: searches ?? undefined, avoid });
       if (other.word !== searchWord) { console.log(`⑥칸 단어 '${searchWord}'는 다른 칸과 겹쳐서 '${other.word}'로 바꿔요`); ({ word: searchWord, from: searchFrom } = other); }
     }
+    if (searchFrom === 'search') console.log(`⑥칸: 손님이 많이 검색한 '${searchWord}'로 정해요`);
     if (searchFrom === 'season') console.log(`⑥칸: 손님 검색 자료가 없거나 오래돼서 계절 소재 '${searchWord}'로 정해요 (칸 이름: 이맘때 많이 쓰는 원단)`);
     console.log(`${week} 주 · ${ai.name} ${ai.model}\n1/3 트렌드 찾는 중...`);
     const trends = await summarizeTrends({ ai, week, season, fabrics: siteFabrics().items, log: (m) => console.log(`   ⚠ ${m}`) });
@@ -691,6 +694,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const photoFabrics = loadPhotoFabrics();
     if (!photoFabrics.length) throw new Error('실제 원단 사진 조각(data/photo-fabrics/)을 못 읽어서 멈춰요. 가상 원단으로는 만들지 않아요.');
     console.log(`   배너 사진은 사이트의 실제 원단 ${photoFabrics.length}개 중에서 골라 만들어요`);
+    // 몇 칸만 다시 만들 때: 그새 검색 순위가 바뀌어도 ⑥칸 단어와 고른 이유는 이번 회차 것 그대로
+    const madeSearch = keptSearch(source?.all?.find((b) => b.slot === 'search')?.basis, redo?.slots, searchFrom);
+    if (madeSearch?.word) { searchWord = madeSearch.word; searchFrom = madeSearch.via === 'search' ? 'search' : 'season'; }
     const redoFabric = source ? fabricPlan(redo.slots, source.all) : null;
     // 오늘 광고 중인 가게 (관리자 화면에서 넣은 것): 그 칸 사진은 그 가게 원단으로
     const ads = await loadAds({ round: roundOf(week), log: (m) => console.log(`   ⚠ ${m}`) });
@@ -710,7 +716,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     }
     const dir = path.join(ROOT, 'out', week);
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, 'plan.json'), `${JSON.stringify({ week, ai: `${ai.name} ${ai.model}`, searchWord, searchFrom, trends, freeScene: true, previousWeek: previous?.week ?? null, ...(redo ? { redo } : {}), banners: drafts }, null, 2)}\n`);
+    fs.writeFileSync(path.join(dir, 'plan.json'), `${JSON.stringify({ week, ai: `${ai.name} ${ai.model}`, searchWord, searchFrom, ...(madeSearch?.word ? { searchBasis: madeSearch } : searchFrom === 'search' && searches ? { searches } : {}), trends, freeScene: true, previousWeek: previous?.week ?? null, ...(redo ? { redo } : {}), banners: drafts }, null, 2)}\n`);
 
     const marks = ['①', '②', '③', '④', '⑤', '⑥', '⑦'];
     console.log('');
