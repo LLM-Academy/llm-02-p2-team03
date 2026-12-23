@@ -1526,13 +1526,23 @@
       if (s.memorial) return [s, 9];
       if (s.common) return [s, 8]; // 내 검색으로 바꾼 ⑥칸은 늘 맨 앞 (2026-12-17 사용자)
       const fs = s.rel && s.more ? s.rel.ids.slice(0, s.rel.matched).map((id) => byId[id]).filter(Boolean) : [];
-      const hits = fs.length ? words.map((x) => ({ word: x.word, n: (x.count / all) * (fs.filter((f) => x.t.test(f)).length / fs.length) })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n) : [];
+      const hits = fs.length ? words.map((x) => { const has = fs.filter((f) => x.t.test(f)).length; return { word: x.word, has, n: (x.count / all) * (has / fs.length) }; }).filter((x) => x.n > 0).sort((a, b) => b.n - a.n) : [];
       const topic = topics.filter((t) => onTopic(s, t)).reduce((a, t) => ({ word: a.word || t.word, count: a.count + t.count }), { word: '', count: 0 });
       if (s.more && s.more.basis && topic.count) s.more.basis.ahead = { topic: topic.word };
-      else if (hits.length) s.more.basis.ahead = { fabric: hits[0].word };
+      else if (hits.length) s.more.basis.ahead = { fabric: hits[0].word, has: hits[0].has, of: fs.length }; // 이유 칸: '30개 중 12개'
       return [s, hits.reduce((a, x) => a + x.n, 0) + (all ? topic.count / all : 0)];
     }));
     list.sort((a, b) => rank.get(b) - rank.get(a) || a.at - b.at);
+    // 이유 칸 '왜 맨 앞에? / 왜 3번째?' 줄에 쓸 것 (2026-12-23 사용자: 배너가 왜 먼저 나오는지도 적기)
+    const moved = list.some((s) => !s.memorial && rank.get(s) > 0); // 내 검색으로 순서가 바뀐 배너가 있는지
+    const who = mine && mine.name ? `${mine.name}님` : '회원님';
+    const login = !mine || CONFIG.frameSlot ? 'guest' : words.length || topics.length ? 'searched' : 'empty';
+    list.forEach((s, i) => {
+      if (!s.more || !s.more.basis) return;
+      const b = s.more.basis;
+      const by = s.common ? 'mine' : b.ahead ? 'ahead' : moved ? 'away' : 'base';
+      b.order = { n: i + 1, total: list.length, by, who, login };
+    });
   }
   /** 에이전트 배너의 관련 원단·견본을 원단 500개에서 다시 고른다. 바뀐 것이 있으면 true */
   function useCatalogForSlides(list) {
@@ -1775,7 +1785,8 @@
     if (b.slot === 'diy') {
       const tools = (w.materials || []).length ? w.materials : mats;
       return {
-        lead: `이번 회차 만들기는 <strong>${esc(b.project || '')}</strong>${ieYo(b.project || '')}. 그래서 재료로 쓰기 좋은 ${matText ? `<strong>${matText}</strong>` : '원단'}${eulReul(matText || '원단')} 골랐어요.`,
+        // 만들기 이름이 빈 회차(2026-12-14 회차)는 '이번 회차 만들기는 예요'로 깨지지 않게 계절 소품 만들기로 (2026-12-23)
+        lead: `${b.project ? `이번 회차 만들기는 <strong>${esc(b.project)}</strong>${ieYo(b.project)}.` : `이번 회차는 <strong>${esc(b.season ? `${b.season} ` : '')}소품 만들기</strong>예요.`} 그래서 재료로 쓰기 좋은 ${matText ? `<strong>${matText}</strong>` : '원단'}${eulReul(matText || '원단')} 골랐어요.`,
         body: whyList(mats.length ? mats : tools),
         chips: chipsRow('만들기 목록', b.choices, b.project) + chipsRow('재료', tools),
       };
@@ -1824,7 +1835,8 @@
       const span = (b.days || 28) % 7 ? `${b.days}일` : `${(b.days || 28) / 7}주`;
       return {
         lead: b.stale ? `최근 ${span} 안에 새로 들어온 원단이 적어서, 가장 최근에 들어온 원단 ${won(b.count || 0)}가지 중 ${matText ? `<strong>${matText}</strong>` : '원단'}${eulReul(matText || '원단')} 소개해요.`
-          : `최근 ${span} 안에 가게에 원단 <strong>${won(b.count || 0)}가지</strong>가 새로 들어왔어요. 그중 ${matText ? `<strong>${matText}</strong>` : '원단'}${eulReul(matText || '원단')} 소개해요.`,
+          : b.count ? `최근 ${span} 안에 가게에 원단 <strong>${won(b.count)}가지</strong>가 새로 들어왔어요. 그중 ${matText ? `<strong>${matText}</strong>` : '원단'}${eulReul(matText || '원단')} 소개해요.`
+          : `이번 회차 새 원단 칸에서는 ${matText ? `<strong>${matText}</strong>` : '원단'}${eulReul(matText || '원단')} 소개해요.`, // 들어온 원단 수가 0으로 실린 회차: '0가지가 새로 들어왔어요'라고 하지 않게 (2026-12-23)
         body: whyList(mats),
         chips: chipsRow('새로 들어온 소재', w.materials),
         note: b.demo ? '입고일은 배너 에이전트의 시연용 원단 자료에서 봤어요. 아래 목록은 원단 500가지에서 같은 소재를 모은 거예요.' : '',
@@ -1843,8 +1855,50 @@
         </div>`;
   }
 
+  /** 이 배너가 왜 이 자리(맨 앞·3번째…)에 나오는지 (2026-12-23 사용자). b.order 는 arrangeMine 이 채운다.
+   *  내 검색으로 순서가 바뀌었으면 그 까닭, 아니면 칸의 주제(행사·계절…)로 → { q, text, hint } | null */
+  function orderParts(b) {
+    const o = b.order;
+    if (!o || !o.n) return null;
+    const q = o.n === 1 ? '왜 맨 앞에?' : `왜 ${o.n}번째?`;
+    const who = esc(o.who || '회원님');
+    const front = o.n === 1 ? '맨 앞에' : '앞쪽에';
+    const a = b.ahead || {};
+    const before = o.n <= 2 ? front : '관련 없는 배너보다 앞에'; // 5번째인데 '앞쪽에'라고 하지 않게
+    if (o.by === 'mine') return { q, text: `${who}이 직접 찾은 원단으로 만든 배너라 ${front} 보여 드려요.` };
+    if (o.by === 'ahead' && a.topic) return { q, text: `${who}이 <strong>‘${esc(a.topic)}’</strong>${eulReul(a.topic)} 자주 찾아서 ${before} 보여 드려요.` };
+    if (o.by === 'ahead' && a.fabric) {
+      const word = `${who}이 찾은 <strong>‘${esc(a.fabric)}’</strong> 원단`;
+      const text = !(a.has && a.of) ? `${word}이 들어 있어서`
+        : a.has === a.of ? `이 배너 원단 ${won(a.of)}개가 모두 ${word}이라`
+        : `이 배너 원단 ${won(a.of)}개 중 <strong>${won(a.has)}개</strong>가 ${word}이라`;
+      return { q, text: `${text} ${before} 보여 드려요.`, hint: o.n > 2 ? '찾은 원단이 많이 든 배너일수록 앞에 와요.' : '' };
+    }
+    if (o.by === 'away') return { q, text: `${who}이 찾은 원단과 관련이 적어서, 관련 있는 배너 다음에 보여 드려요.` };
+    // 내 검색과 상관없는 순서: 칸의 주제로
+    const season = esc(b.season || '');
+    const m = nowMonth();
+    const near = o.n <= 2 ? front : '이 자리에';
+    const text = b.slot === 'holiday' ? `날짜에 맞춰 준비해야 하는 <strong>행사</strong> 배너라 ${near} 보여 드려요.`
+      : b.slot === 'season' && season && (b.months || []).length && !(b.months || []).includes(m) ? `곧 <strong>${season}</strong>${iGa(b.season)} 와서 미리 보시라고 ${near} 보여 드려요.`
+      : b.slot === 'season' ? `지금 ${season ? `<strong>${season}</strong>에` : '이 계절에'} 바로 쓰는 원단이라 ${near} 보여 드려요.`
+      : b.slot === 'diy' ? `${season ? `${season}에 ` : ''}만들기 좋은 소품을 소개하는 배너예요.`
+      : b.slot === 'baby' ? `${season ? `${season} ` : ''}아기 옷·소품 원단을 소개하는 배너예요.`
+      : b.slot === 'trend' ? '요즘 유행하는 색·소재를 소개하는 배너예요.'
+      : b.slot === 'search' && (b.via === 'season' || /이맘때/.test(b.label || '')) ? '이맘때 많이 쓰는 원단을 소개하는 배너예요.'
+      : b.slot === 'search' ? '다른 손님들이 요즘 많이 찾는 원단을 소개하는 배너예요.'
+      : b.slot === 'new' && (b.via === 'intro' || /이번에 소개하는/.test(b.label || '')) ? '이번에 고른 원단을 소개하는 배너예요.'
+      : b.slot === 'new' ? '새로 들어온 원단을 소개하는 배너예요.'
+      : `‘${esc(b.label || '이번 주')}’ 배너예요.`;
+    const hint = o.login === 'searched' ? '찾아본 원단과 맞는 배너가 없어서 정해진 순서대로 보여 드려요.'
+      : o.login === 'empty' ? '아직 찾아본 원단이 없어서 정해진 순서예요. 원단을 찾아보면 찾은 원단이 든 배너가 앞으로 와요.'
+      : '지금은 모두에게 같은 순서예요. 로그인하고 원단을 찾아보면 찾은 원단이 든 배너가 앞으로 와요.';
+    return { q, text, hint };
+  }
+
   function basisHTML(b) {
     const parts = basisParts(b);
+    const order = orderParts(b);
     const ch = b.chosen || {};
     const picked = [...(ch.materials || []), ...(ch.patterns || []).filter((p) => !/무지/.test(p))].filter(Boolean);
     const what = picked.length ? esc(picked.join('·')) : (ch.uses || []).length ? `${esc(ch.uses.join('·'))} 용도` : '';
@@ -1856,11 +1910,12 @@
     const srcs = (b.sources || []).filter((x) => x && /^https?:\/\//.test(x.url || ''));
     return `
       <div class="mb-text">
-        <p class="mb-kicker"><img class="mb-kwon" src="images/kwon/kwon-face.webp" alt="" width="36" height="36"><span>디자이너 권이 알려 드려요 · ${esc(b.label || '이번 주 배너')} · 왜 이 원단인가요</span></p>
+        <p class="mb-kicker"><img class="mb-kwon" src="images/kwon/kwon-face.webp" alt="" width="36" height="36"><span>디자이너 권이 알려 드려요 · ${esc(b.label || '이번 주 배너')}</span></p>
         <h3 class="mb-title">‘${esc(b.title || '')}’ 배너는 이렇게 골랐어요</h3>
-        <p class="mb-lead">${parts.lead || ''}</p>${basisPhotoHTML(b.photo ? byId[b.photo] : null, b.slot, b.photoKind, /이번에 소개하는/.test(b.label || ''))}
+        <p class="mb-lead mb-qa"><span class="mb-q">왜 이 원단?</span><span>${parts.lead || ''}</span></p>
+        ${order ? `<p class="mb-order mb-qa"><span class="mb-q">${order.q}</span><span>${order.text}${order.hint ? `<small>${esc(order.hint)}</small>` : ''}</span></p>` : ''}
+        ${basisPhotoHTML(b.photo ? byId[b.photo] : null, b.slot, b.photoKind, /이번에 소개하는/.test(b.label || ''))}
         ${parts.body || ''}
-        ${b.ahead ? `<p class="mb-note">${b.ahead.topic ? `내가 ‘${esc(b.ahead.topic)}’${eulReul(b.ahead.topic)} 자주 찾아서` : `내가 찾은 ‘${esc(b.ahead.fabric)}’ 원단이 들어 있어서`} 앞쪽에 보여 드려요.</p>` : ''}
         ${parts.note ? `<p class="mb-note">${esc(parts.note)}</p>` : ''}
         ${b.ad ? `<p class="mb-ad"><span class="ad-tag" title="${AD_TITLE}">광고</span> ${esc(b.ad.store)} 원단 ${b.ad.count}개를 맨 앞에 놓았어요. 광고 원단도 이 배너 조건에 맞는 원단이에요.</p>` : ''}
       </div>
