@@ -7,6 +7,7 @@
 //   GET &me=1 (로그인 열쇠와 함께)  내가 많이 찾은 원단 { mine: [{ word, count }] } → 첫 화면 ⑥칸을 사람마다 다르게 (2026-12-17 사용자)
 //     topics: [{ slot, word, count }] 은 '아기'·'크리스마스' 같은 주제 말 → 내 배너 순서
 //     계정마다 원단 이름·주제 말과 횟수만 60일 둔다(squme:{계정}). 견적 도우미에서 물은 것은 내 대화(chat_sessions)에서 그때그때 센다.
+//     최근 60일 내 주문(orders·order_items, 취소 빼고)의 원단도 더한다 (2026-12-24). 주문으로 센 횟수는 ordered 로 따로 알려 준다.
 // 견적 도우미에서 찾은 소재(search_logs 표, 여기도 단어뿐)도 더한다. 표를 못 읽으면 검색창 것만.
 import state from './_banner_state.cjs';
 
@@ -81,10 +82,33 @@ export async function myWords(me, { redis, call = null, since }) {
       for (const w of [...fabricWords(said), ...topicWords(said).map((t) => `#${t}`)]) add(w, 1, Date.parse(c.updated_at));
     }
   } catch { /* 대화를 못 읽어도 검색창 것은 준다 */ }
+  // 내가 주문한 원단도 센다 (2026-12-24 사용자: "주문기록도 쓰게 만들어줘"). 취소한 주문은 빼고, 주문 줄 하나를 한 번으로.
+  // 원단 이름은 주문 줄의 상품 이름과 그 상품의 소재에서 뽑는다. 못 읽으면 검색한 것만.
+  const ordered = new Map(); // 원단 이름·주제 말 → 주문 횟수 (이유 칸에 '3번 찾고 1번 주문'으로 보여 준다)
+  try {
+    const orders = call ? await call(`/rest/v1/orders?user_id=eq.${encodeURIComponent(me.id)}&status=neq.cancelled&created_at=gte.${since}&select=created_at,order_items(product_id,product_name)&order=created_at.desc&limit=30`) : [];
+    const lines = (orders || []).flatMap((o) => (Array.isArray(o?.order_items) ? o.order_items.map((it) => ({ ...it, at: Date.parse(o.created_at) })) : []));
+    const ids = [...new Set(lines.map((l) => l.product_id).filter((id) => typeof id === 'string' && id))];
+    let material = {};
+    if (ids.length) {
+      try {
+        const rows = await call(`/rest/v1/products?id=in.(${ids.map((id) => `"${encodeURIComponent(id)}"`).join(',')})&select=id,material`);
+        material = Object.fromEntries((rows || []).map((r) => [r.id, r.material || '']));
+      } catch { /* 소재를 못 읽으면 상품 이름만 */ }
+    }
+    for (const l of lines) {
+      const text = `${l.product_name || ''} ${material[l.product_id] || ''}`;
+      for (const w of [...fabricWords(text), ...topicWords(l.product_name).map((t) => `#${t}`)]) {
+        add(w, 1, l.at);
+        ordered.set(w, (ordered.get(w) || 0) + 1);
+      }
+    }
+  } catch { /* 주문을 못 읽어도 검색한 것은 준다 */ }
   const top = [...all.values()].filter((x) => x.count > 0).sort((a, b) => b.count - a.count || b.at - a.at);
+  const withOrders = (x, out) => (ordered.get(x.word) ? { ...out, ordered: ordered.get(x.word) } : out);
   return {
-    mine: top.filter((x) => !x.word.startsWith('#')).slice(0, 5).map(({ word, count }) => ({ word, count })),
-    topics: top.filter((x) => x.word.startsWith('#')).slice(0, 5).map(({ word, count }) => ({ slot: (TOPICS.find(([, n]) => n === word.slice(1)) || [])[0], word: word.slice(1), count })),
+    mine: top.filter((x) => !x.word.startsWith('#')).slice(0, 5).map((x) => withOrders(x, { word: x.word, count: x.count })),
+    topics: top.filter((x) => x.word.startsWith('#')).slice(0, 5).map((x) => withOrders(x, { slot: (TOPICS.find(([, n]) => n === x.word.slice(1)) || [])[0], word: x.word.slice(1), count: x.count })),
   };
 }
 /** 탈퇴할 때 */

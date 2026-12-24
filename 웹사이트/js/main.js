@@ -1465,7 +1465,7 @@
     return { ids, why, matched: Math.min(hit.length, RELATED_MAX) }; // matched: 조건에 맞은 원단 수 (나머지는 비슷한 원단으로 채움)
   }
   /* ── ⑥칸은 사람마다 다르게 (2026-12-17 사용자) ──
-   * 로그인한 사람이 가장 많이 찾은 원단(검색창 + 견적 도우미)으로 그 사람에게만 바꿔 보여 준다.
+   * 로그인한 사람이 가장 많이 찾은 원단(검색창 + 견적 도우미)과 주문한 원단(2026-12-24 사용자: "주문기록도 쓰게")으로 그 사람에게만 바꿔 보여 준다.
    * 사람마다 AI 그림을 그리지 않고 그 원단의 실제 사진을 쓴다(그래서 'AI 생성' 표시가 없다). 찾은 적이 없거나 로그인 전이면 공통 배너 그대로 */
   /** 사진에 가게 번호표가 크게 보이는 원단 (2026-12-17 사진 500장을 보고 적음). 내 배너의 큰 사진으로는 나중에 쓴다 */
   const TAGGED = new Set('057466 061627 061630 046592 048465 057836 030358 057838 061508 056705 056704 049729 043373 050927 051618 075808 049619 075809 061109 061641 058436 040580 042002 050901 049944 056703 037962 050923 035834 049735 051209 056702 050486 058515 025618 058488 036730 055400 050930 051206 058479 050931 050934 025251 055443 046013 058460 048324 031448 037961 018939 041861 057403 033385 022147 025075 025601 045998 022037 029099 031151 043909 030010 031157 055460 009387 019336 036365 036508 046039 048671 049725 057851 013741 022322 022325 023288 024600 029094 029274 041301 049618 058557 019183 019322 020612'.split(' '));
@@ -1473,7 +1473,7 @@
     const hit = rel.ids.slice(0, rel.matched), tagged = (id) => TAGGED.has(String(id).slice(-6));
     return { ...rel, ids: [...hit.filter((id) => !tagged(id)), ...hit.filter(tagged), ...rel.ids.slice(rel.matched)] };
   };
-  let mine = null; // { name, words: [{ word, count }], topics: [{ slot, word, count }] }
+  let mine = null; // { name, words: [{ word, count, ordered? }], topics: [{ slot, word, count, ordered? }] } — count 는 찾은 횟수 + 주문 횟수, ordered 는 그중 주문
   async function loadMine() {
     if (NOW.page || CONFIG.frameSlot || new URLSearchParams(location.search).get('banner')) return; // 관리자가 보는 미리보기는 모두가 볼 모습 그대로
     try {
@@ -1495,7 +1495,7 @@
     // 원단 이름으로 찾은 것 먼저, 없으면 '아기' 같은 주제로 (그 주제 배너의 조건에 맞는 원단)
     const topicOf = (t) => { const o = list.find((x) => onTopic(x, t) && x.more && x.more.banner && x.more.banner.related); return o ? o.more.banner.related : null; };
     const tries = [...mine.words.map((x) => ({ ...x, related: { materials: [x.word], patterns: [], uses: [], colors: [], avoid: [], fill: [] } })), ...mine.topics.map((x) => ({ ...x, related: topicOf(x) }))];
-    for (const { word, count, related } of tries) {
+    for (const { word, count, ordered = 0, related } of tries) {
       if (!related) continue;
       const rel = relatedFromCatalog({ slot: 'search', related });
       if (!rel || !rel.matched) continue;
@@ -1503,8 +1503,8 @@
       const who = mine.name ? `${mine.name}님` : '회원님';
       const title = `${who}이 많이 찾은 ${word}`;
       const banner = { ...common, label: '내가 많이 찾은 원단', title, related, photoFabric: { id: rel.ids[0], match: (related.materials || [])[0] || word },
-        basis: { via: 'mine', word, count, who, top: [...mine.words, ...mine.topics].sort((a, b) => b.count - a.count), words: { materials: related.materials || [] }, sources: [] }, mine: true };
-      list[i] = { ...s, common: s, label: banner.label, eyebrow: '내 검색으로 고른 원단', titleLines: [`${who}이 많이 찾은`, `${word} 원단`], descLines: ['직접 찾아본 원단을', '서문시장 가게에서 모았어요'],
+        basis: { via: 'mine', word, count, ordered, who, top: [...mine.words, ...mine.topics].sort((a, b) => b.count - a.count), words: { materials: related.materials || [] }, sources: [] }, mine: true };
+      list[i] = { ...s, common: s, label: banner.label, eyebrow: ordered ? '내 검색·주문으로 고른 원단' : '내 검색으로 고른 원단', titleLines: [`${who}이 많이 찾은`, `${word} 원단`], descLines: [ordered ? '찾아보고 주문한 원단을' : '직접 찾아본 원단을', '서문시장 가게에서 모았어요'],
         en: { kicker: 'Picked for You', title: 'Your Fabrics' }, image: '', photos: null, images: null, ai: null, credits: [], ad: null, more: { ...s.more, title, banner } };
       return;
     }
@@ -1537,11 +1537,12 @@
     const moved = list.some((s) => !s.memorial && rank.get(s) > 0); // 내 검색으로 순서가 바뀐 배너가 있는지
     const who = mine && mine.name ? `${mine.name}님` : '회원님';
     const login = !mine || CONFIG.frameSlot ? 'guest' : words.length || topics.length ? 'searched' : 'empty';
+    const ordered = [...words, ...topics].some((x) => x.ordered); // 주문한 원단도 셌으면 이유 칸에 '찾거나 주문한'으로
     list.forEach((s, i) => {
       if (!s.more || !s.more.basis) return;
       const b = s.more.basis;
       const by = s.common ? 'mine' : b.ahead ? 'ahead' : moved ? 'away' : 'base';
-      b.order = { n: i + 1, total: list.length, by, who, login };
+      b.order = { n: i + 1, total: list.length, by, who, login, ordered };
     });
   }
   /** 에이전트 배너의 관련 원단·견본을 원단 500개에서 다시 고른다. 바뀐 것이 있으면 true */
@@ -1800,11 +1801,17 @@
       };
     }
     if (b.slot === 'search' && b.via === 'mine') {
+      // 주문한 원단도 센다 (2026-12-24 사용자): '3번 찾고 1번 주문했어요'
+      const ord = b.ordered || 0, sought = (b.count || 0) - ord;
+      const did = ord && sought > 0 ? `<strong>${won(sought)}번</strong> 찾고 <strong>${won(ord)}번</strong> 주문했어요`
+        : ord ? `<strong>${won(ord)}번</strong> 주문했어요` : `<strong>${won(b.count)}번</strong> 찾았어요`;
+      const chip = (t) => (t.ordered ? `${t.word} ${won(t.count)}번 (주문 ${won(t.ordered)})` : `${t.word} ${won(t.count)}번`);
+      const anyOrder = (b.top || []).some((t) => t.ordered) || ord > 0;
       return {
-        lead: `${esc(b.who)}이 <strong>‘${esc(b.word)}’</strong>${eulReul(b.word)} <strong>${won(b.count)}번</strong> 찾았어요. 그래서 이 칸은 ${esc(b.who)}에게만 ${esc(b.word)} 원단으로 보여 드려요.`,
+        lead: `${esc(b.who)}이 <strong>‘${esc(b.word)}’</strong>${eulReul(b.word)} ${did}. 그래서 이 칸은 ${esc(b.who)}에게만 ${esc(b.word)} 원단으로 보여 드려요.`,
         body: whyList(((b.chosen || {}).materials || [b.word]).slice(0, 3)),
-        chips: chipsRow('내가 찾은 것', (b.top || []).map((t) => `${t.word} ${won(t.count)}번`), `${b.word} ${won(b.count)}번`),
-        note: '로그인한 내 검색창과 견적 도우미에서 찾은 횟수예요. 다른 사람에게는 보이지 않아요.',
+        chips: chipsRow(anyOrder ? '내가 찾고 주문한 것' : '내가 찾은 것', (b.top || []).map(chip), chip({ word: b.word, count: b.count, ordered: ord })),
+        note: '로그인한 내 검색창·견적 도우미에서 찾은 횟수와 최근 60일 동안 주문한 원단을 함께 셌어요. 다른 사람에게는 보이지 않아요.',
       };
     }
     if (b.slot === 'search') {
@@ -1865,16 +1872,17 @@
     const front = o.n === 1 ? '맨 앞에' : '앞쪽에';
     const a = b.ahead || {};
     const before = o.n <= 2 ? front : '관련 없는 배너보다 앞에'; // 5번째인데 '앞쪽에'라고 하지 않게
-    if (o.by === 'mine') return { q, text: `${who}이 직접 찾은 원단으로 만든 배너라 ${front} 보여 드려요.` };
-    if (o.by === 'ahead' && a.topic) return { q, text: `${who}이 <strong>‘${esc(a.topic)}’</strong>${eulReul(a.topic)} 자주 찾아서 ${before} 보여 드려요.` };
+    const found = o.ordered ? '찾거나 주문한' : '찾은'; // 주문한 원단도 센다 (2026-12-24)
+    if (o.by === 'mine') return { q, text: `${who}이 직접 ${o.ordered ? '찾고 주문한' : '찾은'} 원단으로 만든 배너라 ${front} 보여 드려요.` };
+    if (o.by === 'ahead' && a.topic) return { q, text: `${who}이 <strong>‘${esc(a.topic)}’</strong>${eulReul(a.topic)} 자주 ${o.ordered ? '찾거나 주문해서' : '찾아서'} ${before} 보여 드려요.` };
     if (o.by === 'ahead' && a.fabric) {
-      const word = `${who}이 찾은 <strong>‘${esc(a.fabric)}’</strong> 원단`;
+      const word = `${who}이 ${found} <strong>‘${esc(a.fabric)}’</strong> 원단`;
       const text = !(a.has && a.of) ? `${word}이 들어 있어서`
         : a.has === a.of ? `이 배너 원단 ${won(a.of)}개가 모두 ${word}이라`
         : `이 배너 원단 ${won(a.of)}개 중 <strong>${won(a.has)}개</strong>가 ${word}이라`;
-      return { q, text: `${text} ${before} 보여 드려요.`, hint: o.n > 2 ? '찾은 원단이 많이 든 배너일수록 앞에 와요.' : '' };
+      return { q, text: `${text} ${before} 보여 드려요.`, hint: o.n > 2 ? `${found} 원단이 많이 든 배너일수록 앞에 와요.` : '' };
     }
-    if (o.by === 'away') return { q, text: `${who}이 찾은 원단과 관련이 적어서, 관련 있는 배너 다음에 보여 드려요.` };
+    if (o.by === 'away') return { q, text: `${who}이 ${found} 원단과 관련이 적어서, 관련 있는 배너 다음에 보여 드려요.` };
     // 내 검색과 상관없는 순서: 칸의 주제로
     const season = esc(b.season || '');
     const m = nowMonth();
@@ -1890,9 +1898,9 @@
       : b.slot === 'new' && (b.via === 'intro' || /이번에 소개하는/.test(b.label || '')) ? '이번에 고른 원단을 소개하는 배너예요.'
       : b.slot === 'new' ? '새로 들어온 원단을 소개하는 배너예요.'
       : `‘${esc(b.label || '이번 주')}’ 배너예요.`;
-    const hint = o.login === 'searched' ? '찾아본 원단과 맞는 배너가 없어서 정해진 순서대로 보여 드려요.'
-      : o.login === 'empty' ? '아직 찾아본 원단이 없어서 정해진 순서예요. 원단을 찾아보면 찾은 원단이 든 배너가 앞으로 와요.'
-      : '지금은 모두에게 같은 순서예요. 로그인하고 원단을 찾아보면 찾은 원단이 든 배너가 앞으로 와요.';
+    const hint = o.login === 'searched' ? `${o.ordered ? '찾아보거나 주문한' : '찾아본'} 원단과 맞는 배너가 없어서 정해진 순서대로 보여 드려요.`
+      : o.login === 'empty' ? '아직 찾아보거나 주문한 원단이 없어서 정해진 순서예요. 원단을 찾아보거나 주문하면 그 원단이 든 배너가 앞으로 와요.'
+      : '지금은 모두에게 같은 순서예요. 로그인하고 원단을 찾아보거나 주문하면 그 원단이 든 배너가 앞으로 와요.';
     return { q, text, hint };
   }
 
